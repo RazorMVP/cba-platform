@@ -681,6 +681,11 @@ should authorize on DE6/DE51 when present.
 > `/api/` to `API_UPSTREAM` (default `http://backend:8080`, `nginx.conf.template` filled in by the image's envsubst);
 > `npm run dev` proxies `/api` to `localhost:8080`; CSP `connect-src 'self'`. The bundle no longer calls
 > `sandbox.nubbank.com` (the Sandbox page still shows it in curl examples and Swagger links — the planned public host).
+> **cont. 73 (2026-12-05):** run end to end locally (compose `--profile app`, images built for arm64, every port bound
+> to `127.0.0.1` by a local-only `docker-compose.override.yml`). That found a backend bug the Vercel portal had hidden:
+> **every partner call after login was 401** (Spring's resource server rejected the partner's HMAC token after
+> `PartnerJwtFilter` had accepted it) — fixed with `SecurityConfig.partnerAwareBearerTokenResolver` + `PartnerPortalAuthIT`.
+> The portal now works end to end on `localhost:3000`; going live still needs the rewrite below.
 > **Left (needs item 8):** choose the public API host, add the Vercel rewrite
 > `{ "source": "/api/(.*)", "destination": "https://<host>/api/$1" }` before the SPA rule in `partner-portal/vercel.json`,
 > redeploy, log in on the live portal; fix the Sandbox page and `docs-site/docs/sdks-tools.md` if the host isn't

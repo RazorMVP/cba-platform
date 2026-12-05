@@ -14,6 +14,8 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
+import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
@@ -149,6 +151,7 @@ public class SecurityConfig {
                 .anyRequest().authenticated()
             )
             .oauth2ResourceServer(oauth2 -> oauth2
+                .bearerTokenResolver(partnerAwareBearerTokenResolver())
                 .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter()))
             )
             .headers(headers -> headers
@@ -160,6 +163,28 @@ public class SecurityConfig {
             );
 
         return http.build();
+    }
+
+    /**
+     * The Keycloak resource server reads every {@code Authorization: Bearer} header, including the
+     * partner portal's own HMAC token that {@code PartnerJwtFilter} (earlier in the chain) has
+     * already verified — and rejects it as "not a Keycloak token", so every partner call after login
+     * was 401. This resolver hands the resource server no token when the header carries exactly the
+     * token the partner filter verified and authenticated (its request attribute).
+     *
+     * <p>The skip rests on that verification, never on what the token says about itself (its
+     * {@code alg}) and never on "something is already authenticated": under the dev auth bypass
+     * every request is, and a forged token would then run as the bypass admin. A forged, expired or
+     * suspended-organisation token never gets the attribute, so the resource server still rejects it.
+     */
+    static BearerTokenResolver partnerAwareBearerTokenResolver() {
+        DefaultBearerTokenResolver keycloak = new DefaultBearerTokenResolver();
+        return request -> {
+            String token = keycloak.resolve(request);
+            Object verifiedPartnerToken =
+                    request.getAttribute(com.cba.partner.PartnerJwtFilter.VERIFIED_TOKEN_ATTRIBUTE);
+            return token != null && token.equals(verifiedPartnerToken) ? null : token;
+        };
     }
 
     @Bean

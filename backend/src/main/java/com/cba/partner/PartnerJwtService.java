@@ -13,8 +13,14 @@ import java.time.Instant;
 import java.util.Date;
 import java.util.Set;
 
+/**
+ * {@code final}: the constructor refuses a bad signing secret by throwing, and a class whose constructor
+ * throws must not be subclassable — a subclass could override {@code finalize()} and revive the half-built
+ * object (finalizer attack, SpotBugs CT_CONSTRUCTOR_THROW). Nothing proxies it (no AOP annotations), and
+ * Mockito's inline mock maker mocks final classes.
+ */
 @Service
-public class PartnerJwtService {
+public final class PartnerJwtService {
 
     /** HS256 needs a key of at least 256 bits (RFC 7518 §3.2). */
     static final int MIN_SECRET_BYTES = 32;

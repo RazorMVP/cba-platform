@@ -91,6 +91,12 @@ app:
     db:
       username: ${REPORTING_DB_USERNAME:cba_reporting}
       password: ${REPORTING_DB_PASSWORD:}
+  # Signs the partner portal's login tokens (HMAC-SHA256). The backend refuses to start without a secret of
+  # ≥ 32 bytes that isn't a known public value — anyone holding it can mint a token for any partner org.
+  # Generate: openssl rand -base64 48. allow-dev-jwt-secret is true only in the dev / docker / test profiles.
+  partner:
+    jwt-secret: ${PARTNER_JWT_SECRET:}
+    allow-dev-jwt-secret: false
   image:
     storage: FILE_SYSTEM   # FILE_SYSTEM | DATABASE | S3
     upload-dir: ./uploads/customer-images
@@ -155,6 +161,8 @@ app:
   reports:
     db:
       password: ${REPORTING_DB_PASSWORD:cba_reporting_dev}   # local only
+  partner:
+    allow-dev-jwt-secret: true   # local only: unset PARTNER_JWT_SECRET → public dev secret. Never on a reachable host
 
 spring:
   config:
@@ -202,6 +210,8 @@ app:
   reports:
     db:
       password: ${REPORTING_DB_PASSWORD:cba_reporting_dev}   # local only
+  partner:
+    allow-dev-jwt-secret: true   # local only: unset PARTNER_JWT_SECRET → public dev secret
 
 spring:
   config:
@@ -377,6 +387,7 @@ app:
       password: cba_reporting_test   # Testcontainers only
   partner:
     jwt-secret: test-partner-jwt-secret-32-chars!
+    allow-dev-jwt-secret: true   # the test secret above is a known public value
   payments:
     external:
       callback-secret: it-callback-secret   # ExternalPaymentIT signs its callbacks with it

@@ -30,6 +30,28 @@ class SecurityConfigTest {
     }
 
     @Test
+    @DisplayName("bearer resolver: skips only the exact token PartnerJwtFilter verified")
+    void partnerAwareBearerTokenResolver() {
+        var resolver = SecurityConfig.partnerAwareBearerTokenResolver();
+
+        var keycloakCall = new org.springframework.mock.web.MockHttpServletRequest();
+        keycloakCall.addHeader("Authorization", "Bearer kc-token");
+        assertThat(resolver.resolve(keycloakCall)).as("no partner verification: Keycloak checks it").isEqualTo("kc-token");
+
+        var verifiedPartner = new org.springframework.mock.web.MockHttpServletRequest();
+        verifiedPartner.addHeader("Authorization", "Bearer partner-token");
+        verifiedPartner.setAttribute(com.cba.partner.PartnerJwtFilter.VERIFIED_TOKEN_ATTRIBUTE, "partner-token");
+        assertThat(resolver.resolve(verifiedPartner)).as("verified partner token: Keycloak leaves it").isNull();
+
+        var otherToken = new org.springframework.mock.web.MockHttpServletRequest();
+        otherToken.addHeader("Authorization", "Bearer something-else");
+        otherToken.setAttribute(com.cba.partner.PartnerJwtFilter.VERIFIED_TOKEN_ATTRIBUTE, "partner-token");
+        assertThat(resolver.resolve(otherToken)).as("a different token is still checked").isEqualTo("something-else");
+
+        assertThat(resolver.resolve(new org.springframework.mock.web.MockHttpServletRequest())).isNull();
+    }
+
+    @Test
     @DisplayName("the converter bean maps the token's realm roles")
     void converterBean() {
         var converter = new SecurityConfig().jwtAuthenticationConverter();

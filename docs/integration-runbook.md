@@ -128,6 +128,12 @@ Legend for **State**:
 
 - **PostgreSQL:** `DB_HOST/PORT/NAME/USERNAME/PASSWORD` (two DBs: main + card).
 - **Field encryption:** `ENCRYPTION_KEY` (AES-256; PII converter). Must be stable across restarts or existing ciphertext is unreadable.
+- **Partner portal token signing** (cont. 73): `PARTNER_JWT_SECRET` (k8s `backend-secret`), HS256, ≥ 32 bytes —
+  `openssl rand -base64 48`. The backend **refuses to start** without it, with one under 32 bytes, or with a known public
+  value (the old code default, the test value, `<CHANGE_ME…>`); only the dev / docker / test profiles
+  (`app.partner.allow-dev-jwt-secret`) fall back to the public dev secret. Anyone holding the secret can mint a token for
+  any partner organisation, so treat it like a signing key: secret manager, never in git. Rotating it logs every partner
+  out (tokens last 24 h), nothing else.
 - **card-service card numbers at rest** (backlog 2 PR B, cont. 68): `cards.pan_encrypted` and `token_vault.dpan_encrypted`
   are `ENC1:` ciphertext under card-service's key (`JASYPT_ENCRYPTOR_PASSWORD`, k8s secret `platform-secrets`; or
   `ENCRYPTION_KEY`). card-service **refuses to start** with a blank key, one under 32 characters, or a known public value

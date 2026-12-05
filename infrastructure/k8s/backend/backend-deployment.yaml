@@ -37,6 +37,11 @@ spec:
                 secretKeyRef:
                   name: backend-secret
                   key: REPORTING_DB_PASSWORD
+            - name: PARTNER_JWT_SECRET   # partner portal token signing; backend refuses to start without it
+              valueFrom:
+                secretKeyRef:
+                  name: backend-secret
+                  key: PARTNER_JWT_SECRET
             - name: JASYPT_ENCRYPTOR_PASSWORD
               valueFrom:
                 secretKeyRef:

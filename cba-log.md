@@ -57,6 +57,42 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 73) — 2026-12-05
+**Partner portal: every call after login was 401 — fixed.** Found while running the portal locally (backlog 19 option 1, user: "1, and add the 127.0.0.1 override", then "go" to the fix). Register and login worked; API keys, webhooks, usage, consents, profile and password change all answered 401 — on the backend directly too, so not the portal or its nginx proxy.
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `backend/src/main/java/com/cba/partner/PartnerJwtFilter.java` | NEW `VERIFIED_TOKEN_ATTRIBUTE`: set to the bearer token only when it verified **and** the organisation is active (not on forged / expired / suspended tokens) |
+| `backend/src/main/java/com/cba/config/SecurityConfig.java` | NEW `partnerAwareBearerTokenResolver()` on `oauth2ResourceServer`: hands the Keycloak resource server no token when the header carries exactly the token the partner filter verified; every other token is resolved as before |
+| `backend/src/test/java/com/cba/integration/PartnerPortalAuthIT.java` | NEW — register → login → over real HTTP: own usage 200 and API key 201; another org 404; staff `approve` 403; tampered token 401; suspended org's token 401 |
+| `backend/src/test/java/com/cba/config/SecurityConfigTest.java` | resolver test: a different token than the verified one is still resolved |
+| `backend/src/main/java/com/cba/partner/PartnerJwtService.java` | **signing secret required** (commit security review of the fix): `checkSecret` refuses at startup a missing secret, one under 32 bytes (always) or a known public value (the old code default, the test value, `<CHANGE_ME…>`) unless `app.partner.allow-dev-jwt-secret`; `verify` requires `alg = HS256` and an `exp` claim |
+| `backend/src/main/resources/application.yml` | base: `app.partner.jwt-secret: ${PARTNER_JWT_SECRET:}`, `allow-dev-jwt-secret: false`; dev / docker / test: `allow-dev-jwt-secret: true` |
+| `infrastructure/k8s/secrets/platform-secrets.yaml`, `infrastructure/k8s/backend/backend-deployment.yaml` | `PARTNER_JWT_SECRET` in `backend-secret` (placeholder `<CHANGE_ME_MIN_32_CHARS>` — refused, so an unedited template fails closed) and the Deployment env |
+| `backend/src/test/java/com/cba/partner/PartnerJwtServiceTest.java` | NEW — missing / public / short secrets refused; dev fallback; valid HS256 accepted; other key, HS512, no `exp`, expired refused |
+| `.env.example`, `docs/integration-runbook.md` | `PARTNER_JWT_SECRET` |
+| `CLAUDE.md` (Partner/BaaS hardening gotcha, backend versions row), `docs/deferred-backlog.md` item 19 | docs |
+| local only, not committed: `infrastructure/docker-compose.override.yml` | binds every published port to `127.0.0.1` (`ports: !override`), excluded via `.git/info/exclude` |
+
+#### Key Patterns / Decisions
+- **Root cause:** two independent checks read the same `Authorization: Bearer` header. `PartnerJwtFilter` (before `UsernamePasswordAuthenticationFilter`) verified the HMAC partner token; Spring's `BearerTokenAuthenticationFilter` ran afterwards regardless, decoded it as a Keycloak RS256 token ("Another algorithm expected") and answered 401. Adding a filter earlier never stops the built-in bearer filter — a `BearerTokenResolver` is the supported way to tell it to stand down.
+- **It never worked:** no test had sent a partner token through the whole chain — the filter was unit-tested alone, and register/login are `permitAll`. Hidden on Vercel because the portal reached no backend at all (backlog 19).
+- **The skip rests on verification, not on the token or on "already authenticated":** not by `alg` (client-controlled — the JWT algorithm-confusion family), and not by "the context holds an authentication": under the dev auth bypass every request does, so a forged token would run as the bypass ADMIN. Hence the request attribute holding the exact verified token.
+- **Rejected alternative:** a separate security chain for `/api/v1/partners/**` — staff-only actions (`approve`, `reject`, `suspend`, `GET /partners`) live under the same path and need Keycloak, so the authorisation rules would be duplicated and could drift.
+- **The fix made a latent weakness exploitable, so it ships with the signing-secret check (commit security review of `21340a6`).** `app.partner.jwt-secret` was set only in the test profile: dev, docker and **prod** signed partner tokens with the code default, committed in this public repo — anyone could mint a token for any `orgId` with role ADMIN. The 401 bug had accidentally blocked every partner token, forged ones included; once partner tokens work, a forged one would too (read any partner's keys / webhooks / usage, issue keys, revoke consents). Same pattern as card-service's `CardSecrets.checkKey` (cont. 68): refuse at startup, dev profiles opt in. A missing `exp` used to fail only through a swallowed NPE — now explicit.
+- **Test-first:** `PartnerPortalAuthIT` was 2/5 before the fix (200 / 404 / 403 all came back 401), 5/5 after. Its tampered-token case flips the **first** signature character — the last base64url character of a 32-byte HMAC carries 2 padding bits, so flipping A↔B there can decode to the same bytes and prove nothing.
+
+#### Build Verification
+- Backend `clean verify -Pfull-integration` (Java 25, JaCoCo 0.8.15): **1132/1132** (1126 + 5 IT + 1 unit), "All coverage checks have been met", BUILD SUCCESS.
+- Live local stack (`localhost:3000`, images built natively for arm64): register 201, login 200, issue API key 201, usage / webhooks / api-keys / consents 200, another org 404, `approve` 403; backend refused on the Wi-Fi address (127.0.0.1 override).
+- API surface unchanged — verified via gate grep; no api-reference/postman edits owed. (Behaviour change only: documented partner endpoints now answer as documented instead of 401.)
+
+#### Confirmed Platform Versions
+Backend: Spring Boot 3.5.16, Java 21, JaCoCo 0.8.15. No dependency changes.
+
+---
+
 ### Session 125 (cont. 72) — 2026-11-17
 **Backlog 9 — SonarCloud dropped; the 70% backend coverage rule is enforced for the first time, by JaCoCo.** User: "Let's Fix #9 first and use option 2" — plan `docs/plans/2026-11-17-backlog-9-coverage-gate.md`. The `sonar` job failed on every backend run (never configured) and blocked nothing; the 70% rule CLAUDE.md promised had never run anywhere.
 

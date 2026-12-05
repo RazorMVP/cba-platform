@@ -20,6 +20,14 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class PartnerJwtFilter extends OncePerRequestFilter {
 
+    /**
+     * Request attribute holding the exact bearer token this filter verified and authenticated.
+     * {@code SecurityConfig.partnerAwareBearerTokenResolver} reads it so Spring's Keycloak resource
+     * server leaves that token alone — without it the resource server decodes the HMAC partner token
+     * as a Keycloak RS256 token and answers 401 on every partner call after login.
+     */
+    public static final String VERIFIED_TOKEN_ATTRIBUTE = PartnerJwtFilter.class.getName() + ".VERIFIED_TOKEN";
+
     private final PartnerJwtService jwtService;
     private final PartnerOrganizationRepository orgRepository;
 
@@ -39,8 +47,9 @@ public class PartnerJwtFilter extends OncePerRequestFilter {
             return;
         }
 
+        String token = header.substring(7);
         try {
-            JWTClaimsSet claims = jwtService.verify(header.substring(7));
+            JWTClaimsSet claims = jwtService.verify(token);
             if (organisationActive(claims)) {
                 String role = (String) claims.getClaim("role");
                 if (role == null || role.isBlank()) role = "DEVELOPER";
@@ -53,6 +62,9 @@ public class PartnerJwtFilter extends OncePerRequestFilter {
                 );
                 auth.setDetails(claims);
                 SecurityContextHolder.getContext().setAuthentication(auth);
+                // Only a verified token of an active organisation: a forged, expired or suspended
+                // one never sets it, so the Keycloak check still runs on it and rejects it.
+                request.setAttribute(VERIFIED_TOKEN_ATTRIBUTE, token);
             }
         } catch (Exception ignored) {
             // invalid partner token — let the chain continue; endpoint will reject if auth required

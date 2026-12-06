@@ -11,6 +11,9 @@ server:
 fep:
   tcp:
     port: 8583
+    # Interface for the ISO 8583 listener. 0.0.0.0 = every interface (a server behind its firewall);
+    # 127.0.0.1 for local runs — the port takes card authorizations with no login.
+    bind-address: ${FEP_TCP_BIND_ADDRESS:0.0.0.0}
     boss-threads: 1
     worker-threads: 4
     # 2-byte big-endian length header (standard ATM network framing)

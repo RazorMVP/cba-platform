@@ -225,7 +225,7 @@ services:
       # role CARD_SERVICE), from the in-network Keycloak so its issuer matches the backend's.
       BACKEND_TOKEN_URI: http://keycloak:8180/realms/cba/protocol/openid-connect/token
       CBA_CARD_SERVICE_SECRET: ${CBA_CARD_SERVICE_SECRET:-local-dev-only-change-me}
-      FEP_TCP_HOST: fep-service
+      FEP_HOST: fep-service   # card-service reads FEP_HOST (application.yml fep.host); FEP_TCP_HOST was never read
       FEP_TCP_PORT: "8583"
       JASYPT_ENCRYPTOR_PASSWORD: ${ENCRYPTION_KEY:-dev_encryption_key_at_least_32_chars}
       # The default key above is public: card-service refuses it unless dev keys are allowed (local only).

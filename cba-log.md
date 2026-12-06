@@ -57,6 +57,34 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 74) — 2026-12-06
+**The rest of the local stack — web app, docs site, fep-service — running and reachable from this Mac only; two latent bugs fixed on the way.** User: "start the 3 services Not running in this stack".
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `fep-service/src/main/java/com/cba/fep/server/FepTcpServer.java` | NEW `fep.tcp.bind-address` (default `0.0.0.0` — unchanged): the ISO 8583 listener called `bootstrap.bind(port)`, i.e. every interface, with no way to restrict it; logs the address actually bound; package-private `localAddress()` |
+| `fep-service/src/main/resources/application.yml` | `bind-address: ${FEP_TCP_BIND_ADDRESS:0.0.0.0}` |
+| `fep-service/src/test/java/com/cba/fep/server/FepTcpServerBindTest.java` | NEW — `127.0.0.1` binds loopback only; default binds every interface |
+| `infrastructure/docker-compose.yml` | card-service `FEP_TCP_HOST` → **`FEP_HOST`**: card-service reads `fep.host: ${FEP_HOST:localhost}`, so the simulator always dialled its own container — RC 91 "FEP not reachable" on every simulated transaction |
+| `CLAUDE.md` ("Running the `--profile app` stack locally") | the FEP_HOST row; how to keep a local stack off the network |
+| local only, not committed: `infrastructure/docker-compose.override.yml` | card-service `FEP_HOST: host.docker.internal` (fep-service runs on the Mac) |
+
+#### Key Patterns / Decisions
+- **8583 must not be on the LAN.** It takes card authorizations with no login: anyone on the same Wi-Fi could place holds and debits on the local demo accounts. In a bank it sits in its own network zone behind a firewall; on a laptop the only control is the bind address. Default left at `0.0.0.0` so a server deployment behaves exactly as before.
+- **Mismatched env-var names fail silently**: Spring falls back to the property default and nothing logs it. Same class of bug as the CI images nobody started (cont. 12) — only running the stack shows it.
+- Local addresses: web `127.0.0.1:4200` (`ng serve --host 127.0.0.1`), docs `127.0.0.1:3001` (image built natively for arm64), fep HTTP `127.0.0.1:8082` / TCP `127.0.0.1:8583`.
+
+#### Build Verification
+- fep-service `./mvnw -o test`: **150/150** (148 + 2 bind tests), `FepContextLoadTest` included.
+- Live: `lsof` shows fep listening on `127.0.0.1:8082` and `127.0.0.1:8583` only; both refused on the Wi-Fi address. Simulator through card-service (Docker) → fep (Mac): network echo **00 Approved**, sign-on **00 Approved** (was RC 91). Docs 200, web app bundle built and served.
+- API surface unchanged — verified via gate grep; no api-reference/postman edits owed.
+
+#### Confirmed Platform Versions
+No dependency changes. fep-service: Spring Boot 3.2.5, Java 21.
+
+---
+
 ### Session 125 (cont. 73) — 2026-12-05
 **Partner portal: every call after login was 401 — fixed.** Found while running the portal locally (backlog 19 option 1, user: "1, and add the 127.0.0.1 override", then "go" to the fix). Register and login worked; API keys, webhooks, usage, consents, profile and password change all answered 401 — on the backend directly too, so not the portal or its nginx proxy.
 

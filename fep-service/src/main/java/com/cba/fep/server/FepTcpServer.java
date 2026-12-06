@@ -43,6 +43,15 @@ public class FepTcpServer {
     @Value("${fep.tcp.port:8583}")
     private int tcpPort;
 
+    /**
+     * Interface the ISO 8583 listener binds to. Default {@code 0.0.0.0} (every interface) — unchanged
+     * behaviour for a server behind its network firewall. Set {@code 127.0.0.1} for a local run: the
+     * port accepts card authorizations with no login, so on a laptop it must not be reachable from
+     * the rest of the Wi-Fi / office network.
+     */
+    @Value("${fep.tcp.bind-address:0.0.0.0}")
+    private String bindAddress;
+
     private final IsoMessageFactory messageFactory;
     private final MessageRouter     messageRouter;
 
@@ -63,8 +72,13 @@ public class FepTcpServer {
                 .childOption(ChannelOption.TCP_NODELAY,  true)
                 .childHandler(new FepServerInitializer(messageFactory, messageRouter));
 
-        serverChannel = bootstrap.bind(tcpPort).sync().channel();
-        log.info("FEP TCP server started on port {}", tcpPort);
+        serverChannel = bootstrap.bind(bindAddress, tcpPort).sync().channel();
+        log.info("FEP TCP server started on {}", serverChannel.localAddress());
+    }
+
+    /** The address the listener actually bound to (port 0 resolves to the chosen port). */
+    java.net.SocketAddress localAddress() {
+        return serverChannel == null ? null : serverChannel.localAddress();
     }
 
     @PreDestroy

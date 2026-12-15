@@ -3,7 +3,7 @@
 .split-layout {
   display: grid;
   grid-template-columns: 1fr;
-  gap: $space-4;
+  gap: var(--cba-space-4);
   transition: grid-template-columns 0.2s ease-out;
 
   &--open {
@@ -28,7 +28,7 @@
 .detail-panel {
   background: var(--bg-card);
   border: 1px solid var(--color-border);
-  border-radius: $radius-md;
+  border-radius: var(--cba-radius-md);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -38,8 +38,8 @@
   &__header {
     display: flex;
     align-items: center;
-    gap: $space-2;
-    padding: $space-4 $space-5;
+    gap: var(--cba-space-2);
+    padding: var(--cba-space-4) var(--cba-space-5);
     border-bottom: 1px solid var(--color-border);
     background: var(--bg-surface);
 
@@ -53,12 +53,12 @@
   }
 
   &__meta {
-    padding: $space-4 $space-5;
+    padding: var(--cba-space-4) var(--cba-space-5);
     border-bottom: 1px solid var(--color-border);
   }
 
   &__section-header {
-    padding: $space-3 $space-5;
+    padding: var(--cba-space-3) var(--cba-space-5);
     font-size: 11px;
     font-weight: 600;
     letter-spacing: 0.06em;
@@ -72,7 +72,7 @@
 .meta-grid {
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: $space-2 $space-4;
+  gap: var(--cba-space-2) var(--cba-space-4);
   align-items: start;
 }
 
@@ -95,8 +95,8 @@
 .recurrence-row {
   display: flex;
   flex-wrap: wrap;
-  gap: $space-2;
-  margin-bottom: $space-2;
+  gap: var(--cba-space-2);
+  margin-bottom: var(--cba-space-2);
 }
 
 .preset-chip {
@@ -120,7 +120,7 @@
 
 .form-hint {
   display: block;
-  margin-top: $space-1;
+  margin-top: var(--cba-space-1);
   font-size: 12px;
   color: var(--color-muted);
 
@@ -133,8 +133,8 @@
 }
 
 .empty-state--sm {
-  padding: $space-6;
-  gap: $space-2;
+  padding: var(--cba-space-6);
+  gap: var(--cba-space-2);
 
   .material-icons { font-size: 28px; }
   p { font-size: 13px; }

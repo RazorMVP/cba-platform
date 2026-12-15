@@ -4,31 +4,31 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: $space-6 0 $space-5;
-  border-bottom: 1px solid $color-border-default;
-  margin-bottom: $space-6;
+  padding: var(--cba-space-6) 0 var(--cba-space-5);
+  border-bottom: 1px solid var(--cba-color-border-default);
+  margin-bottom: var(--cba-space-6);
 
   &__left {
     display: flex;
     align-items: center;
-    gap: $space-4;
+    gap: var(--cba-space-4);
   }
 
   &__icon {
     font-size: 28px;
-    color: $color-primary-800;
+    color: var(--cba-color-primary-800);
   }
 
   &__title {
-    font-size: $text-2xl;
-    font-weight: $font-weight-semibold;
-    color: $color-text-primary;
-    line-height: $line-height-tight;
+    font-size: var(--cba-text-2xl);
+    font-weight: var(--cba-font-weight-semibold);
+    color: var(--cba-color-text-primary);
+    line-height: var(--cba-line-height-tight);
   }
 
   &__subtitle {
-    font-size: $text-sm;
-    color: $color-text-muted;
+    font-size: var(--cba-text-sm);
+    color: var(--cba-color-text-muted);
     margin-top: 2px;
   }
 }

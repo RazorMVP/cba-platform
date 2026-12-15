@@ -2,73 +2,73 @@
 
 :host { display: block; }
 
-.dashboard { padding: $space-6; }
+.dashboard { padding: var(--cba-space-6); }
 
 .dash-header {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  margin-bottom: $space-6;
+  margin-bottom: var(--cba-space-6);
 }
 .dash-title {
-  font-size: $text-2xl;
-  font-weight: $font-weight-semibold;
-  color: $color-text-primary;
+  font-size: var(--cba-text-2xl);
+  font-weight: var(--cba-font-weight-semibold);
+  color: var(--cba-color-text-primary);
 }
-.dash-subtitle { font-size: $text-sm; color: $color-text-muted; margin-top: 2px; }
+.dash-subtitle { font-size: var(--cba-text-sm); color: var(--cba-color-text-muted); margin-top: 2px; }
 .quarter-chip {
-  background: $color-grey-100;
-  border: 1px solid $color-border-default;
-  border-radius: $radius-sm;
+  background: var(--cba-color-grey-100);
+  border: 1px solid var(--cba-color-border-default);
+  border-radius: var(--cba-radius-sm);
   padding: 6px 12px;
-  font-size: $text-xs;
-  font-weight: $font-weight-medium;
-  color: $color-text-muted;
+  font-size: var(--cba-text-xs);
+  font-weight: var(--cba-font-weight-medium);
+  color: var(--cba-color-text-muted);
 }
 
 .kpi-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: $space-4;
-  margin-bottom: $space-5;
+  gap: var(--cba-space-4);
+  margin-bottom: var(--cba-space-5);
 
   @media (max-width: 1024px) { grid-template-columns: repeat(2, 1fr); }
   @media (max-width: 600px)  { grid-template-columns: 1fr; }
 
-  :host ::ng-deep .kpi-card { padding: $space-4; }
+  :host ::ng-deep .kpi-card { padding: var(--cba-space-4); }
 }
 
 .main-grid {
   display: grid;
   grid-template-columns: 1fr 360px;
-  gap: $space-4;
+  gap: var(--cba-space-4);
 
   @media (max-width: 1100px) { grid-template-columns: 1fr; }
 }
 
-.side-col { display: flex; flex-direction: column; gap: $space-4; }
+.side-col { display: flex; flex-direction: column; gap: var(--cba-space-4); }
 
 // Card
 .card {
-  background: $color-bg-card;
-  border-radius: $radius-md;
-  box-shadow: $shadow-card;
-  border: 1px solid $color-border-default;
+  background: var(--cba-color-bg-card);
+  border-radius: var(--cba-radius-md);
+  box-shadow: var(--cba-shadow-card);
+  border: 1px solid var(--cba-color-border-default);
   overflow: hidden;
 
   &__header {
-    padding: $space-4 $space-5;
-    border-bottom: 1px solid $color-border-default;
+    padding: var(--cba-space-4) var(--cba-space-5);
+    border-bottom: 1px solid var(--cba-color-border-default);
     display: flex;
     align-items: center;
     justify-content: space-between;
   }
-  &__title { font-size: $text-sm; font-weight: $font-weight-semibold; color: $color-text-primary; }
-  &__subtitle { font-size: $text-xs; color: $color-text-muted; margin-top: 2px; }
-  &__action { font-size: $text-xs; font-weight: $font-weight-medium; color: $color-info-600; text-decoration: none; }
+  &__title { font-size: var(--cba-text-sm); font-weight: var(--cba-font-weight-semibold); color: var(--cba-color-text-primary); }
+  &__subtitle { font-size: var(--cba-text-xs); color: var(--cba-color-text-muted); margin-top: 2px; }
+  &__action { font-size: var(--cba-text-xs); font-weight: var(--cba-font-weight-medium); color: var(--cba-color-info-600); text-decoration: none; }
   &__body {
-    padding: $space-4 $space-5;
-    &--list { padding: $space-2 $space-5; }
+    padding: var(--cba-space-4) var(--cba-space-5);
+    &--list { padding: var(--cba-space-2) var(--cba-space-5); }
   }
 }
 
@@ -81,35 +81,35 @@
   th {
     text-align: left;
     font-size: 11px;
-    font-weight: $font-weight-semibold;
-    color: $color-text-muted;
+    font-weight: var(--cba-font-weight-semibold);
+    color: var(--cba-color-text-muted);
     text-transform: uppercase;
     letter-spacing: 0.5px;
-    padding: 10px $space-5;
-    background: $color-grey-50;
-    border-bottom: 1px solid $color-border-default;
+    padding: 10px var(--cba-space-5);
+    background: var(--cba-color-grey-50);
+    border-bottom: 1px solid var(--cba-color-border-default);
     white-space: nowrap;
   }
   td {
-    padding: 14px $space-5;
-    font-size: $text-sm;
-    color: $color-text-primary;
+    padding: 14px var(--cba-space-5);
+    font-size: var(--cba-text-sm);
+    color: var(--cba-color-text-primary);
     border-bottom: 1px solid rgba(0,0,0,0.04);
     vertical-align: middle;
   }
   tr:last-child td { border-bottom: none; }
-  tr:hover td { background: $color-grey-50; }
+  tr:hover td { background: var(--cba-color-grey-50); }
 }
 .mono    { font-family: monospace; font-size: 12px; }
-.muted   { color: $color-text-muted; }
-.amount  { font-weight: $font-weight-semibold; }
-.amount--credit { color: $color-success-600; }
-.amount--debit  { color: $color-error-600; }
-.empty-row { text-align: center; color: $color-text-muted; font-size: $text-sm; padding: $space-8 !important; }
+.muted   { color: var(--cba-color-text-muted); }
+.amount  { font-weight: var(--cba-font-weight-semibold); }
+.amount--credit { color: var(--cba-color-success-600); }
+.amount--debit  { color: var(--cba-color-error-600); }
+.empty-row { text-align: center; color: var(--cba-color-text-muted); font-size: var(--cba-text-sm); padding: var(--cba-space-8) !important; }
 
 // Loan portfolio bars
 .portfolio-row {
-  padding: $space-3 0;
+  padding: var(--cba-space-3) 0;
   border-bottom: 1px solid rgba(0,0,0,0.04);
   &:last-child { border-bottom: none; }
 }
@@ -119,24 +119,24 @@
   align-items: center;
   margin-bottom: 6px;
 }
-.portfolio-label { font-size: $text-sm; color: $color-text-primary; font-weight: $font-weight-medium; }
-.portfolio-right { display: flex; align-items: center; gap: $space-2; }
-.portfolio-count { font-size: $text-xs; }
-.portfolio-pct   { font-size: $text-sm; font-weight: $font-weight-semibold; }
+.portfolio-label { font-size: var(--cba-text-sm); color: var(--cba-color-text-primary); font-weight: var(--cba-font-weight-medium); }
+.portfolio-right { display: flex; align-items: center; gap: var(--cba-space-2); }
+.portfolio-count { font-size: var(--cba-text-xs); }
+.portfolio-pct   { font-size: var(--cba-text-sm); font-weight: var(--cba-font-weight-semibold); }
 .progress-track {
   height: 4px;
-  background: $color-grey-100;
-  border-radius: $radius-full;
+  background: var(--cba-color-grey-100);
+  border-radius: var(--cba-radius-full);
   overflow: hidden;
 }
-.progress-fill { height: 100%; border-radius: $radius-full; transition: width 0.6s ease; }
+.progress-fill { height: 100%; border-radius: var(--cba-radius-full); transition: width 0.6s ease; }
 
 // KYC activity list
 .activity-item {
   display: flex;
   align-items: center;
-  gap: $space-3;
-  padding: $space-3 0;
+  gap: var(--cba-space-3);
+  padding: var(--cba-space-3) 0;
   border-bottom: 1px solid rgba(0,0,0,0.04);
   &:last-child { border-bottom: none; }
 }
@@ -144,21 +144,21 @@
   width: 34px; height: 34px;
   border-radius: 50%;
   display: flex; align-items: center; justify-content: center;
-  font-size: 12px; font-weight: $font-weight-semibold;
+  font-size: 12px; font-weight: var(--cba-font-weight-semibold);
   color: white;
   flex-shrink: 0;
 }
 .activity-info { flex: 1; min-width: 0; }
-.activity-name { font-size: $text-sm; font-weight: $font-weight-medium; }
-.activity-desc { font-size: $text-xs; color: $color-text-muted; margin-top: 1px; }
-.empty-list    { font-size: $text-sm; color: $color-text-muted; padding: $space-4 0; text-align: center; }
+.activity-name { font-size: var(--cba-text-sm); font-weight: var(--cba-font-weight-medium); }
+.activity-desc { font-size: var(--cba-text-xs); color: var(--cba-color-text-muted); margin-top: 1px; }
+.empty-list    { font-size: var(--cba-text-sm); color: var(--cba-color-text-muted); padding: var(--cba-space-4) 0; text-align: center; }
 
 // Analytics row (deposits + repayments)
 .analytics-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: $space-4;
-  margin-top: $space-4;
+  gap: var(--cba-space-4);
+  margin-top: var(--cba-space-4);
 
   @media (max-width: 900px) { grid-template-columns: 1fr; }
 }
@@ -167,26 +167,26 @@
 .deposit-type-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: $space-3;
-  margin-bottom: $space-4;
+  gap: var(--cba-space-3);
+  margin-bottom: var(--cba-space-4);
 }
 .deposit-type-cell {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: $space-3;
-  background: $color-grey-50;
-  border-radius: $radius-sm;
-  border: 1px solid $color-border-default;
+  padding: var(--cba-space-3);
+  background: var(--cba-color-grey-50);
+  border-radius: var(--cba-radius-sm);
+  border: 1px solid var(--cba-color-border-default);
 }
-.deposit-type-label   { font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; color: $color-text-muted; font-weight: $font-weight-semibold; }
-.deposit-type-count   { font-size: $text-xl; font-weight: $font-weight-semibold; color: $color-text-primary; }
-.deposit-type-balance { font-size: $text-xs; }
+.deposit-type-label   { font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--cba-color-text-muted); font-weight: var(--cba-font-weight-semibold); }
+.deposit-type-count   { font-size: var(--cba-text-xl); font-weight: var(--cba-font-weight-semibold); color: var(--cba-color-text-primary); }
+.deposit-type-balance { font-size: var(--cba-text-xs); }
 
 // Shared analytics stats row
 .analytics-stats {
   display: flex;
-  gap: $space-4;
+  gap: var(--cba-space-4);
   flex-wrap: wrap;
 }
 .analytics-stat {
@@ -196,35 +196,35 @@
   flex: 1;
   min-width: 80px;
 }
-.analytics-stat-label { font-size: 11px; color: $color-text-muted; font-weight: $font-weight-medium; }
-.analytics-stat-value { font-size: $text-sm; font-weight: $font-weight-semibold; color: $color-text-primary; }
+.analytics-stat-label { font-size: 11px; color: var(--cba-color-text-muted); font-weight: var(--cba-font-weight-medium); }
+.analytics-stat-value { font-size: var(--cba-text-sm); font-weight: var(--cba-font-weight-semibold); color: var(--cba-color-text-primary); }
 
 // Repayment collection rate
 .collection-rate-row {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  margin-bottom: $space-2;
+  margin-bottom: var(--cba-space-2);
 }
-.collection-rate-label { font-size: $text-sm; color: $color-text-muted; font-weight: $font-weight-medium; }
-.collection-rate-value { font-size: $text-2xl; font-weight: $font-weight-semibold; }
+.collection-rate-label { font-size: var(--cba-text-sm); color: var(--cba-color-text-muted); font-weight: var(--cba-font-weight-medium); }
+.collection-rate-value { font-size: var(--cba-text-2xl); font-weight: var(--cba-font-weight-semibold); }
 
 // Overdue banner
 .overdue-banner {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-top: $space-4;
-  padding: $space-3 $space-4;
-  background: $color-grey-50;
-  border-radius: $radius-sm;
-  border: 1px solid $color-border-default;
-  font-size: $text-sm;
-  color: $color-text-muted;
+  margin-top: var(--cba-space-4);
+  padding: var(--cba-space-3) var(--cba-space-4);
+  background: var(--cba-color-grey-50);
+  border-radius: var(--cba-radius-sm);
+  border: 1px solid var(--cba-color-border-default);
+  font-size: var(--cba-text-sm);
+  color: var(--cba-color-text-muted);
 
   &--warn {
     background: rgba(220, 38, 38, 0.05);
     border-color: rgba(220, 38, 38, 0.2);
-    color: $color-error-600;
+    color: var(--cba-color-error-600);
   }
 }

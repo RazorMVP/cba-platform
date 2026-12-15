@@ -1,20 +1,20 @@
 {
-  "$description": "Theme v2 (restyle 1d): overrides of base tokens, applied at runtime under html[data-theme=\"v2\"]. Same paths as the base files; every key must already exist there. Production stays v1 until the cut-over (phase 4).",
+  "$description": "Theme v2 (restyle 1d; direction chosen 2026-12-15: \"Dense operations\" with an indigo accent): overrides of base tokens, applied at runtime under html[data-theme=\"v2\"]. Same paths as the base files; every key must already exist there. Production stays v1 until the cut-over (phase 4).",
   "color": {
     "surface": {
       "color-bg-app": {
         "$type": "color",
-        "$value": "oklch(0.29 0.028 257)",
-        "$description": "behind the shell: same slate as the sidebar"
+        "$value": "oklch(0.23 0.012 260)",
+        "$description": "charcoal shell"
       },
       "color-bg-subtle": {
         "$type": "color",
-        "$value": "oklch(0.975 0.004 255)",
-        "$description": "content area"
+        "$value": "oklch(0.955 0.003 260)",
+        "$description": "content area (muted text 5.3:1)"
       },
       "color-bg-row-hover": {
         "$type": "color",
-        "$value": "oklch(0.98 0.004 255)"
+        "$value": "oklch(0.96 0.02 250)"
       },
       "color-skeleton-base": {
         "$type": "color",
@@ -32,8 +32,8 @@
     "shell": {
       "color-shell-bg": {
         "$type": "color",
-        "$value": "oklch(0.29 0.028 257)",
-        "$description": "dimmed slate sidebar (v1: near-black navy)"
+        "$value": "oklch(0.23 0.012 260)",
+        "$description": "charcoal sidebar (labels 6.8:1, items 10.7:1)"
       },
       "color-shell-text": {
         "$type": "color",
@@ -63,23 +63,24 @@
       },
       "color-shell-active": {
         "$type": "color",
-        "$value": "rgba(255, 255, 255, 0.12)"
+        "$value": "oklch(0.48 0.2 275 / 0.35)",
+        "$description": "indigo-tinted active nav item (white text 13:1)"
       }
     },
     "role": {
       "color-divider": {
         "$type": "color",
-        "$value": "oklch(0.95 0.004 255)",
-        "$description": "fainter row lines"
+        "$value": "oklch(0.91 0.004 260)",
+        "$description": "ruled rows"
       },
       "color-divider-strong": {
         "$type": "color",
-        "$value": "oklch(0.91 0.006 255)"
+        "$value": "oklch(0.84 0.006 260)"
       },
       "color-table-header-bg": {
         "$type": "color",
-        "$value": "oklch(0.985 0.003 255)",
-        "$description": "almost white: header row reads by weight, not fill"
+        "$value": "oklch(0.94 0.004 260)",
+        "$description": "header row (muted text 5.0:1)"
       },
       "color-input-border": {
         "$type": "color",
@@ -93,8 +94,8 @@
       },
       "color-focus-ring": {
         "$type": "color",
-        "$value": "oklch(0.55 0.16 258)",
-        "$description": "2px ring, 4.9:1 on white, 4.6:1 on the content area"
+        "$value": "oklch(0.55 0.19 275)",
+        "$description": "5.1:1 on white, 4.5:1 on the content area"
       }
     },
     "text": {
@@ -112,6 +113,11 @@
         "$type": "color",
         "$value": "oklch(0.5 0.02 260)",
         "$description": "6.0:1 on white, 5.6:1 on the content area (v1 #888 was 3.5:1)"
+      },
+      "color-text-link": {
+        "$type": "color",
+        "$value": "oklch(0.48 0.2 275)",
+        "$description": "7.0:1 on white, 6.2:1 on the content area"
       }
     },
     "status": {
@@ -205,42 +211,118 @@
         "$type": "color",
         "$value": "oklch(0.96 0.005 255)"
       }
+    },
+    "primary": {
+      "color-primary-800": {
+        "$type": "color",
+        "$value": "oklch(0.48 0.2 275)",
+        "$description": "indigo accent: primary buttons, active states (white on it 7.0:1)"
+      },
+      "color-primary-600": {
+        "$type": "color",
+        "$value": "oklch(0.55 0.19 275)"
+      }
     }
   },
   "radius": {
     "radius-control": {
       "$type": "dimension",
-      "$value": "8px",
-      "$description": "8px controls"
+      "$value": "4px",
+      "$description": "square, compact corners"
     },
     "radius-control-sm": {
       "$type": "dimension",
-      "$value": "6px"
+      "$value": "3px"
     },
     "radius-dialog": {
       "$type": "dimension",
-      "$value": "12px"
+      "$value": "6px"
+    },
+    "radius-surface": {
+      "$type": "dimension",
+      "$value": "4px"
+    },
+    "radius-sm": {
+      "$type": "dimension",
+      "$value": "4px"
+    },
+    "radius-md": {
+      "$type": "dimension",
+      "$value": "4px"
     }
   },
   "space": {
     "space-table-cell-y": {
       "$type": "dimension",
-      "$value": "0.5rem",
-      "$description": "compact table density"
+      "$value": "0.35rem",
+      "$description": "dense table rows"
     },
     "space-table-cell-x": {
       "$type": "dimension",
-      "$value": "1rem"
+      "$value": "0.75rem"
+    },
+    "space-1": {
+      "$type": "dimension",
+      "$value": "3px",
+      "$description": "spacing scale × 0.75 (dense)"
+    },
+    "space-2": {
+      "$type": "dimension",
+      "$value": "6px"
+    },
+    "space-3": {
+      "$type": "dimension",
+      "$value": "9px"
+    },
+    "space-4": {
+      "$type": "dimension",
+      "$value": "12px"
+    },
+    "space-5": {
+      "$type": "dimension",
+      "$value": "15px"
+    },
+    "space-6": {
+      "$type": "dimension",
+      "$value": "18px"
+    },
+    "space-7": {
+      "$type": "dimension",
+      "$value": "21px"
+    },
+    "space-8": {
+      "$type": "dimension",
+      "$value": "24px"
+    },
+    "space-10": {
+      "$type": "dimension",
+      "$value": "30px"
+    },
+    "space-12": {
+      "$type": "dimension",
+      "$value": "36px"
+    },
+    "space-16": {
+      "$type": "dimension",
+      "$value": "48px"
+    },
+    "space-20": {
+      "$type": "dimension",
+      "$value": "60px"
+    },
+    "space-24": {
+      "$type": "dimension",
+      "$value": "72px"
     }
   },
   "typography": {
     "text-page-title": {
       "$type": "dimension",
-      "$value": "1.5rem"
+      "$value": "1.25rem"
     },
     "font-weight-page-title": {
       "$type": "fontWeight",
-      "$value": "600"
+      "$value": "700"
     },
     "letter-spacing-page-title": {
       "$value": "-0.01em"
@@ -248,16 +330,22 @@
     "font-variant-numeric-table": {
       "$value": "tabular-nums",
       "$description": "amounts line up"
+    },
+    "text-sm": {
+      "$type": "dimension",
+      "$value": "13px",
+      "$description": "dense body text in lists (smallest text stays 12px)"
     }
   },
   "shadow": {
     "shadow-raised": {
       "$type": "shadow",
-      "$value": "0 1px 2px rgba(16, 24, 40, 0.05), 0 0 0 1px rgba(16, 24, 40, 0.06)"
+      "$value": "0 0 0 1px oklch(0.86 0.006 260)",
+      "$description": "ruled outline instead of depth"
     },
     "shadow-topbar": {
       "$type": "shadow",
-      "$value": "0 1px 0 rgba(16, 24, 40, 0.04)"
+      "$value": "0 1px 0 oklch(0.86 0.006 260)"
     },
     "shadow-dialog": {
       "$type": "shadow",
@@ -267,6 +355,10 @@
       "$type": "shadow",
       "$value": "inset 0 0 0 1px var(--cba-color-input-border)",
       "$description": "outlined secondary button"
+    },
+    "shadow-card": {
+      "$type": "shadow",
+      "$value": "0 0 0 1px oklch(0.86 0.006 260)"
     }
   }
 }

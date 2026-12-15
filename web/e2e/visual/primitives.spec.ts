@@ -202,6 +202,16 @@ test.describe('combobox — Accounting Rules GL pickers', () => {
     await openScreen(page, '/accounting/accounting-rules', look);
     await page.getByRole('button', { name: /New Rule/ }).click();
     await expect(dialog(page)).toBeVisible();
+    // The dialog slides up 16 px (shared .modal `slide-up`, 0.2 s). A list opened before that
+    // ends is placed against the field's mid-slide position and stays a few px low (CI is fast
+    // enough to type that soon), so let the entrance finish first.
+    await page.evaluate(() =>
+      Promise.all(
+        (document.querySelector('.cdk-overlay-container')?.getAnimations({ subtree: true }) ?? [])
+          .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+          .map((a) => a.finished),
+      ),
+    );
   }
 
   test('typing filters by code or name; arrow keys and Enter pick', async ({ page }, info) => {

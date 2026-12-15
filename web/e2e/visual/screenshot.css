@@ -12,3 +12,14 @@
   overflow-x: clip !important; /* keep horizontal clipping as the user sees it */
   overflow-y: visible !important;
 }
+
+/*
+ * Text inside native <select>s is drawn by the platform, and GitHub's runners come in more than
+ * one hardware type: some render it a few pixels differently (cards-terminal 394 px,
+ * journal-entries 155 px; seen on #301 and #304 re-runs). Hide only that text while capturing;
+ * the select's box, border, size and layout are still compared. Phase 2 of the restyle replaces
+ * the native selects with Material ones, which are ordinary DOM text.
+ */
+select {
+  color: transparent !important;
+}

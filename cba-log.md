@@ -57,6 +57,25 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 82) — 2026-12-15
+**Visual suite: text inside native `<select>`s hidden while capturing — it renders differently across GitHub runner hardware, so the job was flaky (PR #304's re-run failed on it).** (Merges before #304, whose 1a entry is cont. 81.)
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `web/e2e/visual/screenshot.css` | `select { color: transparent !important; }` (capture only) |
+| `web/e2e/visual/__screenshots__/*.png` (10) | regenerated in amd64: the 10 screens with native selects |
+| `CLAUDE.md` | visual-suite section: why |
+
+#### Key Patterns / Decisions
+- **Same two diffs as before the amd64 fix** (cards-terminal 394 px, journal-entries 155 px), now on an amd64 runner: #304's first run passed, the re-run (different runner) failed. GitHub's x86 runners vary by CPU and the platform-drawn select text varies with them. Not caused by #304 — `main` was equally exposed; #301 and #303 happened to land on matching runners.
+- Only the text is hidden (the arrow, drawn in the text colour, goes too); box, border, size and every other pixel stay compared. Playwright's `mask` would have hidden the whole box.
+
+#### Build Verification
+- amd64 image: baselines regenerated (10 changed), then `--repeat-each=3` → **81/81**.
+
+API surface unchanged — verified via gate grep; no api-reference/postman edits owed.
+
 ### Session 125 (cont. 80) — 2026-12-15
 **Restyle PR 0c — the live site's global stylesheet now applies (`inlineCritical: false`), and the visual suite tests the production build under the real CSP, failing on any violation.** User: "1, then merge 302" (option 1 of the 0b findings; #302 merged `4010f66`).
 

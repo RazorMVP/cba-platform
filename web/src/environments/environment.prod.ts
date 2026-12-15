@@ -3,6 +3,8 @@
 export const environment = {
   production: true,
   authBypass: true,
+  theme: 'v1',
+  themeSwitch: false,
   apiBaseUrl: '/api/v1',
   cardServiceUrl: '/card-svc',
   keycloak: {

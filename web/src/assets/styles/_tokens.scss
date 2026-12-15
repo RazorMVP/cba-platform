@@ -26,6 +26,10 @@ $line-height-tight: 1.2;
 $line-height-normal: 1.5;
 $line-height-loose: 1.875;
 $letter-spacing-caption: 0.09px;
+$text-page-title: 1.35rem; // page title size (role, 1d)
+$font-weight-page-title: 700; // page title weight (role, 1d)
+$letter-spacing-page-title: inherit; // page title tracking; inherit = unchanged (role, 1d)
+$font-variant-numeric-table: inherit; // font-variant-numeric of data tables; inherit = unchanged, v2 = tabular figures so amounts line up (role, 1d)
 $color-primary-950: #000314; // deepest navy — text, headings
 $color-primary-900: #0a1628;
 $color-primary-800: #1e2833; // primary CTA button background
@@ -84,6 +88,7 @@ $color-indigo-100: #e0e7ff;
 $color-alpha-black-10: rgba(47, 43, 67, 0.1); // input border
 $color-alpha-black-5: rgba(47, 43, 67, 0.05);
 $color-alpha-white-80: rgba(255, 255, 255, 0.8);
+$color-shell-bg: #0a1628; // sidebar background (restyle 1d role token; v1 = primary-900)
 $color-shell-text: rgba(255, 255, 255, 0.65); // nav item
 $color-shell-text-strong: #ffffff; // logo, hovered/active nav item
 $color-shell-label: rgba(255, 255, 255, 0.4); // nav group header
@@ -105,6 +110,12 @@ $color-text-link: #3a5270;
 $color-border-default: rgba(47, 43, 67, 0.1);
 $color-border-focus: #1e2833;
 $color-border-error: #dc2626;
+$color-divider: #f1f5f9; // row lines, modal header/footer, table footer, panel header
+$color-divider-strong: #e5e7eb; // table header line, tab bar
+$color-input-border: #e5e7eb; // form input border
+$color-table-header-bg: #f9fafb; // data table header row
+$color-button-secondary-bg: #f1f5f9; // secondary button fill
+$color-focus-ring: #3a5270; // keyboard focus ring (used by the v2 theme rules only)
 $space-0: 0px;
 $space-1: 4px;
 $space-2: 8px;
@@ -119,17 +130,25 @@ $space-12: 48px;
 $space-16: 64px;
 $space-20: 80px;
 $space-24: 96px;
+$space-table-cell-y: 0.75rem; // data table cell padding, vertical — table density (role, 1d)
+$space-table-cell-x: 1.25rem; // data table cell padding, horizontal (role, 1d)
 $radius-sm: 8px; // show/hide badge, tags
 $radius-md: 12px; // cards, inputs, modals
 $radius-lg: 16px; // large panels
 $radius-xl: 24px; // hero cards
 $radius-full: 9999px; // pill buttons
+$radius-control-sm: 4px; // icon buttons, small ghost buttons (role, 1d)
+$radius-control: 6px; // buttons, inputs, inline messages, skeletons (role, 1d)
+$radius-surface: 12px; // cards, section cards, form panels (role, 1d)
+$radius-dialog: 14px; // modals (role, 1d)
 $shadow-input: inset 0px -1px 0px rgba(47, 43, 67, 0.1), 0px 1px 3px rgba(47, 43, 67, 0.1);
 $shadow-card: 0px 1px 3px rgba(0, 0, 0, 0.08), 0px 4px 12px rgba(0, 0, 0, 0.04);
 $shadow-modal: 0px 8px 32px rgba(0, 0, 0, 0.16), 0px 2px 8px rgba(0, 0, 0, 0.08);
 $shadow-dropdown: 0px 4px 16px rgba(0, 0, 0, 0.12), 0px 1px 4px rgba(0, 0, 0, 0.06);
 $shadow-raised: 0 1px 4px rgba(0, 0, 0, 0.08); // .card, .section-card, .create-form-wrap
 $shadow-dialog: 0 8px 32px rgba(0, 0, 0, 0.18); // .modal
+$shadow-button-secondary: none; // secondary button outline, drawn as an inset shadow so it takes no space (role, 1d)
+$shadow-topbar: 0px 1px 3px rgba(0, 0, 0, 0.08), 0px 4px 12px rgba(0, 0, 0, 0.04); // top bar (role, 1d; v1 = shadow-card)
 $input-height: 48px;
 $input-height-sm: 36px;
 $button-height: 48px;

@@ -46,16 +46,28 @@ export default defineConfig({
     colorScheme: 'light',
     trace: 'retain-on-failure',
   },
+  // One project per look (restyle 1d). v1 = what production shows; its baselines and known
+  // accessibility list are the ones phase 0 introduced. v2 = the restyle, opened with ?theme=v2,
+  // with its own baselines (__screenshots__/v2/) and its own known list (a11y-known-v2.json).
   projects: [
     {
-      name: 'chromium',
+      name: 'v1',
+      metadata: { theme: 'v1' },
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+    },
+    {
+      name: 'v2',
+      metadata: { theme: 'v2' },
+      snapshotPathTemplate: '{testDir}/__screenshots__/v2/{arg}{ext}',
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
     },
   ],
   webServer: {
     // `ng build` directly, not `npm run build`: its prebuild step rewrites environment.prod.ts
     // from environment variables; the committed file is the deterministic default.
-    command: `npx ng build --configuration production && node e2e/visual/serve-dist.js ${PORT}`,
+    // `production,visual`: the production build with only the environment swapped for
+    // environment.visual.ts (the production one with the theme switch on), so ?theme=v2 works.
+    command: `npx ng build --configuration production,visual && node e2e/visual/serve-dist.js ${PORT}`,
     url: `http://127.0.0.1:${PORT}`,
     reuseExistingServer: !process.env.CI,
     timeout: 180_000 * SLOW,

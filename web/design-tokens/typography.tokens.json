@@ -59,6 +59,24 @@
     "letter-spacing-caption": {
       "$type": "dimension",
       "$value": "0.09px"
+    },
+    "text-page-title": {
+      "$type": "dimension",
+      "$value": "1.35rem",
+      "$description": "page title size (role, 1d)"
+    },
+    "font-weight-page-title": {
+      "$type": "fontWeight",
+      "$value": "700",
+      "$description": "page title weight (role, 1d)"
+    },
+    "letter-spacing-page-title": {
+      "$value": "inherit",
+      "$description": "page title tracking; inherit = unchanged (role, 1d)"
+    },
+    "font-variant-numeric-table": {
+      "$value": "inherit",
+      "$description": "font-variant-numeric of data tables; inherit = unchanged, v2 = tabular figures so amounts line up (role, 1d)"
     }
   }
 }

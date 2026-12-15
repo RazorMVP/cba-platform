@@ -7,8 +7,9 @@ export const FIXED_NOW = new Date('2026-12-15T09:00:00+01:00');
 /**
  * Opens a screen with the backend mocked, the clock fixed and fonts loaded, then waits until
  * loading placeholders are gone, so a screenshot or axe scan sees the settled screen.
+ * `theme` is the project's look (playwright.visual.config.ts metadata): v1 or v2.
  */
-export async function openScreen(page: Page, path: string): Promise<MockApiLog> {
+export async function openScreen(page: Page, path: string, theme: string = 'v1'): Promise<MockApiLog> {
   const log = await mockApi(page);
   // Record Content-Security-Policy violations: the server sends the real vercel.json CSP, and
   // anything it blocks (an inline script, a style, a font) fails the screen.
@@ -19,7 +20,16 @@ export async function openScreen(page: Page, path: string): Promise<MockApiLog> 
       seen.push(`${e.violatedDirective} blocked ${e.blockedURI || '(inline)'} at ${e.sourceFile || '?'}:${e.lineNumber}`));
   });
   await page.clock.setFixedTime(FIXED_NOW);
-  await page.goto(path, { waitUntil: 'networkidle' });
+  // v2 (restyle 1d) through the same switch a reviewer uses: ?theme=v2 (honoured because the
+  // suite builds with environment.visual.ts; production ignores it).
+  const url = theme === 'v1' ? path : `${path}${path.includes('?') ? '&' : '?'}theme=${theme}`;
+  await page.goto(url, { waitUntil: 'networkidle' });
+  const html = page.locator('html');
+  if (theme === 'v1') {
+    await expect(html, 'v1: no data-theme on <html>').not.toHaveAttribute('data-theme', /.+/);
+  } else {
+    await expect(html, `${theme}: data-theme on <html>`).toHaveAttribute('data-theme', theme);
+  }
   // Load EVERY declared font face, not just the ones requested so far: Google Fonts declares
   // several Instrument Sans weights/unicode ranges that load on demand, and native <select>
   // text could trigger one after `fonts.ready` resolved — the capture then used the fallback

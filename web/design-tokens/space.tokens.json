@@ -55,6 +55,16 @@
     "space-24": {
       "$type": "dimension",
       "$value": "96px"
+    },
+    "space-table-cell-y": {
+      "$type": "dimension",
+      "$value": "0.75rem",
+      "$description": "data table cell padding, vertical — table density (role, 1d)"
+    },
+    "space-table-cell-x": {
+      "$type": "dimension",
+      "$value": "1.25rem",
+      "$description": "data table cell padding, horizontal (role, 1d)"
     }
   }
 }

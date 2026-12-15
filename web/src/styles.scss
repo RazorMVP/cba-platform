@@ -1,4 +1,5 @@
 @use 'sass:meta';
+@use '@angular/material' as mat;
 @use 'assets/styles/css-variables';
 
 // Google Fonts — Instrument Sans
@@ -19,6 +20,41 @@
   --color-muted:   var(--cba-color-text-muted);    // #888888 — labels, secondary text
   --bg-card:       var(--cba-color-bg-card);       // #ffffff — card/panel backgrounds
   --color-error:   var(--cba-color-error-600);     // #dc2626 — error states
+}
+
+// Theme v2 (restyle 1d) — the same variables with v2 values. Set by core/theme/theme.ts on
+// <html> (never a wrapper: Material pop-ups render under <body> and must see it). Production
+// is v1; preview builds and ?theme=v2 outside production get v2 (decision D3a).
+html[data-theme='v2'] {
+  @include css-variables.emit-v2;
+}
+
+// Angular Material 3 — the theme is set ONCE, here, and its system tokens are mapped onto ours,
+// so Material components (from restyle phase 2) follow whichever theme is active. Emits only
+// --mat-sys-* custom properties: nothing renders differently until a Material component is used.
+html {
+  @include mat.theme((
+    color: (primary: mat.$azure-palette, theme-type: light),
+    typography: (plain-family: var(--cba-font-primary), brand-family: var(--cba-font-primary)),
+    density: 0,
+  ));
+  @include mat.theme-overrides((
+    primary: var(--color-primary),
+    on-primary: var(--cba-color-text-inverse),
+    background: var(--cba-color-bg-subtle),
+    on-background: var(--cba-color-text-primary),
+    surface: var(--cba-color-bg-card),
+    on-surface: var(--cba-color-text-primary),
+    on-surface-variant: var(--cba-color-text-secondary),
+    outline: var(--cba-color-input-border),
+    outline-variant: var(--cba-color-divider-strong),
+    error: var(--cba-color-error-600),
+    on-error: var(--cba-color-text-inverse),
+    corner-extra-small: var(--cba-radius-control-sm),
+    corner-small: var(--cba-radius-control),
+    corner-medium: var(--cba-radius-surface),
+    corner-large: var(--cba-radius-dialog),
+  ));
 }
 
 // Global reset & base
@@ -53,3 +89,6 @@ html, body {
 // re-emitted by all 87 component stylesheets). Loaded last, as before, after the base rules.
 // ─────────────────────────────────────────────────────────────────────────────
 @include meta.load-css('assets/styles/shared-classes');
+
+// Theme v2 rules that a token can't express (focus ring). After the shared classes.
+@include meta.load-css('assets/styles/theme-v2');

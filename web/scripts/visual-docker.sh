@@ -3,9 +3,11 @@
 # environment CI uses. Screenshots differ between macOS and Linux (fonts, anti-aliasing), so
 # baselines must be created and compared here, never on the host.
 #
-#   npm run e2e:visual:docker            compare against committed baselines
+#   npm run e2e:visual:docker            compare against committed baselines (v1 and v2)
 #   npm run e2e:visual:update            rewrite screenshot baselines (review the PNG diffs!)
-#   UPDATE_A11Y=1 npm run e2e:visual:docker   rewrite e2e/visual/a11y-known.json
+#   UPDATE_A11Y=1 npm run e2e:visual:docker   rewrite the known lists (a11y-known.json for v1,
+#                                             a11y-known-v2.json for v2)
+#   … -- --project=v1|v2                 one look only (restyle 1d)
 #
 # node_modules lives in a Docker volume so the host's macOS binaries (esbuild, rollup) are
 # never used inside Linux.

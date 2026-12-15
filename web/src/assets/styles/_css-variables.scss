@@ -5,11 +5,20 @@
 @use 'sass:meta';
 @use 'sass:string';
 @use './tokens';
+@use './tokens-v2';
 
 @mixin emit {
   @each $name, $value in meta.module-variables('tokens') {
     @if string.index($name, 'bp-') != 1 {
       --cba-#{$name}: #{meta.inspect($value)};
     }
+  }
+}
+
+// Theme v2 (restyle 1d): the overrides generated from design-tokens/themes/v2.tokens.json.
+// Included once, in src/styles.scss under html[data-theme='v2'].
+@mixin emit-v2 {
+  @each $name, $value in tokens-v2.$overrides {
+    --cba-#{$name}: #{$value};
   }
 }

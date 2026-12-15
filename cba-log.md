@@ -57,6 +57,40 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 85) — 2026-12-15
+**Restyle 1d: the v2 look behind `html[data-theme="v2"]` — v2 token overrides (DTCG), Material 3 / CDK / Aria 22.3.3 installed and themed onto our variables, theme switch (production v1; preview v2; `?theme=` outside production). v1 pixel-identical; v2 axe findings 829 → 323.** User: "go 1d" (after "merge 307": 1c merged as `d3672f7`).
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `web/design-tokens/themes/v2.tokens.json` | **new** — 56 v2 overrides at the base paths (OKLCH status roles, slate shell, density, radii, elevation, type) |
+| `web/design-tokens/{color,radius,space,typography,shadow}.tokens.json` | 19 **role tokens** with today's exact values (`color-divider`, `radius-control`, `space-table-cell-y`, `shadow-button-secondary`, …) |
+| `web/scripts/build-tokens.mjs` | second Style Dictionary run for v2 (base `include`d, v2 `source`, `isSource` filter, `scss/cba-theme-map` format); fails on a v2 token that isn't a base token; `--check` covers both files |
+| `web/src/assets/styles/_tokens-v2.scss` | **new, generated** — `$overrides` map (`string.unquote` values) |
+| `web/src/assets/styles/_css-variables.scss`, `_theme-v2.scss` (**new**), `src/styles.scss` | `emit-v2` under `html[data-theme='v2']`; focus-ring rules; `mat.theme` + `mat.theme-overrides` on `html` |
+| `web/src/assets/styles/_shared-classes.scss`, `layout/sidebar`, `layout/topbar` | literals/palette steps → role tokens (v1 values unchanged) |
+| `web/src/app/core/theme/theme.ts` + spec (**new**, 8 tests), `src/main.ts` | `resolveTheme`/`applyTheme` before bootstrap; per-tab memory; `?theme=` removed from the URL |
+| `web/src/environments/*`, `scripts/generate-env.js`, `angular.json` | `theme` / `themeSwitch`; production forced v1 (`VERCEL_ENV=production`); `visual` build configuration + `environment.visual.ts` |
+| `.github/workflows/web-ci.yml` | preview `vercel build` gets `NG_APP_THEME=v2` |
+| `web/playwright.visual.config.ts`, `e2e/visual/*`, `scripts/visual-docker.sh` | projects `v1` / `v2`; `openScreen(…, theme)` asserts `data-theme`; per-look known list; 27 v2 baselines; `a11y-known-v2.json` |
+| `web/package.json`, `package-lock.json` | `@angular/material`, `@angular/cdk`, `@angular/aria` `^22.3.3` (MIT; +3 packages, 0 removed) |
+| `web/design-tokens/README.md`, `CLAUDE.md`, plan + plans README | themes, role tokens, visual projects, Material row; 1c merged #307 `d3672f7`, "1d as built" |
+
+#### Key Patterns / Decisions
+- **A theme only changes existing tokens.** Where v2 needed a value the shared classes hard-coded (6 px radius, `neutral-100` row lines), a role token was added to the base with the old value first, then overridden in v2 — so v1 output can't move. `inherit`/`none` are the no-op v1 values for properties that didn't exist before (title tracking, table figures, button outline).
+- **Production cannot get v2** (D3a): `generate-env.js` forces v1 + no switch when `VERCEL_ENV=production`, and nothing sets `NG_APP_THEME` there. The visual suite gets the switch through a separate build configuration, never through the deployed environment.
+- **`?theme=` is stripped after reading**: Angular's exact `routerLinkActive` compares query params, so the Dashboard item lost its active state under `?theme=v2` (caught reviewing the v2 shots; a reviewer's first page would have shown it too).
+- **Material emits only `--mat-sys-*`** (verified by compiling a probe): no colour-scheme, font or background on the page, which is why v1 stays pixel-identical with it installed.
+- axe-core 4.14.1 parses `oklch()`, so the v2 contrast results are real.
+
+#### Build Verification
+- **Visual + axe, amd64 image: 108/108** (v1 27 shots pixel-identical to `main` + 27 axe; v2 27 + 27) — after regenerating v2 with the URL fix
+- v2 known axe list **323** (colour-contrast 302, label 8, select-name 13) vs v1 **829**
+- Unit **1234/1234**; production build ✅ (initial 119.68 → 121.67 kB transferred; styles 17.13 → 29.45 kB raw); `tokens:check` ✅ and fails on drift / unknown v2 key (shown)
+- `npm audit` 0; excluded-packages check ✅; lint: no findings in changed files (12 pre-existing elsewhere); change-detection check ✅ (95)
+
+API surface unchanged — verified via gate grep; no api-reference/postman edits owed.
+
 ### Session 125 (cont. 84) — 2026-12-15
 **Restyle 1c: design tokens move to DTCG JSON (`web/design-tokens/`), the source of truth; Style Dictionary 5.8 generates `_tokens.scss`; CI fails on drift. Production build byte-identical to `main`.** User: "go 1c" (after a Docker purge, which emptied the local Docker Desktop at 12:55 — the cause of the 500s in cont. 83).
 

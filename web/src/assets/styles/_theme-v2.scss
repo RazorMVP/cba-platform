@@ -1,0 +1,28 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// Theme v2 rules (restyle 1d) — ONLY what a token can't express. Everything else in v2 is a
+// token value (design-tokens/themes/v2.tokens.json). Loaded once by src/styles.scss.
+// Production is v1 until the cut-over (phase 4): v2 appears on preview builds and with
+// ?theme=v2 outside production (decision D3a).
+// ─────────────────────────────────────────────────────────────────────────────
+
+html[data-theme='v2'] {
+  // Visible keyboard focus: 2px ring, ≥ 3:1 against the surface (WCAG 2.4.7, 1.4.11).
+  // v1 keeps the browser's default ring, which this can't be written as a token.
+  :focus-visible {
+    outline: 2px solid var(--cba-color-focus-ring);
+    outline-offset: 2px;
+  }
+
+  // Inputs: the shared rule removes the outline on focus (and colours the border); v2 adds the
+  // ring back. One class more than the shared rule (html + attribute), so it wins.
+  .form-input:focus-visible {
+    outline: 2px solid var(--cba-color-focus-ring);
+    outline-offset: 1px;
+  }
+
+  // On the dark sidebar a blue ring is too faint (2.9:1); white is 14:1.
+  .sidebar :focus-visible {
+    outline-color: var(--cba-color-shell-text-strong);
+    outline-offset: -2px;
+  }
+}

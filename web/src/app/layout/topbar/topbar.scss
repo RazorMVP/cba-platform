@@ -11,7 +11,7 @@
   position: sticky;
   top: 0;
   z-index: var(--cba-z-sticky);
-  box-shadow: var(--cba-shadow-card);
+  box-shadow: var(--cba-shadow-topbar);
 
   &__search {
     display: flex;

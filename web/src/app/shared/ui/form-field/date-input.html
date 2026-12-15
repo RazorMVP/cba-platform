@@ -1,0 +1,10 @@
+<mat-form-field>
+  <mat-label>{{ label }}</mat-label>
+  <input #text matInput [matDatepicker]="picker" [formControl]="control" placeholder="DD/MM/YYYY"
+         autocomplete="off" (blur)="touched()" />
+  <mat-datepicker-toggle matIconSuffix [for]="picker" />
+  <mat-datepicker #picker />
+  @if (invalid) {
+    <mat-error>Use DD/MM/YYYY</mat-error>
+  }
+</mat-form-field>

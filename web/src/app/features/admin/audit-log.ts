@@ -4,6 +4,10 @@ import { FormsModule } from '@angular/forms';
 import { AdminService, AuditLog, AuditFilter } from './admin.service';
 import { CbaColumn, CellContext, col, DataGridComponent, GridPage, PageSource } from '../../shared/ui/data-grid';
 import { SheetComponent } from '../../shared/ui/overlay';
+import { DateInputComponent, provideFormFieldDefaults } from '../../shared/ui/form-field';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
 
 const ENTITY_TYPES = [
   'CUSTOMER', 'ACCOUNT', 'LOAN', 'PAYMENT', 'USER', 'ROLE',
@@ -18,7 +22,11 @@ const DEFAULT_SORT = 'changedAt,desc';
   changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-audit-log',
   standalone: true,
-  imports: [CommonModule, FormsModule, DatePipe, DataGridComponent, SheetComponent],
+  imports: [
+    CommonModule, FormsModule, DatePipe, DataGridComponent, SheetComponent, DateInputComponent,
+    MatFormFieldModule, MatInputModule, MatSelectModule,
+  ],
+  providers: [provideFormFieldDefaults()],
   templateUrl: './audit-log.html',
   styleUrl: './audit-log.scss',
 })

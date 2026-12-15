@@ -11,6 +11,8 @@ import { openScreen } from './screen';
  * Sheet + dialog (2b) — Audit Log details in a side sheet, Users "New User" in a dialog: Esc
  * closes, focus stays inside while open and goes back to what opened it. Screenshots of both
  * open (the screen screenshots in visual.spec.ts show them closed).
+ * Form fields (2c) — Audit Log filters: labelled Material fields; dates typed DD/MM/YYYY go to
+ * the API as yyyy-MM-dd, anything else is refused before a request is made.
  */
 const theme = (info: { project: { metadata: Record<string, unknown> } }) =>
   String(info.project.metadata['theme'] ?? 'v1');
@@ -19,11 +21,14 @@ const sheet = (page: Page) => page.getByRole('dialog', { name: 'Audit record' })
 
 /** Whether keyboard focus is inside the given element. */
 function focusInside(page: Page, selector: string) {
-  return page.evaluate(sel => !!document.querySelector(sel)?.contains(document.activeElement), selector);
+  return page.evaluate(
+    (sel) => !!document.querySelector(sel)?.contains(document.activeElement),
+    selector,
+  );
 }
 
-function nextAuditRequest(page: Page) {
-  return page.waitForRequest(r => r.method() === 'GET' && new URL(r.url()).pathname === '/api/v1/audits');
+function nextAuditRequest(page: Page, path = '/api/v1/audits') {
+  return page.waitForRequest((r) => r.method() === 'GET' && new URL(r.url()).pathname === path);
 }
 
 test.describe('data grid — Audit Log', () => {
@@ -58,7 +63,9 @@ test.describe('data grid — Audit Log', () => {
     expect(params.get('sort')).toBe('changedAt,desc');
   });
 
-  test('sorting Timestamp asks the server for oldest first, back at page 0', async ({ page }, info) => {
+  test('sorting Timestamp asks the server for oldest first, back at page 0', async ({
+    page,
+  }, info) => {
     await openScreen(page, '/admin/audit-log', theme(info));
     const request = nextAuditRequest(page);
     await page.getByRole('columnheader', { name: /Timestamp/ }).click();
@@ -93,7 +100,9 @@ test.describe('side sheet — Audit Log details', () => {
 test.describe('dialog — Users "New User"', () => {
   const dialog = (page: Page) => page.getByRole('dialog', { name: 'New Platform User' });
 
-  test('keeps focus inside, Esc closes it, focus goes back to the button', async ({ page }, info) => {
+  test('keeps focus inside, Esc closes it, focus goes back to the button', async ({
+    page,
+  }, info) => {
     await openScreen(page, '/admin/users', theme(info));
     const opener = page.getByRole('button', { name: /New User/ });
     await opener.click();
@@ -116,5 +125,58 @@ test.describe('dialog — Users "New User"', () => {
     await page.getByRole('button', { name: /New User/ }).click();
     await expect(dialog(page)).toBeVisible();
     await expect(page).toHaveScreenshot('admin-users-create-dialog.png');
+  });
+});
+
+test.describe('form fields — Audit Log filters', () => {
+  test('a date typed DD/MM/YYYY is sent as yyyy-MM-dd, day first', async ({ page }, info) => {
+    await openScreen(page, '/admin/audit-log', theme(info));
+    await page.getByRole('textbox', { name: 'From', exact: true }).fill('03/12/2026');
+    await page.getByRole('textbox', { name: 'To', exact: true }).fill('15/12/2026');
+    const request = nextAuditRequest(page, '/api/v1/audits/search');
+    await page.getByRole('button', { name: 'Apply' }).click();
+    const params = new URL((await request).url()).searchParams;
+    expect(params.get('from')).toBe('2026-12-03');
+    expect(params.get('to')).toBe('2026-12-15');
+  });
+
+  test('a date in any other form is refused before anything is sent', async ({ page }, info) => {
+    await openScreen(page, '/admin/audit-log', theme(info));
+    await page.getByRole('textbox', { name: 'From', exact: true }).fill('12/15/2026'); // month first
+    await page.getByRole('textbox', { name: 'From', exact: true }).blur();
+    await expect(page.getByText('Use DD/MM/YYYY')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Apply' })).toBeDisabled();
+    await page.getByRole('textbox', { name: 'From', exact: true }).fill('15/12/2026');
+    await expect(page.getByText('Use DD/MM/YYYY')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Apply' })).toBeEnabled();
+  });
+
+  test('the calendar starts weeks on Monday and fills in DD/MM/YYYY', async ({ page }, info) => {
+    await openScreen(page, '/admin/audit-log', theme(info));
+    await page.getByRole('button', { name: 'Open calendar' }).first().click();
+    const calendar = page.locator('mat-calendar');
+    await expect(calendar.locator('th').first()).toContainText('Monday');
+    await calendar.getByRole('button', { name: /^1 December 2026$/ }).click();
+    await expect(page.getByRole('textbox', { name: 'From', exact: true })).toHaveValue('01/12/2026');
+  });
+
+  test('the entity type select is labelled and its choice goes to the server', async ({
+    page,
+  }, info) => {
+    await openScreen(page, '/admin/audit-log', theme(info));
+    await page.getByRole('combobox', { name: 'Entity Type' }).click();
+    await page.getByRole('option', { name: 'LOAN', exact: true }).click();
+    const request = nextAuditRequest(page, '/api/v1/audits/search');
+    await page.getByRole('button', { name: 'Apply' }).click();
+    expect(new URL((await request).url()).searchParams.get('entityType')).toBe('LOAN');
+  });
+
+  test('a failed load shows the error, not an empty grid', async ({ page }, info) => {
+    await openScreen(page, '/admin/audit-log', theme(info));
+    // Registered after the fixture mock, so it wins: the next audit request fails.
+    await page.route('**/api/v1/audits**', (route) => route.fulfill({ status: 500, body: '{}' }));
+    await page.getByRole('button', { name: 'Apply' }).click();
+    await expect(page.getByText('Failed to load audit logs.')).toBeVisible();
+    await expect(page.getByRole('grid', { name: 'Audit records' })).toBeHidden();
   });
 });

@@ -57,6 +57,34 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 90) — 2026-12-15
+**Restyle 2c: Material form fields + `app-date-input` (strict DD/MM/YYYY, binds yyyy-MM-dd) — Audit Log filters are the pilot; their 3 axe findings (2 `label`, 1 `select-name`) cleared in both looks. Also fixes a 2a bug: the grid's header row showed under "Failed to load…".** User: "merge 311", "go 2c".
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `web/src/app/shared/ui/form-field/` (**new**) | `dmy-date.ts` (`parseDmy`, `formatDmy`, `toIsoDate`, `fromIsoDate`), `dmy-date-adapter.ts` (`DmyDateAdapter` on `NativeDateAdapter`: strict parse, DD/MM/YYYY display, Monday first; `DMY_DATE_FORMATS`), `date-input.ts/.html/.scss` (`app-date-input`: CVA + validator, binds `yyyy-MM-dd` / null, `invalid`), `form-field-defaults.ts` (`provideFormFieldDefaults()`), `index.ts`, 2 specs (10 tests) |
+| `web/src/styles.scss` | `mat.form-field-overrides` (36 px, 14 px, tracking normal, placeholder token, 16 px populated label → 12 px drawn), `select-` / `option-` / `datepicker-overrides` (pop-up shadow), surface-container colours → card colour, 32 px icon buttons inside fields |
+| `web/src/app/features/admin/audit-log.*`, `admin.service.ts` | filters → `mat-select` + `matInput` + `app-date-input`; Apply disabled while a date is unreadable; `AuditFilter.from/to` may be null |
+| `web/src/app/shared/ui/data-grid/data-grid.scss` | `ag-grid-angular[hidden] { display: none }` |
+| `web/e2e/visual/primitives.spec.ts` | 5 field tests: DD/MM/YYYY → `from=2026-12-03&to=2026-12-15`; month-first refused, Apply disabled; Monday-first calendar fills `01/12/2026`; labelled select sends `entityType=LOAN`; failed load hides the grid |
+| `web/e2e/visual/__screenshots__/{,v2/}admin-audit-log.png`, `admin-audit-log-sheet.png`, `a11y-known{,-v2}.json` | Audit Log only (regenerated in Docker amd64; known lists merged per screen) |
+| `web/src/app/shared/ui/README.md`, `CLAUDE.md`, plan (+ "2c as built"), `docs/plans/README.md`, parent plan | usage, component map, styling notes; 2b marked merged (#311, `c30c9bb`) |
+
+#### Key Patterns / Decisions
+- **D2a as built:** `D/M/YYYY` or `DD/MM/YYYY`, `/` only, four-digit year, real calendar days; everything else "Use DD/MM/YYYY". The adapter returns Material's *invalid date* for unreadable text — returning null (what the native adapter's `Date.parse` path avoids) would make the datepicker treat a typo as an empty, valid field.
+- **The model is a `yyyy-MM-dd` string**, like `<input type="date">` — no `Date` crosses the screen, so no `toISOString()` day shift (Lagos UTC+1).
+- **Clear after a typo:** Material keeps the typed text when the bound value doesn't change (a typo already binds null); `writeValue` empties the input.
+- **Defaults per screen, not `app.config`** — and still the initial bundle grew **+13.1 kB raw / +5.0 kB transferred**: measured against `main` by package (stats JSON, both builds), Angular core +10.6 kB and RxJS +2.7 kB — framework functions Material calls (`linkedSignal`, `afterRenderEffect`, …), which ship with core/RxJS in the initial chunk. No Material or CDK code is initial. A one-time cost, but initial is now **473.9 kB of the 500 kB warning budget** (raw).
+- Field look in v1: label on the border (approved plan: outline, label always shown) instead of above the field; same 36 px height and 14 px text.
+
+#### Build Verification
+- Unit **1276/1276** (+10); production build initial **473.88 kB raw / 127.69 kB** transferred; `audit-log` chunk 244 kB transferred (Material fields + datepicker)
+- Visual + axe amd64 (Docker): **136/136**; v1 known **821** (was 824), v2 **138** (was 141); every screen except the Audit Log pixel-identical
+- `check:change-detection` ✅ (101 components), `tokens:check` ✅, lint: 0 errors in changed files
+
+API surface unchanged — verified via gate grep; no api-reference/postman edits owed.
+
 ### Session 125 (cont. 89) — 2026-12-15
 **Restyle 2b: `app-sheet` + `app-dialog` on the CDK dialog — focus trapped, Esc / backdrop handled, focus returned to the opener, `aria-modal`. Pilots: Audit Log detail → sheet, Users create + delete → dialog. Every screen pixel-identical in v1 and v2; open-state screenshots added.** User: "merge 310", "go 2b".
 

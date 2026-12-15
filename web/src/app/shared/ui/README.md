@@ -8,7 +8,7 @@ Plan: `docs/plans/2026-12-15-restyle-phase-2-primitives.md`.
 |------|--------|--------------|-------|
 | Data grid (`app-data-grid`) | `data-grid/` | Audit Log | 2a |
 | Side sheet + dialog (`app-sheet`, `app-dialog`) | `overlay/` | Audit Log detail, Users create/delete | 2b |
-| Form fields, select, date input | — | Audit Log filters | 2c (planned) |
+| Form fields, select, date input (`app-date-input`) | `form-field/` | Audit Log filters | 2c |
 | Combobox | — | Accounting Rules GL pickers | 2d (planned) |
 
 ## Data grid
@@ -113,3 +113,51 @@ decides (a "saving…" dialog refuses, as `closeModal()` does today).
   though CDK renders it at the end of `<body>`.
 - Never `@keyframes` in a screen stylesheet (they leak globally): the sheet's slide-in and the
   backdrop fade live in `_shared-classes.scss`.
+
+## Form fields, select, date input
+
+Material's own fields, written in the screen's template — **no wrapper** around `mat-form-field`
+(it can't find an input projected through another component). Look and size come from one
+place: the field tokens in `src/styles.scss` (36 px, 14 px text, our colours, white pop-ups).
+
+```ts
+import { DateInputComponent, provideFormFieldDefaults } from '../../shared/ui/form-field';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
+
+@Component({ …, imports: [FormsModule, MatFormFieldModule, MatInputModule, MatSelectModule, DateInputComponent],
+  providers: [provideFormFieldDefaults()] })
+```
+
+```html
+<mat-form-field>
+  <mat-label>Entity Type</mat-label>
+  <mat-select [(ngModel)]="filter.entityType" placeholder="All types">
+    <mat-option [value]="undefined">All types</mat-option>
+    @for (t of types; track t) { <mat-option [value]="t">{{ t }}</mat-option> }
+  </mat-select>
+</mat-form-field>
+<mat-form-field>
+  <mat-label>Changed By</mat-label>
+  <input matInput [(ngModel)]="filter.changedBy" placeholder="Username" />
+</mat-form-field>
+<app-date-input #from label="From" [(ngModel)]="filter.from" />
+<button (click)="apply()" [disabled]="from.invalid">Apply</button>
+```
+
+- **`provideFormFieldDefaults()` on the screen** (or its feature route): outlined, label always
+  shown on the border, no space kept for an error until there is one. Not in `app.config` — that
+  would pull Material's form-field code into the initial bundle.
+- **Every field has a `mat-label`** — that is its accessible name (the `label` / `select-name`
+  axe findings were fields without one).
+- **Dates: `app-date-input`** (decision D2a). Typed **DD/MM/YYYY only** (`3/4/2026` is 3 April;
+  `2026-04-03`, `04/03/26`, `31/02/2026` are refused with "Use DD/MM/YYYY") or picked from a
+  calendar that starts on Monday. It binds a **`yyyy-MM-dd` string** (or null) — what
+  `<input type="date">` gave — so a screen swaps one for the other without changing what it
+  sends. Unreadable text binds null and makes the control invalid: disable the action on
+  `invalid` (or read the `dateFormat` error in a form), or a typo silently becomes "no date".
+- Never turn a picked date into text with `toISOString()` (Lagos is UTC+1: local midnight is the
+  previous day in UTC). Use `toIsoDate()` / `fromIsoDate()` / `parseDmy()` from `form-field/`.
+- A select's empty choice is `<mat-option [value]="undefined">`, with the same text as the
+  select's `placeholder`, so an unset filter reads the same as a cleared one.

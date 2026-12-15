@@ -45,14 +45,11 @@
     "color-contrast | .nav-group[_ngcontent-ng-c898983750=\"\"]:nth-child(7) > .nav-group__header > .nav-group__label[_ngcontent-ng-c898983750=\"\"]",
     "color-contrast | .nav-group[_ngcontent-ng-c898983750=\"\"]:nth-child(8) > .nav-group__header > .nav-group__label[_ngcontent-ng-c898983750=\"\"]",
     "color-contrast | .nav-group[_ngcontent-ng-c898983750=\"\"]:nth-child(9) > .nav-group__header > .nav-group__label[_ngcontent-ng-c898983750=\"\"]",
-    "color-contrast | div[comp-id=\"47\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > .badge-neutral.badge[_ngcontent-ng-c712837721=\"\"]",
-    "color-contrast | div[comp-id=\"54\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > .badge-neutral.badge[_ngcontent-ng-c712837721=\"\"]",
-    "color-contrast | div[comp-id=\"59\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > .badge-neutral.badge[_ngcontent-ng-c712837721=\"\"]",
-    "color-contrast | div[comp-id=\"73\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > .badge-neutral.badge[_ngcontent-ng-c712837721=\"\"]",
-    "color-contrast | p",
-    "label | .field[_ngcontent-ng-c712837721=\"\"]:nth-child(4) > input[type=\"date\"]",
-    "label | .field[_ngcontent-ng-c712837721=\"\"]:nth-child(5) > input[type=\"date\"]",
-    "select-name | select"
+    "color-contrast | div[comp-id=\"31\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > .badge-neutral.badge[_ngcontent-ng-c3654469229=\"\"]",
+    "color-contrast | div[comp-id=\"37\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > .badge-neutral.badge[_ngcontent-ng-c3654469229=\"\"]",
+    "color-contrast | div[comp-id=\"59\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > .badge-neutral.badge[_ngcontent-ng-c3654469229=\"\"]",
+    "color-contrast | div[comp-id=\"63\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > .badge-neutral.badge[_ngcontent-ng-c3654469229=\"\"]",
+    "color-contrast | p"
   ],
   "admin-fraud-alerts": [
     "color-contrast | .nav-group:nth-child(1) > .nav-group__header > .nav-group__label",

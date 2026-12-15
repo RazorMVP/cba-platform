@@ -2918,6 +2918,7 @@ The safety net for the back-office restyle (`docs/plans/2026-12-15-back-office-r
 - **The shell scrolls inside `.shell__content`** (100vh, overflow hidden), so Playwright's `fullPage` alone stops at the viewport. `e2e/visual/screenshot.css` (screenshot `stylePath`) releases only the vertical overflow while capturing — `overflow-x: clip` keeps horizontal clipping as the user sees it (unclipped, the loan-detail tab strip widened the page to 1524 px).
 - **No retries** in this config: a screen that renders differently twice is a bug (animation, timestamp, font race), not a flake. Introduction proof: two consecutive Linux runs, 54/54 each.
 - `web/` is CommonJS: Playwright compiles specs to CJS, so use `__dirname`, never `import.meta.url` (the spec fails to load). The smoke config (`playwright.config.ts`, deployed Vercel URL) has `testIgnore: ['visual/**']`.
+- **`web/.gitignore` ignores every `__screenshots__/`** (the Angular CLI default, for Vitest browser screenshots); `!/e2e/visual/__screenshots__/` re-includes the baselines. The first push of this suite went to CI without them ("A snapshot doesn't exist … writing actual" on all 27) — after generating baselines, check `git ls-files web/e2e/visual/__screenshots__ | wc -l`.
 - Adding a screen: add a route, add fixtures for its GETs (find them by loading it with the mock and reading `missing` from `mockApi`'s log), generate in Docker, review the PNG.
 
 ---

@@ -38,6 +38,8 @@ yarn-error.log
 testem.log
 /typings
 __screenshots__/
+# ...except the visual-regression baselines, which ARE the test (restyle phase 0a)
+!/e2e/visual/__screenshots__/
 
 # System files
 .DS_Store

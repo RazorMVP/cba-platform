@@ -1,0 +1,64 @@
+{
+  "typography": {
+    "font-primary": {
+      "$type": "fontFamily",
+      "$value": "'Instrument Sans', system-ui, -apple-system, sans-serif"
+    },
+    "font-weight-regular": {
+      "$type": "fontWeight",
+      "$value": "400"
+    },
+    "font-weight-medium": {
+      "$type": "fontWeight",
+      "$value": "500"
+    },
+    "font-weight-semibold": {
+      "$type": "fontWeight",
+      "$value": "600"
+    },
+    "text-xs": {
+      "$type": "dimension",
+      "$value": "12px"
+    },
+    "text-sm": {
+      "$type": "dimension",
+      "$value": "14px"
+    },
+    "text-base": {
+      "$type": "dimension",
+      "$value": "16px"
+    },
+    "text-lg": {
+      "$type": "dimension",
+      "$value": "18px"
+    },
+    "text-xl": {
+      "$type": "dimension",
+      "$value": "20px"
+    },
+    "text-2xl": {
+      "$type": "dimension",
+      "$value": "24px"
+    },
+    "text-3xl": {
+      "$type": "dimension",
+      "$value": "30px"
+    },
+    "line-height-tight": {
+      "$type": "number",
+      "$value": "1.2"
+    },
+    "line-height-normal": {
+      "$type": "number",
+      "$value": "1.5"
+    },
+    "line-height-loose": {
+      "$type": "number",
+      "$value": "1.875"
+    },
+    "letter-spacing-caption": {
+      "$type": "dimension",
+      "$value": "0.09px"
+    }
+  }
+}

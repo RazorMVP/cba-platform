@@ -57,6 +57,36 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 84) — 2026-12-15
+**Restyle 1c: design tokens move to DTCG JSON (`web/design-tokens/`), the source of truth; Style Dictionary 5.8 generates `_tokens.scss`; CI fails on drift. Production build byte-identical to `main`.** User: "go 1c" (after a Docker purge, which emptied the local Docker Desktop at 12:55 — the cause of the 500s in cont. 83).
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `web/design-tokens/*.tokens.json` (9) + `README.md` | **new** — 141 DTCG tokens by category; how to change one |
+| `web/scripts/build-tokens.mjs` | **new** — Style Dictionary: key-as-name transform, fixed source order, `scss/variables` with resolved values, `--check` mode |
+| `web/src/assets/styles/_tokens.scss` | now **generated** (header says so); same 141 variables, same order and values |
+| `web/package.json`, `package-lock.json` | devDependency `style-dictionary ^5.8.0` (+99 packages, 0 removed/changed; all MIT/Apache/BSD/ISC/BlueOak); scripts `tokens`, `tokens:check`; override `@bundled-es-modules/glob` → `glob ^14.0.9` |
+| `.github/workflows/web-ci.yml` | Lint & Test step **Design tokens up to date** (`npm run tokens:check`) |
+| `CLAUDE.md` | token source of truth; Style Dictionary row; glob override; SCSS Architecture bullet |
+| `docs/plans/2026-12-15-back-office-restyle.md`, `docs/plans/README.md` | status (1b merged #306 `d1ed747`, 1c in review); "1c as built" |
+
+#### Key Patterns / Decisions
+- **Generated SCSS is committed, not built at build time** (plan said "run in CI before the build"): every consumer — `ng serve`, `ng test`, IDE, Vercel, the visual Docker run — keeps working untouched, and `tokens:check` makes drift a CI failure. No `tokens.css`: it would duplicate what `_css-variables.scss` emits.
+- **Name = token key, not path**, so `$color-primary-800` / `--cba-color-primary-800` don't change; a key used twice is a Style Dictionary collision, an error under `log.warnings: 'error'` (shown: exit 1 naming both tokens).
+- **`outputReferences: false`**: with `true`, Style Dictionary moves aliased tokens to the end of the file for reference safety, which reorders `--cba-*` in `:root` — same look, different stylesheet bytes. Aliases stay in the JSON.
+- Converted by script (not by hand) from the 1b SCSS — 141/141, comments kept as `$description`.
+- `npm audit` stayed at 0 by overriding the `glob` 13 that Style Dictionary bundles (2 moderate advisories, fixed in 14.0.6); under Node the bundle only re-exports `glob/raw` and SD only calls `globSync`.
+
+#### Build Verification
+- **Production build byte-identical to `main` (`diff -r`, 36/36 files)** — before and after the header change
+- Sass view of the tokens (`meta.module-variables`) identical before/after: 141/141, same order and values
+- `tokens:check` fails on a changed value (exit 1) and on a duplicate key (exit 1); passes on the committed files
+- Unit **1226/1226**; `npm audit` 0; excluded-packages check ✅ (8 manifests); licences of the 99 new packages: none on the deny-list
+- Visual + axe: **54/54** locally in the amd64 image (first run after the purge, volume rebuilt) + CI
+
+API surface unchanged — verified via gate grep; no api-reference/postman edits owed.
+
 ### Session 125 (cont. 83) — 2026-12-15
 **Restyle 1b: design tokens are runtime CSS variables (`--cba-*`); global styles, shared classes and the app shell read only them; no colour literals left there. Zero visual change.** User: "go 1b".
 

@@ -1,0 +1,32 @@
+{
+  "size": {
+    "input-height": {
+      "$type": "dimension",
+      "$value": "48px"
+    },
+    "input-height-sm": {
+      "$type": "dimension",
+      "$value": "36px"
+    },
+    "button-height": {
+      "$type": "dimension",
+      "$value": "48px"
+    },
+    "button-height-sm": {
+      "$type": "dimension",
+      "$value": "36px"
+    },
+    "sidebar-width": {
+      "$type": "dimension",
+      "$value": "260px"
+    },
+    "topbar-height": {
+      "$type": "dimension",
+      "$value": "64px"
+    },
+    "table-row-height": {
+      "$type": "dimension",
+      "$value": "56px"
+    }
+  }
+}

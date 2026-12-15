@@ -1,4 +1,4 @@
-> **Status:** approved 2026-12-15 (user approved the plan; decisions taken as recommended — D1a, D2a, D3a — pending any override). **2a merged** (#310, `5046c81`, user: "go 2a", "merge 310"). **2b in review** (user: "go 2b").
+> **Status:** approved 2026-12-15 (user approved the plan; decisions taken as recommended — D1a, D2a, D3a — pending any override). **2a merged** (#310, `5046c81`, user: "go 2a", "merge 310"). **2b merged** (#311, `c30c9bb`, user: "go 2b", "merge 311"). **2c in review** (user: "go 2c").
 
 # Restyle phase 2: shared primitives (data grid, side sheet + dialog, form fields + datepicker, combobox)
 
@@ -74,6 +74,14 @@
   - **emits `yyyy-MM-dd` strings, never `Date`**. Lagos is UTC+1: local midnight 15 Dec is `2026-12-14T23:00Z`, so a `Date` sent through `toISOString()` lands one day early. A string is also what today's `type="date"` binds, so screens convert without logic changes.
   - Adapter per decision D2. `MAT_DATE_LOCALE` `en-NG`, Monday first; provided with the component, not in `app.config`.
 - Pilot: Audit Log filter bar (entity-type select, entity id, changed-by, from/to dates). Clears that screen's `select-name`/`label` entries from both known lists.
+
+**2c as built (cont. 90).** `app-date-input` + Material fields in `shared/ui/form-field/`. Differences and findings:
+- **Defaults are provided per screen** (`provideFormFieldDefaults()`), not app-wide: an import of `MAT_FORM_FIELD_DEFAULT_OPTIONS` in `app.config` would pull the form-field module into the initial bundle (esbuild splits by module).
+- **Field look is set once in `styles.scss`** (custom properties only): 36 px (`--cba-input-height-sm`, 6 px padding + Material's 24 px line), 14 px text, placeholder colour token; the floating label is drawn at 0.75 × its "populated" size, so that size is 16 px for a 12 px label. The calendar button inside a field is 32 px — Material's 40 px made date fields 40 px and the filter grid stretched the other fields to match. Material's surface-container colours (calendar, select panel) mapped to the card colour; pop-ups get `--cba-shadow-dropdown`.
+- **Parser rules (D2a):** `D/M/YYYY` or `DD/MM/YYYY`, `/` only, four-digit year ≥ 1000, real calendar days (leap years by the Gregorian rule). The adapter returns Material's *invalid date* — not null — for unreadable text: the datepicker treats null as "empty" and would accept the field. Weeks start on Monday whatever the browser reports.
+- **Clearing after a typo:** Material leaves the typed text when the value doesn't change (a typo already binds null), so `writeValue` empties it — otherwise the screen's Clear left "nonsense" in the field.
+- **2a bug fixed here:** AG Grid's CSS (`display: block`) beat `[hidden]`, so the grid's header row showed under "Failed to load…". `ag-grid-angular[hidden] { display: none }`; browser spec added.
+- Pilot: Audit Log filters (select, two text fields, two dates). Apply is disabled while a date is unreadable.
 
 **2d — combobox (≈ 1 wk).**
 - `cba-combobox` (ControlValueAccessor): type to filter by code or name, arrow keys, Enter selects, **must pick an existing option** (free text never becomes a value).

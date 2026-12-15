@@ -21,8 +21,9 @@ export interface AuditFilter {
   entityType?: string;
   entityId?: string;
   changedBy?: string;
-  from?: string;
-  to?: string;
+  /** yyyy-MM-dd; null when the date field is empty or its text isn't a date. */
+  from?: string | null;
+  to?: string | null;
 }
 
 // ── Users ─────────────────────────────────────────────────────────────────────

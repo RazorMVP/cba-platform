@@ -3,6 +3,10 @@
 // AG Grid side. The pager mirrors the hand-written "Prev / Page x of y / Next" footers.
 
 .cba-grid {
+  // AG Grid's own CSS gives its element display: block, which beats the browser's [hidden]
+  // rule — the header row showed under "Failed to load…" (2a; found in 2c).
+  ag-grid-angular[hidden] { display: none; }
+
   // Header text as in `.data-table th`.
   .ag-header-cell-text {
     text-transform: uppercase;

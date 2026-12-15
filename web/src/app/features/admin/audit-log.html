@@ -10,37 +10,29 @@
   <!-- Filter bar -->
   <div class="filter-card">
     <div class="filter-grid">
-      <div class="field">
-        <label class="field-label">Entity Type</label>
-        <select class="field-input" [(ngModel)]="pendingFilter.entityType">
-          <option value="">— All types —</option>
+      <mat-form-field>
+        <mat-label>Entity Type</mat-label>
+        <mat-select [(ngModel)]="pendingFilter.entityType" placeholder="All types">
+          <mat-option [value]="undefined">All types</mat-option>
           @for (t of entityTypes; track t) {
-            <option [value]="t">{{ t }}</option>
+            <mat-option [value]="t">{{ t }}</mat-option>
           }
-        </select>
-      </div>
-      <div class="field">
-        <label class="field-label">Entity ID</label>
-        <input class="field-input" type="text" [(ngModel)]="pendingFilter.entityId"
-               placeholder="UUID or identifier" />
-      </div>
-      <div class="field">
-        <label class="field-label">Changed By</label>
-        <input class="field-input" type="text" [(ngModel)]="pendingFilter.changedBy"
-               placeholder="Username" />
-      </div>
-      <div class="field">
-        <label class="field-label">From</label>
-        <input class="field-input" type="date" [(ngModel)]="pendingFilter.from" />
-      </div>
-      <div class="field">
-        <label class="field-label">To</label>
-        <input class="field-input" type="date" [(ngModel)]="pendingFilter.to" />
-      </div>
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>Entity ID</mat-label>
+        <input matInput [(ngModel)]="pendingFilter.entityId" placeholder="UUID or identifier" autocomplete="off" />
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>Changed By</mat-label>
+        <input matInput [(ngModel)]="pendingFilter.changedBy" placeholder="Username" autocomplete="off" />
+      </mat-form-field>
+      <app-date-input #fromDate label="From" [(ngModel)]="pendingFilter.from" />
+      <app-date-input #toDate label="To" [(ngModel)]="pendingFilter.to" />
     </div>
     <div class="filter-actions">
       <button class="btn-ghost" (click)="clearFilter()">Clear</button>
-      <button class="btn-primary" (click)="applyFilter()">
+      <button class="btn-primary" (click)="applyFilter()" [disabled]="fromDate.invalid || toDate.invalid">
         <span class="material-icons">search</span> Apply
       </button>
     </div>

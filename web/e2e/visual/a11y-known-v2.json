@@ -7,11 +7,7 @@
     "color-contrast | tr:nth-child(4) > td:nth-child(7) > app-status-badge > .badge--success.badge[_ngcontent-ng-c2733039458=\"\"]",
     "color-contrast | tr:nth-child(5) > td:nth-child(7) > app-status-badge > .badge--success.badge[_ngcontent-ng-c2733039458=\"\"]"
   ],
-  "admin-audit-log": [
-    "label | .field[_ngcontent-ng-c712837721=\"\"]:nth-child(4) > input[type=\"date\"]",
-    "label | .field[_ngcontent-ng-c712837721=\"\"]:nth-child(5) > input[type=\"date\"]",
-    "select-name | select"
-  ],
+  "admin-audit-log": [],
   "admin-fraud-alerts": [
     "color-contrast | .status-chip--success",
     "color-contrast | .table-row:nth-child(1) > td:nth-child(3) > .status-chip--error.status-chip",

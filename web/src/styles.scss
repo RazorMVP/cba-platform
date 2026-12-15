@@ -44,6 +44,13 @@ html {
     background: var(--cba-color-bg-subtle),
     on-background: var(--cba-color-text-primary),
     surface: var(--cba-color-bg-card),
+    // Pop-ups (datepicker calendar, select panel) sit on these; unmapped they're lavender
+    // tints of the azure palette. Ours are white cards with a shadow.
+    surface-container-lowest: var(--cba-color-bg-card),
+    surface-container-low: var(--cba-color-bg-card),
+    surface-container: var(--cba-color-bg-card),
+    surface-container-high: var(--cba-color-bg-card),
+    surface-container-highest: var(--cba-color-bg-card),
     on-surface: var(--cba-color-text-primary),
     on-surface-variant: var(--cba-color-text-secondary),
     outline: var(--cba-color-input-border),
@@ -54,6 +61,45 @@ html {
     corner-small: var(--cba-radius-control),
     corner-medium: var(--cba-radius-surface),
     corner-large: var(--cba-radius-dialog),
+  ));
+  // Fields (restyle 2c): today's 36 px controls and 14 px text; the outlined label is the small
+  // one on the border (floatLabel 'always', set by provideFormFieldDefaults()). 6 px padding +
+  // Material's 24 px line = 36 px. Tracking normal: Material's body text is letter-spaced. The floating label is drawn at 0.75 × its populated size, so
+  // 16 px gives a 12 px label. Custom properties only — nothing changes until a field is used.
+  @include mat.form-field-overrides((
+    container-height: var(--cba-input-height-sm),
+    container-vertical-padding: 6px,
+    container-text-size: var(--cba-text-sm),
+    container-text-tracking: normal,
+    outlined-label-text-tracking: normal,
+    subscript-text-tracking: normal,
+    outlined-label-text-size: var(--cba-text-sm),
+    outlined-label-text-populated-size: var(--cba-text-base),
+    subscript-text-size: var(--cba-text-xs),
+    outlined-input-text-placeholder-color: var(--cba-color-text-placeholder),
+  ));
+  @include mat.select-overrides((
+    trigger-text-size: var(--cba-text-sm),
+    trigger-text-tracking: normal,
+    placeholder-text-color: var(--cba-color-text-placeholder),
+    container-elevation-shadow: var(--cba-shadow-dropdown),
+  ));
+  @include mat.datepicker-overrides((
+    calendar-container-elevation-shadow: var(--cba-shadow-dropdown),
+  ));
+  @include mat.option-overrides((
+    label-text-size: var(--cba-text-sm),
+    label-text-tracking: normal,
+  ));
+}
+
+// Icon buttons inside a field (the datepicker's calendar button): 32 px, so a 36 px field stays
+// 36 px — Material's 40 px button made date fields taller, and a grid row stretched its
+// neighbours to match.
+.mat-mdc-form-field {
+  @include mat.icon-button-overrides((
+    state-layer-size: 32px,
+    icon-size: 20px,
   ));
 }
 

@@ -57,6 +57,35 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 83) — 2026-12-15
+**Restyle 1b: design tokens are runtime CSS variables (`--cba-*`); global styles, shared classes and the app shell read only them; no colour literals left there. Zero visual change.** User: "go 1b".
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `web/src/assets/styles/_css-variables.scss` | **new** — `emit` mixin: every token as `--cba-<name>` via `meta.module-variables` (breakpoints left out) |
+| `web/src/assets/styles/_tokens.scss` | header rule; 34 new tokens at their **exact** current values: neutral cool greys (50/100/200/400/500/900), success-700/200, error-800, info-700, amber-800/200/100, indigo-800/100, row hover, skeleton base/highlight, overlay, faint divider, shell role colours (`$color-shell-*`), scrollbar thumb, spinner tracks, `$shadow-raised`, `$shadow-dialog` |
+| `web/src/styles.scss` | `:root` emits the 136 `--cba-*`; the 5 older names alias them; base rules + `.text-*` use `var(--cba-*)` |
+| `web/src/assets/styles/_shared-classes.scss` | every colour/shadow/overlay literal (65 declarations) → `var(--cba-*)`; unused tokens import removed |
+| `web/src/app/layout/{shell,sidebar,topbar,notification-bell}/*.scss` | `$tokens` and literals → `var(--cba-*)`; unused imports removed |
+| `docs/research/2026-12-15-restyle-overridden-component-styles.md` | new section: CSS variables used but never defined |
+| `docs/plans/2026-12-15-back-office-restyle.md`, `docs/plans/README.md` | status (1a merged #304 `b323d06`, 1b in review); "1b as built" |
+| `CLAUDE.md` | SCSS Architecture: runtime tokens; never define an un-prefixed variable |
+
+#### Key Patterns / Decisions
+- **Prefix `--cba-` is load-bearing, not cosmetic.** Screens reference ~20 CSS variables nobody defined (`--color-border` in trial-balance and sms-campaigns, `--bg-surface`, `--border`, `--bg-hover`, …); those borders and fills don't render today. Defining `--color-border` would have changed those screens in a "zero change" PR. Listed for phase 3.
+- **New tokens take exact values, named by palette step** (or by role for the shell, which v2 changes as a set). Re-mapping near-duplicates (e.g. `#f1f5f9` → `$color-bg-subtle #f4f5f7`) is a visual change and belongs to 1d/phase 3.
+- `meta.inspect` keeps quoted font names and comma-separated shadow lists intact inside custom properties (plain interpolation would unquote `"Instrument Sans"`).
+- Plan said "hex values in `styles.scss`": since 1a they sit in `_shared-classes.scss`, so that file was cleaned.
+- Cost: 4.8 kB raw / 1.4 kB gzipped added to the global sheet (loaded once).
+
+#### Build Verification
+- `ng build --configuration production` ✅ — `:root` has 136 `--cba-*` + 5 aliases; no hex literal in the global sheet outside `:root`
+- Unit **1226/1226**; change-detection check ✅ (95 components)
+- Visual + axe: **local Docker daemon down** (every API call 500, incl. `_ping`) — proof is CI's `Visual regression (Playwright)` job on amd64, run three times (first run + 2 re-runs)
+
+API surface unchanged — verified via gate grep; no api-reference/postman edits owed.
+
 ### Session 125 (cont. 82) — 2026-12-15
 **Visual suite: text inside native `<select>`s hidden while capturing — it renders differently across GitHub runner hardware, so the job was flaky (PR #304's re-run failed on it).** (Merges before #304, whose 1a entry is cont. 81.)
 

@@ -2,6 +2,12 @@
 // CBA Design Tokens — Nubeero Design System
 // Extracted from Figma: 20241221_NUBEERO-NEW-WEBSITE
 // Node: 2418:9329 (Admin)
+//
+// Every variable here is also a runtime CSS custom property, --cba-<name>
+// (emitted once in src/styles.scss by _css-variables.scss; breakpoints excepted,
+// since var() can't be used in a media query). In global and shared styles use
+// var(--cba-*) so a theme can change them; keep $tokens for Sass maths only.
+// Add a token here rather than a colour literal in a shared class (restyle 1b).
 // ============================================================
 
 // --- Typography ---
@@ -50,15 +56,30 @@ $color-grey-200:  #cccccc;
 $color-grey-100:  #eeeeee;   // show/hide button bg
 $color-grey-50:   #f7f7f7;
 
+// Neutral — cool greys used by the shared classes (Tailwind gray/slate values)
+$color-neutral-50:   #f9fafb;   // table header, disabled input
+$color-neutral-100:  #f1f5f9;   // secondary button, row dividers, neutral badge
+$color-neutral-200:  #e5e7eb;   // input and tab-bar borders
+$color-neutral-400:  #94a3b8;   // code dump text
+$color-neutral-500:  #64748b;   // neutral badge text
+$color-neutral-900:  #0f172a;   // code dump background
+
 // Surface / Background
 $color-bg-app:    #040609;   // main app shell background
 $color-bg-card:   #ffffff;   // card/panel background
 $color-bg-input:  #ffffff;   // input background
 $color-bg-subtle: #f4f5f7;   // subtle section bg, table rows
+$color-bg-row-hover:       #fafafa;   // data-table row hover
+$color-skeleton-base:      #f0f0f0;   // loading skeleton
+$color-skeleton-highlight: #e0e0e0;   // loading skeleton shimmer
+$color-overlay:            rgba(0, 0, 0, 0.45);   // modal backdrop
+$color-divider-faint:      rgba(0, 0, 0, 0.04);   // notification list rows
 
 // Semantic Colors
 $color-success-600:  #16a34a;
+$color-success-700:  #15803d;   // success badge / message text
 $color-success-100:  #dcfce7;
+$color-success-200:  #bbf7d0;   // success message border
 $color-success-50:   #f0fdf4;
 
 $color-warning-600:  #ca8a04;
@@ -66,17 +87,44 @@ $color-warning-100:  #fef9c3;
 $color-warning-50:   #fefce8;
 
 $color-error-600:    #dc2626;
+$color-error-800:    #991b1b;   // error badge / message text
 $color-error-100:    #fee2e2;
 $color-error-50:     #fef2f2;
 
 $color-info-600:     #2563eb;
+$color-info-700:     #1d4ed8;   // info badge text
 $color-info-100:     #dbeafe;
 $color-info-50:      #eff6ff;
+
+// Amber — warning messages (the warning scale above is yellow)
+$color-amber-800:    #92400e;   // warning badge / message text
+$color-amber-200:    #fde68a;   // warning message border
+$color-amber-100:    #fef3c7;   // modal warning background
+
+// Indigo — primary badge
+$color-indigo-800:   #3730a3;
+$color-indigo-100:   #e0e7ff;
 
 // Alpha
 $color-alpha-black-10:  rgba(47, 43, 67, 0.1);   // input border
 $color-alpha-black-5:   rgba(47, 43, 67, 0.05);
 $color-alpha-white-80:  rgba(255, 255, 255, 0.8);
+
+// App shell — text and fills on the dark sidebar
+$color-shell-text:          rgba(255, 255, 255, 0.65);  // nav item
+$color-shell-text-strong:   #ffffff;                    // logo, hovered/active nav item
+$color-shell-label:         rgba(255, 255, 255, 0.4);   // nav group header
+$color-shell-label-hover:   rgba(255, 255, 255, 0.7);
+$color-shell-icon:          rgba(255, 255, 255, 0.5);   // collapse toggle
+$color-shell-divider:       rgba(255, 255, 255, 0.08);  // logo rule
+$color-shell-hover:         rgba(255, 255, 255, 0.06);  // nav item hover
+$color-shell-hover-strong:  rgba(255, 255, 255, 0.08);  // toggle hover
+$color-shell-active:        rgba(255, 255, 255, 0.1);   // active nav item
+$color-scrollbar-thumb:     rgba(255, 255, 255, 0.15);
+
+// Spinner
+$color-spinner-track:       rgba(255, 255, 255, 0.4);   // on a filled button
+$color-spinner-track-dark:  rgba(0, 0, 0, 0.2);         // .spinner--dark
 
 // Text
 $color-text-primary:     $color-primary-950;   // #000314
@@ -130,6 +178,9 @@ $shadow-modal:
 $shadow-dropdown:
   0px 4px 16px rgba(0, 0, 0, 0.12),
   0px 1px 4px rgba(0, 0, 0, 0.06);
+
+$shadow-raised: 0 1px 4px rgba(0, 0, 0, 0.08);    // .card, .section-card, .create-form-wrap
+$shadow-dialog: 0 8px 32px rgba(0, 0, 0, 0.18);   // .modal
 
 // --- Component Sizes ---
 $input-height:      48px;

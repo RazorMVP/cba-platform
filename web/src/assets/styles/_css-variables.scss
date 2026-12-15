@@ -1,0 +1,15 @@
+// Emits every design token as a runtime CSS custom property, --cba-<token name>
+// (restyle PR 1b). Included once, in src/styles.scss `:root`. Breakpoints are left
+// out: var() is not allowed in a media query, so a runtime copy would only mislead.
+// A token added to _tokens.scss appears here automatically.
+@use 'sass:meta';
+@use 'sass:string';
+@use './tokens';
+
+@mixin emit {
+  @each $name, $value in meta.module-variables('tokens') {
+    @if string.index($name, 'bp-') != 1 {
+      --cba-#{$name}: #{meta.inspect($value)};
+    }
+  }
+}

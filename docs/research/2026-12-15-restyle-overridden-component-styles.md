@@ -26,6 +26,22 @@ PR 1a kept exactly this behaviour (`@include strong`, `_strength.scss`), so noth
 | `.tab-item:hover` | 5 |
 | `.modal__body p` | 1 |
 
+## CSS variables that are used but never defined (found in 1b)
+
+These `var(--x)` references have no definition anywhere, so the declaration is invalid at computed-value time: a border or background using one does **not render** today (where a fallback is given, the fallback applies). 1b deliberately did not define them (its variables are all `--cba-*`); phase 3 should point each at a `--cba-*` token and review the screenshot.
+
+| Variable | Where (app code) | Today |
+|---|---|---|
+| `--color-border` | `accounting/trial-balance.scss` ×5, `admin/sms-campaigns.scss` ×5 | no border |
+| `--bg-surface` | `admin/sms-campaigns.scss` ×4 (2 with fallback), `operations/payments/payments-list.html` | no fill / fallback |
+| `--border`, `--bg-hover` | `system/field-configuration.scss` ×2, ×4 | no border / no hover fill |
+| `--color-primary-rgb` | `admin/sms-campaigns.scss` (with fallback) | fallback |
+| `--color-warning`, `--color-info` | `operations/accounts/account-detail/account-detail.scss` (with fallback) | fallback |
+| `--color-danger` | `operations/customers/customer-detail/customer-detail.html` (with fallback) | fallback |
+| `--color-text-muted`, `--color-border-default` | four product detail templates (fixed/recurring deposit, deposit product, share), with fallback | fallback |
+
+`app/app.html` also uses Angular's starter-template variables (`--electric-violet`, `--pill-accent`, …) but is dead: `App` has an inline `<router-outlet>` template. Delete it in phase 4. The `*.prototype.html` design files define their own variables and aren't built.
+
 ## By component
 
 ### `accounting/accounting-rules.scss`

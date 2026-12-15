@@ -57,6 +57,29 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 76) — 2026-12-15
+**Docs sites: 33 Dependabot alerts cleared (2 critical, 23 high, 8 moderate) — `npm audit` 0 in `docs-site/` and `partner-docs/`; built sites byte-identical.** User: "merge 296, then Dependabot then restyle plan" (first of the four npm folders; web + partner-portal next).
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `docs-site/package.json`, `partner-docs/package.json` | `overrides` + `websocket-driver ^0.8.3`, `css-what ^8.1.0` |
+| `docs-site/package-lock.json`, `partner-docs/package-lock.json` | in-range: `cross-spawn` 7.0.6→7.1.2, `http-proxy-middleware` 2.0.10→2.0.12, `ws` 7.5.13→7.5.15 and 8.22.0→8.23.2, `terser`→5.51.4; overrides: `websocket-driver` 0.7.5→0.8.3, `css-what` 6.2.2→8.1.0 |
+| `CLAUDE.md` | Partner Docs row: the two new overrides and why, Node ≥ 20.19 requirement, audit now 0 |
+
+#### Key Patterns / Decisions
+- **One PR per folder pair, not Dependabot's eight** (#279, #280, #281, #284, #287, #288, #289, #290 — superseded): they each rewrite the same lockfile, so merging them one by one means ~20 CI runs, and they covered only 16 of these 33 alerts — the 16 `websocket-driver` alerts, both criticals included, had no Dependabot PR at all.
+- **`websocket-driver` needed an override**, not an update: `sockjs` 0.3.24 declares `^0.7.4`, and in 0.x a caret range stops at the minor. 0.8.0's changelog: draft-75/76 protocols off by default (no modern browser uses them) plus the security fixes. It only matters to the dev server (`npm start`); the built site is static.
+- **`css-what` 8 is ESM-only** and its consumers (`css-select` 4.3.0 / 5.2.2, CommonJS) `require()` it. That works on Node ≥ 20.19 / 22.12 (`require(esm)`): CI (Node 20/22 latest), `node:20-alpine` (20.20.2) and `node:22-alpine` all qualify. Proved by building the partner-docs Docker image.
+- **Never `npm audit fix` here** (it downgrades Docusaurus) — used targeted `npm update <pkgs>` for in-range fixes and `overrides` for the rest.
+
+#### Build Verification
+- Baseline built before any change; after: `npm ci` + `npm run build` in both — exit 0, no warnings/errors in either log; **HTML + CSS sha1 identical to the baseline** (docs-site 21 files, partner-docs 18).
+- `npm audit`: 0 info / low / moderate / high / critical in both.
+- `docker build partner-docs` → exit 0 (Node 20.20.2).
+
+API surface unchanged — verified via gate grep; no api-reference/postman edits owed.
+
 ### Session 125 (cont. 75) — 2026-12-15
 **Decision: the back office stays on Angular and is restyled — Angular Material 3 + CDK + Angular Aria, AG Grid Community, no AG Grid Enterprise; PrimeNG excluded.** User, after the research: "Approve the stack, and record PrimeNG as excluded, no Grid upgrade and PrimeNG 22 ruled out."
 

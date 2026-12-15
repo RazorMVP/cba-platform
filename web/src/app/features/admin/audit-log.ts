@@ -3,6 +3,7 @@ import { CommonModule, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AdminService, AuditLog, AuditFilter } from './admin.service';
 import { CbaColumn, CellContext, col, DataGridComponent, GridPage, PageSource } from '../../shared/ui/data-grid';
+import { SheetComponent } from '../../shared/ui/overlay';
 
 const ENTITY_TYPES = [
   'CUSTOMER', 'ACCOUNT', 'LOAN', 'PAYMENT', 'USER', 'ROLE',
@@ -17,7 +18,7 @@ const DEFAULT_SORT = 'changedAt,desc';
   changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-audit-log',
   standalone: true,
-  imports: [CommonModule, FormsModule, DatePipe, DataGridComponent],
+  imports: [CommonModule, FormsModule, DatePipe, DataGridComponent, SheetComponent],
   templateUrl: './audit-log.html',
   styleUrl: './audit-log.scss',
 })
@@ -42,7 +43,7 @@ export class AuditLogComponent implements OnInit {
   source: PageSource<AuditLog> = this.sourceFor({});
   pageInfo: GridPage | null = null;
 
-  // ── Detail panel ─────────────────────────────────────────────────────────
+  // ── Detail sheet ─────────────────────────────────────────────────────────
   selected: AuditLog | null = null;
 
   ngOnInit(): void {

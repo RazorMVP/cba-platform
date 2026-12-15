@@ -6,7 +6,7 @@ import { Subscription } from 'rxjs';
 import { AgGridAngular } from 'ag-grid-angular';
 import {
   CellKeyDownEvent, CellStyleModule, ClientSideRowModelModule, ColumnApiModule, FullWidthCellKeyDownEvent, GridApi, GridReadyEvent, Module,
-  RowApiModule, RowClassRules, RowClickedEvent, RowStyleModule, ValidationModule,
+  RowClassRules, RowClickedEvent, RowStyleModule, ValidationModule,
 } from 'ag-grid-community';
 import { CbaColumn, GridContext } from './columns';
 import { cbaGridTheme } from './grid-theme';
@@ -33,7 +33,6 @@ const GRID_MODULES: Module[] = [
   CellStyleModule,          // colDef.cellClass
   RowStyleModule,           // rowClassRules (active row)
   ColumnApiModule,          // api.getColumnState() — server sort
-  RowApiModule,             // api.redrawRows() — active row highlight
   ...(typeof ngDevMode === 'undefined' || ngDevMode ? [ValidationModule] : []),
 ];
 
@@ -87,9 +86,12 @@ export class DataGridComponent<T> implements OnChanges, OnDestroy {
   readonly defaultColDef: CbaColumn<T> = { suppressMovable: true, resizable: true };
   readonly skeletons = [1, 2, 3, 4, 5];
   readonly context: GridContext = { locale: inject(LOCALE_ID) };
-  readonly rowClassRules: RowClassRules<T> = {
-    'cba-row--active': p => !!p.data && this.isActive(p.data),
-  };
+  /**
+   * Replaced (not mutated) when the active row changes: AG Grid re-applies new rules to the rows
+   * on screen in place. `redrawRows()` would rebuild every row's DOM — and a side sheet opened
+   * from a row could then not give focus back to it (the element it saved is gone).
+   */
+  rowClassRules: RowClassRules<T> = this.activeRules();
 
   colDefs: CbaColumn<T>[] = [];
   data: T[] = [];
@@ -120,7 +122,7 @@ export class DataGridComponent<T> implements OnChanges, OnDestroy {
       this.load();
     }
     if (changes['activeRowId'] && !changes['activeRowId'].firstChange) {
-      this.api?.redrawRows();
+      this.rowClassRules = this.activeRules();
     }
   }
 
@@ -168,6 +170,10 @@ export class DataGridComponent<T> implements OnChanges, OnDestroy {
 
   nextPage(): void {
     if (this.page < this.totalPages - 1) { this.page++; this.load(); }
+  }
+
+  private activeRules(): RowClassRules<T> {
+    return { 'cba-row--active': p => !!p.data && this.isActive(p.data) };
   }
 
   private isActive(row: T): boolean {

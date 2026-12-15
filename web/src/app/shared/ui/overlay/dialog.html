@@ -1,0 +1,12 @@
+<ng-template #panel>
+  <div class="modal" [class.modal--sm]="size === 'sm'" [class.modal--wide]="size === 'wide'">
+    <div class="modal__header">
+      @if (icon) {
+        <span class="material-icons modal__icon" [class.modal__icon--danger]="tone === 'danger'" aria-hidden="true">{{ icon }}</span>
+      }
+      <h2 class="app-dialog__title" [id]="titleId">{{ heading }}</h2>
+    </div>
+    <div class="modal__body"><ng-content /></div>
+    <div class="modal__footer"><ng-content select="[dialogFooter]" /></div>
+  </div>
+</ng-template>

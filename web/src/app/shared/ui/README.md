@@ -7,7 +7,7 @@ Plan: `docs/plans/2026-12-15-restyle-phase-2-primitives.md`.
 | Part | Folder | Pilot screen | Since |
 |------|--------|--------------|-------|
 | Data grid (`app-data-grid`) | `data-grid/` | Audit Log | 2a |
-| Side sheet + dialog | — | Audit Log detail, Create user | 2b (planned) |
+| Side sheet + dialog (`app-sheet`, `app-dialog`) | `overlay/` | Audit Log detail, Users create/delete | 2b |
 | Form fields, select, date input | — | Audit Log filters | 2c (planned) |
 | Combobox | — | Accounting Rules GL pickers | 2d (planned) |
 
@@ -69,3 +69,47 @@ ngOnInit() {
   `RowStyleModule` (plus `ValidationModule` in development builds, for readable errors). A
   feature that needs another module adds it in `data-grid.ts` — a missing one fails quietly as
   "AG Grid: error #NNN".
+
+## Side sheet and dialog
+
+CDK dialog underneath: focus moves in and stays in (Tab wraps), the rest of the page is hidden
+from screen readers, Esc and a backdrop click are handled, and focus goes back on close to what
+opened it (the grid row, the button). Import from `shared/ui/overlay`.
+
+**Put the component inside the screen's `@if`.** While it exists, it is open; when the `@if`
+turns false, it closes. The screen keeps its own state (`activeModal`, `selected`) — Esc, a
+backdrop click and the sheet's close button only emit `(dismiss)`, and the screen's close method
+decides (a "saving…" dialog refuses, as `closeModal()` does today).
+
+```html
+@if (activeModal === 'create') {
+  <app-dialog heading="New Platform User" icon="person_add" (dismiss)="closeModal()">
+    …fields (the screen's own markup and styles)…
+    <ng-container dialogFooter>
+      <button class="btn-secondary" (click)="closeModal()">Cancel</button>
+      <button class="btn-primary" (click)="submitCreate()">Create User</button>
+    </ng-container>
+  </app-dialog>
+}
+
+@if (selected) {
+  <app-sheet label="Audit record" (dismiss)="closeDetail()">
+    <ng-container sheetTitle>…badges or a title…</ng-container>
+    …details…
+  </app-sheet>
+}
+```
+
+- **Converting a hand-written modal:** replace the `.modal-backdrop` + `.modal` wrappers and the
+  `.modal__header` with `<app-dialog heading icon>`; the `.modal__body` contents go straight in;
+  the `.modal__footer` buttons go in `<ng-container dialogFooter>`. Drop `(click)="$event.stopPropagation()"`
+  and the screen's own `.modal*` frame styles — the frame is the shared `.modal` classes.
+- `app-dialog` inputs: `heading` (required; the visible title and the accessible name, an `h2`),
+  `icon`, `tone="danger"`, `size="sm" | "md" | "wide"` (420 / 520 / 680 px), `role="alertdialog"`
+  for a confirmation of something that can't be undone. Focus starts on the first field or button.
+- `app-sheet` inputs: `label` (required — the accessible name; the visible title slot may hold only
+  badges), `width` (default 480 px). It has its own close button; focus starts on the sheet.
+- Content is the screen's markup, so the screen's stylesheet styles it — no `::ng-deep`, even
+  though CDK renders it at the end of `<body>`.
+- Never `@keyframes` in a screen stylesheet (they leak globally): the sheet's slide-in and the
+  backdrop fade live in `_shared-classes.scss`.

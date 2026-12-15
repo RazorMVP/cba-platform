@@ -75,87 +75,71 @@
 
 <!-- Create Modal -->
 @if (activeModal === 'create') {
-  <div class="modal-backdrop" (click)="closeModal()">
-    <div class="modal" (click)="$event.stopPropagation()">
-      <div class="modal__header">
-        <span class="material-icons modal__icon">person_add</span>
-        New Platform User
+  <app-dialog heading="New Platform User" icon="person_add" (dismiss)="closeModal()">
+    <div class="form-row">
+      <div class="form-field form-field--half">
+        <label class="form-label">First Name <span class="required">*</span></label>
+        <input class="form-input" [(ngModel)]="form.firstname" placeholder="First name">
       </div>
-      <div class="modal__body">
-        <div class="form-row">
-          <div class="form-field form-field--half">
-            <label class="form-label">First Name <span class="required">*</span></label>
-            <input class="form-input" [(ngModel)]="form.firstname" placeholder="First name">
-          </div>
-          <div class="form-field form-field--half">
-            <label class="form-label">Last Name <span class="required">*</span></label>
-            <input class="form-input" [(ngModel)]="form.lastname" placeholder="Last name">
-          </div>
-        </div>
-        <div class="form-field">
-          <label class="form-label">Username <span class="required">*</span></label>
-          <input class="form-input" [(ngModel)]="form.username" placeholder="e.g. jdoe">
-        </div>
-        <div class="form-field">
-          <label class="form-label">Email <span class="required">*</span></label>
-          <input class="form-input" type="email" [(ngModel)]="form.email" placeholder="email@bank.com">
-        </div>
-        <div class="form-field">
-          <label class="form-label">Password <span class="required">*</span></label>
-          <input class="form-input" type="password" [(ngModel)]="form.password" placeholder="Temporary password">
-        </div>
-        <div class="form-field">
-          <label class="form-label">Office <span class="required">*</span></label>
-          <select class="form-input" [(ngModel)]="form.officeId">
-            <option value="">Select office…</option>
-            @for (o of offices; track o.id) {
-              <option [value]="o.id">{{ o.name }}</option>
-            }
-          </select>
-        </div>
-        <div class="form-field">
-          <label class="form-label">Roles</label>
-          <div class="role-chips">
-            @for (r of roles; track r.id) {
-              <label class="role-chip" [class.role-chip--selected]="selectedRoleIds.includes(r.id)">
-                <input type="checkbox" [checked]="selectedRoleIds.includes(r.id)"
-                  (change)="toggleRoleId(r.id)"> {{ r.name }}
-              </label>
-            }
-          </div>
-        </div>
-        @if (modalError) {
-          <div class="modal__error">{{ modalError }}</div>
-        }
-      </div>
-      <div class="modal__footer">
-        <button class="btn-secondary" (click)="closeModal()" [disabled]="modalWorking">Cancel</button>
-        <button class="btn-primary" (click)="submitCreate()" [disabled]="modalWorking">
-          @if (modalWorking) { <span class="spinner"></span> } Create User
-        </button>
+      <div class="form-field form-field--half">
+        <label class="form-label">Last Name <span class="required">*</span></label>
+        <input class="form-input" [(ngModel)]="form.lastname" placeholder="Last name">
       </div>
     </div>
-  </div>
+    <div class="form-field">
+      <label class="form-label">Username <span class="required">*</span></label>
+      <input class="form-input" [(ngModel)]="form.username" placeholder="e.g. jdoe">
+    </div>
+    <div class="form-field">
+      <label class="form-label">Email <span class="required">*</span></label>
+      <input class="form-input" type="email" [(ngModel)]="form.email" placeholder="email@bank.com">
+    </div>
+    <div class="form-field">
+      <label class="form-label">Password <span class="required">*</span></label>
+      <input class="form-input" type="password" [(ngModel)]="form.password" placeholder="Temporary password">
+    </div>
+    <div class="form-field">
+      <label class="form-label">Office <span class="required">*</span></label>
+      <select class="form-input" [(ngModel)]="form.officeId">
+        <option value="">Select office…</option>
+        @for (o of offices; track o.id) {
+          <option [value]="o.id">{{ o.name }}</option>
+        }
+      </select>
+    </div>
+    <div class="form-field">
+      <label class="form-label">Roles</label>
+      <div class="role-chips">
+        @for (r of roles; track r.id) {
+          <label class="role-chip" [class.role-chip--selected]="selectedRoleIds.includes(r.id)">
+            <input type="checkbox" [checked]="selectedRoleIds.includes(r.id)"
+              (change)="toggleRoleId(r.id)"> {{ r.name }}
+          </label>
+        }
+      </div>
+    </div>
+    @if (modalError) {
+      <div class="modal__error">{{ modalError }}</div>
+    }
+    <ng-container dialogFooter>
+      <button class="btn-secondary" (click)="closeModal()" [disabled]="modalWorking">Cancel</button>
+      <button class="btn-primary" (click)="submitCreate()" [disabled]="modalWorking">
+        @if (modalWorking) { <span class="spinner"></span> } Create User
+      </button>
+    </ng-container>
+  </app-dialog>
 }
 
 <!-- Delete Modal -->
 @if (activeModal === 'delete') {
-  <div class="modal-backdrop" (click)="closeModal()">
-    <div class="modal modal--sm" (click)="$event.stopPropagation()">
-      <div class="modal__header">
-        <span class="material-icons modal__icon modal__icon--danger">delete</span>
-        Delete User
-      </div>
-      <div class="modal__body">
-        <p>Permanently delete <strong>{{ deletingName }}</strong>? This cannot be undone.</p>
-        @if (modalError) { <div class="modal__error">{{ modalError }}</div> }
-      </div>
-      <div class="modal__footer">
-        <button class="btn-secondary" (click)="closeModal()" [disabled]="modalWorking">Cancel</button>
-        <button class="btn-danger" (click)="submitDelete()" [disabled]="modalWorking">
-          @if (modalWorking) { <span class="spinner spinner--dark"></span> } Delete
-        </button>
-      </div>
-    </div>
-  </div>
+  <app-dialog heading="Delete User" icon="delete" tone="danger" size="sm" role="alertdialog" (dismiss)="closeModal()">
+    <p>Permanently delete <strong>{{ deletingName }}</strong>? This cannot be undone.</p>
+    @if (modalError) { <div class="modal__error">{{ modalError }}</div> }
+    <ng-container dialogFooter>
+      <button class="btn-secondary" (click)="closeModal()" [disabled]="modalWorking">Cancel</button>
+      <button class="btn-danger" (click)="submitDelete()" [disabled]="modalWorking">
+        @if (modalWorking) { <span class="spinner spinner--dark"></span> } Delete
+      </button>
+    </ng-container>
+  </app-dialog>
 }

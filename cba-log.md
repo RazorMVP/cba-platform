@@ -57,6 +57,37 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 89) — 2026-12-15
+**Restyle 2b: `app-sheet` + `app-dialog` on the CDK dialog — focus trapped, Esc / backdrop handled, focus returned to the opener, `aria-modal`. Pilots: Audit Log detail → sheet, Users create + delete → dialog. Every screen pixel-identical in v1 and v2; open-state screenshots added.** User: "merge 310", "go 2b".
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `web/src/app/shared/ui/overlay/` (**new**) | `overlay-panel.ts` (shared base: opens the panel template in a CDK dialog while the component exists), `dialog.ts/.html/.scss` (`app-dialog`: heading, icon, tone, size, role), `sheet.ts/.html/.scss` (`app-sheet`: label, width, title slot, close button), `index.ts`, `overlay.spec.ts` (6 tests) |
+| `web/src/app/features/admin/audit-log.html/.scss/.ts/.spec.ts` | detail panel → `<app-sheet>`; panel frame styles and the screen's `@keyframes slideIn` removed |
+| `web/src/app/features/admin/users.html/.scss/.ts/.spec.ts` | create + delete modals → `<app-dialog>` (delete `role="alertdialog"`); dead `.modal*` frame styles removed |
+| `web/src/app/shared/ui/data-grid/data-grid.ts/.spec.ts` | active row: new `rowClassRules` object instead of `api.redrawRows()`; `RowApiModule` dropped; test proves the row element survives (fails with `redrawRows`) |
+| `web/src/assets/styles/_shared-classes.scss` | `.app-overlay-backdrop` (+ `--light`), `@keyframes sheet-slide-in` |
+| `web/design-tokens/color.tokens.json`, `_tokens.scss` | `color-overlay-light` = today's sheet backdrop `rgba(0,0,0,0.25)` |
+| `web/e2e/visual/primitives.spec.ts` | sheet: Esc closes, focus back to the row; dialog: focus starts in the form, Tab / Shift+Tab wrap inside, Esc closes, focus back to "New User"; open-state screenshots |
+| `web/e2e/visual/__screenshots__/{,v2/}admin-audit-log-sheet.png`, `admin-users-create-dialog.png` (**new**) | reviewed |
+| `web/e2e/visual/a11y-known{,-v2}.json` | Audit Log entries: scope hash renamed `c2357522715` → `c712837721` (same 6 / 2 findings) |
+| `web/src/app/shared/ui/README.md`, `CLAUDE.md`, `docs/plans/2026-12-15-restyle-phase-2-primitives.md` (+ "2b as built"), `docs/plans/README.md`, parent plan | usage, component map, styling + visual-suite notes; 2a marked merged (#310, `5046c81`) |
+
+#### Key Patterns / Decisions
+- **Declarative components inside the screen's `@if`, not the plan's `CbaOverlay.openSheet()` service.** While the component exists its panel is open; when the `@if` turns false it closes. The screen stays the one owner of "is it open", so `closeModal()`'s "not while saving" rule keeps working; content is created only when open; phase 3 converts a modal by swapping two wrapper divs. Esc / backdrop / close button emit `(dismiss)` (CDK `disableClose: true`) and the screen decides.
+- **No scroll blocking** (`createNoopScrollStrategy`): the app scrolls in `.shell__content`; CDK's default blocks `<html>` and would only add a scrollbar gutter.
+- **Grid: `redrawRows()` broke focus return.** Opening the sheet marks the active row; `redrawRows()` rebuilt every row's DOM, so CDK's saved focus target (the cell) was gone — caught by the new browser spec (`comp-id` 47 → 128). AG Grid re-applies a *new* `rowClassRules` object in place.
+- **Axe known lists carry Angular's `_ngcontent-ng-c…` hash**, which changes with a screen's template/styles — the same findings come back as "new". Renamed, not regenerated, so the diff shows nothing else.
+- Dialog frame = the shared `.modal` classes; title is an `h2` (accessible name). No × added to dialogs (would change every modal's look). Users delete modal converted too — a screen shouldn't trap focus in one modal and not the other.
+
+#### Build Verification
+- Unit **1266/1266** (+8); production build initial **460.81 kB raw / 122.68 kB** transferred (+2.25 / +0.67 kB: Angular core functions the CDK dialog uses, which live in the initial chunk — no CDK code is in an initial chunk; the dialog is in `admin-routes`); `audit-log` chunk 195.89 kB transferred
+- Visual + axe amd64 (Docker): **126/126** — every screen pixel-identical in v1 and v2; primitives 9 tests × 2 looks
+- `check:change-detection` ✅ (100 components), `tokens:check` ✅, lint: 0 errors in changed files
+
+API surface unchanged — verified via gate grep; no api-reference/postman edits owed.
+
 ### Session 125 (cont. 88) — 2026-12-15
 **Restyle 2a: `app-data-grid` — AG Grid Community 37 wrapped and skinned by our tokens; Audit Log is the pilot (server paging, server sort on Timestamp, rows open by Enter or click). Every other screen pixel-identical in v1 and v2; v1 known axe findings 829 → 824.** User: "plan phase 2" (plan approved, D1a/D2a/D3a as recommended), "go 2a".
 

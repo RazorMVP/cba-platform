@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { OverlayContainer } from '@angular/cdk/overlay';
 import { of, throwError } from 'rxjs';
 import { UsersComponent } from './users';
 import { AdminService, PlatformUser } from './admin.service';
@@ -138,6 +139,40 @@ describe('UsersComponent', () => {
     c.modalWorking = false;
     c.closeModal();
     expect(c.activeModal).toBeNull();
+  });
+
+  it('the create form opens in a dialog; Esc while saving keeps it open, otherwise closes it', () => {
+    const fixture = TestBed.createComponent(UsersComponent);
+    fixture.detectChanges();
+    const c = fixture.componentInstance;
+    const overlay = TestBed.inject(OverlayContainer).getContainerElement();
+    const esc = () => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+
+    c.openCreateModal();
+    fixture.detectChanges();
+    const dialog = overlay.querySelector('[role="dialog"]');
+    expect(dialog?.textContent).toContain('New Platform User');
+    expect(dialog?.querySelectorAll('.form-input').length).toBeGreaterThan(0);
+
+    c.modalWorking = true;
+    esc();
+    fixture.detectChanges();
+    expect(overlay.querySelector('[role="dialog"]')).not.toBeNull();
+
+    c.modalWorking = false;
+    esc();
+    fixture.detectChanges();
+    expect(c.activeModal).toBeNull();
+    expect(overlay.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it('delete asks for confirmation in an alertdialog', () => {
+    const fixture = TestBed.createComponent(UsersComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.openDeleteModal(user());
+    fixture.detectChanges();
+    const overlay = TestBed.inject(OverlayContainer).getContainerElement();
+    expect(overlay.querySelector('[role="alertdialog"]')?.textContent).toContain('jdoe');
   });
 
   it('roleNames joins names or falls back to a dash', () => {

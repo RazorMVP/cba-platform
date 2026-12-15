@@ -57,6 +57,38 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 78) — 2026-12-15
+**Restyle phase 0a — visual regression + WCAG 2.2 AA safety net for the back office: 27 screens screenshotted against JSON fixtures in the Playwright Linux image, axe blocks new violations; both in the required Web CI gate.** User: "merge 296, then Dependabot then restyle plan" → restyle plan approved (decisions taken as recommended: D1a, D2a, D3a).
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `docs/plans/2026-12-15-back-office-restyle.md` (+ README index) | NEW — the approved 5-phase restyle plan (0 safety net → 1 foundations → 2 primitives → 3 screens by risk → 4 cut-over) |
+| `web/playwright.visual.config.ts` | NEW — local `ng serve` :4300, 1440×900, Africa/Lagos, retries 0, screenshot `stylePath` |
+| `web/e2e/visual/{mock-api,screen,routes}.ts` | NEW — fixture-backed API mock (404 for unmocked), fixed clock + settle wait, 27 routes |
+| `web/e2e/visual/{visual,a11y}.spec.ts` | NEW — full-page screenshots; axe WCAG 2.0–2.2 A/AA with known-violations baseline |
+| `web/e2e/visual/__screenshots__/*.png` (27), `a11y-known.json` | NEW — baselines generated in `mcr.microsoft.com/playwright:v1.64.0-noble` |
+| `web/e2e/visual/screenshot.css` | NEW — lets the 100vh shell grow vertically while capturing |
+| `web/e2e/fixtures/api/**` (36 + README) | NEW — fictional NGN demo data per GET the 27 screens make; detail ids customer `c1000000-…-0001`, loan `d1000000-…-0002` (in arrears: banner + schedule) |
+| `web/scripts/visual-docker.sh`, `web/package.json` | NEW scripts `e2e:visual`, `e2e:visual:docker`, `e2e:visual:update`; devDependency `@axe-core/playwright` ^4.14.1 (MPL-2.0; lockfile +2 packages, nothing removed) |
+| `web/playwright.config.ts` | `testIgnore: ['visual/**']` so the deployed-URL smoke run skips it |
+| `.github/workflows/web-ci.yml` | NEW job `Visual regression (Playwright)` in the Playwright container (image pinned to the locked `@playwright/test`), added to the **Web CI gate** `needs` |
+| `CLAUDE.md` | Angular Web Testing: the suite, Linux-only baselines, the shell-scroll capture fix, how to add a screen |
+
+#### Key Patterns / Decisions
+- **Fixtures, not a backend.** Every `:8080`/`:8081` GET is served from `e2e/fixtures/api/{backend,card}/<path>.json`; anything else 404s — the path the Vercel deployment already degrades through, so an unmocked call can't crash a screen the way a wrong-shaped empty response would (`@for` over a page object). Card-service fixtures are `{data}` only (its envelope drops null meta/errors).
+- **Full page means the content area.** The shell is 100vh with `overflow: hidden` and scrolls in `.shell__content`, so `fullPage` captured only 900 px; a capture-only stylesheet releases the vertical overflow (dashboard → 1614 px, journal entries → 1445 px) and keeps horizontal clipping.
+- **Accessibility starting point:** 829 known violations across 27 screens — 808 colour contrast, 13 unnamed selects, 8 unlabelled fields. Only new ones fail; the restyle must bring the list to zero (phase 4).
+- **Baselines must come from amd64, not just Linux.** The first baselines were made in the right image (`playwright:v1.64.0-noble`) but its **arm64** variant on the Mac; CI (amd64) failed on exactly two screens — native `<select>` text in cards-terminal (394 px) and journal-entries (155 px). Reproduced locally with the same counts by running the amd64 image emulated (`--platform linux/amd64`), which `scripts/visual-docker.sh` now always does; under emulation (`VISUAL_EMULATED=1`) the config multiplies time limits by 6. Regenerating changed 12 PNGs: the 2 real ones, and 10 others by at most 1/255 in a colour channel (below the comparison threshold, which is why they had passed). The cards-terminal 1083 → 1093 px "height change" in the CI log was only Playwright's first unstable frame; the settled capture is 1083 px. Font-loading wait kept (loads every declared face before capture) — harmless, removes one source of timing differences.
+- **Observed while building (not changed here):** dashboard shows "QQ 2026" (a date format token Angular's DatePipe doesn't have), and NGN amounts render with `$` (currency pipe defaulting to USD). Both are restyle/phase-3 findings.
+
+#### Build Verification
+- Linux image: baselines generated (54/54), then **two consecutive compare runs 54/54** — no flakiness.
+- amd64 (CI's architecture, emulated): old baselines reproduce CI's two failures with identical pixel counts; after regenerating, **`--repeat-each=2` → 108/108**.
+- Lockfile diff vs `origin/main`: +`@axe-core/playwright`, +`axe-core`, nothing removed or changed. No app code changed.
+
+API surface unchanged — verified via gate grep; no api-reference/postman edits owed.
+
 ### Session 125 (cont. 77) — 2026-12-15
 **web + partner-portal: 12 Dependabot alerts cleared (2 critical, 8 high, 2 moderate) — `npm audit` 0 in both; partner portal's `react-router` (the one runtime fix) to 7.18.7.** User: "merge 296, then Dependabot then restyle plan" (second batch; the docs sites are #299).
 

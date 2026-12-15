@@ -1,0 +1,13 @@
+{
+  "data": {
+    "installmentsDueThisMonth": 312,
+    "installmentsPaidThisMonth": 271,
+    "amountDueThisMonth": 96450000,
+    "amountCollectedThisMonth": 83920000,
+    "collectionRate": 87,
+    "overdueInstallmentCount": 41,
+    "overdueBalance": 12880000
+  },
+  "meta": {},
+  "errors": []
+}

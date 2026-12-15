@@ -1,0 +1,112 @@
+{
+  "data": [
+    {
+      "id": "e1000000-0000-4000-8000-000000000001",
+      "username": "oadebayo",
+      "firstname": "Olusegun",
+      "lastname": "Adebayo",
+      "email": "oadebayo@example.com",
+      "officeId": "0f000000-0000-4000-8000-000000000001",
+      "officeName": "Head Office",
+      "roles": [
+        {
+          "id": "e2000000-0000-4000-8000-000000000001",
+          "name": "ADMIN"
+        }
+      ],
+      "enabled": true,
+      "createdAt": "2024-01-05T09:00:00Z"
+    },
+    {
+      "id": "e1000000-0000-4000-8000-000000000002",
+      "username": "aokafor",
+      "firstname": "Amaka",
+      "lastname": "Okafor",
+      "email": "aokafor@example.com",
+      "officeId": "0f000000-0000-4000-8000-000000000002",
+      "officeName": "Lagos Island",
+      "roles": [
+        {
+          "id": "e2000000-0000-4000-8000-000000000002",
+          "name": "TELLER"
+        }
+      ],
+      "enabled": true,
+      "createdAt": "2024-03-18T09:00:00Z"
+    },
+    {
+      "id": "e1000000-0000-4000-8000-000000000003",
+      "username": "yabdullahi",
+      "firstname": "Yusuf",
+      "lastname": "Abdullahi",
+      "email": "yabdullahi@example.com",
+      "officeId": "0f000000-0000-4000-8000-000000000004",
+      "officeName": "Abuja",
+      "roles": [
+        {
+          "id": "e2000000-0000-4000-8000-000000000003",
+          "name": "LOAN_OFFICER"
+        }
+      ],
+      "enabled": true,
+      "createdAt": "2024-07-01T09:00:00Z"
+    },
+    {
+      "id": "e1000000-0000-4000-8000-000000000004",
+      "username": "kemi.ojo",
+      "firstname": "Kemi",
+      "lastname": "Ojo",
+      "email": "kemiojo@example.com",
+      "officeId": "0f000000-0000-4000-8000-000000000001",
+      "officeName": "Head Office",
+      "roles": [
+        {
+          "id": "e2000000-0000-4000-8000-000000000004",
+          "name": "ACCOUNTANT"
+        }
+      ],
+      "enabled": true,
+      "createdAt": "2025-01-13T09:00:00Z"
+    },
+    {
+      "id": "e1000000-0000-4000-8000-000000000005",
+      "username": "cudeh",
+      "firstname": "Chinedu",
+      "lastname": "Udeh",
+      "email": "cudeh@example.com",
+      "officeId": "0f000000-0000-4000-8000-000000000005",
+      "officeName": "Port Harcourt",
+      "roles": [
+        {
+          "id": "e2000000-0000-4000-8000-000000000002",
+          "name": "TELLER"
+        },
+        {
+          "id": "e2000000-0000-4000-8000-000000000003",
+          "name": "LOAN_OFFICER"
+        }
+      ],
+      "enabled": true,
+      "createdAt": "2025-06-02T09:00:00Z"
+    },
+    {
+      "id": "e1000000-0000-4000-8000-000000000006",
+      "username": "bsanni",
+      "firstname": "Bola",
+      "lastname": "Sanni",
+      "email": "bsanni@example.com",
+      "officeId": "0f000000-0000-4000-8000-000000000003",
+      "officeName": "Ikeja",
+      "roles": [
+        {
+          "id": "e2000000-0000-4000-8000-000000000002",
+          "name": "TELLER"
+        }
+      ],
+      "enabled": false,
+      "createdAt": "2023-09-11T09:00:00Z"
+    }
+  ],
+  "meta": {},
+  "errors": []
+}

@@ -1,0 +1,129 @@
+{
+  "data": {
+    "fromDate": "2026-12-01",
+    "toDate": "2026-12-15",
+    "rows": [
+      {
+        "glCode": "1000",
+        "accountName": "Cash at Teller",
+        "accountType": "ASSET",
+        "currencyCode": "NGN",
+        "openingBalance": 45000000,
+        "debitMovement": 12500000,
+        "creditMovement": 13600000,
+        "closingBalance": 43900000
+      },
+      {
+        "glCode": "1100",
+        "accountName": "Loan Portfolio",
+        "accountType": "ASSET",
+        "currencyCode": "NGN",
+        "openingBalance": 820000000,
+        "debitMovement": 64000000,
+        "creditMovement": 38500000,
+        "closingBalance": 845500000
+      },
+      {
+        "glCode": "1101",
+        "accountName": "Interest Receivable",
+        "accountType": "ASSET",
+        "currencyCode": "NGN",
+        "openingBalance": 14200000,
+        "debitMovement": 9850000,
+        "creditMovement": 8900000,
+        "closingBalance": 15150000
+      },
+      {
+        "glCode": "1105",
+        "accountName": "Loan Loss Allowance",
+        "accountType": "ASSET",
+        "currencyCode": "NGN",
+        "openingBalance": -12400000,
+        "debitMovement": 0,
+        "creditMovement": 1350000,
+        "closingBalance": -13750000
+      },
+      {
+        "glCode": "2001",
+        "accountName": "Savings Control",
+        "accountType": "LIABILITY",
+        "currencyCode": "NGN",
+        "openingBalance": -610000000,
+        "debitMovement": 41200000,
+        "creditMovement": 56700000,
+        "closingBalance": -625500000
+      },
+      {
+        "glCode": "3001",
+        "accountName": "Retained Earnings",
+        "accountType": "EQUITY",
+        "currencyCode": "NGN",
+        "openingBalance": -240000000,
+        "debitMovement": 0,
+        "creditMovement": 0,
+        "closingBalance": -240000000
+      },
+      {
+        "glCode": "4001",
+        "accountName": "Interest Income on Loans",
+        "accountType": "INCOME",
+        "currencyCode": "NGN",
+        "openingBalance": -18300000,
+        "debitMovement": 0,
+        "creditMovement": 9850000,
+        "closingBalance": -28150000
+      },
+      {
+        "glCode": "5004",
+        "accountName": "Credit Impairment Charge",
+        "accountType": "EXPENSE",
+        "currencyCode": "NGN",
+        "openingBalance": 1500000,
+        "debitMovement": 1350000,
+        "creditMovement": 0,
+        "closingBalance": 2850000
+      },
+      {
+        "glCode": "1000",
+        "accountName": "Cash at Teller",
+        "accountType": "ASSET",
+        "currencyCode": "USD",
+        "openingBalance": 120000,
+        "debitMovement": 15000,
+        "creditMovement": 8000,
+        "closingBalance": 127000
+      },
+      {
+        "glCode": "2001",
+        "accountName": "Savings Control",
+        "accountType": "LIABILITY",
+        "currencyCode": "USD",
+        "openingBalance": -120000,
+        "debitMovement": 8000,
+        "creditMovement": 15000,
+        "closingBalance": -127000
+      }
+    ],
+    "currencies": [
+      {
+        "currencyCode": "NGN",
+        "totalDebitMovement": 128900000,
+        "totalCreditMovement": 128900000,
+        "totalClosingDebit": 907400000,
+        "totalClosingCredit": 907400000,
+        "balanced": true
+      },
+      {
+        "currencyCode": "USD",
+        "totalDebitMovement": 23000,
+        "totalCreditMovement": 23000,
+        "totalClosingDebit": 127000,
+        "totalClosingCredit": 127000,
+        "balanced": true
+      }
+    ],
+    "balanced": true
+  },
+  "meta": {},
+  "errors": []
+}

@@ -1,0 +1,14 @@
+/*
+ * Applied only while a visual-test screenshot is taken (playwright.visual.config.ts stylePath).
+ * The app scrolls inside .shell__content (the shell is 100vh with overflow hidden), so a
+ * "full page" screenshot would stop at the viewport. Let the shell grow to its content so
+ * the whole screen is compared, not just the first 900 px.
+ */
+.shell,
+.shell__main,
+.shell__content {
+  height: auto !important;
+  max-height: none !important;
+  overflow-x: clip !important; /* keep horizontal clipping as the user sees it */
+  overflow-y: visible !important;
+}

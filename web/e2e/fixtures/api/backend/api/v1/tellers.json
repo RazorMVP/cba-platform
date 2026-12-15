@@ -1,0 +1,61 @@
+{
+  "data": [
+    {
+      "id": "7e000000-0000-4000-8000-000000000001",
+      "name": "Lagos Island Teller 1",
+      "description": "Main banking hall, counter 1",
+      "branchCode": "002",
+      "officeId": "0f000000-0000-4000-8000-000000000002",
+      "status": "ACTIVE",
+      "startDate": "2024-01-08"
+    },
+    {
+      "id": "7e000000-0000-4000-8000-000000000002",
+      "name": "Lagos Island Teller 2",
+      "description": "Main banking hall, counter 2",
+      "branchCode": "002",
+      "officeId": "0f000000-0000-4000-8000-000000000002",
+      "status": "ACTIVE",
+      "startDate": "2024-01-08"
+    },
+    {
+      "id": "7e000000-0000-4000-8000-000000000003",
+      "name": "Ikeja Teller 1",
+      "description": "Ground floor",
+      "branchCode": "003",
+      "officeId": "0f000000-0000-4000-8000-000000000003",
+      "status": "ACTIVE",
+      "startDate": "2024-05-13"
+    },
+    {
+      "id": "7e000000-0000-4000-8000-000000000004",
+      "name": "Abuja Teller 1",
+      "description": "Wuse II branch counter",
+      "branchCode": "004",
+      "officeId": "0f000000-0000-4000-8000-000000000004",
+      "status": "INACTIVE",
+      "startDate": "2026-12-01"
+    },
+    {
+      "id": "7e000000-0000-4000-8000-000000000005",
+      "name": "Port Harcourt Teller 1",
+      "description": "Trans-Amadi counter",
+      "branchCode": "005",
+      "officeId": "0f000000-0000-4000-8000-000000000005",
+      "status": "ACTIVE",
+      "startDate": "2025-02-03"
+    },
+    {
+      "id": "7e000000-0000-4000-8000-000000000006",
+      "name": "Head Office Vault Desk",
+      "description": "Cash centre",
+      "branchCode": "001",
+      "officeId": "0f000000-0000-4000-8000-000000000001",
+      "status": "CLOSED",
+      "startDate": "2022-01-03",
+      "endDate": "2026-06-30"
+    }
+  ],
+  "meta": {},
+  "errors": []
+}

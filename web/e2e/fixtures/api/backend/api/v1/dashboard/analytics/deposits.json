@@ -1,0 +1,14 @@
+{
+  "data": {
+    "savingsCount": 1240,
+    "savingsBalance": 1984500000,
+    "checkingCount": 590,
+    "checkingBalance": 2116300000,
+    "fixedDepositCount": 76,
+    "fixedDepositBalance": 724800000,
+    "newThisMonth": 48,
+    "averageBalance": 2531793
+  },
+  "meta": {},
+  "errors": []
+}

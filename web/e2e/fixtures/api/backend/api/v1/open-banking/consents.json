@@ -1,0 +1,140 @@
+{
+  "data": {
+    "content": [
+      {
+        "consentId": "obc-20261201",
+        "consentType": "AISP",
+        "customerId": "c1000000-0000-4000-8000-000000000001",
+        "customerName": "Adaeze Okonkwo",
+        "tppClientId": "7c000000-0000-4000-8000-000000000001",
+        "tppName": "Example Budget App Ltd",
+        "scopes": [
+          "accounts_read",
+          "balances_read",
+          "transactions_read"
+        ],
+        "status": "AUTHORISED",
+        "expiryDate": "2027-03-15T00:00:00Z",
+        "createdAt": "2026-12-10T12:00:00Z",
+        "updatedAt": "2026-12-14T12:00:00Z",
+        "initiation": null,
+        "paymentId": null,
+        "consumedAt": null
+      },
+      {
+        "consentId": "obc-20261202",
+        "consentType": "PISP",
+        "customerId": "c1000000-0000-4000-8000-000000000003",
+        "customerName": "Babatunde Adeyemi",
+        "tppClientId": "7c000000-0000-4000-8000-000000000002",
+        "tppName": "Sample Payments Co",
+        "scopes": [
+          "payments"
+        ],
+        "status": "CONSUMED",
+        "expiryDate": "2026-12-20T00:00:00Z",
+        "createdAt": "2026-12-09T12:00:00Z",
+        "updatedAt": "2026-12-14T12:00:00Z",
+        "initiation": {
+          "instructedAmount": 125000,
+          "currency": "NGN",
+          "creditorAccountId": "a1000000-0000-4000-8000-000000000003",
+          "debtorAccountId": "a1000000-0000-4000-8000-000000000002",
+          "reference": "INV-2026-1188"
+        },
+        "paymentId": "7b000000-0000-4000-8000-000000000002",
+        "consumedAt": "2026-12-09T12:03:00Z"
+      },
+      {
+        "consentId": "obc-20261203",
+        "consentType": "CBPII",
+        "customerId": "c1000000-0000-4000-8000-000000000005",
+        "customerName": "Emeka Nwosu",
+        "tppClientId": "7c000000-0000-4000-8000-000000000003",
+        "tppName": "Demo Lending Tech",
+        "scopes": [
+          "fundsconfirmation"
+        ],
+        "status": "AUTHORISED",
+        "expiryDate": "2027-06-01T00:00:00Z",
+        "createdAt": "2026-12-08T12:00:00Z",
+        "updatedAt": "2026-12-14T12:00:00Z",
+        "initiation": null,
+        "paymentId": null,
+        "consumedAt": null
+      },
+      {
+        "consentId": "obc-20261204",
+        "consentType": "AISP",
+        "customerId": "c1000000-0000-4000-8000-000000000002",
+        "customerName": "Chiamaka Eze",
+        "tppClientId": "7c000000-0000-4000-8000-000000000001",
+        "tppName": "Example Budget App Ltd",
+        "scopes": [
+          "accounts_read",
+          "balances_read"
+        ],
+        "status": "AWAITING_AUTHORISATION",
+        "expiryDate": "2027-01-14T00:00:00Z",
+        "createdAt": "2026-12-07T12:00:00Z",
+        "updatedAt": "2026-12-14T12:00:00Z",
+        "initiation": null,
+        "paymentId": null,
+        "consumedAt": null
+      },
+      {
+        "consentId": "obc-20261205",
+        "consentType": "PISP",
+        "customerId": "c1000000-0000-4000-8000-000000000001",
+        "customerName": "Adaeze Okonkwo",
+        "tppClientId": "7c000000-0000-4000-8000-000000000002",
+        "tppName": "Sample Payments Co",
+        "scopes": [
+          "payments"
+        ],
+        "status": "REVOKED",
+        "expiryDate": "2026-12-31T00:00:00Z",
+        "createdAt": "2026-12-06T12:00:00Z",
+        "updatedAt": "2026-12-14T12:00:00Z",
+        "initiation": {
+          "instructedAmount": 40000,
+          "currency": "NGN",
+          "creditorAccountId": "a1000000-0000-4000-8000-000000000003",
+          "debtorAccountId": null,
+          "reference": null
+        },
+        "paymentId": null,
+        "consumedAt": null
+      },
+      {
+        "consentId": "obc-20261206",
+        "consentType": "AISP",
+        "customerId": "c1000000-0000-4000-8000-000000000007",
+        "customerName": "Ibrahim Musa",
+        "tppClientId": "7c000000-0000-4000-8000-000000000003",
+        "tppName": "Demo Lending Tech",
+        "scopes": [
+          "accounts_read",
+          "card_read"
+        ],
+        "status": "EXPIRED",
+        "expiryDate": "2026-11-30T00:00:00Z",
+        "createdAt": "2026-12-05T12:00:00Z",
+        "updatedAt": "2026-12-14T12:00:00Z",
+        "initiation": null,
+        "paymentId": null,
+        "consumedAt": null
+      }
+    ],
+    "totalElements": 6,
+    "totalPages": 1,
+    "size": 20,
+    "number": 0,
+    "numberOfElements": 6,
+    "first": true,
+    "last": true,
+    "empty": false
+  },
+  "meta": {},
+  "errors": []
+}

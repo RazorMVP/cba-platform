@@ -1,0 +1,406 @@
+{
+  "data": [
+    {
+      "id": "f1000000-0000-4000-8000-000000000001",
+      "name": "SME Working Capital",
+      "shortName": "SMEW",
+      "description": "Revolving working capital for registered SMEs",
+      "currencyCode": "NGN",
+      "fund": {
+        "id": "92000000-0000-4000-8000-000000000001",
+        "name": "Own Funds"
+      },
+      "minPrincipal": 500000,
+      "maxPrincipal": 20000000,
+      "defaultPrincipal": 5000000,
+      "installmentAmountInMultiplesOf": 100,
+      "minInterestRate": 18,
+      "maxInterestRate": 28,
+      "defaultInterestRate": 22,
+      "interestRateFrequencyType": "PER_YEAR",
+      "interestType": "DECLINING_BALANCE",
+      "amortizationType": "EQUAL_INSTALLMENTS",
+      "interestCalculationPeriodType": "DAILY",
+      "daysInYearType": "DAYS_365",
+      "daysInMonthType": "ACTUAL",
+      "minTermMonths": 6,
+      "maxTermMonths": 24,
+      "numberOfRepayments": 24,
+      "repaymentEvery": 1,
+      "repaymentFrequencyType": "MONTHS",
+      "repaymentType": "ANNUITY",
+      "graceOnPrincipalPayment": 0,
+      "graceOnInterestPayment": 0,
+      "graceOnInterestCharged": 0,
+      "graceOnArrearsAgeing": 0,
+      "inArrearsTolerance": 0,
+      "originationFee": 1,
+      "latePaymentFee": 5000,
+      "lgdPercentage": 45,
+      "allowAttributeOverrides": {
+        "amortizationType": false,
+        "interestType": false,
+        "repaymentEvery": true,
+        "repaymentFrequency": false,
+        "repaymentStrategy": false,
+        "graceOnPrincipalAndInterestPayment": true,
+        "graceOnInterestCharged": false,
+        "interestRatePerPeriod": true
+      },
+      "fundSourceAccount": {
+        "id": "91000000-0000-4000-8000-000000000001",
+        "glCode": "1000",
+        "name": "Cash at Teller"
+      },
+      "loanPortfolioAccount": {
+        "id": "91000000-0000-4000-8000-000000000002",
+        "glCode": "1100",
+        "name": "Loan Portfolio"
+      },
+      "interestOnLoanAccount": {
+        "id": "91000000-0000-4000-8000-000000000003",
+        "glCode": "4001",
+        "name": "Interest Income on Loans"
+      },
+      "incomeFromFeesAccount": {
+        "id": "91000000-0000-4000-8000-000000000004",
+        "glCode": "4002",
+        "name": "Fee Income"
+      },
+      "incomeFromPenaltiesAccount": {
+        "id": "91000000-0000-4000-8000-000000000005",
+        "glCode": "4004",
+        "name": "Penalty Income"
+      },
+      "writeOffAccount": {
+        "id": "91000000-0000-4000-8000-000000000006",
+        "glCode": "5004",
+        "name": "Credit Impairment Charge"
+      },
+      "charges": [],
+      "active": true
+    },
+    {
+      "id": "f1000000-0000-4000-8000-000000000002",
+      "name": "Salary Advance Plus",
+      "shortName": "SALA",
+      "description": "Payroll-backed advance for salaried customers",
+      "currencyCode": "NGN",
+      "fund": {
+        "id": "92000000-0000-4000-8000-000000000001",
+        "name": "Own Funds"
+      },
+      "minPrincipal": 50000,
+      "maxPrincipal": 3000000,
+      "defaultPrincipal": 500000,
+      "installmentAmountInMultiplesOf": 100,
+      "minInterestRate": 20,
+      "maxInterestRate": 30,
+      "defaultInterestRate": 24,
+      "interestRateFrequencyType": "PER_YEAR",
+      "interestType": "FLAT",
+      "amortizationType": "EQUAL_PRINCIPAL",
+      "interestCalculationPeriodType": "DAILY",
+      "daysInYearType": "DAYS_365",
+      "daysInMonthType": "ACTUAL",
+      "minTermMonths": 1,
+      "maxTermMonths": 12,
+      "numberOfRepayments": 12,
+      "repaymentEvery": 1,
+      "repaymentFrequencyType": "MONTHS",
+      "repaymentType": "FLAT",
+      "graceOnPrincipalPayment": 0,
+      "graceOnInterestPayment": 0,
+      "graceOnInterestCharged": 0,
+      "graceOnArrearsAgeing": 0,
+      "inArrearsTolerance": 0,
+      "originationFee": 1.5,
+      "latePaymentFee": 5000,
+      "lgdPercentage": 45,
+      "allowAttributeOverrides": {
+        "amortizationType": false,
+        "interestType": false,
+        "repaymentEvery": true,
+        "repaymentFrequency": false,
+        "repaymentStrategy": false,
+        "graceOnPrincipalAndInterestPayment": true,
+        "graceOnInterestCharged": false,
+        "interestRatePerPeriod": true
+      },
+      "fundSourceAccount": {
+        "id": "91000000-0000-4000-8000-000000000001",
+        "glCode": "1000",
+        "name": "Cash at Teller"
+      },
+      "loanPortfolioAccount": {
+        "id": "91000000-0000-4000-8000-000000000002",
+        "glCode": "1100",
+        "name": "Loan Portfolio"
+      },
+      "interestOnLoanAccount": {
+        "id": "91000000-0000-4000-8000-000000000003",
+        "glCode": "4001",
+        "name": "Interest Income on Loans"
+      },
+      "incomeFromFeesAccount": {
+        "id": "91000000-0000-4000-8000-000000000004",
+        "glCode": "4002",
+        "name": "Fee Income"
+      },
+      "incomeFromPenaltiesAccount": {
+        "id": "91000000-0000-4000-8000-000000000005",
+        "glCode": "4004",
+        "name": "Penalty Income"
+      },
+      "writeOffAccount": {
+        "id": "91000000-0000-4000-8000-000000000006",
+        "glCode": "5004",
+        "name": "Credit Impairment Charge"
+      },
+      "charges": [],
+      "active": true
+    },
+    {
+      "id": "f1000000-0000-4000-8000-000000000003",
+      "name": "Agric Seasonal Loan",
+      "shortName": "AGRI",
+      "description": "Planting-season finance repaid after harvest",
+      "currencyCode": "NGN",
+      "fund": {
+        "id": "92000000-0000-4000-8000-000000000001",
+        "name": "Own Funds"
+      },
+      "minPrincipal": 200000,
+      "maxPrincipal": 5000000,
+      "defaultPrincipal": 1000000,
+      "installmentAmountInMultiplesOf": 100,
+      "minInterestRate": 9,
+      "maxInterestRate": 18,
+      "defaultInterestRate": 18,
+      "interestRateFrequencyType": "PER_YEAR",
+      "interestType": "DECLINING_BALANCE",
+      "amortizationType": "EQUAL_INSTALLMENTS",
+      "interestCalculationPeriodType": "DAILY",
+      "daysInYearType": "DAYS_365",
+      "daysInMonthType": "ACTUAL",
+      "minTermMonths": 6,
+      "maxTermMonths": 12,
+      "numberOfRepayments": 12,
+      "repaymentEvery": 1,
+      "repaymentFrequencyType": "MONTHS",
+      "repaymentType": "DECLINING_BALANCE",
+      "graceOnPrincipalPayment": 0,
+      "graceOnInterestPayment": 0,
+      "graceOnInterestCharged": 0,
+      "graceOnArrearsAgeing": 0,
+      "inArrearsTolerance": 0,
+      "originationFee": 0.5,
+      "latePaymentFee": 5000,
+      "lgdPercentage": 45,
+      "allowAttributeOverrides": {
+        "amortizationType": false,
+        "interestType": false,
+        "repaymentEvery": true,
+        "repaymentFrequency": false,
+        "repaymentStrategy": false,
+        "graceOnPrincipalAndInterestPayment": true,
+        "graceOnInterestCharged": false,
+        "interestRatePerPeriod": true
+      },
+      "fundSourceAccount": {
+        "id": "91000000-0000-4000-8000-000000000001",
+        "glCode": "1000",
+        "name": "Cash at Teller"
+      },
+      "loanPortfolioAccount": {
+        "id": "91000000-0000-4000-8000-000000000002",
+        "glCode": "1100",
+        "name": "Loan Portfolio"
+      },
+      "interestOnLoanAccount": {
+        "id": "91000000-0000-4000-8000-000000000003",
+        "glCode": "4001",
+        "name": "Interest Income on Loans"
+      },
+      "incomeFromFeesAccount": {
+        "id": "91000000-0000-4000-8000-000000000004",
+        "glCode": "4002",
+        "name": "Fee Income"
+      },
+      "incomeFromPenaltiesAccount": {
+        "id": "91000000-0000-4000-8000-000000000005",
+        "glCode": "4004",
+        "name": "Penalty Income"
+      },
+      "writeOffAccount": {
+        "id": "91000000-0000-4000-8000-000000000006",
+        "glCode": "5004",
+        "name": "Credit Impairment Charge"
+      },
+      "charges": [],
+      "active": true
+    },
+    {
+      "id": "f1000000-0000-4000-8000-000000000004",
+      "name": "Asset Finance",
+      "shortName": "ASST",
+      "description": "Vehicle and equipment finance against the asset",
+      "currencyCode": "NGN",
+      "fund": {
+        "id": "92000000-0000-4000-8000-000000000001",
+        "name": "Own Funds"
+      },
+      "minPrincipal": 1000000,
+      "maxPrincipal": 50000000,
+      "defaultPrincipal": 12000000,
+      "installmentAmountInMultiplesOf": 100,
+      "minInterestRate": 16,
+      "maxInterestRate": 24,
+      "defaultInterestRate": 19.5,
+      "interestRateFrequencyType": "PER_YEAR",
+      "interestType": "DECLINING_BALANCE",
+      "amortizationType": "EQUAL_INSTALLMENTS",
+      "interestCalculationPeriodType": "DAILY",
+      "daysInYearType": "DAYS_365",
+      "daysInMonthType": "ACTUAL",
+      "minTermMonths": 12,
+      "maxTermMonths": 48,
+      "numberOfRepayments": 48,
+      "repaymentEvery": 1,
+      "repaymentFrequencyType": "MONTHS",
+      "repaymentType": "ANNUITY",
+      "graceOnPrincipalPayment": 0,
+      "graceOnInterestPayment": 0,
+      "graceOnInterestCharged": 0,
+      "graceOnArrearsAgeing": 0,
+      "inArrearsTolerance": 0,
+      "originationFee": 1,
+      "latePaymentFee": 5000,
+      "lgdPercentage": 45,
+      "allowAttributeOverrides": {
+        "amortizationType": false,
+        "interestType": false,
+        "repaymentEvery": true,
+        "repaymentFrequency": false,
+        "repaymentStrategy": false,
+        "graceOnPrincipalAndInterestPayment": true,
+        "graceOnInterestCharged": false,
+        "interestRatePerPeriod": true
+      },
+      "fundSourceAccount": {
+        "id": "91000000-0000-4000-8000-000000000001",
+        "glCode": "1000",
+        "name": "Cash at Teller"
+      },
+      "loanPortfolioAccount": {
+        "id": "91000000-0000-4000-8000-000000000002",
+        "glCode": "1100",
+        "name": "Loan Portfolio"
+      },
+      "interestOnLoanAccount": {
+        "id": "91000000-0000-4000-8000-000000000003",
+        "glCode": "4001",
+        "name": "Interest Income on Loans"
+      },
+      "incomeFromFeesAccount": {
+        "id": "91000000-0000-4000-8000-000000000004",
+        "glCode": "4002",
+        "name": "Fee Income"
+      },
+      "incomeFromPenaltiesAccount": {
+        "id": "91000000-0000-4000-8000-000000000005",
+        "glCode": "4004",
+        "name": "Penalty Income"
+      },
+      "writeOffAccount": {
+        "id": "91000000-0000-4000-8000-000000000006",
+        "glCode": "5004",
+        "name": "Credit Impairment Charge"
+      },
+      "charges": [],
+      "active": true
+    },
+    {
+      "id": "f1000000-0000-4000-8000-000000000005",
+      "name": "Group Microloan",
+      "shortName": "GRPM",
+      "description": "Joint-liability microloan for group members",
+      "currencyCode": "NGN",
+      "fund": {
+        "id": "92000000-0000-4000-8000-000000000001",
+        "name": "Own Funds"
+      },
+      "minPrincipal": 20000,
+      "maxPrincipal": 500000,
+      "defaultPrincipal": 100000,
+      "installmentAmountInMultiplesOf": 100,
+      "minInterestRate": 24,
+      "maxInterestRate": 36,
+      "defaultInterestRate": 30,
+      "interestRateFrequencyType": "PER_YEAR",
+      "interestType": "FLAT",
+      "amortizationType": "EQUAL_PRINCIPAL",
+      "interestCalculationPeriodType": "DAILY",
+      "daysInYearType": "DAYS_365",
+      "daysInMonthType": "ACTUAL",
+      "minTermMonths": 3,
+      "maxTermMonths": 12,
+      "numberOfRepayments": 12,
+      "repaymentEvery": 1,
+      "repaymentFrequencyType": "MONTHS",
+      "repaymentType": "FLAT",
+      "graceOnPrincipalPayment": 0,
+      "graceOnInterestPayment": 0,
+      "graceOnInterestCharged": 0,
+      "graceOnArrearsAgeing": 0,
+      "inArrearsTolerance": 0,
+      "originationFee": 2,
+      "latePaymentFee": 5000,
+      "lgdPercentage": 45,
+      "allowAttributeOverrides": {
+        "amortizationType": false,
+        "interestType": false,
+        "repaymentEvery": true,
+        "repaymentFrequency": false,
+        "repaymentStrategy": false,
+        "graceOnPrincipalAndInterestPayment": true,
+        "graceOnInterestCharged": false,
+        "interestRatePerPeriod": true
+      },
+      "fundSourceAccount": {
+        "id": "91000000-0000-4000-8000-000000000001",
+        "glCode": "1000",
+        "name": "Cash at Teller"
+      },
+      "loanPortfolioAccount": {
+        "id": "91000000-0000-4000-8000-000000000002",
+        "glCode": "1100",
+        "name": "Loan Portfolio"
+      },
+      "interestOnLoanAccount": {
+        "id": "91000000-0000-4000-8000-000000000003",
+        "glCode": "4001",
+        "name": "Interest Income on Loans"
+      },
+      "incomeFromFeesAccount": {
+        "id": "91000000-0000-4000-8000-000000000004",
+        "glCode": "4002",
+        "name": "Fee Income"
+      },
+      "incomeFromPenaltiesAccount": {
+        "id": "91000000-0000-4000-8000-000000000005",
+        "glCode": "4004",
+        "name": "Penalty Income"
+      },
+      "writeOffAccount": {
+        "id": "91000000-0000-4000-8000-000000000006",
+        "glCode": "5004",
+        "name": "Credit Impairment Charge"
+      },
+      "charges": [],
+      "active": false
+    }
+  ],
+  "meta": {},
+  "errors": []
+}

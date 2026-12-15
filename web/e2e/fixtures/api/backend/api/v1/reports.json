@@ -1,0 +1,138 @@
+{
+  "data": [
+    {
+      "id": "8a000000-0000-4000-8000-000000000001",
+      "reportName": "ActiveLoans",
+      "reportType": "TABLE",
+      "reportCategory": "LOAN",
+      "description": "Active loans with outstanding balances by product",
+      "coreReport": true,
+      "useReport": true,
+      "createdBy": "system",
+      "reportParameters": [
+        {
+          "id": "8b000000-0000-4000-8000-000000000011",
+          "parameterName": "officeId",
+          "parameterType": "STRING",
+          "parameterLabel": "Office",
+          "optional": true,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "id": "8a000000-0000-4000-8000-000000000002",
+      "reportName": "LoansInArrears",
+      "reportType": "TABLE",
+      "reportCategory": "LOAN",
+      "description": "Instalments due before today and not settled, aged by the oldest",
+      "coreReport": true,
+      "useReport": true,
+      "createdBy": "system",
+      "reportParameters": [
+        {
+          "id": "8b000000-0000-4000-8000-000000000021",
+          "parameterName": "asOfDate",
+          "parameterType": "DATE",
+          "parameterLabel": "As of date",
+          "optional": false,
+          "sortOrder": 1,
+          "defaultValue": "2026-12-15"
+        }
+      ]
+    },
+    {
+      "id": "8a000000-0000-4000-8000-000000000003",
+      "reportName": "SavingsBalance",
+      "reportType": "TABLE",
+      "reportCategory": "SAVINGS",
+      "description": "Savings and current account balances by product",
+      "coreReport": true,
+      "useReport": true,
+      "createdBy": "system",
+      "reportParameters": []
+    },
+    {
+      "id": "8a000000-0000-4000-8000-000000000004",
+      "reportName": "TellerCashPosition",
+      "reportType": "TABLE",
+      "reportCategory": "TELLER",
+      "description": "Opening float, cash in/out and closing position per teller session",
+      "coreReport": true,
+      "useReport": true,
+      "createdBy": "system",
+      "reportParameters": [
+        {
+          "id": "8b000000-0000-4000-8000-000000000041",
+          "parameterName": "sessionDate",
+          "parameterType": "DATE",
+          "parameterLabel": "Session date",
+          "optional": false,
+          "sortOrder": 1,
+          "defaultValue": "2026-12-15"
+        }
+      ]
+    },
+    {
+      "id": "8a000000-0000-4000-8000-000000000005",
+      "reportName": "CustomerAcquisition",
+      "reportType": "TABLE",
+      "reportCategory": "CUSTOMER",
+      "description": "New customers per office over a date range",
+      "coreReport": true,
+      "useReport": true,
+      "createdBy": "system",
+      "reportParameters": [
+        {
+          "id": "8b000000-0000-4000-8000-000000000051",
+          "parameterName": "fromDate",
+          "parameterType": "DATE",
+          "parameterLabel": "From",
+          "optional": false,
+          "sortOrder": 1
+        },
+        {
+          "id": "8b000000-0000-4000-8000-000000000052",
+          "parameterName": "toDate",
+          "parameterType": "DATE",
+          "parameterLabel": "To",
+          "optional": false,
+          "sortOrder": 2
+        }
+      ]
+    },
+    {
+      "id": "8a000000-0000-4000-8000-000000000006",
+      "reportName": "TrialBalance",
+      "reportType": "TABLE",
+      "reportCategory": "ACCOUNTING",
+      "description": "Trial balance by GL account and currency",
+      "coreReport": true,
+      "useReport": true,
+      "createdBy": "system",
+      "reportParameters": [
+        {
+          "id": "8b000000-0000-4000-8000-000000000061",
+          "parameterName": "asOfDate",
+          "parameterType": "DATE",
+          "parameterLabel": "As of date",
+          "optional": false,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "id": "8a000000-0000-4000-8000-000000000007",
+      "reportName": "LoanProductSummary",
+      "reportType": "TABLE",
+      "reportCategory": "MIXED",
+      "description": "Portfolio size, average ticket and arrears by loan product",
+      "coreReport": true,
+      "useReport": true,
+      "createdBy": "system",
+      "reportParameters": []
+    }
+  ],
+  "meta": {},
+  "errors": []
+}

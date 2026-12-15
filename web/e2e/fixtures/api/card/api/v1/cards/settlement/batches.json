@@ -1,0 +1,54 @@
+{
+  "data": [
+    {
+      "id": "cc000000-0000-4000-8000-000000000001",
+      "batchRef": "STL-20261215-001",
+      "status": "OPEN",
+      "settlementDate": "2026-12-15",
+      "totalAmount": 18452050,
+      "itemCount": 37,
+      "openedAt": "2026-12-15T00:00:05Z",
+      "closedAt": null
+    },
+    {
+      "id": "cc000000-0000-4000-8000-000000000002",
+      "batchRef": "STL-20261214-001",
+      "status": "CLOSED",
+      "settlementDate": "2026-12-14",
+      "totalAmount": 92340075,
+      "itemCount": 164,
+      "openedAt": "2026-12-14T00:00:04Z",
+      "closedAt": "2026-12-14T22:57:12Z"
+    },
+    {
+      "id": "cc000000-0000-4000-8000-000000000003",
+      "batchRef": "STL-20261213-001",
+      "status": "SETTLED",
+      "settlementDate": "2026-12-13",
+      "totalAmount": 88715500,
+      "itemCount": 151,
+      "openedAt": "2026-12-13T00:00:03Z",
+      "closedAt": "2026-12-13T22:57:09Z"
+    },
+    {
+      "id": "cc000000-0000-4000-8000-000000000004",
+      "batchRef": "STL-20261212-001",
+      "status": "SETTLED",
+      "settlementDate": "2026-12-12",
+      "totalAmount": 101204390,
+      "itemCount": 178,
+      "openedAt": "2026-12-12T00:00:06Z",
+      "closedAt": "2026-12-12T22:57:15Z"
+    },
+    {
+      "id": "cc000000-0000-4000-8000-000000000005",
+      "batchRef": "STL-20261211-001",
+      "status": "FAILED",
+      "settlementDate": "2026-12-11",
+      "totalAmount": 4520000,
+      "itemCount": 9,
+      "openedAt": "2026-12-11T00:00:02Z",
+      "closedAt": "2026-12-11T22:57:30Z"
+    }
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "data": {
+    "content": [
+      {
+        "id": "fc000000-0000-4000-8000-000000000001",
+        "caseNumber": "CASE-000014",
+        "title": "Suspected structuring on frozen current account",
+        "customerId": "c1000000-0000-4000-8000-000000000007",
+        "status": "UNDER_INVESTIGATION",
+        "riskLevel": "CRITICAL",
+        "assignedTo": "kemi.ojo",
+        "createdAt": "2026-12-12T09:30:00Z",
+        "updatedAt": "2026-12-14T09:30:00Z"
+      },
+      {
+        "id": "fc000000-0000-4000-8000-000000000002",
+        "caseNumber": "CASE-000013",
+        "title": "Card-not-present fraud cluster, Ikeja",
+        "customerId": "c1000000-0000-4000-8000-000000000002",
+        "status": "OPEN",
+        "riskLevel": "HIGH",
+        "assignedTo": "yabdullahi",
+        "createdAt": "2026-12-10T09:30:00Z",
+        "updatedAt": "2026-12-14T09:30:00Z"
+      },
+      {
+        "id": "fc000000-0000-4000-8000-000000000003",
+        "caseNumber": "CASE-000012",
+        "title": "Mule account review",
+        "customerId": "c1000000-0000-4000-8000-000000000005",
+        "status": "OPEN",
+        "riskLevel": "MEDIUM",
+        "createdAt": "2026-12-08T09:30:00Z",
+        "updatedAt": "2026-12-14T09:30:00Z"
+      },
+      {
+        "id": "fc000000-0000-4000-8000-000000000004",
+        "caseNumber": "CASE-000011",
+        "title": "Duplicate onboarding with shared BVN",
+        "customerId": "c1000000-0000-4000-8000-000000000008",
+        "status": "CLOSED",
+        "riskLevel": "LOW",
+        "assignedTo": "kemi.ojo",
+        "resolutionNotes": "Duplicate record merged; no loss.",
+        "resolvedAt": "2026-11-28T10:00:00Z",
+        "createdAt": "2026-12-06T09:30:00Z",
+        "updatedAt": "2026-12-14T09:30:00Z"
+      }
+    ],
+    "totalElements": 4,
+    "totalPages": 1,
+    "size": 20,
+    "number": 0,
+    "numberOfElements": 4,
+    "first": true,
+    "last": true,
+    "empty": false
+  },
+  "meta": {},
+  "errors": []
+}

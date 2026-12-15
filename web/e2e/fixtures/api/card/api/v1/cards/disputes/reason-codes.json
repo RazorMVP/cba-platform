@@ -1,0 +1,53 @@
+{
+  "data": [
+    {
+      "id": "ce000000-0000-4000-8000-000000000001",
+      "scheme": "VISA",
+      "code": "10.4",
+      "description": "Other Fraud – Card-Present Environment",
+      "maxDaysToRespond": 45
+    },
+    {
+      "id": "ce000000-0000-4000-8000-000000000002",
+      "scheme": "VISA",
+      "code": "11.2",
+      "description": "Declined Authorization",
+      "maxDaysToRespond": 45
+    },
+    {
+      "id": "ce000000-0000-4000-8000-000000000003",
+      "scheme": "VISA",
+      "code": "12.6",
+      "description": "Duplicate Processing",
+      "maxDaysToRespond": 45
+    },
+    {
+      "id": "ce000000-0000-4000-8000-000000000004",
+      "scheme": "MASTERCARD",
+      "code": "4837",
+      "description": "No Cardholder Authorization",
+      "maxDaysToRespond": 45
+    },
+    {
+      "id": "ce000000-0000-4000-8000-000000000005",
+      "scheme": "MASTERCARD",
+      "code": "4853",
+      "description": "Cardholder Dispute – Goods/Services Not as Described or Defective",
+      "maxDaysToRespond": 45
+    },
+    {
+      "id": "ce000000-0000-4000-8000-000000000006",
+      "scheme": "MASTERCARD",
+      "code": "4863",
+      "description": "Cardholder Does Not Recognize – Potential Fraud",
+      "maxDaysToRespond": 45
+    },
+    {
+      "id": "ce000000-0000-4000-8000-000000000007",
+      "scheme": "VERVE",
+      "code": "V4837",
+      "description": "No Cardholder Authorization",
+      "maxDaysToRespond": 30
+    }
+  ]
+}

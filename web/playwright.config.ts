@@ -13,6 +13,8 @@ const BASE_URL = process.env.BASE_URL ?? 'https://cba-web-nine.vercel.app';
 
 export default defineConfig({
   testDir: './e2e',
+  // e2e/visual has its own config (playwright.visual.config.ts): local server + mocked API.
+  testIgnore: ['visual/**'],
   // Gets the Vercel Deployment Protection bypass cookie for preview deployments.
   globalSetup: './e2e/global-setup.ts',
   fullyParallel: true,

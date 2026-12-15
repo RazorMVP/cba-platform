@@ -1,0 +1,90 @@
+{
+  "data": [
+    {
+      "id": "9a000000-0000-4000-8000-000000000001",
+      "name": "Ajegunle Women Traders",
+      "externalId": "GRP-0011",
+      "centerId": "9a100000-0000-4000-8000-000000000001",
+      "centerName": "Ajegunle Center",
+      "officeId": "0f000000-0000-4000-8000-000000000002",
+      "officeName": "Lagos Island",
+      "staffId": "5f000000-0000-4000-8000-000000000020",
+      "staffName": "Amaka Okafor",
+      "status": "ACTIVE",
+      "activationDate": "2025-03-04",
+      "memberCount": 14
+    },
+    {
+      "id": "9a000000-0000-4000-8000-000000000002",
+      "name": "Oshodi Market Cooperative",
+      "externalId": "GRP-0012",
+      "centerId": "9a100000-0000-4000-8000-000000000002",
+      "centerName": "Oshodi Center",
+      "officeId": "0f000000-0000-4000-8000-000000000003",
+      "officeName": "Ikeja",
+      "staffId": "5f000000-0000-4000-8000-000000000021",
+      "staffName": "Chinedu Udeh",
+      "status": "ACTIVE",
+      "activationDate": "2025-07-21",
+      "memberCount": 22
+    },
+    {
+      "id": "9a000000-0000-4000-8000-000000000003",
+      "name": "Nyanya Artisans Circle",
+      "externalId": "GRP-0013",
+      "centerId": "9a100000-0000-4000-8000-000000000003",
+      "centerName": "Nyanya Center",
+      "officeId": "0f000000-0000-4000-8000-000000000004",
+      "officeName": "Abuja",
+      "staffId": "5f000000-0000-4000-8000-000000000022",
+      "staffName": "Yusuf Abdullahi",
+      "status": "ACTIVE",
+      "activationDate": "2026-01-12",
+      "memberCount": 9
+    },
+    {
+      "id": "9a000000-0000-4000-8000-000000000004",
+      "name": "Diobu Fishmongers Union",
+      "externalId": "GRP-0014",
+      "centerId": null,
+      "centerName": null,
+      "officeId": "0f000000-0000-4000-8000-000000000005",
+      "officeName": "Port Harcourt",
+      "staffId": null,
+      "staffName": null,
+      "status": "PENDING",
+      "activationDate": null,
+      "memberCount": 6
+    },
+    {
+      "id": "9a000000-0000-4000-8000-000000000005",
+      "name": "Ikeja Tech Apprentices",
+      "externalId": "GRP-0015",
+      "centerId": null,
+      "centerName": null,
+      "officeId": "0f000000-0000-4000-8000-000000000003",
+      "officeName": "Ikeja",
+      "staffId": "5f000000-0000-4000-8000-000000000024",
+      "staffName": "Chinedu Udeh",
+      "status": "INACTIVE",
+      "activationDate": "2024-10-01",
+      "memberCount": 11
+    },
+    {
+      "id": "9a000000-0000-4000-8000-000000000006",
+      "name": "Lagos Island Tailors",
+      "externalId": "GRP-0010",
+      "centerId": "9a100000-0000-4000-8000-000000000001",
+      "centerName": "Ajegunle Center",
+      "officeId": "0f000000-0000-4000-8000-000000000002",
+      "officeName": "Lagos Island",
+      "staffId": "5f000000-0000-4000-8000-000000000025",
+      "staffName": "Amaka Okafor",
+      "status": "CLOSED",
+      "activationDate": "2023-05-15",
+      "memberCount": 0
+    }
+  ],
+  "meta": {},
+  "errors": []
+}

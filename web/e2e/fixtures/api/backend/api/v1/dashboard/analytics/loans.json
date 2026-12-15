@@ -1,0 +1,13 @@
+{
+  "data": {
+    "pctCurrent": 82.4,
+    "pct30to60": 9.1,
+    "pct60to90": 5.2,
+    "pct90plus": 3.3,
+    "countActive": 342,
+    "countInArrears": 18,
+    "countWrittenOff": 11
+  },
+  "meta": {},
+  "errors": []
+}

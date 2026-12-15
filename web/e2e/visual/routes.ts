@@ -1,0 +1,44 @@
+/**
+ * Screens covered by the visual + accessibility suite. Grouped by restyle phase 3 risk order
+ * (docs/plans/2026-12-15-back-office-restyle.md). Each later restyle PR adds the routes it touches.
+ * `name` is the screenshot file name; keep it stable — renaming orphans the baseline.
+ */
+export interface VisualRoute {
+  name: string;
+  path: string;
+}
+
+export const VISUAL_ROUTES: VisualRoute[] = [
+  // (a) front office
+  { name: 'dashboard', path: '/operations/dashboard' },
+  { name: 'customers-list', path: '/operations/customers' },
+  { name: 'accounts-list', path: '/operations/accounts' },
+  { name: 'loans-list', path: '/operations/loans' },
+  { name: 'customer-detail', path: '/operations/customers/c1000000-0000-4000-8000-000000000001' },
+  { name: 'loan-detail', path: '/operations/loans/d1000000-0000-4000-8000-000000000002' },
+  // (b) money flows — skin only during the restyle
+  { name: 'payments-list', path: '/operations/payments' },
+  { name: 'teller-list', path: '/operations/teller' },
+  { name: 'cards-terminal', path: '/cards/terminal' },
+  // products
+  { name: 'loan-products', path: '/products/loan-products' },
+  { name: 'charges', path: '/products/charges' },
+  // (c) accounting, cards, reports
+  { name: 'gl-accounts', path: '/accounting/gl-accounts' },
+  { name: 'journal-entries', path: '/accounting/journal-entries' },
+  { name: 'trial-balance', path: '/accounting/trial-balance' },
+  { name: 'cards-list', path: '/cards' },
+  { name: 'cards-settlement', path: '/cards/settlement' },
+  { name: 'cards-disputes', path: '/cards/disputes' },
+  { name: 'reports-list', path: '/reports/list' },
+  { name: 'reports-cob', path: '/reports/cob' },
+  { name: 'treasury-placements', path: '/treasury/placements' },
+  { name: 'open-banking-consents', path: '/open-banking' },
+  // (d) admin / system long tail
+  { name: 'admin-users', path: '/admin/users' },
+  { name: 'admin-audit-log', path: '/admin/audit-log' },
+  { name: 'admin-fraud-alerts', path: '/admin/fraud-alerts' },
+  { name: 'system-config', path: '/system/config' },
+  { name: 'system-exchange-rates', path: '/system/exchange-rates' },
+  { name: 'groups', path: '/groups' },
+];

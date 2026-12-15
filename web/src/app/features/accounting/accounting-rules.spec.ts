@@ -51,6 +51,29 @@ describe('AccountingRulesComponent', () => {
     return fixture.componentInstance;
   }
 
+  it('turns the GL accounts into picker options (id bound, code + name shown)', () => {
+    const c = make();
+    expect(c.glOptions).toEqual([
+      { value: 'gl1', code: '1001', label: 'Cash' },
+      { value: 'gl2', code: '2001', label: 'Sales' },
+    ]);
+  });
+
+  it('the create dialog picks Debit and Credit accounts with two labelled GL pickers', async () => {
+    const fixture = TestBed.createComponent(AccountingRulesComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.openCreate();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const dialog = document.querySelector('[role="dialog"]') as HTMLElement;
+    const pickers = Array.from(dialog.querySelectorAll('app-combobox input[role="combobox"]'));
+    expect(pickers).toHaveLength(2);
+    const labels = pickers.map(p => dialog.querySelector(`label[for="${p.id}"]`)?.textContent ?? '');
+    expect(labels[0]).toContain('Debit Account');
+    expect(labels[1]).toContain('Credit Account');
+    fixture.destroy(); // closes the dialog (it lives at the end of <body>)
+  });
+
   it('loads rules and GL accounts on init', () => {
     const c = make();
     expect(svc.listAccountingRules).toHaveBeenCalledWith(0);

@@ -1,4 +1,4 @@
-> **Status:** approved 2026-12-15 (user approved the plan; decisions taken as recommended — D1a, D2a, D3a — pending any override). **2a merged** (#310, `5046c81`, user: "go 2a", "merge 310"). **2b merged** (#311, `c30c9bb`, user: "go 2b", "merge 311"). **2c in review** (user: "go 2c").
+> **Status:** approved 2026-12-15 (user approved the plan; decisions taken as recommended — D1a, D2a, D3a — pending any override). **2a merged** (#310, `5046c81`, user: "go 2a", "merge 310"). **2b merged** (#311, `c30c9bb`, user: "go 2b", "merge 311"). **2c merged** (#312, `883a58b`, user: "go 2c", "merge 312"). **2d in review** (user: "go 2d").
 
 # Restyle phase 2: shared primitives (data grid, side sheet + dialog, form fields + datepicker, combobox)
 
@@ -87,6 +87,13 @@
 - `cba-combobox` (ControlValueAccessor): type to filter by code or name, arrow keys, Enter selects, **must pick an existing option** (free text never becomes a value).
 - Built on `@angular/aria` combobox/listbox (spike didn't try it). Check its API with Context7 first; if it can't do this, fall back to `mat-autocomplete` with `requireSelection`. That is a technical call made in the PR and recorded in it, not a product decision.
 - Pilot: Accounting Rules debit/credit GL pickers.
+
+**2d as built (cont. 91).** `app-combobox` in `shared/ui/combobox/`. Differences and findings:
+- **Built on `mat-autocomplete` + `requireSelection`, not `@angular/aria` — a deviation from this plan's default.** Aria *can* do it, so the fallback condition ("if it can't") wasn't strictly met; chosen anyway because (1) Aria's combobox API is not settled: between 21.0.0 and 22.3.3 every selector changed (`input[ngComboboxInput]` / `ngComboboxPopupContainer` / `ngComboboxDialog` → `[ngCombobox]` / `ngComboboxPopup` / `ngComboboxWidget`, checked in both published packages), and a picker on dozens of screens would break on Angular updates; (2) it is headless — positioning, option styling and the must-pick rule would be ours to write and keep consistent with `mat-select`'s list; (3) `mat-autocomplete` lives in the same `mat-form-field` as the 2c fields and has the must-pick rule built in. Recorded in `shared/ui/README.md`; revisit when Aria's API has been stable for a few releases.
+- **Material doesn't hand typed text to the form with `requireSelection`** — only a pick, or null when the list closes after typing. So filtering and "typing clears the value" listen to the input's own `input` event (`onInput`); the value is null as soon as the text isn't the pick (Save disables at once), and is the pick again if the text is typed back exactly.
+- **Filter:** every word typed must appear in code or label, any order and case; punctuation alone (the "—" of a picked option's text) is ignored. The first match starts highlighted (Enter picks it); Tab never picks (`autoSelectActiveOption` stays off) — a value goes in by Enter or a click only.
+- **v2 bug fixed here (also affects 2c's fields):** v2's global `:focus-visible` ring beat Material's `outline: none` on its own `<input>`, drawing a second box inside the focused field across the floating label. `_theme-v2.scss` removes the ring from a field's input / select only (the field's thickened outline shows focus; buttons inside a field keep the ring).
+- Pilot: Accounting Rules — both modals moved to `app-dialog` (2b pattern: focus trap, Esc, focus returned; delete is an `alertdialog`); Name / Description are Material fields; Debit / Credit are `app-combobox` over all GL accounts (same list as the old `<select>`). Screen added to the visual suite (`accounting-rules`) with fixture `accountingrules.json`; its 30 (v1) / 2 (v2) `color-contrast` findings — the list page's hard-coded colours, phase 3 — recorded in the known lists. An axe scan of the open dialog with the list showing finds **0** violations in both looks.
 
 Total ≈ 5.5 dev-weeks (within the roadmap's 4–6).
 

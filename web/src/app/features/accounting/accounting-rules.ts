@@ -1,7 +1,12 @@
 import { Component, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge';
+import { ComboboxComponent, ComboOption } from '../../shared/ui/combobox';
+import { provideFormFieldDefaults } from '../../shared/ui/form-field';
+import { DialogComponent } from '../../shared/ui/overlay';
 import {
   AccountingService, AccountingRule, CreateAccountingRuleRequest, GlAccount,
 } from './accounting.service';
@@ -10,7 +15,11 @@ import {
   changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-accounting-rules',
   standalone: true,
-  imports: [CommonModule, FormsModule, StatusBadgeComponent],
+  imports: [
+    CommonModule, FormsModule, StatusBadgeComponent, DialogComponent, ComboboxComponent,
+    MatFormFieldModule, MatInputModule,
+  ],
+  providers: [provideFormFieldDefaults()],
   templateUrl: './accounting-rules.html',
   styleUrl: './accounting-rules.scss',
 })
@@ -19,6 +28,8 @@ export class AccountingRulesComponent implements OnInit {
 
   rules:    AccountingRule[] = [];
   glAccounts: GlAccount[]   = [];
+  /** The GL accounts as picker options: "1100 — Loan Portfolio", found by code or name. */
+  glOptions:  ComboOption[] = [];
   loading = true;
   error   = '';
 
@@ -35,7 +46,12 @@ export class AccountingRulesComponent implements OnInit {
   form: CreateAccountingRuleRequest = this.blank();
 
   ngOnInit(): void {
-    this.svc.listGlAccounts().subscribe({ next: accs => this.glAccounts = accs });
+    this.svc.listGlAccounts().subscribe({
+      next: accs => {
+        this.glAccounts = accs;
+        this.glOptions = accs.map(a => ({ value: a.id, code: a.glCode, label: a.name }));
+      },
+    });
     this.load();
   }
 

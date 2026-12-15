@@ -20,6 +20,14 @@ html[data-theme='v2'] {
     outline-offset: 1px;
   }
 
+  // Material fields show focus themselves: the outline thickens in the primary colour. The ring
+  // above would draw a second box inside it, across the floating label (restyle 2d). Only the
+  // field's own input / select — buttons inside a field (datepicker toggle) keep the ring.
+  .mat-mdc-form-field .mat-mdc-input-element:focus-visible,
+  .mat-mdc-form-field .mat-mdc-select:focus-visible {
+    outline: none;
+  }
+
   // On the dark sidebar a blue ring is too faint (2.9:1); white is 14:1.
   .sidebar :focus-visible {
     outline-color: var(--cba-color-shell-text-strong);

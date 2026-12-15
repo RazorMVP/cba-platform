@@ -1,0 +1,17 @@
+<mat-form-field>
+  <mat-label>{{ label }}</mat-label>
+  <input matInput [formControl]="control" [matAutocomplete]="list" [placeholder]="placeholder"
+         [required]="required" autocomplete="off" (input)="onInput(text.value)" (blur)="touched()"
+         #text />
+  <span matIconSuffix class="material-icons app-combobox__icon" aria-hidden="true">expand_more</span>
+  <mat-autocomplete #list="matAutocomplete" [displayWith]="display" requireSelection autoActiveFirstOption>
+    @for (option of filtered; track option.value) {
+      <mat-option [value]="option">
+        @if (option.code) { <span class="app-combobox__code">{{ option.code }}</span> }
+        {{ option.label }}
+      </mat-option>
+    } @empty {
+      <mat-option disabled>{{ noMatchText }}</mat-option>
+    }
+  </mat-autocomplete>
+</mat-form-field>

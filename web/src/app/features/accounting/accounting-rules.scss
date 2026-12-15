@@ -94,47 +94,19 @@
 }
 .page-info { font-size: 0.8rem; color: var(--color-muted); }
 
-// ── Modal ─────────────────────────────────────────────────────────────────────
-.modal-backdrop {
-  position: fixed; inset: 0; background: rgba(0,0,0,.45);
-  display: flex; align-items: center; justify-content: center;
-  z-index: 1000; animation: fade-in 0.15s ease;
-}
-.modal {
-  background: var(--bg-card); border-radius: 14px; width: 100%; max-width: 520px;
-  box-shadow: 0 8px 32px rgba(0,0,0,.18); overflow: hidden; animation: slide-up 0.2s ease;
-  max-height: 90vh; display: flex; flex-direction: column;
-  &--sm { max-width: 420px; }
-  &--lg { max-width: 680px; }
-}
-.modal__header {
-  display: flex; align-items: center; gap: 0.75rem;
-  padding: 1.25rem 1.5rem; font-size: 1rem; font-weight: 600;
-  color: var(--color-text); border-bottom: 1px solid #f1f5f9; flex-shrink: 0;
-}
-.modal__icon  { font-size: 1.4rem; color: var(--color-primary); }
-.modal__body  { padding: 1.25rem 1.5rem; overflow-y: auto; flex: 1; }
-.modal__footer {
-  display: flex; justify-content: flex-end; gap: 0.75rem;
-  padding: 1rem 1.5rem; border-top: 1px solid #f1f5f9; flex-shrink: 0;
-}
+// ── Dialog body ───────────────────────────────────────────────────────────────
+// The frame is app-dialog (shared .modal classes); only the projected content is styled here.
 .modal__error {
   margin-bottom: 0.75rem; padding: 0.6rem 0.875rem;
   background: #fee2e2; border-radius: 6px; color: #991b1b; font-size: 0.8rem;
 }
 .confirm-text { margin: 0; font-size: 0.9rem; line-height: 1.6; color: var(--color-text); }
 
-// ── Form ──────────────────────────────────────────────────────────────────────
-.form-field { flex: 1; min-width: 180px; margin-bottom: 1rem; &:last-child { margin-bottom: 0; } }
-.form-row   { display: flex; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
-.form-label { display: block; font-size: 0.8rem; font-weight: 500; color: var(--color-text); margin-bottom: 0.4rem; }
-.form-hint  { color: var(--color-muted); font-weight: 400; }
-.form-input {
-  width: 100%; padding: 0.55rem 0.875rem; border: 1.5px solid #e5e7eb; border-radius: 6px;
-  font-size: 0.875rem; color: var(--color-text); background: #fff; box-sizing: border-box; font-family: inherit;
-  &:focus { outline: none; border-color: var(--color-primary); }
+.rule-form {
+  display: grid; grid-template-columns: 1fr 1fr; gap: var(--cba-space-4);
+  margin-bottom: var(--cba-space-4);
+  mat-form-field { width: 100%; }
 }
-.required { color: #dc2626; }
 
 // ── Checkboxes ────────────────────────────────────────────────────────────────
 .check-row {

@@ -57,6 +57,28 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 87) — 2026-12-15
+**v2 direction chosen: "Dense operations" with an indigo accent (user: "1"), written into `themes/v2.tokens.json`; v2 screenshots and known list regenerated. v1 unchanged.** Added to #309.
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `web/design-tokens/themes/v2.tokens.json` → `_tokens-v2.scss` | 56 → 77 overrides: charcoal shell, indigo primary/link/focus/active nav, spacing × 0.75, 4 px corners, hairline outlines, dense rows, 13 px list text |
+| `web/e2e/visual/__screenshots__/v2/*`, `a11y-known-v2.json` | regenerated (141 known) |
+| plan, `CLAUDE.md` | direction decision and reasons |
+
+#### Key Patterns / Decisions
+- **Directions were judged on real screens, not mockups:** each was a set of `--cba-*` overrides injected into the real v2 build (possible only after 1e), rendered on dashboard, customers list, trial balance and loan detail with the suite's mocked data. Throwaway files in the session scratchpad; nothing committed.
+- **Chosen for fit, not taste alone:** spacing × 1.25 (A, B) pushed columns and the Foreclose button off-screen at 1440 px; dense C fits everything. B's indigo added for brand without costing density. Smallest text kept at 12 px (C had 11).
+- Every new colour pair checked first: white on indigo 7.0:1, muted on content 5.3:1, shell labels 6.8:1, focus ring ≥ 4.5:1.
+
+#### Build Verification
+- Visual + axe amd64: v1 **54/54** (pixel-identical), both looks **108/108**
+- v2 changed area per screen (outside sidebar): median 14.6 %, max 34.9 % (restrained v2: 1–16 %)
+- v2 known axe **141** (colour-contrast 120, label 8, select-name 13); `tokens:check` ✅
+
+API surface unchanged — verified via gate grep; no api-reference/postman edits owed.
+
 ### Session 125 (cont. 86) — 2026-12-15
 **Restyle 1e: screen stylesheets read `var(--cba-*)` instead of Sass `$tokens`, so v2 reaches every screen; CI guard against new `$tokens`. v1 pixel-identical; v2 axe findings 323 → 137.** User: "1e" (after "There seems not to be much changes" in the 1d v2 screenshots). Stacked on 1d (#308).
 

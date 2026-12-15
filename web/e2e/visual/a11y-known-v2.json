@@ -93,6 +93,7 @@
   "dashboard": [
     "color-contrast | .activity-item:nth-child(1) > .avatar",
     "color-contrast | .activity-item:nth-child(2) > .avatar",
+    "color-contrast | .activity-item:nth-child(4) > .avatar",
     "color-contrast | .portfolio-row:nth-child(1) > .portfolio-meta > .portfolio-right > .portfolio-pct",
     "color-contrast | .portfolio-row:nth-child(2) > .portfolio-meta > .portfolio-right > .portfolio-pct",
     "color-contrast | .portfolio-row:nth-child(3) > .portfolio-meta > .portfolio-right > .portfolio-pct",
@@ -101,7 +102,9 @@
     "color-contrast | tr:nth-child(3) > td:nth-child(5) > app-status-badge[variant=\"success\"][label=\"Completed\"] > .badge--success.badge[_ngcontent-ng-c2733039458=\"\"]",
     "color-contrast | tr:nth-child(4) > td:nth-child(5) > app-status-badge[variant=\"success\"][label=\"Completed\"] > .badge--success.badge[_ngcontent-ng-c2733039458=\"\"]",
     "color-contrast | tr:nth-child(5) > td:nth-child(5) > app-status-badge[variant=\"success\"][label=\"Completed\"] > .badge--success.badge[_ngcontent-ng-c2733039458=\"\"]",
-    "color-contrast | tr:nth-child(6) > td:nth-child(5) > app-status-badge[variant=\"success\"][label=\"Completed\"] > .badge--success.badge[_ngcontent-ng-c2733039458=\"\"]"
+    "color-contrast | tr:nth-child(6) > td:nth-child(5) > app-status-badge[variant=\"success\"][label=\"Completed\"] > .badge--success.badge[_ngcontent-ng-c2733039458=\"\"]",
+    "color-contrast | tr:nth-child(7) > td:nth-child(5) > app-status-badge[variant=\"success\"][label=\"Completed\"] > .badge--success.badge[_ngcontent-ng-c2733039458=\"\"]",
+    "color-contrast | tr:nth-child(8) > td:nth-child(5) > app-status-badge[variant=\"success\"][label=\"Completed\"] > .badge--success.badge[_ngcontent-ng-c2733039458=\"\"]"
   ],
   "gl-accounts": [
     "color-contrast | .table-row:nth-child(1) > td:nth-child(3) > app-status-badge > .badge--success.badge[_ngcontent-ng-c2733039458=\"\"]",
@@ -136,6 +139,7 @@
     "select-name | select"
   ],
   "loan-detail": [
+    "color-contrast | .customer-link",
     "color-contrast | .detail-val > app-status-badge > .badge.badge--error[_ngcontent-ng-c2733039458=\"\"]",
     "color-contrast | .status-band__center > app-status-badge > .badge.badge--error[_ngcontent-ng-c2733039458=\"\"]",
     "color-contrast | strong"

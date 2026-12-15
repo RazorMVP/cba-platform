@@ -1,4 +1,4 @@
-> **Status:** approved 2026-12-15 (decisions taken as recommended — D1a, D2a, D3a — pending any override). **0a merged** (#301, `df45bf3`). **0b done** — spike on local branch `spike/restyle-0b` (`2ecbe3f`, never merged); findings below (#302, `4010f66`). **0c merged** (#303, `9f3d929`). **1a in review** — approach chosen by the user: "1" (shared rules move to the global sheet with their per-component strength kept by `@include strong`). Next: 1b.
+> **Status:** approved 2026-12-15 (decisions taken as recommended — D1a, D2a, D3a — pending any override). **0a merged** (#301, `df45bf3`). **0b done** — spike on local branch `spike/restyle-0b` (`2ecbe3f`, never merged); findings below (#302, `4010f66`). **0c merged** (#303, `9f3d929`). **1a merged** (#304, `b323d06`) — approach chosen by the user: "1" (shared rules move to the global sheet with their per-component strength kept by `@include strong`). **1b in review** (user: "go 1b"). Next: 1c.
 
 # Back-office restyle plan: Angular Material 3 + CDK + Aria, AG Grid Community, own tokens
 
@@ -126,6 +126,13 @@ Inside the chunk: `ag-grid-community` 1,018 kB + `ag-stack` 151 kB + `ag-grid-an
 - Hard-coded hex values in `styles.scss` become tokens.
 - SCSS variables stay, for Sass maths and functions.
 - **Proof:** pixel-identical baselines.
+
+**1b as built (2026-12-15).**
+- `_css-variables.scss` emits every token as `--cba-<name>` (`meta.module-variables`, so a new token appears without a second list; breakpoints left out — `var()` can't be used in a media query), once, in `styles.scss` `:root`: 136 variables, 4.8 kB raw / 1.4 kB gzipped in the global sheet.
+- Since 1a the hard-coded colours were in `_shared-classes.scss`, not `styles.scss`. Every colour, shadow and overlay literal there (65 declarations) is now `var(--cba-*)`. 34 new tokens hold their **exact** values (neutral cool greys, success-700/200, error-800, info-700, amber, indigo, skeleton, row hover, overlay, two shadows, spinner tracks); the shell's translucent whites became role tokens (`$color-shell-*`) because the v2 shell changes them as a set.
+- `styles.scss` base rules, shell, sidebar, topbar and notification bell read `var(--cba-*)` only. The five older names (`--color-primary`, `--color-text`, `--color-muted`, `--bg-card`, `--color-error`) stay, now `var(--cba-…)`, for the 87 component stylesheets.
+- **Found:** screens reference ~20 CSS variables that were never defined (`--color-border`, `--bg-surface`, `--border`, `--bg-hover`, …), so those borders and fills don't render today. Defining any un-prefixed name would change those screens — the reason for the `--cba-` prefix. Listed for phase 3 in the overridden-styles research note.
+- Proof: unit 1226/1226; 54/54 visual + axe on the production build (amd64).
 
 **PR 1c — token source of truth (DTCG 2025.10 JSON + Style Dictionary).**
 - `web/design-tokens/*.tokens.json` generates `_tokens.generated.scss` and `tokens.css` through an `npm run tokens` step, run in CI before the build. The new dev dependency `style-dictionary` is Apache-2.0.

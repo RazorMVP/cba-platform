@@ -7,8 +7,10 @@
 // Every rule body is wrapped in `@include strong { … }` (see _strength.scss): it keeps the
 // specificity the per-component copies had, so no screen changes. Write new shared rules the
 // same way, and extend a class in a component only with rules of its own (never redefine one).
+//
+// Values come from the runtime tokens, var(--cba-*) (restyle 1b), so a theme can change them.
+// Never write a colour or shadow literal here: add a token to _tokens.scss and use its variable.
 // ─────────────────────────────────────────────────────────────────────────────
-@use './tokens' as *;
 @use './strength' as *;
 
 // ── Page chrome ───────────────────────────────────────────────────────────────
@@ -84,21 +86,21 @@
 .btn-primary {
   @include strong {
     background: var(--color-primary);
-    color: #fff;
+    color: var(--cba-color-text-inverse);
   }
 }
 
 .btn-secondary {
   @include strong {
-    background: #f1f5f9;
+    background: var(--cba-color-neutral-100);
     color: var(--color-text);
   }
 }
 
 .btn-danger {
   @include strong {
-    background: #dc2626;
-    color: #fff;
+    background: var(--cba-color-error-600);
+    color: var(--cba-color-text-inverse);
   }
 }
 
@@ -120,13 +122,13 @@
   &:hover {
     @include strong {
       color: var(--color-primary);
-      background: #f1f5f9;
+      background: var(--cba-color-neutral-100);
     }
   }
   &--danger:hover {
     @include strong {
-      color: #dc2626;
-      background: #fee2e2;
+      color: var(--cba-color-error-600);
+      background: var(--cba-color-error-100);
     }
   }
 }
@@ -136,7 +138,7 @@
   @include strong {
     background: var(--bg-card);
     border-radius: 12px;
-    box-shadow: 0 1px 4px rgba(0,0,0,.08);
+    box-shadow: var(--cba-shadow-raised);
     overflow: hidden;
   }
 }
@@ -153,7 +155,7 @@
 
 .skeleton {
   @include strong {
-    background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+    background: linear-gradient(90deg, var(--cba-color-skeleton-base) 25%, var(--cba-color-skeleton-highlight) 50%, var(--cba-color-skeleton-base) 75%);
     background-size: 200% 100%;
     animation: shimmer 1.5s infinite;
     border-radius: 6px;
@@ -226,15 +228,15 @@
       color: var(--color-muted);
       text-transform: uppercase;
       letter-spacing: 0.05em;
-      background: #f9fafb;
-      border-bottom: 1px solid #e5e7eb;
+      background: var(--cba-color-neutral-50);
+      border-bottom: 1px solid var(--cba-color-neutral-200);
       white-space: nowrap;
     }
   }
   td {
     @include strong {
       padding: 0.75rem 1.25rem;
-      border-bottom: 1px solid #f1f5f9;
+      border-bottom: 1px solid var(--cba-color-neutral-100);
       color: var(--color-text);
       vertical-align: middle;
     }
@@ -249,7 +251,7 @@
 .table-row {
   &:hover td {
     @include strong {
-      background: #fafafa;
+      background: var(--cba-color-bg-row-hover);
     }
   }
 }
@@ -266,7 +268,7 @@
     padding: 0.75rem 1.25rem;
     font-size: 0.8rem;
     color: var(--color-muted);
-    border-top: 1px solid #f1f5f9;
+    border-top: 1px solid var(--cba-color-neutral-100);
   }
 }
 
@@ -275,7 +277,7 @@
   @include strong {
     display: flex;
     gap: 0.25rem;
-    border-bottom: 2px solid #e5e7eb;
+    border-bottom: 2px solid var(--cba-color-neutral-200);
     margin-bottom: 1.5rem;
   }
 }
@@ -337,7 +339,7 @@
   @include strong {
     position: fixed;
     inset: 0;
-    background: rgba(0,0,0,.45);
+    background: var(--cba-color-overlay);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -361,7 +363,7 @@
     border-radius: 14px;
     width: 100%;
     max-width: 520px;
-    box-shadow: 0 8px 32px rgba(0,0,0,.18);
+    box-shadow: var(--cba-shadow-dialog);
     overflow: hidden;
     animation: slide-up 0.2s ease;
   }
@@ -397,7 +399,7 @@
     font-size: 1rem;
     font-weight: 600;
     color: var(--color-text);
-    border-bottom: 1px solid #f1f5f9;
+    border-bottom: 1px solid var(--cba-color-neutral-100);
   }
 }
 
@@ -408,7 +410,7 @@
   }
   &--danger {
     @include strong {
-      color: #dc2626;
+      color: var(--cba-color-error-600);
     }
   }
 }
@@ -430,7 +432,7 @@
     justify-content: flex-end;
     gap: 0.75rem;
     padding: 1rem 1.5rem;
-    border-top: 1px solid #f1f5f9;
+    border-top: 1px solid var(--cba-color-neutral-100);
   }
 }
 
@@ -438,9 +440,9 @@
   @include strong {
     margin-top: 0.75rem;
     padding: 0.6rem 0.875rem;
-    background: #fee2e2;
+    background: var(--cba-color-error-100);
     border-radius: 6px;
-    color: #991b1b;
+    color: var(--cba-color-error-800);
     font-size: 0.8rem;
   }
 }
@@ -452,9 +454,9 @@
     align-items: flex-start;
     margin-bottom: 1rem;
     padding: 0.75rem 0.875rem;
-    background: #fef3c7;
+    background: var(--cba-color-amber-100);
     border-radius: 6px;
-    color: #92400e;
+    color: var(--cba-color-amber-800);
     font-size: 0.85rem;
   }
   .material-icons {
@@ -470,10 +472,10 @@
   @include strong {
     margin-top: 0.75rem;
     padding: 0.6rem 0.875rem;
-    background: #f0fdf4;
+    background: var(--cba-color-success-50);
     border-radius: 6px;
-    color: #15803d;
-    border: 1px solid #bbf7d0;
+    color: var(--cba-color-success-700);
+    border: 1px solid var(--cba-color-success-200);
     font-size: 0.8rem;
   }
 }
@@ -482,10 +484,10 @@
   @include strong {
     margin-top: 0.75rem;
     padding: 0.6rem 0.875rem;
-    background: #fefce8;
+    background: var(--cba-color-warning-50);
     border-radius: 6px;
-    color: #92400e;
-    border: 1px solid #fde68a;
+    color: var(--cba-color-amber-800);
+    border: 1px solid var(--cba-color-amber-200);
     font-size: 0.8rem;
   }
 }
@@ -524,11 +526,11 @@
   @include strong {
     width: 100%;
     padding: 0.55rem 0.875rem;
-    border: 1.5px solid #e5e7eb;
+    border: 1.5px solid var(--cba-color-neutral-200);
     border-radius: 6px;
     font-size: 0.875rem;
     color: var(--color-text);
-    background: #fff;
+    background: var(--cba-color-bg-input);
     box-sizing: border-box;
     font-family: inherit;
   }
@@ -546,7 +548,7 @@
   }
   &:disabled {
     @include strong {
-      background: #f9fafb;
+      background: var(--cba-color-neutral-50);
       color: var(--color-muted);
       cursor: not-allowed;
     }
@@ -563,13 +565,13 @@
 
 .form-hint--error {
   @include strong {
-    color: #dc2626;
+    color: var(--cba-color-error-600);
   }
 }
 
 .required {
   @include strong {
-    color: #dc2626;
+    color: var(--cba-color-error-600);
   }
 }
 
@@ -602,7 +604,7 @@
   }
   &--required {
     @include strong {
-      border-color: #dc2626;
+      border-color: var(--cba-color-error-600);
     }
   }
 }
@@ -622,14 +624,14 @@
     height: 72px;
     object-fit: cover;
     border-radius: 50%;
-    border: 2px solid #e5e7eb;
+    border: 2px solid var(--cba-color-neutral-200);
   }
 }
 
 .profile-avatar--photo {
   @include strong {
     object-fit: cover;
-    border: 2px solid #e5e7eb;
+    border: 2px solid var(--cba-color-neutral-200);
   }
 }
 
@@ -644,8 +646,8 @@
   }
   &--ok {
     @include strong {
-      background: #f0fdf4;
-      color: #16a34a;
+      background: var(--cba-color-success-50);
+      color: var(--cba-color-success-600);
     }
     .material-icons {
       @include strong {
@@ -663,15 +665,15 @@
     padding: 4px 10px;
     font-size: 0.75rem;
     background: transparent;
-    border: 1px solid #e5e7eb;
+    border: 1px solid var(--cba-color-neutral-200);
     border-radius: 4px;
     cursor: pointer;
     color: var(--color-muted);
   }
   &:hover {
     @include strong {
-      border-color: #dc2626;
-      color: #dc2626;
+      border-color: var(--cba-color-error-600);
+      color: var(--cba-color-error-600);
     }
   }
   .material-icons {
@@ -687,14 +689,14 @@
     display: inline-block;
     width: 14px;
     height: 14px;
-    border: 2px solid rgba(255,255,255,.4);
-    border-top-color: #fff;
+    border: 2px solid var(--cba-color-spinner-track);
+    border-top-color: var(--cba-color-text-inverse);
     border-radius: 50%;
     animation: spin 0.7s linear infinite;
   }
   &--dark {
     @include strong {
-      border-color: rgba(0,0,0,.2);
+      border-color: var(--cba-color-spinner-track-dark);
       border-top-color: var(--color-text);
     }
   }
@@ -732,38 +734,38 @@
   }
   &--success {
     @include strong {
-      background: #f0fdf4;
-      color: #15803d;
+      background: var(--cba-color-success-50);
+      color: var(--cba-color-success-700);
     }
   }
   &--error {
     @include strong {
-      background: #fee2e2;
-      color: #991b1b;
+      background: var(--cba-color-error-100);
+      color: var(--cba-color-error-800);
     }
   }
   &--warning {
     @include strong {
-      background: #fefce8;
-      color: #92400e;
+      background: var(--cba-color-warning-50);
+      color: var(--cba-color-amber-800);
     }
   }
   &--info {
     @include strong {
-      background: #eff6ff;
-      color: #1d4ed8;
+      background: var(--cba-color-info-50);
+      color: var(--cba-color-info-700);
     }
   }
   &--neutral {
     @include strong {
-      background: #f1f5f9;
-      color: #64748b;
+      background: var(--cba-color-neutral-100);
+      color: var(--cba-color-neutral-500);
     }
   }
   &--primary {
     @include strong {
-      background: #e0e7ff;
-      color: #3730a3;
+      background: var(--cba-color-indigo-100);
+      color: var(--cba-color-indigo-800);
     }
   }
 }
@@ -776,7 +778,7 @@
     gap: 0.3rem;
     padding: 0.2rem 0.65rem;
     border-radius: 99px;
-    border: 1.5px solid #e5e7eb;
+    border: 1.5px solid var(--cba-color-neutral-200);
     font-size: 0.75rem;
     font-weight: 500;
   }
@@ -794,7 +796,7 @@
   @include strong {
     background: var(--bg-card);
     border-radius: 12px;
-    box-shadow: 0 1px 4px rgba(0,0,0,.08);
+    box-shadow: var(--cba-shadow-raised);
     padding: 1.5rem;
     margin-bottom: 1rem;
   }
@@ -846,15 +848,15 @@
     justify-content: space-between;
     align-items: center;
     padding: 1rem 1.25rem;
-    border-bottom: 1px solid #f1f5f9;
+    border-bottom: 1px solid var(--cba-color-neutral-100);
   }
 }
 
 // ── Hex / code dump ───────────────────────────────────────────────────────────
 .hex-dump {
   @include strong {
-    background: #0f172a;
-    color: #94a3b8;
+    background: var(--cba-color-neutral-900);
+    color: var(--cba-color-neutral-400);
     border-radius: 8px;
     padding: 1rem;
     font-size: 0.7rem;
@@ -871,7 +873,7 @@
   @include strong {
     background: var(--bg-card);
     border-radius: 12px;
-    box-shadow: 0 1px 4px rgba(0,0,0,.08);
+    box-shadow: var(--cba-shadow-raised);
     padding: 2rem;
     max-width: 640px;
   }

@@ -1,10 +1,9 @@
-@use 'assets/styles/tokens' as *;
 
 .shell {
   display: flex;
   height: 100vh;
   overflow: hidden;
-  background: $color-bg-app;
+  background: var(--cba-color-bg-app);
 
   &__main {
     flex: 1;
@@ -16,7 +15,7 @@
   &__content {
     flex: 1;
     overflow-y: auto;
-    padding: $space-6 $space-8;
-    background: $color-bg-subtle;
+    padding: var(--cba-space-6) var(--cba-space-8);
+    background: var(--cba-color-bg-subtle);
   }
 }

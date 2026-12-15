@@ -1,17 +1,24 @@
 @use 'sass:meta';
-@use 'assets/styles/tokens' as *;
+@use 'assets/styles/css-variables';
 
 // Google Fonts — Instrument Sans
 @import url('https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap');
 
-// CSS custom property bridge — expose SCSS tokens as runtime variables
-// (feature-level components reference these via var(--*))
+// Runtime design tokens — every $token in _tokens.scss as --cba-<name> (restyle 1b).
+// A theme overrides these; global and shared styles read them with var(--cba-*).
+// The five older names below are kept for the 87 component stylesheets that use them,
+// and now follow the --cba-* values. Don't add more un-prefixed names: screens already
+// reference several that were never defined (--color-border, --bg-surface, --font, …),
+// and defining one would change those screens. See
+// docs/research/2026-12-15-restyle-overridden-component-styles.md.
 :root {
-  --color-primary: #{$color-primary-800};   // #1e2833 — CTA buttons, active states
-  --color-text:    #{$color-text-primary};  // #000314 — primary text
-  --color-muted:   #{$color-text-muted};    // #888888 — labels, secondary text
-  --bg-card:       #{$color-bg-card};       // #ffffff — card/panel backgrounds
-  --color-error:   #{$color-error-600};     // #dc2626 — error states
+  @include css-variables.emit;
+
+  --color-primary: var(--cba-color-primary-800);  // #1e2833 — CTA buttons, active states
+  --color-text:    var(--cba-color-text-primary);  // #000314 — primary text
+  --color-muted:   var(--cba-color-text-muted);    // #888888 — labels, secondary text
+  --bg-card:       var(--cba-color-bg-card);       // #ffffff — card/panel backgrounds
+  --color-error:   var(--cba-color-error-600);     // #dc2626 — error states
 }
 
 // Global reset & base
@@ -19,26 +26,26 @@
 
 html, body {
   height: 100%;
-  font-family: $font-primary;
-  font-size: $text-base;
-  line-height: $line-height-normal;
-  color: $color-text-primary;
-  background-color: $color-bg-app;
+  font-family: var(--cba-font-primary);
+  font-size: var(--cba-text-base);
+  line-height: var(--cba-line-height-normal);
+  color: var(--cba-color-text-primary);
+  background-color: var(--cba-color-bg-app);
   -webkit-font-smoothing: antialiased;
 }
 
 // Scrollbar styling
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: $radius-full; }
+::-webkit-scrollbar-thumb { background: var(--cba-color-scrollbar-thumb); border-radius: var(--cba-radius-full); }
 
 // ─────────────────────────────────────────────────────────────────────────────
 // UTILITY CLASSES
 // ─────────────────────────────────────────────────────────────────────────────
-.text-muted    { color: $color-text-muted; }
-.text-success  { color: $color-success-600; }
-.text-error    { color: $color-error-600; }
-.text-warning  { color: $color-warning-600; }
+.text-muted    { color: var(--cba-color-text-muted); }
+.text-success  { color: var(--cba-color-success-600); }
+.text-error    { color: var(--cba-color-error-600); }
+.text-warning  { color: var(--cba-color-warning-600); }
 
 // ─────────────────────────────────────────────────────────────────────────────
 // SHARED CLASSES — page chrome, buttons, cards, tables, tabs, modals, forms, …

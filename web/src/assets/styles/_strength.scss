@@ -1,0 +1,52 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// Component strength for the shared classes (restyle plan, PR 1a).
+//
+// Until 1a every component re-emitted the shared classes through _design-system.scss, so
+// Angular scoped each copy: `.data-table td` became `.data-table[_ngcontent-x] td[_ngcontent-x]`,
+// one extra attribute — +1 class of specificity — per selector part. Component rules were
+// written against that strength (a component's own `.muted` on a table cell loses to the shared
+// `.data-table td` today). The shared classes now live once, in the global stylesheet; to keep
+// every screen exactly as it was, each shared rule gets the same +1 per part from `:not(._)`,
+// which matches every element (no element has the class `_`).
+//
+// Remove a rule's wrapper only when the screens it touches are restyled (phase 3) and their
+// screenshots reviewed — dropping it changes which rule wins.
+// ─────────────────────────────────────────────────────────────────────────────
+@use 'sass:list';
+@use 'sass:selector';
+@use 'sass:string';
+
+$_mark: ':not(._)';
+
+// `.a:hover` -> `.a:hover:not(._)`; a pseudo-element must stay last: `.a::before` -> `.a:not(._)::before`.
+@function _strong-compound($compound) {
+  $c: '#{$compound}';
+  $i: string.index($c, '::');
+  @if $i {
+    @return string.unquote(string.slice($c, 1, $i - 1) + $_mark + string.slice($c, $i));
+  }
+  @return string.unquote($c + $_mark);
+}
+
+@function strong($selector) {
+  $out: ();
+  @each $complex in selector.parse($selector) {
+    $parts: ();
+    @each $part in $complex {
+      @if $part == '>' or $part == '+' or $part == '~' {
+        $parts: list.append($parts, $part, space);
+      } @else {
+        $parts: list.append($parts, _strong-compound($part), space);
+      }
+    }
+    $out: list.append($out, $parts, comma);
+  }
+  @return $out;
+}
+
+// Wraps a rule's declarations: `.x { @include strong { color: red; } }` -> `.x:not(._) { color: red; }`.
+@mixin strong {
+  @at-root #{strong(&)} {
+    @content;
+  }
+}

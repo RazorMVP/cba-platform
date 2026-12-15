@@ -1,4 +1,4 @@
-> **Status:** approved 2026-12-15 (decisions taken as recommended — D1a, D2a, D3a — pending any override). **0a merged** (#301, `df45bf3`). **0b done** — spike on local branch `spike/restyle-0b` (`2ecbe3f`, never merged); findings below (#302, `4010f66`). **0c approved** (user: "1, then merge 302") — in progress (`feat/web-prod-visual-0c`). Next: 1a.
+> **Status:** approved 2026-12-15 (decisions taken as recommended — D1a, D2a, D3a — pending any override). **0a merged** (#301, `df45bf3`). **0b done** — spike on local branch `spike/restyle-0b` (`2ecbe3f`, never merged); findings below (#302, `4010f66`). **0c merged** (#303, `9f3d929`). **1a in review** — approach chosen by the user: "1" (shared rules move to the global sheet with their per-component strength kept by `@include strong`). Next: 1b.
 
 # Back-office restyle plan: Angular Material 3 + CDK + Aria, AG Grid Community, own tokens
 
@@ -117,6 +117,8 @@ Inside the chunk: `ag-grid-community` 1,018 kB + `ag-stack` 151 kB + `ag-grid-an
   - all 1,226 tests pass.
 
   This follows the Session 78/82 lesson already in CLAUDE.md (components extend global classes, never redefine them).
+
+**1a as built (2026-12-15).** A plain move would have changed which rule wins in **341 places across 68 components** (found by comparing every shared rule with every component rule on the same property, checked against each component's parsed template): component rules had been written against the per-component copies' extra specificity (Angular's scoping attribute adds one class per selector part). User chose option 1: the shared rules move to `_shared-classes.scss`, loaded once by `styles.scss`, and each body is wrapped in `@include strong` (`_strength.scss`: `:not(._)` per selector part — the same +1). Proof: the new global sheet equals the old shared rules rule-for-rule (111/111: selectors strengthened, declarations and order identical; 5 keyframes byte-equal); cross-component reach checked over the real component nesting — one change (account-algorithms: a disabled primary button gets the not-allowed cursor like every other screen); 54/54 visual + axe on the production build. All JS+CSS 3,197 → 2,273 kB (−29%). The 341 never-applied component declarations are listed for phase 3 in `docs/research/2026-12-15-restyle-overridden-component-styles.md`.
 
 **PR 1b — tokens become CSS variables. Zero visual change.**
 - `_tokens.scss` additionally emits `:root { --cba-* }` for every token.

@@ -2657,16 +2657,15 @@ For local development without a running Keycloak instance. Activated by `app.aut
 
 ### SCSS Architecture — Component Styling Pattern _(Session 47)_
 
-All feature component SCSS files use `@use 'assets/styles/design-system' as *` (NOT `@use 'assets/styles/tokens' as *`).
+All feature component SCSS files use `@use 'assets/styles/design-system' as *` — **for the tokens only** since restyle PR 1a (cont. 81, 2026-12-15).
 
-The `_design-system.scss` partial at `web/src/assets/styles/_design-system.scss`:
-- `@forward './tokens'` — re-exports all SCSS token variables to consuming components (required for `$space-6` etc. to be available in component SCSS)
-- `@use './tokens' as *` — makes tokens available within the partial itself for CSS class definitions
-- Contains all shared CSS classes: `.btn-primary`, `.modal-backdrop`, `.data-table`, `.form-input`, `.badge`, etc.
+- `_design-system.scss` = `@forward './tokens'`, **no CSS**. Until 1a it also emitted every shared class, so each of 87 component stylesheets carried its own scoped copy (and `src/styles.scss` a third, unscoped one).
+- **Shared classes live once in `assets/styles/_shared-classes.scss`**, loaded at the end of `src/styles.scss` (`meta.load-css`): `.btn-primary`, `.modal-backdrop`, `.data-table`, `.form-input`, `.badge`, …
+- **Every shared rule body is wrapped in `@include strong { … }`** (`_strength.scss`): it appends `:not(._)` to each selector part, the same +1 class of specificity per part that Angular's `[_ngcontent-x]` gave the old per-component copies. 341 component declarations in 68 components were written against that strength (they lose to a shared rule — e.g. `<td class="muted">` in a `.data-table` is not muted), so removing it changes screens. Listed in `docs/research/2026-12-15-restyle-overridden-component-styles.md` for phase 3. **Write new shared rules with the wrapper too**; drop it from a rule only when the screens it touches are restyled and their screenshots reviewed.
+- Effect of 1a: all JS+CSS 3,197 → 2,273 kB (−29%); initial 120.06 → 118.55 kB transferred; no component near its style budget.
+- Never `@extend` a shared class from a component: the shared rules are no longer in the component's stylesheet (a local class may be extended).
 
-This ensures each component gets its own scoped copy of shared CSS classes, immune to global specificity conflicts.
-
-**angular.json budget**: `anyComponentStyle` set to 20kB warning / 40kB error (design-system inline adds ~7kB per component vs the default 8kB/16kB).
+**angular.json budget**: `anyComponentStyle` 20 kB warning / 40 kB error — set when the shared classes added ~7 kB to every component; with 1a that weight is gone.
 
 **Common gotchas:**
 - Never use `@use` for a shared module if consumers need the module's imported variables — use `@forward` to re-export

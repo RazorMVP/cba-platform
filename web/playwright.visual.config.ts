@@ -3,9 +3,12 @@ import { defineConfig, devices } from '@playwright/test';
 /**
  * Visual-regression + accessibility suite (restyle phase 0, docs/plans/2026-12-15-back-office-restyle.md).
  *
- * Unlike playwright.config.ts (smoke tests against the deployed Vercel URL), this runs the app
- * locally with `ng serve` and answers every backend call from JSON fixtures
+ * Unlike playwright.config.ts (smoke tests against the deployed Vercel URL), this builds the app
+ * for production and serves it with the headers from vercel.json (e2e/visual/serve-dist.js) —
+ * what ships, real CSP included — and answers every API call from JSON fixtures
  * (e2e/fixtures/api/README.md), so each screen renders the same pixels on every run.
+ * Not `ng serve`: the dev server does no critical-CSS inlining and sends no CSP, which hid a
+ * production-only bug (docs/plans/2026-12-15-back-office-restyle.md, 0b findings).
  *
  * Screenshots are platform-specific: baselines are generated and compared ONLY inside the
  * Playwright Linux image (mcr.microsoft.com/playwright:v<same version as @playwright/test>-noble),
@@ -50,7 +53,9 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: `npx ng serve --host 127.0.0.1 --port ${PORT}`,
+    // `ng build` directly, not `npm run build`: its prebuild step rewrites environment.prod.ts
+    // from environment variables; the committed file is the deterministic default.
+    command: `npx ng build --configuration production && node e2e/visual/serve-dist.js ${PORT}`,
     url: `http://127.0.0.1:${PORT}`,
     reuseExistingServer: !process.env.CI,
     timeout: 180_000 * SLOW,

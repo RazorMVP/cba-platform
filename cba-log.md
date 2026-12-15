@@ -57,6 +57,32 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 80) — 2026-12-15
+**Restyle PR 0c — the live site's global stylesheet now applies (`inlineCritical: false`), and the visual suite tests the production build under the real CSP, failing on any violation.** User: "1, then merge 302" (option 1 of the 0b findings; #302 merged `4010f66`).
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `web/angular.json` | production `optimization.styles.inlineCritical` `true` → `false` |
+| `web/e2e/visual/serve-dist.js` | NEW — serves `dist/cba-web/browser` with every `vercel.json` header block and the SPA fallback |
+| `web/playwright.visual.config.ts` | `webServer`: `ng build --configuration production && node e2e/visual/serve-dist.js` (was `ng serve`) |
+| `web/e2e/visual/mock-api.ts` | matches the production build's same-origin `/api/v1/…` and `/card-svc/…` (was `localhost:8080/8081`) |
+| `web/e2e/visual/screen.ts` | records `securitypolicyviolation` events; a screen with any fails |
+| `web/e2e/fixtures/api/README.md` | path table for the same-origin paths |
+| `CLAUDE.md` | visual-suite section: what it runs now; the stylesheet bug and why not a CSP hash |
+| `docs/plans/2026-12-15-back-office-restyle.md`, `README.md` | 0c approved / in progress |
+
+#### Key Patterns / Decisions
+- **Why the bug happened:** Angular's critical-CSS step (Beasties) inlines above-the-fold rules, links `styles.css` as `media="print"` and swaps it with an **inline** script; `script-src 'self'` blocks inline scripts, so the sheet stayed print-only on `cba-web-nine.vercel.app`. `inlineCritical: false` makes it a plain `<link>` (2 kB transferred). A CSP hash for the script was rejected: its text can change with an Angular update and the hash would stop matching with nothing failing.
+- **`ng build`, not `npm run build`:** the `prebuild` script rewrites `environment.prod.ts` from environment variables; the committed file equals its default output (verified), so the test build is deterministic.
+- **The check is proven, not assumed:** with `inlineCritical` switched back on, the dashboard fails with `script-src-elem blocked inline at …/operations/dashboard:17`.
+
+#### Build Verification
+- amd64 image (CI's architecture), production build: **54/54** — every screenshot matches the existing baselines (no regeneration), axe lists unchanged, **0 CSP violations on 27 screens**.
+- Negative test: `inlineCritical: true` → CSP check fails on the dashboard (then reverted).
+
+API surface unchanged — verified via gate grep; no api-reference/postman edits owed.
+
 ### Session 125 (cont. 79) — 2026-12-15
 **Restyle phase 0b — throwaway spike (AG Grid Community 37, Material 22.3 datepicker, CDK side sheet) run as a production build under the real CSP: all go; findings and a proposed PR 0c written into the plan. Found a live production bug: the CSP blocks the script that turns on the global stylesheet.** User: "merge 301" (then the plan's next step).
 

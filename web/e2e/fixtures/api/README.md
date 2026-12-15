@@ -1,15 +1,17 @@
 # API fixtures for the visual-regression tests
 
-`e2e/visual/mock-api.ts` answers every GET to the backend and card-service from a file here,
-matched by port + path. The query string is ignored.
+`e2e/visual/mock-api.ts` answers every GET the production build makes to the backend and
+card-service from a file here, matched by path. The query string is ignored. The build calls
+same-origin paths (`environment.prod.ts`: `apiBaseUrl` `/api/v1`, `cardServiceUrl` `/card-svc`):
 
-| Host | Fixture |
+| Request path | Fixture |
 |------|---------|
-| `http://localhost:8080/<path>` (backend) | `backend/<path>.json` |
-| `http://localhost:8081/<path>` (card-service) | `card/<path>.json` |
+| `/api/v1/<rest>` (backend) | `backend/api/v1/<rest>.json` |
+| `/card-svc/<rest>` (card-service) | `card/<rest>.json` |
 
-Example: `GET http://localhost:8080/api/v1/dashboard/analytics/loans?x=1` →
-`backend/api/v1/dashboard/analytics/loans.json`.
+Example: `GET /api/v1/dashboard/analytics/loans?x=1` →
+`backend/api/v1/dashboard/analytics/loans.json`; `GET /card-svc/card-api/v1/cards` →
+`card/card-api/v1/cards.json`.
 
 ## Bodies
 

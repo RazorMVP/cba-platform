@@ -57,6 +57,37 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 88) — 2026-12-15
+**Restyle 2a: `app-data-grid` — AG Grid Community 37 wrapped and skinned by our tokens; Audit Log is the pilot (server paging, server sort on Timestamp, rows open by Enter or click). Every other screen pixel-identical in v1 and v2; v1 known axe findings 829 → 824.** User: "plan phase 2" (plan approved, D1a/D2a/D3a as recommended), "go 2a".
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `docs/plans/2026-12-15-restyle-phase-2-primitives.md` (**new**), `docs/plans/README.md`, parent plan | phase 2 plan (4 PRs), status lines; 1e marked merged (#309, `4de1823`) |
+| `web/package.json` / lockfile | `ag-grid-community` + `ag-grid-angular` `^37.0.0` (MIT); +4 packages, 0 removed (keys diffed against `origin/main`); excluded-packages check ✅; `npm audit` 0 |
+| `web/src/app/shared/ui/data-grid/` (**new**) | `data-grid.ts/.html/.scss` (wrapper), `columns.ts` (`col.text/date/money/status/template`), `page-source.ts` (`PageSource`, `toSpringSort`, `pageRange`), `grid-theme.ts` (AG params → `var(--cba-*)`), `template-cell.ts`, `status-cell.ts`, `index.ts`, 3 specs (24 tests) |
+| `web/src/app/shared/ui/README.md` (**new**) | how to use the building blocks |
+| `web/src/app/shared/components/data-table/` | empty folder removed |
+| `web/src/app/features/admin/audit-log.*`, `admin.service.ts`, `admin.routes.ts` | table + pager → grid; `listAuditLogs(page, filters, sort, size)`; route `loadComponent` (grid loads with this screen only) |
+| `web/e2e/visual/primitives.spec.ts` (**new**) | grid behaviour in both looks: labelled, Enter/click open + highlight, Next → `page=1`, header → `sort=changedAt,asc` |
+| `web/e2e/visual/a11y.spec.ts` | `UPDATE_A11Y` merges into the known list (a `-g` run had overwritten all other screens' entries) |
+| `web/e2e/visual/__screenshots__/{,v2/}admin-audit-log.png`, `a11y-known{,-v2}.json` | audit-log entries only |
+| `CLAUDE.md` | AG Grid version row, UI-stack row, component map (data grid, audit log), styling bullet, visual-suite bullet |
+
+#### Key Patterns / Decisions
+- **One page per request on the client-side row model**, not the Infinite Row Model the plan named: it supports `domLayout: autoHeight` (full-page layout, screenshots) and keeps today's Prev / Page x of y / Next footer; each load is still exactly one Spring `Page`. Server sort: sortable columns get a no-op comparator (never sort the loaded page) and toggle desc/asc only — "unsorted" would misstate the server's order.
+- **Granular AG Grid modules fail silently in production** (spike trap 1, hit again): sorting needed `ColumnApiModule` (`getColumnState`) and the active-row highlight `RowApiModule` (`redrawRows`); without them a header click did nothing. Caught by the new browser spec; now also by unit tests that drive AG Grid's real API and fail on any console error — proven to fail with the two modules removed. `ValidationModule` only under `ngDevMode` (its messages are absent from the production chunk — checked).
+- **AG Grid events are asynchronous** (`sortChanged` arrives a task later); `pageChange` is emitted in a microtask so a synchronous source doesn't trip NG0100 (found by the screen spec).
+- **v1 stays as users saw it:** the screen's muted grey on Entity ID / Changed By had never shown (the shared `.data-table td` rule outranked it since 1a) and fails contrast — dropped. Cells: AG Grid centres with `line-height` = row height, which stretched badges; flex centring + `min-width: 0` restores badges and the UUID ellipsis. Rows are 45 px vs 54 px before (the old row height came from a 28 px chevron button; the open cue is now the row itself — one tab stop per row).
+- Selectors use the repo's `app-` prefix (lint), not the plan's `cba-`.
+
+#### Build Verification
+- Unit **1258/1258** (+24); production build: initial **122.01 kB** transferred (unchanged), `audit-log` lazy chunk 859 kB raw / **196 kB** transferred (spike: 296 kB)
+- Visual + axe amd64: audit-log regenerated (v1 + v2), every other screen pixel-identical; primitives spec **10/10**; v1 known **824** (was 829), v2 **141**
+- `check:change-detection` ✅ (98 components), `tokens:check` ✅, lint: 0 errors in changed files
+
+API surface unchanged — verified via gate grep; no api-reference/postman edits owed.
+
 ### Session 125 (cont. 87) — 2026-12-15
 **v2 direction chosen: "Dense operations" with an indigo accent (user: "1"), written into `themes/v2.tokens.json`; v2 screenshots and known list regenerated. v1 unchanged.** Added to #309.
 

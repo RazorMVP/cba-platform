@@ -46,89 +46,45 @@
     </div>
   </div>
 
-  @if (error) {
-    <div class="error-banner">
-      <span class="material-icons">error_outline</span> {{ error }}
-    </div>
-  }
-
   <!-- Table card -->
   <div class="card">
     <div class="card-header">
       <span class="card-title">
         <span class="material-icons">history</span> Audit Records
       </span>
-      @if (!loading && totalElements > 0) {
-        <span class="count-chip">{{ fromIndex() }}–{{ toIndex() }} of {{ totalElements | number }}</span>
+      @if (pageInfo && pageInfo.total > 0) {
+        <span class="count-chip">{{ pageInfo.from }}–{{ pageInfo.to }} of {{ pageInfo.total | number }}</span>
       }
     </div>
 
-    @if (loading) {
-      <div class="skeleton-rows">
-        @for (i of [1,2,3,4,5]; track i) {
-          <div class="skeleton-row">
-            <div class="skeleton sk-ts"></div>
-            <div class="skeleton sk-badge"></div>
-            <div class="skeleton sk-id"></div>
-            <div class="skeleton sk-action"></div>
-            <div class="skeleton sk-user"></div>
-          </div>
-        }
-      </div>
-    } @else if (rows.length === 0) {
-      <div class="empty-state">
-        <span class="material-icons">manage_search</span>
-        <p>No audit records match the current filters.</p>
-      </div>
-    } @else {
-      <table class="data-table">
-        <thead>
-          <tr>
-            <th>Timestamp</th>
-            <th>Entity Type</th>
-            <th>Entity ID</th>
-            <th>Action</th>
-            <th>Changed By</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (row of rows; track row.id) {
-            <tr [class.row-active]="selected?.id === row.id" (click)="openDetail(row)">
-              <td class="ts-cell">{{ row.changedAt | date:'dd MMM yyyy, HH:mm:ss' }}</td>
-              <td>
-                <span class="badge badge-{{ entityVariant(row.entityType) }}">{{ row.entityType }}</span>
-              </td>
-              <td class="id-cell">{{ row.entityId }}</td>
-              <td>
-                <span class="badge badge-{{ actionVariant(row.action) }}">{{ row.action }}</span>
-              </td>
-              <td class="user-cell">{{ row.changedBy }}</td>
-              <td class="action-cell">
-                <button class="btn-icon" (click)="openDetail(row); $event.stopPropagation()"
-                        title="View details">
-                  <span class="material-icons">chevron_right</span>
-                </button>
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
-
-      <!-- Pagination -->
-      <div class="pagination">
-        <button class="btn-ghost btn-sm" [disabled]="page === 0" (click)="prevPage()">
-          <span class="material-icons">chevron_left</span> Prev
-        </button>
-        <span class="page-info">Page {{ page + 1 }} of {{ totalPages }}</span>
-        <button class="btn-ghost btn-sm" [disabled]="page >= totalPages - 1" (click)="nextPage()">
-          Next <span class="material-icons">chevron_right</span>
-        </button>
-      </div>
-    }
+    <app-data-grid
+      label="Audit records"
+      [columns]="columns"
+      [pageSource]="source"
+      [defaultSort]="defaultSort"
+      [rowId]="rowId"
+      [activeRowId]="selected?.id ?? null"
+      emptyIcon="manage_search"
+      emptyText="No audit records match the current filters."
+      errorText="Failed to load audit logs."
+      (rowActivated)="openDetail($event)"
+      (pageChange)="onPage($event)"
+    />
   </div>
 
 </div>
+
+<!-- Grid cells (declared outside any @if so they exist when the columns are built). -->
+<ng-template #entityTypeCell let-row>
+  <span class="badge badge-{{ entityVariant(row.entityType) }}">{{ row.entityType }}</span>
+</ng-template>
+<ng-template #actionCell let-row>
+  <span class="badge badge-{{ actionVariant(row.action) }}">{{ row.action }}</span>
+</ng-template>
+<ng-template #openCell>
+  <!-- Opening is the row's job (click or Enter); the chevron is the visual cue, not a second tab stop. -->
+  <span class="material-icons open-cue" aria-hidden="true">chevron_right</span>
+</ng-template>
 
 <!-- ══ DETAIL PANEL ══ -->
 @if (selected) {

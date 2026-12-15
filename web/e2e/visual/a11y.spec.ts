@@ -51,7 +51,9 @@ for (const route of VISUAL_ROUTES) {
 test.afterAll(() => {
   if (UPDATE) {
     for (const [theme, entries] of found) {
-      const sorted = Object.fromEntries(Object.entries(entries).sort(([a], [b]) => a.localeCompare(b)));
+      // Merge: a run filtered with -g (one screen) must not drop the other screens' entries.
+      const merged = { ...known(theme), ...entries };
+      const sorted = Object.fromEntries(Object.entries(merged).sort(([a], [b]) => a.localeCompare(b)));
       writeFileSync(knownFile(theme), JSON.stringify(sorted, null, 2) + '\n');
     }
   }

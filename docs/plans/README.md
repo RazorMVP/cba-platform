@@ -32,6 +32,7 @@ Every change that goes through plan mode has its approved plan kept here, one fi
 | 2026-11-16 | [Backlog 2 — card numbers encrypted at rest (B) and in acquirer files (C)](2026-11-16-backlog-2-card-secrets.md) | B #254 · C #255 | `38710ab` · `3001968` |
 | 2026-11-17 | [Backlog 19 — partner portal reaches its API through a same-origin `/api` path](2026-11-17-backlog-19-portal-api-path.md) | #258 | `7e1d234` |
 | 2026-11-17 | [Backlog 9 — drop SonarCloud, enforce the 70% backend coverage rule with JaCoCo](2026-11-17-backlog-9-coverage-gate.md) | #260 | `2342f4b` |
-| 2026-12-15 | [Back-office restyle — Angular Material 3 + CDK + Aria, AG Grid Community, own tokens (phases 0–4)](2026-12-15-back-office-restyle.md) | 0a #301 · 0b #302 (spike not merged) · 0c #303 · 1a #304 · 1b #306 · 1c #307 · 1d #308 · 1e + v2 direction (open) | `df45bf3` · `4010f66` · `9f3d929` · `b323d06` · `d1ed747` · `d3672f7` · `c11e9d7` |
+| 2026-12-15 | [Back-office restyle — Angular Material 3 + CDK + Aria, AG Grid Community, own tokens (phases 0–4)](2026-12-15-back-office-restyle.md) | 0a #301 · 0b #302 (spike not merged) · 0c #303 · 1a #304 · 1b #306 · 1c #307 · 1d #308 · 1e + v2 direction #309 | `df45bf3` · `4010f66` · `9f3d929` · `b323d06` · `d1ed747` · `d3672f7` · `c11e9d7` · `4de1823` |
+| 2026-12-15 | [Restyle phase 2 — shared primitives: data grid, side sheet + dialog, form fields + datepicker, combobox](2026-12-15-restyle-phase-2-primitives.md) | 2a (open) | — |
 
 **Not here:** work done without an approved plan, including the overdue fix (#150, `f3f22fe`) and everything before 2026-10-13. Plans from those sessions weren't kept. `cba-log.md` is the record for them.

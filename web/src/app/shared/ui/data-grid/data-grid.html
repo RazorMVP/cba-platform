@@ -1,0 +1,60 @@
+<div class="cba-grid">
+  @if (loading) {
+    <div class="cba-grid__skeleton" aria-busy="true" aria-live="polite">
+      <span class="cba-grid__sr-only">Loading…</span>
+      @for (i of skeletons; track i) {
+        <div class="cba-grid__skeleton-row">
+          @for (c of colDefs; track $index) {
+            <div class="skeleton cba-grid__skeleton-cell"></div>
+          }
+        </div>
+      }
+    </div>
+  } @else if (failed) {
+    <div class="empty-state cba-grid__state" role="alert">
+      <span class="material-icons" aria-hidden="true">cloud_off</span>
+      <p>{{ errorText }}</p>
+    </div>
+  } @else if (data.length === 0) {
+    <div class="empty-state cba-grid__state">
+      <span class="material-icons" aria-hidden="true">{{ emptyIcon }}</span>
+      <p>{{ emptyText }}</p>
+    </div>
+  }
+
+  <!-- Kept alive while loading so column widths, focus and sort survive a page change. -->
+  <ag-grid-angular
+    class="cba-grid__grid"
+    [hidden]="loading || failed || data.length === 0"
+    [theme]="theme"
+    [modules]="modules"
+    [columnDefs]="colDefs"
+    [defaultColDef]="defaultColDef"
+    [rowData]="data"
+    [context]="context"
+    [getRowId]="rowId ? getRowId : undefined"
+    [rowClassRules]="rowClassRules"
+    domLayout="autoHeight"
+    [animateRows]="false"
+    [ensureDomOrder]="true"
+    [enableCellTextSelection]="true"
+    [suppressNoRowsOverlay]="true"
+    [suppressLoadingOverlay]="true"
+    (gridReady)="onGridReady($event)"
+    (rowClicked)="onRowClicked($event)"
+    (cellKeyDown)="onCellKeyDown($event)"
+    (sortChanged)="onSortChanged()"
+  />
+
+  @if (paged && !loading && !failed && totalPages > 0) {
+    <nav class="cba-grid__pager" [attr.aria-label]="(label || 'Records') + ' pages'">
+      <button type="button" class="cba-grid__page-btn" [disabled]="page === 0" (click)="prevPage()">
+        <span class="material-icons" aria-hidden="true">chevron_left</span> Prev
+      </button>
+      <span class="cba-grid__page-info">Page {{ page + 1 }} of {{ totalPages }}</span>
+      <button type="button" class="cba-grid__page-btn" [disabled]="page >= totalPages - 1" (click)="nextPage()">
+        Next <span class="material-icons" aria-hidden="true">chevron_right</span>
+      </button>
+    </nav>
+  }
+</div>

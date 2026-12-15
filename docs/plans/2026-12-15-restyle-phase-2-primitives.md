@@ -1,4 +1,4 @@
-> **Status:** approved 2026-12-15 (user approved the plan; decisions taken as recommended — D1a, D2a, D3a — pending any override). **2a in review** (user: "go 2a").
+> **Status:** approved 2026-12-15 (user approved the plan; decisions taken as recommended — D1a, D2a, D3a — pending any override). **2a merged** (#310, `5046c81`, user: "go 2a", "merge 310"). **2b in review** (user: "go 2b").
 
 # Restyle phase 2: shared primitives (data grid, side sheet + dialog, form fields + datepicker, combobox)
 
@@ -56,6 +56,13 @@
 - One CDK service for both: focus trap, Esc, backdrop click, `aria-modal`, `role="dialog"` with a labelled title, focus returned to the row/button that opened it.
 - Shell components (`cba-sheet`, `cba-dialog`: header with title + close, scrolling body, footer for actions) reuse today's `.modal` / panel classes, so v1 looks the same.
 - Pilots: Audit Log detail panel → sheet; Admin Users "Create user" modal → dialog.
+
+**2b as built (cont. 89).** `app-sheet` and `app-dialog` in `shared/ui/overlay/` (`app-` prefix, as 2a). Differences from the text above:
+- **Declarative components, not a `CbaOverlay.openSheet()` service.** The screen puts `<app-dialog>` / `<app-sheet>` inside the `@if` it already has; while the component exists its panel is open in a CDK dialog, and when the `@if` turns false it closes. Why: the screen stays the one owner of "is it open" (`activeModal`, `selected`), so rules like "can't close while saving" stay where they are; content inside `@if` is created only when open (projecting into an always-present component would build it eagerly, with `selected` null); and converting the 56 hand-written modals in phase 3 is "swap the two wrapper divs", not rewriting each screen around a service and a `DialogRef`.
+- **Esc / backdrop / close button only emit `(dismiss)`** (CDK `disableClose: true`); the screen's close method decides. A close from outside (navigation) also emits `dismiss`, so the screen's state follows.
+- **No scroll blocking** (`createNoopScrollStrategy`): the app scrolls inside the shell, so CDK's default (block `<html>` scrolling) would only add a scrollbar gutter and shift the page.
+- **Dialog frame = the shared `.modal` classes**; the title became an `h2` (the accessible name). No close × was added to dialogs (Cancel and Esc do it; adding one would change every modal's look). The sheet is the Audit Log panel's look, moved into the component; its slide-in `@keyframes` moved out of the screen to `_shared-classes.scss` (a component `@keyframes` leaks globally — CLAUDE.md gotcha). New token `color-overlay-light` (the sheet backdrop, today's value).
+- **Pilots:** Audit Log detail → sheet; Users **create and delete** → dialog (delete as `alertdialog`) — one screen shouldn't trap focus in one modal and not the other.
 
 **2c — form fields, select, datepicker (≈ 1.5 wk).**
 - **No wrapper component around fields.** Material's form field can't find an input projected through another component, so templates use `mat-form-field` + `matInput` / `mat-select` directly with one set of defaults:

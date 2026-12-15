@@ -162,6 +162,11 @@
         "$value": "rgba(0, 0, 0, 0.45)",
         "$description": "modal backdrop"
       },
+      "color-overlay-light": {
+        "$type": "color",
+        "$value": "rgba(0, 0, 0, 0.25)",
+        "$description": "side sheet backdrop"
+      },
       "color-divider-faint": {
         "$type": "color",
         "$value": "rgba(0, 0, 0, 0.04)",

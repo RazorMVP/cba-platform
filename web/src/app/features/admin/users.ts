@@ -2,6 +2,7 @@ import { Component, inject, OnInit, ChangeDetectionStrategy } from '@angular/cor
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge';
+import { DialogComponent } from '../../shared/ui/overlay';
 import {
   AdminService, PlatformUser, CreateUserRequest, Role, Office,
 } from './admin.service';
@@ -12,7 +13,7 @@ type ModalType = 'create' | 'delete' | null;
   changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-users',
   standalone: true,
-  imports: [CommonModule, FormsModule, StatusBadgeComponent],
+  imports: [CommonModule, FormsModule, StatusBadgeComponent, DialogComponent],
   templateUrl: './users.html',
   styleUrl: './users.scss',
 })

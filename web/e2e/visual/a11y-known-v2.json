@@ -8,8 +8,8 @@
     "color-contrast | tr:nth-child(5) > td:nth-child(7) > app-status-badge > .badge--success.badge[_ngcontent-ng-c2733039458=\"\"]"
   ],
   "admin-audit-log": [
-    "label | .field[_ngcontent-ng-c2357522715=\"\"]:nth-child(4) > input[type=\"date\"]",
-    "label | .field[_ngcontent-ng-c2357522715=\"\"]:nth-child(5) > input[type=\"date\"]",
+    "label | .field[_ngcontent-ng-c712837721=\"\"]:nth-child(4) > input[type=\"date\"]",
+    "label | .field[_ngcontent-ng-c712837721=\"\"]:nth-child(5) > input[type=\"date\"]",
     "select-name | select"
   ],
   "admin-fraud-alerts": [

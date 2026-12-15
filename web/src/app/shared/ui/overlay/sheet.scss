@@ -1,0 +1,23 @@
+// The Audit Log's slide-in panel, made shared. Body content keeps the screen's own styles.
+.app-sheet {
+  height: 100%; background: var(--cba-color-bg-card);
+  display: flex; flex-direction: column; box-shadow: var(--cba-shadow-modal);
+  animation: sheet-slide-in 0.2s ease-out;
+}
+.app-sheet__header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: var(--cba-space-4) var(--cba-space-5); border-bottom: 1px solid var(--cba-color-border-default);
+  flex-shrink: 0;
+}
+.app-sheet__title { display: flex; align-items: center; gap: var(--cba-space-2); flex-wrap: wrap; }
+.app-sheet__close {
+  display: flex; align-items: center; justify-content: center; width: 32px; height: 32px;
+  border: none; background: transparent; border-radius: var(--cba-radius-sm); cursor: pointer;
+  color: var(--cba-color-text-muted);
+  &:hover { background: var(--cba-color-grey-50); }
+  .material-icons { font-size: 20px; }
+}
+.app-sheet__body {
+  flex: 1; overflow-y: auto; padding: var(--cba-space-5);
+  display: flex; flex-direction: column; gap: var(--cba-space-5);
+}

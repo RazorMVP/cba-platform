@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { OverlayContainer } from '@angular/cdk/overlay';
 import { of, throwError } from 'rxjs';
 import { AuditLogComponent } from './audit-log';
 import { AdminService, AuditLog } from './admin.service';
@@ -90,12 +91,19 @@ describe('AuditLogComponent', () => {
     expect(el.querySelector('.count-chip')?.textContent).toContain('21–40 of 45');
   });
 
-  it('openDetail/closeDetail toggle the selected row', () => {
-    const { c } = render();
-    c.openDetail(log());
-    expect(c.selected).not.toBeNull();
-    c.closeDetail();
+  it('a selected row opens in a side sheet; its close button closes it', () => {
+    const { fixture, c } = render();
+    const overlay = TestBed.inject(OverlayContainer).getContainerElement();
+    c.openDetail(log({ newValues: '{"status":"APPROVED"}' }));
+    fixture.detectChanges();
+    const sheet = overlay.querySelector('[aria-label="Audit record"]');
+    expect(sheet?.textContent).toContain('CREATE_LOAN');
+    expect(sheet?.querySelector('.json-block')?.textContent).toContain('"status": "APPROVED"');
+
+    overlay.querySelector<HTMLButtonElement>('.app-sheet__close')!.click();
+    fixture.detectChanges();
     expect(c.selected).toBeNull();
+    expect(overlay.querySelector('[aria-label="Audit record"]')).toBeNull();
   });
 
   it('prettyJson formats valid JSON and echoes invalid strings', () => {

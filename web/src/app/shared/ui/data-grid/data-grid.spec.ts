@@ -158,12 +158,18 @@ describe('DataGridComponent', () => {
       expect(errors).toEqual([]);
     });
 
-    it('changing the active row redraws without errors and marks the new row', async () => {
-      const { fixture, api } = await ready({ rows: rows(2), rowId: (r: Row) => r.id, activeRowId: null });
+    it('changing the active row re-marks the rows in place, without rebuilding them', async () => {
+      const { fixture, el } = await ready({ rows: rows(2), rowId: (r: Row) => r.id, activeRowId: null });
+      const rowEl = () => el.querySelector('[row-id="r1"]');
+      const before = rowEl();
+      expect(before).not.toBeNull();
+      expect(before!.classList.contains('cba-row--active')).toBe(false);
       fixture.componentRef.setInput('activeRowId', 'r1');
       fixture.detectChanges();
-      const node = api.getRowNode('r1');
-      expect(node?.data?.id).toBe('r1');
+      await fixture.whenStable();
+      // The same element: focus saved on a cell of this row (a sheet opened from it) can come back.
+      expect(rowEl()).toBe(before);
+      expect(before!.classList.contains('cba-row--active')).toBe(true);
       expect(errors).toEqual([]);
     });
   });

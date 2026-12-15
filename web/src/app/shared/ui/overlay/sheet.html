@@ -1,0 +1,11 @@
+<ng-template #panel>
+  <div class="app-sheet">
+    <div class="app-sheet__header">
+      <div class="app-sheet__title"><ng-content select="[sheetTitle]" /></div>
+      <button type="button" class="app-sheet__close" aria-label="Close" (click)="dismiss.emit()">
+        <span class="material-icons" aria-hidden="true">close</span>
+      </button>
+    </div>
+    <div class="app-sheet__body"><ng-content /></div>
+  </div>
+</ng-template>

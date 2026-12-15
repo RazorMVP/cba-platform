@@ -8,9 +8,19 @@ import { openScreen } from './screen';
  *
  * Grid (2a) — Audit Log: Enter or a click on a row opens its details; Next and a header sort
  * go back to the server with the right Spring `page` / `sort` parameters.
+ * Sheet + dialog (2b) — Audit Log details in a side sheet, Users "New User" in a dialog: Esc
+ * closes, focus stays inside while open and goes back to what opened it. Screenshots of both
+ * open (the screen screenshots in visual.spec.ts show them closed).
  */
 const theme = (info: { project: { metadata: Record<string, unknown> } }) =>
   String(info.project.metadata['theme'] ?? 'v1');
+
+const sheet = (page: Page) => page.getByRole('dialog', { name: 'Audit record' });
+
+/** Whether keyboard focus is inside the given element. */
+function focusInside(page: Page, selector: string) {
+  return page.evaluate(sel => !!document.querySelector(sel)?.contains(document.activeElement), selector);
+}
 
 function nextAuditRequest(page: Page) {
   return page.waitForRequest(r => r.method() === 'GET' && new URL(r.url()).pathname === '/api/v1/audits');
@@ -26,16 +36,16 @@ test.describe('data grid — Audit Log', () => {
     await openScreen(page, '/admin/audit-log', theme(info));
     const firstCell = page.locator('[row-index="0"] [role="gridcell"]').first();
     await firstCell.focus();
-    await expect(page.locator('.detail-panel')).toHaveCount(0);
+    await expect(sheet(page)).toHaveCount(0);
     await page.keyboard.press('Enter');
-    await expect(page.locator('.detail-panel')).toBeVisible();
-    await expect(page.locator('.detail-panel')).toContainText('a0d00000-0000-4000-8000-000000000001');
+    await expect(sheet(page)).toBeVisible();
+    await expect(sheet(page)).toContainText('a0d00000-0000-4000-8000-000000000001');
   });
 
   test('a click on a row opens its details and highlights the row', async ({ page }, info) => {
     await openScreen(page, '/admin/audit-log', theme(info));
     await page.locator('[row-index="1"]').first().click();
-    await expect(page.locator('.detail-panel')).toBeVisible();
+    await expect(sheet(page)).toBeVisible();
     await expect(page.locator('[row-index="1"].cba-row--active').first()).toBeVisible();
   });
 
@@ -55,5 +65,56 @@ test.describe('data grid — Audit Log', () => {
     const params = new URL((await request).url()).searchParams;
     expect(params.get('sort')).toBe('changedAt,asc');
     expect(params.get('page')).toBe('0');
+  });
+});
+
+test.describe('side sheet — Audit Log details', () => {
+  test('Esc closes it and focus goes back to the row that opened it', async ({ page }, info) => {
+    await openScreen(page, '/admin/audit-log', theme(info));
+    const firstCell = page.locator('[row-index="0"] [role="gridcell"]').first();
+    await firstCell.focus();
+    await page.keyboard.press('Enter');
+    await expect(sheet(page)).toBeVisible();
+    expect(await focusInside(page, '.cdk-dialog-container')).toBe(true);
+
+    await page.keyboard.press('Escape');
+    await expect(sheet(page)).toHaveCount(0);
+    await expect(firstCell).toBeFocused();
+  });
+
+  test('looks right open', async ({ page }, info) => {
+    await openScreen(page, '/admin/audit-log', theme(info));
+    await page.locator('[row-index="0"]').first().click();
+    await expect(sheet(page)).toBeVisible();
+    await expect(page).toHaveScreenshot('admin-audit-log-sheet.png');
+  });
+});
+
+test.describe('dialog — Users "New User"', () => {
+  const dialog = (page: Page) => page.getByRole('dialog', { name: 'New Platform User' });
+
+  test('keeps focus inside, Esc closes it, focus goes back to the button', async ({ page }, info) => {
+    await openScreen(page, '/admin/users', theme(info));
+    const opener = page.getByRole('button', { name: /New User/ });
+    await opener.click();
+    await expect(dialog(page)).toBeVisible();
+    await expect(dialog(page).getByPlaceholder('First name')).toBeFocused();
+
+    // Shift+Tab from the first field wraps to the last button, Tab wraps back: never the page.
+    await page.keyboard.press('Shift+Tab');
+    await expect(dialog(page).getByRole('button', { name: /Create User/ })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(dialog(page).getByPlaceholder('First name')).toBeFocused();
+
+    await page.keyboard.press('Escape');
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(opener).toBeFocused();
+  });
+
+  test('looks right open', async ({ page }, info) => {
+    await openScreen(page, '/admin/users', theme(info));
+    await page.getByRole('button', { name: /New User/ }).click();
+    await expect(dialog(page)).toBeVisible();
+    await expect(page).toHaveScreenshot('admin-users-create-dialog.png');
   });
 });

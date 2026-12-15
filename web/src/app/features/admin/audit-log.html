@@ -86,63 +86,54 @@
   <span class="material-icons open-cue" aria-hidden="true">chevron_right</span>
 </ng-template>
 
-<!-- ══ DETAIL PANEL ══ -->
+<!-- ══ DETAIL SHEET ══ -->
 @if (selected) {
-  <div class="panel-overlay" (click)="closeDetail()">
-    <div class="detail-panel" (click)="$event.stopPropagation()">
-      <div class="panel-header">
-        <div class="panel-title">
-          <span class="badge badge-{{ entityVariant(selected.entityType) }}">{{ selected.entityType }}</span>
-          <span class="badge badge-{{ actionVariant(selected.action) }}">{{ selected.action }}</span>
+  <app-sheet label="Audit record" (dismiss)="closeDetail()">
+    <ng-container sheetTitle>
+      <span class="badge badge-{{ entityVariant(selected.entityType) }}">{{ selected.entityType }}</span>
+      <span class="badge badge-{{ actionVariant(selected.action) }}">{{ selected.action }}</span>
+    </ng-container>
+
+    <dl class="detail-grid">
+      <dt>Timestamp</dt>
+      <dd class="mono">{{ selected.changedAt | date:'dd MMM yyyy, HH:mm:ss' }}</dd>
+
+      <dt>Changed By</dt>
+      <dd>{{ selected.changedBy }}</dd>
+
+      <dt>Entity ID</dt>
+      <dd class="mono">{{ selected.entityId }}</dd>
+
+      @if (selected.sessionId) {
+        <dt>Session</dt>
+        <dd class="mono">{{ selected.sessionId }}</dd>
+      }
+
+      @if (selected.tenantId) {
+        <dt>Tenant</dt>
+        <dd class="mono">{{ selected.tenantId }}</dd>
+      }
+
+      <dt>Record ID</dt>
+      <dd class="mono muted">{{ selected.id }}</dd>
+    </dl>
+
+    @if (selected.newValues) {
+      <div class="json-section">
+        <div class="json-label">
+          <span class="material-icons">add_circle_outline</span> New Values
         </div>
-        <button class="modal-close" (click)="closeDetail()">
-          <span class="material-icons">close</span>
-        </button>
+        <pre class="json-block">{{ prettyJson(selected.newValues) }}</pre>
       </div>
+    }
 
-      <div class="panel-body">
-        <dl class="detail-grid">
-          <dt>Timestamp</dt>
-          <dd class="mono">{{ selected.changedAt | date:'dd MMM yyyy, HH:mm:ss' }}</dd>
-
-          <dt>Changed By</dt>
-          <dd>{{ selected.changedBy }}</dd>
-
-          <dt>Entity ID</dt>
-          <dd class="mono">{{ selected.entityId }}</dd>
-
-          @if (selected.sessionId) {
-            <dt>Session</dt>
-            <dd class="mono">{{ selected.sessionId }}</dd>
-          }
-
-          @if (selected.tenantId) {
-            <dt>Tenant</dt>
-            <dd class="mono">{{ selected.tenantId }}</dd>
-          }
-
-          <dt>Record ID</dt>
-          <dd class="mono muted">{{ selected.id }}</dd>
-        </dl>
-
-        @if (selected.newValues) {
-          <div class="json-section">
-            <div class="json-label">
-              <span class="material-icons">add_circle_outline</span> New Values
-            </div>
-            <pre class="json-block">{{ prettyJson(selected.newValues) }}</pre>
-          </div>
-        }
-
-        @if (selected.oldValues) {
-          <div class="json-section">
-            <div class="json-label json-label-old">
-              <span class="material-icons">remove_circle_outline</span> Old Values
-            </div>
-            <pre class="json-block json-block-old">{{ prettyJson(selected.oldValues) }}</pre>
-          </div>
-        }
+    @if (selected.oldValues) {
+      <div class="json-section">
+        <div class="json-label json-label-old">
+          <span class="material-icons">remove_circle_outline</span> Old Values
+        </div>
+        <pre class="json-block json-block-old">{{ prettyJson(selected.oldValues) }}</pre>
       </div>
-    </div>
-  </div>
+    }
+  </app-sheet>
 }

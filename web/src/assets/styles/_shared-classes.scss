@@ -393,6 +393,29 @@
   }
 }
 
+// CDK overlay backdrops (app-dialog, app-sheet). CDK creates these elements, so no component's
+// styles reach them.
+.app-overlay-backdrop {
+  @include strong {
+    background: var(--cba-color-overlay);
+    animation: fade-in 0.15s ease;
+  }
+  &--light {
+    @include strong {
+      background: var(--cba-color-overlay-light);
+    }
+  }
+}
+
+@keyframes sheet-slide-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
 .modal__header {
   @include strong {
     display: flex;

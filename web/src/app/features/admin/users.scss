@@ -77,24 +77,7 @@
 .action-cell { text-align: right; white-space: nowrap; }
 .table-footer { padding: 0.75rem 1.25rem; font-size: 0.8rem; color: var(--color-muted); border-top: 1px solid #f1f5f9; }
 
-.modal-backdrop {
-  position: fixed; inset: 0; background: rgba(0,0,0,.45);
-  display: flex; align-items: center; justify-content: center;
-  z-index: 1000; animation: fade-in 0.15s ease;
-}
-.modal {
-  background: var(--bg-card); border-radius: 14px; width: 100%; max-width: 520px;
-  box-shadow: 0 8px 32px rgba(0,0,0,.18); overflow: hidden; animation: slide-up 0.2s ease;
-  &--sm { max-width: 420px; }
-}
-.modal__header {
-  display: flex; align-items: center; gap: 0.75rem;
-  padding: 1.25rem 1.5rem; font-size: 1rem; font-weight: 600;
-  color: var(--color-text); border-bottom: 1px solid #f1f5f9;
-}
-.modal__icon { font-size: 1.4rem; color: var(--color-primary); &--danger { color: #dc2626; } }
-.modal__body  { padding: 1.25rem 1.5rem; p { margin: 0; } }
-.modal__footer { display: flex; justify-content: flex-end; gap: 0.75rem; padding: 1rem 1.5rem; border-top: 1px solid #f1f5f9; }
+// The modal frame is app-dialog (shared .modal classes); only the body content is styled here.
 .modal__error { margin-top: 0.75rem; padding: 0.6rem 0.875rem; background: #fee2e2; border-radius: 6px; color: #991b1b; font-size: 0.8rem; }
 
 .form-field { margin-bottom: 1rem; &:last-child { margin-bottom: 0; } }

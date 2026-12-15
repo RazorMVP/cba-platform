@@ -1,0 +1,4 @@
+// The panel uses the shared .modal classes; only what they don't cover is here.
+// The title is a heading for screen readers, styled as the old header text was.
+.app-dialog__title { font: inherit; margin: 0; }
+.modal__footer:empty { display: none; }

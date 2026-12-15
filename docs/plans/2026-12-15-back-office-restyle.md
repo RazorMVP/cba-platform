@@ -1,4 +1,4 @@
-> **Status:** approved 2026-12-15 (decisions taken as recommended — D1a, D2a, D3a — pending any override). **0a merged** (#301, `df45bf3`). **0b done** — spike on local branch `spike/restyle-0b` (`2ecbe3f`, never merged); findings below. **Next: 0c (proposed in the findings, needs approval) — it must land before 1a.**
+> **Status:** approved 2026-12-15 (decisions taken as recommended — D1a, D2a, D3a — pending any override). **0a merged** (#301, `df45bf3`). **0b done** — spike on local branch `spike/restyle-0b` (`2ecbe3f`, never merged); findings below (#302, `4010f66`). **0c approved** (user: "1, then merge 302") — in progress (`feat/web-prod-visual-0c`). Next: 1a.
 
 # Back-office restyle plan: Angular Material 3 + CDK + Aria, AG Grid Community, own tokens
 
@@ -100,7 +100,7 @@ Inside the chunk: `ag-grid-community` 1,018 kB + `ag-stack` 151 kB + `ag-grid-an
 
 **Consequence: PR 1a as written would break production** — once the classes live only in `styles.css`, the live site renders without them while every check stays green.
 
-**Proposed PR 0c — before 1a (needs your approval):**
+**PR 0c — before 1a (approved 2026-12-15: "1, then merge 302"):**
 - `angular.json` production: `optimization.styles.inlineCritical: false`, so `styles.css` is an ordinary `<link>` (7.9 kB raw / 2 kB transferred — no measurable render cost). Preferred over allowing the script by CSP hash: Beasties' script text can change with any Angular update, the hash would stop matching without any error in CI, and the bug would come back.
 - The visual job tests what ships: serve the **production build** with the `vercel.json` headers (a small static server, as in the spike) instead of `ng serve`, and **fail on any CSP violation**. Baselines regenerated once (expected: identical or near-identical, to be shown in the PR).
 - Exit: 0 CSP violations on all 27 screens; baselines reviewed.

@@ -605,15 +605,15 @@ export class AdminService {
   }
 
   // ── Audit Log ──────────────────────────────────────────────────────────────
-  listAuditLogs(page: number, filters: AuditFilter): Observable<PageResponse<AuditLog>> {
-    const params: Record<string, string> = { sort: 'changedAt,desc' };
+  listAuditLogs(page: number, filters: AuditFilter, sort = 'changedAt,desc', size = 20): Observable<PageResponse<AuditLog>> {
+    const params: Record<string, string> = { sort };
     if (filters.entityType) params['entityType'] = filters.entityType;
     if (filters.entityId)   params['entityId']   = filters.entityId;
     if (filters.changedBy)  params['changedBy']  = filters.changedBy;
     if (filters.from)       params['from']       = filters.from;
     if (filters.to)         params['to']         = filters.to;
     const hasFilter = !!(filters.entityType || filters.changedBy || filters.from || filters.to);
-    return this.api.getPage<AuditLog>(hasFilter ? '/audits/search' : '/audits', page, 20, params);
+    return this.api.getPage<AuditLog>(hasFilter ? '/audits/search' : '/audits', page, size, params);
   }
 
   getAuditLog(id: string): Observable<AuditLog> {

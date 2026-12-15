@@ -1,7 +1,8 @@
-import { Component, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, inject, OnInit, ChangeDetectionStrategy, TemplateRef, ViewChild } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AdminService, AuditLog, AuditFilter } from './admin.service';
+import { CbaColumn, CellContext, col, DataGridComponent, GridPage, PageSource } from '../../shared/ui/data-grid';
 
 const ENTITY_TYPES = [
   'CUSTOMER', 'ACCOUNT', 'LOAN', 'PAYMENT', 'USER', 'ROLE',
@@ -9,75 +10,68 @@ const ENTITY_TYPES = [
   'GL_ACCOUNT', 'JOURNAL_ENTRY', 'GL_CLOSURE', 'CARD', 'DISPUTE',
 ];
 
+/** Newest first until the user sorts the Timestamp column themselves. */
+const DEFAULT_SORT = 'changedAt,desc';
+
 @Component({
   changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-audit-log',
   standalone: true,
-  imports: [CommonModule, FormsModule, DatePipe],
+  imports: [CommonModule, FormsModule, DatePipe, DataGridComponent],
   templateUrl: './audit-log.html',
   styleUrl: './audit-log.scss',
 })
 export class AuditLogComponent implements OnInit {
   private readonly svc = inject(AdminService);
 
+  @ViewChild('entityTypeCell', { static: true }) entityTypeCell!: TemplateRef<CellContext<AuditLog>>;
+  @ViewChild('actionCell', { static: true }) actionCell!: TemplateRef<CellContext<AuditLog>>;
+  @ViewChild('openCell', { static: true }) openCell!: TemplateRef<CellContext<AuditLog>>;
+
   readonly entityTypes = ENTITY_TYPES;
+  readonly defaultSort = DEFAULT_SORT;
+  readonly rowId = (row: AuditLog): string => row.id;
 
   // ── Filter state ─────────────────────────────────────────────────────────
   filter: AuditFilter = {};
   pendingFilter: AuditFilter = {};
 
-  // ── List state ───────────────────────────────────────────────────────────
-  rows: AuditLog[]  = [];
-  loading           = false;
-  error             = '';
-  page              = 0;
-  pageSize          = 20;
-  totalElements     = 0;
-  totalPages        = 0;
+  // ── Grid ─────────────────────────────────────────────────────────────────
+  columns: CbaColumn<AuditLog>[] = [];
+  /** A new function per filter change: the grid reloads from page 1 when it changes. */
+  source: PageSource<AuditLog> = this.sourceFor({});
+  pageInfo: GridPage | null = null;
 
   // ── Detail panel ─────────────────────────────────────────────────────────
   selected: AuditLog | null = null;
 
   ngOnInit(): void {
-    this.load();
-  }
-
-  load(): void {
-    this.loading = true;
-    this.error   = '';
-    this.svc.listAuditLogs(this.page, this.filter).subscribe({
-      next: page => {
-        this.rows          = page.content;
-        this.totalElements = page.totalElements;
-        this.totalPages    = page.totalPages;
-        this.loading       = false;
-      },
-      error: () => {
-        this.error   = 'Failed to load audit logs.';
-        this.loading = false;
-      },
-    });
+    this.columns = [
+      col.date<AuditLog>('changedAt', 'Timestamp', {
+        format: 'dd MMM yyyy, HH:mm:ss', flex: 1.4, minWidth: 190, sortable: true,
+        initialSort: 'desc', cellClass: 'audit-mono',
+      }),
+      col.template<AuditLog>('entityType', 'Entity Type', this.entityTypeCell, { field: 'entityType', minWidth: 150 }),
+      col.text<AuditLog>('entityId', 'Entity ID', { flex: 1.6, minWidth: 180, cellClass: 'audit-mono' }),
+      col.template<AuditLog>('action', 'Action', this.actionCell, { field: 'action', flex: 1.2, minWidth: 150 }),
+      col.text<AuditLog>('changedBy', 'Changed By', { minWidth: 120 }),
+      col.template<AuditLog>('open', 'Details', this.openCell, { width: 64, hideHeader: true }),
+    ];
   }
 
   applyFilter(): void {
     this.filter = { ...this.pendingFilter };
-    this.page   = 0;
-    this.load();
+    this.source = this.sourceFor(this.filter);
   }
 
   clearFilter(): void {
     this.pendingFilter = {};
     this.filter        = {};
-    this.page          = 0;
-    this.load();
+    this.source = this.sourceFor(this.filter);
   }
 
-  prevPage(): void {
-    if (this.page > 0) { this.page--; this.load(); }
-  }
-
-  nextPage(): void {
-    if (this.page < this.totalPages - 1) { this.page++; this.load(); }
+  onPage(page: GridPage): void {
+    this.pageInfo = page;
   }
 
   openDetail(row: AuditLog): void {
@@ -114,6 +108,7 @@ export class AuditLogComponent implements OnInit {
     return 'neutral';
   }
 
-  fromIndex(): number { return this.page * this.pageSize + 1; }
-  toIndex():   number { return Math.min((this.page + 1) * this.pageSize, this.totalElements); }
+  private sourceFor(filter: AuditFilter): PageSource<AuditLog> {
+    return req => this.svc.listAuditLogs(req.page, filter, req.sort ?? DEFAULT_SORT, req.size);
+  }
 }

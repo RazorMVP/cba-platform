@@ -27,76 +27,71 @@ describe('AuditLogComponent', () => {
     });
   });
 
-  function make() {
+  function render() {
     const fixture = TestBed.createComponent(AuditLogComponent);
     fixture.detectChanges();
-    return fixture.componentInstance;
+    return { fixture, c: fixture.componentInstance, el: fixture.nativeElement as HTMLElement };
   }
 
-  it('loads the first page on init', () => {
-    const c = make();
-    expect(svc.listAuditLogs).toHaveBeenCalledWith(0, {});
-    expect(c.rows).toHaveLength(1);
-    expect(c.totalElements).toBe(1);
-    expect(c.loading).toBe(false);
+  it('the grid asks for the first page, newest first, on init', () => {
+    render();
+    expect(svc.listAuditLogs).toHaveBeenCalledWith(0, {}, 'changedAt,desc', 20);
   });
 
-  it('flags an error on load failure', () => {
-    svc.listAuditLogs.mockReturnValue(throwError(() => new Error('x')));
-    const c = make();
-    expect(c.error).toBe('Failed to load audit logs.');
+  it('builds the six columns, with Timestamp sortable and sorted descending', () => {
+    const { c } = render();
+    expect(c.columns.map(x => x.colId)).toEqual(['changedAt', 'entityType', 'entityId', 'action', 'changedBy', 'open']);
+    const ts = c.columns[0];
+    expect(ts.sortable).toBe(true);
+    expect(ts.initialSort).toBe('desc');
+    expect(c.columns.filter(x => x.sortable)).toHaveLength(1);
   });
 
-  it('applyFilter copies pending filter, resets to page 0 and reloads', () => {
-    const c = make();
-    c.page = 3;
+  it('the page source passes page, size, the user sort and the applied filter to the service', () => {
+    const { c } = render();
+    c.pendingFilter = { entityType: 'LOAN', from: '2026-12-01' };
+    c.applyFilter();
+    c.source({ page: 2, size: 20, sort: 'changedAt,asc' }).subscribe();
+    expect(svc.listAuditLogs).toHaveBeenLastCalledWith(2, { entityType: 'LOAN', from: '2026-12-01' }, 'changedAt,asc', 20);
+  });
+
+  it('applyFilter gives the grid a new source (so it restarts at page 1); the pending filter is copied', () => {
+    const { c } = render();
+    const before = c.source;
     c.pendingFilter = { entityType: 'LOAN' };
     c.applyFilter();
+    expect(c.source).not.toBe(before);
     expect(c.filter).toEqual({ entityType: 'LOAN' });
-    expect(c.page).toBe(0);
-    expect(svc.listAuditLogs).toHaveBeenLastCalledWith(0, { entityType: 'LOAN' });
+    c.pendingFilter.entityType = 'USER';
+    expect(c.filter.entityType).toBe('LOAN');
   });
 
-  it('clearFilter empties both filters', () => {
-    const c = make();
+  it('clearFilter empties both filters and resets the source', () => {
+    const { c } = render();
     c.pendingFilter = { entityType: 'LOAN' };
-    c.filter = { entityType: 'LOAN' };
+    c.applyFilter();
+    const filtered = c.source;
     c.clearFilter();
     expect(c.pendingFilter).toEqual({});
     expect(c.filter).toEqual({});
+    expect(c.source).not.toBe(filtered);
   });
 
-  describe('pagination', () => {
-    // nextPage() calls load(), which re-reads totalPages from the service, so the
-    // mock must echo totalPages=3 to keep the upper bound stable across reloads.
-    it('nextPage advances within bounds', () => {
-      svc.listAuditLogs.mockReturnValue(page([], 50, 3));
-      const c = make();
-      c.totalPages = 3;
-      c.page = 0;
-      c.nextPage(); expect(c.page).toBe(1);
-      c.nextPage(); expect(c.page).toBe(2);
-      c.nextPage(); expect(c.page).toBe(2);
-    });
-    it('prevPage decrements but never below 0', () => {
-      const c = make();
-      c.page = 1;
-      c.prevPage(); expect(c.page).toBe(0);
-      c.prevPage(); expect(c.page).toBe(0);
-    });
-    it('fromIndex/toIndex compute the visible window', () => {
-      const c = make();
-      c.page = 0; c.totalElements = 45;
-      expect(c.fromIndex()).toBe(1);
-      expect(c.toIndex()).toBe(20);
-      c.page = 2;
-      expect(c.fromIndex()).toBe(41);
-      expect(c.toIndex()).toBe(45);
-    });
+  it('shows the grid error text when the load fails', () => {
+    svc.listAuditLogs.mockReturnValue(throwError(() => new Error('x')));
+    const { el } = render();
+    expect(el.textContent).toContain('Failed to load audit logs.');
+  });
+
+  it('shows the "of N" chip from the grid page report', () => {
+    const { fixture, c, el } = render();
+    c.onPage({ page: 1, size: 20, total: 45, totalPages: 3, from: 21, to: 40 });
+    fixture.detectChanges();
+    expect(el.querySelector('.count-chip')?.textContent).toContain('21–40 of 45');
   });
 
   it('openDetail/closeDetail toggle the selected row', () => {
-    const c = make();
+    const { c } = render();
     c.openDetail(log());
     expect(c.selected).not.toBeNull();
     c.closeDetail();
@@ -104,14 +99,14 @@ describe('AuditLogComponent', () => {
   });
 
   it('prettyJson formats valid JSON and echoes invalid strings', () => {
-    const c = make();
+    const { c } = render();
     expect(c.prettyJson('{"a":1}')).toBe('{\n  "a": 1\n}');
     expect(c.prettyJson('not-json')).toBe('not-json');
     expect(c.prettyJson()).toBe('');
   });
 
   it('actionVariant maps action prefixes', () => {
-    const c = make();
+    const { c } = render();
     expect(c.actionVariant('CREATE_LOAN')).toBe('info');
     expect(c.actionVariant('APPROVE_X')).toBe('success');
     expect(c.actionVariant('DELETE_X')).toBe('error');
@@ -120,7 +115,7 @@ describe('AuditLogComponent', () => {
   });
 
   it('entityVariant maps entity types', () => {
-    const c = make();
+    const { c } = render();
     expect(c.entityVariant('CUSTOMER')).toBe('primary');
     expect(c.entityVariant('LOAN')).toBe('warning');
     expect(c.entityVariant('GL_ACCOUNT')).toBe('info');

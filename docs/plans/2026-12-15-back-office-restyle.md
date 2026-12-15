@@ -1,4 +1,4 @@
-> **Status:** approved 2026-12-15 (user approved the plan; decisions taken as recommended — D1a, D2a, D3a — pending any override). Phase 0a in progress (`feat/web-visual-baselines`). Phases 0b–4 not started.
+> **Status:** approved 2026-12-15 (decisions taken as recommended — D1a, D2a, D3a — pending any override). **0a merged** (#301, `df45bf3`). **0b done** — spike on local branch `spike/restyle-0b` (`2ecbe3f`, never merged); findings below. **Next: 0c (proposed in the findings, needs approval) — it must land before 1a.**
 
 # Back-office restyle plan: Angular Material 3 + CDK + Aria, AG Grid Community, own tokens
 
@@ -61,6 +61,49 @@
 - Measure bundle size against budgets.
 - Check the Vercel preview with the production CSP for runtime-style or font violations in the console.
 - **Exit:** a findings section added to this plan, and go/no-go per library.
+
+### Phase 0b findings (spike, 2026-12-15)
+
+**How it was tested.** A throwaway route `/spike/restyle` (journal lines in AG Grid with the client-side model; customers through AG Grid's Infinite Row Model over Spring `Page`; a Material date-range picker; a CDK overlay side sheet opened by a row click). Production build (`ng build --configuration production`), served locally with **every header from `web/vercel.json`** (so the real CSP), API answered from the phase 0a fixtures, probed in Chromium with Playwright: rows rendered, row click → re-render → sheet, focus, Esc, calendar, CSP violations, console errors.
+
+**Go / no-go**
+
+| Library (all MIT) | Verdict | Evidence |
+|---|---|---|
+| `ag-grid-community` / `ag-grid-angular` 37.0.0 | **Go** | 10 journal rows + 8 customer rows rendered; Infinite Row Model fetched one Spring page per block (`cacheBlockSize` = page size); `(rowClicked)` re-rendered an `Eager` component under zone.js with no `markForCheck`; themed from our tokens with `themeQuartz.withParams` (font, accent, borders, row height) |
+| `@angular/material` 22.3.3 (datepicker, form field) | **Go**, with the two fixes below | range picker opens, `en-NG` dates (`15/11/2026`, Monday first) once `MAT_DATE_LOCALE` is provided |
+| `@angular/cdk` 22.3.3 (overlay, portal, focus trap) | **Go** | side sheet from the right with backdrop; focus moved into it (`cdkTrapFocus`); Esc and backdrop close it |
+| `@angular/aria` 22.3.3 | Not exercised | try it on the phase 2 combobox |
+
+**Bundle size** (production build)
+
+| | Raw | Transferred |
+|---|---|---|
+| Initial, before | 455.39 kB | 120.06 kB |
+| Initial, with the spike route | 463.57 kB | 123.50 kB (+3.4 kB: chunk splitting, nothing of the libraries) |
+| Spike lazy chunk, 5 grid modules | 1.39 MB | 296 kB |
+| Same chunk with `AllCommunityModule` | 1.71 MB | 365 kB (+69 kB) |
+
+Inside the chunk: `ag-grid-community` 1,018 kB + `ag-stack` 151 kB + `ag-grid-angular` 54 kB (≈ 1.2 MB raw for the grid); Material datepicker 126 kB, form field 69 kB, CDK overlay 43 kB, button 35 kB, tooltip 20 kB. The 500 kB initial budget is untouched **as long as the grid is only ever imported by lazy routes** — never by the shell or a component used in `main`. Register only the modules a screen uses. Loaded once per session and cached (`immutable` asset caching).
+
+**CSP.** AG Grid injects its theme as 18 `<style>` tags — allowed by today's `style-src 'unsafe-inline'`; if that is ever removed, AG Grid has `styleNonce`. Material and CDK caused no violations; no extra font loads (leave `loadThemeGoogleFonts` off).
+
+**Traps the phase 2 wrapper must handle** (each was hit in the spike)
+1. **Granular modules fail quietly.** `cellClass` needs `CellStyleModule`; without it the console shows only "AG Grid: error #200" and the styling is missing. Register per feature, and add `ValidationModule` in development builds only (full messages, not shipped).
+2. **AG Grid infers cell types and overrides formatters.** A boolean field rendered as checkboxes and ignored its `valueFormatter`. The wrapper's column helpers (money, date, text, status) set `cellDataType` explicitly.
+3. **A theme scoped to a wrapper class doesn't reach pop-ups.** Datepicker, menus, selects and dialogs render in the CDK overlay container under `<body>`; with the Material theme on `.spike-v2` the calendar had no surface. **Phase 1d's `[data-theme="v2"]` goes on `<html>`**, not on a container.
+4. **Date locale.** `NativeDateAdapter` follows the browser (US `mm/dd/yyyy`). Provide `MAT_DATE_LOCALE` app-wide. Typing a date by hand wasn't tested: the native adapter parses with `Date.parse`, which doesn't read `dd/mm/yyyy` reliably — phase 2 decides between the native adapter with a custom parser and a date-library adapter.
+5. **Server-side row model is Enterprise.** Community's Infinite Row Model is the Spring `Page` adapter; server sorting/filtering means mapping `params.sortModel`/`filterModel` to our query parameters (phase 2).
+6. **v37 changed the grid's DOM** (`.ag-center-cols-container` is gone). Tests target `[row-index]` and ARIA roles, not internal classes.
+
+**Production bug found (pre-existing; not caused by the spike).** Angular's critical-CSS step (Beasties) inlines above-the-fold CSS, links `styles.css` as `media="print"` and adds an **inline script** to switch it to `all`. Our CSP (`script-src 'self'`) blocks that script, so **on the live site (`cba-web-nine.vercel.app`, checked 2026-12-15) the global stylesheet never applies on screen**. Today nothing shows: dashboard and journal entries render with **0 pixels different** with and without it, because every component re-emits the shared classes (the duplication 1a removes). The visual suite can't see it either — `ng serve` does no critical-CSS inlining and sends no CSP.
+
+**Consequence: PR 1a as written would break production** — once the classes live only in `styles.css`, the live site renders without them while every check stays green.
+
+**Proposed PR 0c — before 1a (needs your approval):**
+- `angular.json` production: `optimization.styles.inlineCritical: false`, so `styles.css` is an ordinary `<link>` (7.9 kB raw / 2 kB transferred — no measurable render cost). Preferred over allowing the script by CSP hash: Beasties' script text can change with any Angular update, the hash would stop matching without any error in CI, and the bug would come back.
+- The visual job tests what ships: serve the **production build** with the `vercel.json` headers (a small static server, as in the spike) instead of `ng serve`, and **fail on any CSP violation**. Baselines regenerated once (expected: identical or near-identical, to be shown in the PR).
+- Exit: 0 CSP violations on all 27 screens; baselines reviewed.
 
 ## Phase 1 — Foundations (≈ 3–4 dev-weeks), detailed
 

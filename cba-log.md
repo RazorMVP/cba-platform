@@ -57,6 +57,29 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 79) — 2026-12-15
+**Restyle phase 0b — throwaway spike (AG Grid Community 37, Material 22.3 datepicker, CDK side sheet) run as a production build under the real CSP: all go; findings and a proposed PR 0c written into the plan. Found a live production bug: the CSP blocks the script that turns on the global stylesheet.** User: "merge 301" (then the plan's next step).
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `docs/plans/2026-12-15-back-office-restyle.md` | Status line; new section **Phase 0b findings** — go/no-go per library, bundle measurements, six wrapper traps, the production stylesheet bug, proposed **PR 0c** (before 1a) |
+| `docs/plans/README.md` | Restyle row: 0a #301 `df45bf3`, 0b spike, 0c proposed |
+| `CLAUDE.md` | Visual-suite section: the `ng serve` vs production stylesheet gotcha; the restyle library traps |
+| *(not committed here)* local branch `spike/restyle-0b` (`2ecbe3f`) | the spike route — never merged |
+
+#### Key Patterns / Decisions
+- **Spike run as production, not dev:** `ng build --configuration production` served with every header from `web/vercel.json`, API from the 0a fixtures, Playwright probe (rows, row click → `Eager` re-render under zone.js, side sheet focus + Esc, calendar, CSP events, console errors). A dev-server spike would have missed the CSP finding entirely.
+- **Sizes:** initial 120.06 → 123.50 kB transferred; spike chunk 296 kB transferred (1.39 MB raw, grid ≈ 1.2 MB of it); `AllCommunityModule` would be 365 kB (+69 kB). Grid stays in lazy routes.
+- **Production bug (pre-existing):** Beasties' inline `media` swap script is blocked by `script-src 'self'`, so `styles.css` stays `media="print"` on `cba-web-nine.vercel.app` (verified live). 0 px difference today (components re-emit the classes), but PR 1a would have broken production with every check green. Proposed fix (0c): `inlineCritical: false` — not a CSP hash, which would silently stop matching after an Angular update — and a visual job against the production build that fails on CSP violations.
+- **Material theme scoping:** a wrapper class leaves overlays (calendar) unstyled; the v2 attribute goes on `<html>`.
+
+#### Build Verification
+- Spike branch: production build ✅; probe all checks pass; console after fixes: only the pre-existing CSP block + the unmocked `/notifications/inbox/unread-count` 404.
+- This branch: docs only.
+
+API surface unchanged — verified via gate grep; no api-reference/postman edits owed.
+
 ### Session 125 (cont. 78) — 2026-12-15
 **Restyle phase 0a — visual regression + WCAG 2.2 AA safety net for the back office: 27 screens screenshotted against JSON fixtures in the Playwright Linux image, axe blocks new violations; both in the required Web CI gate.** User: "merge 296, then Dependabot then restyle plan" → restyle plan approved (decisions taken as recommended: D1a, D2a, D3a).
 

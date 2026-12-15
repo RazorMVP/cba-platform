@@ -5,5 +5,9 @@
 // Since restyle PR 1a this emits NO CSS: the shared classes (.btn-primary, .data-table,
 // .modal, …) are defined once in _shared-classes.scss and loaded by the global stylesheet.
 // Before, this file emitted them into each of 87 component stylesheets.
+//
+// Since restyle 1e, component stylesheets write values as var(--cba-*), so they follow the
+// theme (v1/v2); `npm run tokens:check` fails on a Sass $token there. What's left for this
+// module is $bp-* breakpoints in media queries (var() isn't allowed in one).
 // ─────────────────────────────────────────────────────────────────────────────
 @forward './tokens'; // token variables and mixins for the component

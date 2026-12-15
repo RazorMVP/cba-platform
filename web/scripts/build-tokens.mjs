@@ -3,7 +3,8 @@
 // generated and committed, so `ng serve`, `ng test` and the IDE need no extra step.
 //
 //   npm run tokens          regenerate _tokens.scss and _tokens-v2.scss
-//   npm run tokens:check    fail if either is not what the JSON generates (CI)
+//   npm run tokens:check    fail if either is not what the JSON generates, or if a component
+//                           stylesheet uses a Sass $token instead of var(--cba-*) (CI)
 //
 // design-tokens/themes/v2.tokens.json (restyle 1d) holds the v2 theme: overrides of base
 // tokens, at the same paths. It becomes an SCSS map that src/styles.scss emits as --cba-*
@@ -13,8 +14,8 @@
 // Token names are the token's own key ("color-primary-800" → $color-primary-800), not its
 // path, so the 87 component stylesheets and the runtime --cba-* variables keep their names.
 // Values pass through unchanged (no value transforms): the JSON holds the CSS value.
-import { readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import StyleDictionary from 'style-dictionary';
 
@@ -125,7 +126,37 @@ const files = [
   [target, output],
   [targetV2, outputV2],
 ];
+
+// Restyle 1e: stylesheets under src/app read values as var(--cba-*), so they follow the theme.
+// A Sass $token there is fixed at build time and silently ignores v2. Only breakpoints are
+// allowed ($bp-*), because var() can't be used in a media query.
+function componentTokenUses() {
+  const names = new Set([...baseNames].filter((n) => !n.startsWith('bp-')));
+  const found = [];
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) walk(path);
+      else if (entry.name.endsWith('.scss')) {
+        readFileSync(path, 'utf8').split('\n').forEach((line, i) => {
+          for (const [, name] of line.matchAll(/\$([a-z][a-z0-9-]*)/g)) {
+            if (names.has(name)) found.push(`${relative(web, path)}:${i + 1} $${name} -> var(--cba-${name})`);
+          }
+        });
+      }
+    }
+  };
+  walk(join(web, 'src/app'));
+  return found;
+}
+
 if (process.argv.includes('--check')) {
+  const sassTokens = componentTokenUses();
+  if (sassTokens.length) {
+    console.error('Component stylesheets must use var(--cba-*), not Sass $tokens (those ignore the v2 theme):');
+    sassTokens.slice(0, 20).forEach((use) => console.error(`  ${use}`));
+    process.exit(1);
+  }
   const stale = files.filter(([path, text]) => readFileSync(path, 'utf8') !== text);
   if (stale.length) {
     for (const [path] of stale) {
@@ -133,7 +164,7 @@ if (process.argv.includes('--check')) {
     }
     process.exit(1);
   }
-  console.log('tokens: _tokens.scss and _tokens-v2.scss match design-tokens/');
+  console.log('tokens: _tokens.scss and _tokens-v2.scss match design-tokens/; component stylesheets use var(--cba-*)');
 } else {
   for (const [path, text] of files) writeFileSync(path, text);
   console.log('tokens: wrote src/assets/styles/_tokens.scss and _tokens-v2.scss');

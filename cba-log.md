@@ -57,6 +57,31 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 86) — 2026-12-15
+**Restyle 1e: screen stylesheets read `var(--cba-*)` instead of Sass `$tokens`, so v2 reaches every screen; CI guard against new `$tokens`. v1 pixel-identical; v2 axe findings 323 → 137.** User: "1e" (after "There seems not to be much changes" in the 1d v2 screenshots). Stacked on 1d (#308).
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| 32 stylesheets under `web/src/app/features`, `shared` | 2,691 `$token` → `var(--cba-token)` (script) |
+| `web/scripts/build-tokens.mjs` | `--check` also fails on a Sass `$token` in `src/app/**/*.scss` (except `$bp-*`) |
+| `web/src/assets/styles/_design-system.scss` | comment: module is now for `$bp-*` media queries |
+| `web/e2e/visual/__screenshots__/v2/*`, `a11y-known-v2.json` | regenerated (137 known) |
+| `CLAUDE.md`, plan | themes bullet; "PR 1e" section |
+
+#### Key Patterns / Decisions
+- **Proof by compile-and-restore:** compile each stylesheet before/after, put the v1 value back for every `var(--cba-x)` (values read from the compiled `:root`), compare — identical for all 32 changed files. Stronger than screenshots, which only cover 27 screens.
+- Safe because nothing used a token in arithmetic, a Sass colour function, `#{}`, `calc`, an `@` rule or a local variable (surveyed first: all 0) — those are where `var()` breaks or silently changes meaning.
+- The visible v2 change stays small (1–16 % per screen): the remaining cause is the restrained v2 values, not reach. Hard-coded colours (~1,780) remain for phase 3.
+- A guard test that appended a line to a real stylesheet restored it in Python — a `git checkout` restore would also have reverted the file's 1e conversion (caught by Claude Code's safety check).
+
+#### Build Verification
+- Compile-and-restore: **0 mismatches** (32 files); visual + axe amd64: v1 **54/54**, both looks **108/108**
+- v2 known axe **137** (colour-contrast 116, label 8, select-name 13) vs v1 829
+- Guard fails on a `$token` (exit 1, file:line) and passes after restore; unit **1234/1234**; production build no budget warnings (initial 121.69 kB transferred)
+
+API surface unchanged — verified via gate grep; no api-reference/postman edits owed.
+
 ### Session 125 (cont. 85) — 2026-12-15
 **Restyle 1d: the v2 look behind `html[data-theme="v2"]` — v2 token overrides (DTCG), Material 3 / CDK / Aria 22.3.3 installed and themed onto our variables, theme switch (production v1; preview v2; `?theme=` outside production). v1 pixel-identical; v2 axe findings 829 → 323.** User: "go 1d" (after "merge 307": 1c merged as `d3672f7`).
 

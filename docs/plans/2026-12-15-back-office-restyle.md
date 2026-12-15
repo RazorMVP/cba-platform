@@ -1,4 +1,4 @@
-> **Status:** approved 2026-12-15 (decisions taken as recommended — D1a, D2a, D3a — pending any override). **0a merged** (#301, `df45bf3`). **0b done** — spike on local branch `spike/restyle-0b` (`2ecbe3f`, never merged); findings below (#302, `4010f66`). **0c merged** (#303, `9f3d929`). **1a merged** (#304, `b323d06`) — approach chosen by the user: "1" (shared rules move to the global sheet with their per-component strength kept by `@include strong`). **1b merged** (#306, `d1ed747`, user: "go 1b"). **1c merged** (#307, `d3672f7`, user: "go 1c"). **1d in review** (user: "go 1d") — v2 baselines await your review. Next: phase 2 (own short plan).
+> **Status:** approved 2026-12-15 (decisions taken as recommended — D1a, D2a, D3a — pending any override). **0a merged** (#301, `df45bf3`). **0b done** — spike on local branch `spike/restyle-0b` (`2ecbe3f`, never merged); findings below (#302, `4010f66`). **0c merged** (#303, `9f3d929`). **1a merged** (#304, `b323d06`) — approach chosen by the user: "1" (shared rules move to the global sheet with their per-component strength kept by `@include strong`). **1b merged** (#306, `d1ed747`, user: "go 1b"). **1c merged** (#307, `d3672f7`, user: "go 1c"). **1d in review** (#308, user: "go 1d"). **1e in review** (user: "1e" — after "not much changes" in the v2 screenshots). Next: a bolder v2 direction for your choice, then phase 2 (own short plan).
 
 # Back-office restyle plan: Angular Material 3 + CDK + Aria, AG Grid Community, own tokens
 
@@ -171,6 +171,11 @@ Inside the chunk: `ag-grid-community` 1,018 kB + `ag-stack` 151 kB + `ag-grid-an
 - **Visual suite:** projects `v1` (unchanged baselines and known list) and `v2` (`__screenshots__/v2/`, `a11y-known-v2.json`), one build `--configuration production,visual` (the production environment with the switch on). **v1: 27/27 pixel-identical to `main`.** **v2 axe: 323 known vs 829 in v1** (colour contrast 808 → 302; the 21 label findings need the phase 2 form controls).
 - **What v2 changes on screen today is modest** (0.5–11 % of each screen outside the sidebar): most screens' own stylesheets still use compile-time `$tokens`, which phase 3 converts screen by screen. The shell, shared classes (buttons, cards, tables, modals, forms, badges) and every `var(--color-*)` use follow v2 now.
 - Cost: +2.0 kB transferred on the initial load (styles 3.41 → 5.19 kB, mostly Material's 165 system variables).
+
+**PR 1e — screens follow the theme (added 2026-12-15, user: "1e").** Reviewing 1d you saw little change: v2 reached only `var()` uses — 1,102 in the screens against 2,686 compile-time Sass `$tokens` and 1,778 hard-coded colours.
+- Every `$token` in the 91 screen stylesheets became `var(--cba-*)` (2,691 uses, 32 files, by script). Proof: each stylesheet compiled before and after, every `var(--cba-x)` replaced by its v1 value → **identical CSS, 0 mismatches**; v1 screenshots 27/27 pixel-identical. No `$token` was used in arithmetic, a Sass function, an `@` rule or a local variable (checked first), so nothing needed special handling.
+- Guard: `npm run tokens:check` (CI) fails on a Sass `$token` under `src/app`, naming file, line and fix; `$bp-*` stays allowed (media queries).
+- Result: v2 axe findings **323 → 137** (v1 829). Visible v2 change still 1–16 % per screen: **the v2 values themselves are too close to v1** — the reach problem is solved; the direction is the next decision.
 
 ## Phases 2–4 — roadmap (each gets its own short plan when reached)
 

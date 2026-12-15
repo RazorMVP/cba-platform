@@ -57,6 +57,30 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 77) — 2026-12-15
+**web + partner-portal: 12 Dependabot alerts cleared (2 critical, 8 high, 2 moderate) — `npm audit` 0 in both; partner portal's `react-router` (the one runtime fix) to 7.18.7.** User: "merge 296, then Dependabot then restyle plan" (second batch; the docs sites are #299).
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `web/package.json` | `overrides` + `minimatch ^11.0.8` |
+| `web/package-lock.json` | `minimatch` 10.2.6→11.0.13 (+ `@isaacs/nonrecursive-glob-match`), `cross-spawn` 7.0.6→7.1.2, `css-what` 8.0.0→8.1.0 — nothing else |
+| `partner-portal/package.json` | `react-router` floor `^7.18.4`→`^7.18.7`; `overrides` `@typescript-eslint/typescript-estree` → `minimatch ^11.0.8` (eslint's own copy is 3.1.5, outside the advisory range) |
+| `partner-portal/package-lock.json` | `react-router` 7.18.4→7.18.7, `cross-spawn`→7.1.2, typescript-estree's `minimatch` 10.2.5→11.0.13, `zod` 4.3.6→4.6.7 — nothing else |
+| `CLAUDE.md` | web Angular CLI row: the `minimatch` override; Vitest row: the lockfile-trap correction; partner portal React Router row: floor `^7.18.7` |
+
+#### Key Patterns / Decisions
+- **The `--legacy-peer-deps` lockfile pass is not safe by default.** For this `overrides` change it dropped 48 packages from `web/package-lock.json` — every `@rollup/rollup-*` platform binary (incl. `linux-x64-gnu`, which the CI runner needs) and `@babel/core` — and `npm ci` on macOS still passed, so only a key-by-key diff against `origin/main` caught it. A plain `npm install --package-lock-only` worked without the Vitest `edgesOut` crash. Diff the lockfile's package set before every commit.
+- **`minimatch` 11 forced under ESLint**: 11.0 removes `makeRe()`, `Minimatch#regexp`, `matchOne()`; eslint, `@eslint/config-array` and typescript-estree call none of them (grepped the installed code). Proof: lint output identical to the baseline in both apps (web 75 problems / 12 errors — existing, lint isn't a blocking step; portal 13 warnings).
+- **4 new alerts arrived during the work** (#356/#357 react-router high, #358/#359 cross-spawn critical) — covered here. The react-router ones are the only **runtime** fix of the whole exercise (portal SPA, `createBrowserRouter`; the advisories target SSR/framework-mode data loading, so exposure was low, but it ships to partners' browsers). Floor raised in `package.json`, not only the lockfile.
+- All alerts in this batch except react-router are dev-only (ESLint chain): `cross-spawn`'s are Windows-only command injection; CI runs Linux.
+
+#### Build Verification
+- web: `npm ci` ✅; `ng test` **1226/1226** (115 files); `npm run build` ✅; `check:change-detection` 95/95 Eager; lint identical to baseline; `npm audit` 0.
+- partner-portal: `npm ci` ✅; `vitest run` **81/81**; `tsc -b && vite build` ✅; lint identical to baseline; `npm audit` 0.
+
+API surface unchanged — verified via gate grep; no api-reference/postman edits owed.
+
 ### Session 125 (cont. 76) — 2026-12-15
 **Docs sites: 33 Dependabot alerts cleared (2 critical, 23 high, 8 moderate) — `npm audit` 0 in `docs-site/` and `partner-docs/`; built sites byte-identical.** User: "merge 296, then Dependabot then restyle plan" (first of the four npm folders; web + partner-portal next).
 

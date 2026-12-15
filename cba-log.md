@@ -76,6 +76,32 @@ _None — all Phase 1 backend modules are now complete._
 
 API surface unchanged — verified via gate grep; no api-reference/postman edits owed.
 
+### Session 125 (cont. 81) — 2026-12-15
+**Restyle PR 1a — the shared classes are defined once (global stylesheet) instead of re-emitted by 87 component stylesheets; every screen pixel-identical; all JS+CSS −29%.** User: "merge 303", then "1" (keep the shared rules' per-component strength). #303 merged `9f3d929`; live site checked after deploy: `styles.css` `media=all`.
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `web/src/assets/styles/_shared-classes.scss` | NEW — the 101 shared rules from `_design-system.scss`, each body wrapped in `@include strong { … }` |
+| `web/src/assets/styles/_strength.scss` | NEW — `strong()` appends `:not(._)` to each selector part (+1 class, as Angular's `[_ngcontent-x]` did); `@mixin strong` |
+| `web/src/assets/styles/_design-system.scss` | now `@forward './tokens'` only — no CSS (was 555 lines emitted into each component) |
+| `web/src/styles.scss` | 486 → 48 lines: base rules (`:root`, reset, `html/body`, scrollbars, `.text-*`) + `meta.load-css('assets/styles/shared-classes')` at the end |
+| `docs/research/2026-12-15-restyle-overridden-component-styles.md` | NEW — 341 component declarations in 68 components that never apply today (e.g. `td.muted` inside `.data-table` isn't muted): phase-3 decision list |
+| `CLAUDE.md` | SCSS Architecture section rewritten for 1a |
+| `docs/plans/2026-12-15-back-office-restyle.md`, `README.md` | status; "1a as built" |
+
+#### Key Patterns / Decisions
+- **Why not a plain move:** the old per-component copies were scoped, +1 class of specificity per selector part, and 341 component rules in 68 components lose to them today; unscoped they would win — muted table cells turn grey, disabled buttons lose `cursor: not-allowed` and their faded look, padding of empty rows changes. Mostly states and screens outside the 27 screenshots, so CI would have stayed green. User chose to keep the strength until phase 3 restyles each screen.
+- **How the analysis was made reliable:** first pass (selector overlap) 7,687 → requiring the element to exist in the parsed template (Angular's `parseTemplate`) 341; cross-component reach (child components, routed screens under the shell's `router-outlet`, `[class]`/`[ngClass]` limited to the literals in their expressions or called methods) — exactly **one** change: account-algorithms (doesn't import the design system) gets `cursor: not-allowed` on a disabled primary button, like every other screen.
+- **Order kept:** `meta.load-css` at the end of `styles.scss` (an `@use` would have put the shared rules before the reset). `@extend` of a shared class from a component no longer works — none does (loan-detail extends its local `.btn-primary`).
+
+#### Build Verification
+- New global CSS vs the old shared copies: **111/111 rules** — selectors strengthened, declarations and order identical; keyframes `shimmer`, `fade-in`, `slide-up`, `spin`, `expand` byte-equal, once each.
+- Production build: initial 455.39 → 434.42 kB raw (120.06 → 118.55 kB transferred); all JS+CSS 3,197 → 2,273 kB (595 → 516 kB gzipped); `loan-detail.scss` budget warning gone.
+- `ng test` 1226/1226; `check:change-detection` 95/95; visual + axe on the production build in amd64 **54/54** (pixel-identical, 0 CSP violations).
+
+API surface unchanged — verified via gate grep; no api-reference/postman edits owed.
+
 ### Session 125 (cont. 80) — 2026-12-15
 **Restyle PR 0c — the live site's global stylesheet now applies (`inlineCritical: false`), and the visual suite tests the production build under the real CSP, failing on any violation.** User: "1, then merge 302" (option 1 of the 0b findings; #302 merged `4010f66`).
 

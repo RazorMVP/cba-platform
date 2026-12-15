@@ -137,10 +137,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Paid-licence UI packages are excluded (cont. 75 decision, CLAUDE.md "UI stack"
+      # row): PrimeNG 22+ (commercial PrimeUI License) and AG Grid Enterprise. This step
+      # checks what every npm app already depends on (manifests + lockfiles); the
+      # deny-packages/deny-groups below block a PR that adds one. Keep the two lists and
+      # scripts/check-excluded-packages.mjs in step.
+      - name: Excluded paid-licence packages
+        run: node scripts/check-excluded-packages.mjs
+
       - name: Dependency Review
         uses: actions/dependency-review-action@v4
         with:
           fail-on-severity: high
+          deny-packages: pkg:npm/primeng, pkg:npm/ag-grid-enterprise, pkg:npm/ag-grid-charts-enterprise
+          deny-groups: pkg:npm/%40primeng/, pkg:npm/%40primeui/, pkg:npm/%40primeuix/, pkg:npm/%40ag-grid-enterprise/
           # Deny strong-copyleft licenses, which are the actual risk for a proprietary
           # banking product. Deny-list (not allow-list) is deliberate: an allow-list of
           # MIT/Apache-2.0/BSD/ISC would reject EPL-2.0 (JUnit 5, Jakarta, H2), MPL-2.0 and

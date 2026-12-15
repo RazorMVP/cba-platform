@@ -1,0 +1,272 @@
+{
+  "$description": "Theme v2 (restyle 1d): overrides of base tokens, applied at runtime under html[data-theme=\"v2\"]. Same paths as the base files; every key must already exist there. Production stays v1 until the cut-over (phase 4).",
+  "color": {
+    "surface": {
+      "color-bg-app": {
+        "$type": "color",
+        "$value": "oklch(0.29 0.028 257)",
+        "$description": "behind the shell: same slate as the sidebar"
+      },
+      "color-bg-subtle": {
+        "$type": "color",
+        "$value": "oklch(0.975 0.004 255)",
+        "$description": "content area"
+      },
+      "color-bg-row-hover": {
+        "$type": "color",
+        "$value": "oklch(0.98 0.004 255)"
+      },
+      "color-skeleton-base": {
+        "$type": "color",
+        "$value": "oklch(0.95 0.004 255)"
+      },
+      "color-skeleton-highlight": {
+        "$type": "color",
+        "$value": "oklch(0.92 0.006 255)"
+      },
+      "color-overlay": {
+        "$type": "color",
+        "$value": "rgba(15, 23, 42, 0.5)"
+      }
+    },
+    "shell": {
+      "color-shell-bg": {
+        "$type": "color",
+        "$value": "oklch(0.29 0.028 257)",
+        "$description": "dimmed slate sidebar (v1: near-black navy)"
+      },
+      "color-shell-text": {
+        "$type": "color",
+        "$value": "rgba(255, 255, 255, 0.78)",
+        "$description": "nav item, 8.6:1"
+      },
+      "color-shell-label": {
+        "$type": "color",
+        "$value": "rgba(255, 255, 255, 0.6)",
+        "$description": "group label, 6.1:1 (v1 failed AA)"
+      },
+      "color-shell-label-hover": {
+        "$type": "color",
+        "$value": "rgba(255, 255, 255, 0.85)"
+      },
+      "color-shell-icon": {
+        "$type": "color",
+        "$value": "rgba(255, 255, 255, 0.6)"
+      },
+      "color-shell-hover": {
+        "$type": "color",
+        "$value": "rgba(255, 255, 255, 0.06)"
+      },
+      "color-shell-hover-strong": {
+        "$type": "color",
+        "$value": "rgba(255, 255, 255, 0.1)"
+      },
+      "color-shell-active": {
+        "$type": "color",
+        "$value": "rgba(255, 255, 255, 0.12)"
+      }
+    },
+    "role": {
+      "color-divider": {
+        "$type": "color",
+        "$value": "oklch(0.95 0.004 255)",
+        "$description": "fainter row lines"
+      },
+      "color-divider-strong": {
+        "$type": "color",
+        "$value": "oklch(0.91 0.006 255)"
+      },
+      "color-table-header-bg": {
+        "$type": "color",
+        "$value": "oklch(0.985 0.003 255)",
+        "$description": "almost white: header row reads by weight, not fill"
+      },
+      "color-input-border": {
+        "$type": "color",
+        "$value": "oklch(0.66 0.015 255)",
+        "$description": "3.1:1 on white — WCAG 1.4.11 (v1 #e5e7eb was 1.2:1)"
+      },
+      "color-button-secondary-bg": {
+        "$type": "color",
+        "$value": "var(--cba-color-bg-card)",
+        "$description": "secondary = outlined, so one filled primary per view"
+      },
+      "color-focus-ring": {
+        "$type": "color",
+        "$value": "oklch(0.55 0.16 258)",
+        "$description": "2px ring, 4.9:1 on white, 4.6:1 on the content area"
+      }
+    },
+    "text": {
+      "color-text-primary": {
+        "$type": "color",
+        "$value": "oklch(0.22 0.025 262)",
+        "$description": "17.3:1"
+      },
+      "color-text-secondary": {
+        "$type": "color",
+        "$value": "oklch(0.45 0.02 260)",
+        "$description": "7.4:1"
+      },
+      "color-text-muted": {
+        "$type": "color",
+        "$value": "oklch(0.5 0.02 260)",
+        "$description": "6.0:1 on white, 5.6:1 on the content area (v1 #888 was 3.5:1)"
+      }
+    },
+    "status": {
+      "color-success-600": {
+        "$type": "color",
+        "$value": "oklch(0.52 0.13 150)",
+        "$description": "5.2:1"
+      },
+      "color-success-700": {
+        "$type": "color",
+        "$value": "oklch(0.45 0.11 150)"
+      },
+      "color-success-50": {
+        "$type": "color",
+        "$value": "oklch(0.97 0.03 150)"
+      },
+      "color-success-100": {
+        "$type": "color",
+        "$value": "oklch(0.94 0.05 150)"
+      },
+      "color-success-200": {
+        "$type": "color",
+        "$value": "oklch(0.89 0.08 150)"
+      },
+      "color-warning-600": {
+        "$type": "color",
+        "$value": "oklch(0.54 0.12 75)",
+        "$description": "5.2:1 (v1 #ca8a04 was 2.9:1)"
+      },
+      "color-warning-50": {
+        "$type": "color",
+        "$value": "oklch(0.98 0.03 95)"
+      },
+      "color-error-600": {
+        "$type": "color",
+        "$value": "oklch(0.55 0.2 27)",
+        "$description": "5.4:1"
+      },
+      "color-error-800": {
+        "$type": "color",
+        "$value": "oklch(0.43 0.15 27)"
+      },
+      "color-error-100": {
+        "$type": "color",
+        "$value": "oklch(0.94 0.035 20)"
+      },
+      "color-info-600": {
+        "$type": "color",
+        "$value": "oklch(0.52 0.18 262)"
+      },
+      "color-info-700": {
+        "$type": "color",
+        "$value": "oklch(0.45 0.17 262)"
+      },
+      "color-info-50": {
+        "$type": "color",
+        "$value": "oklch(0.97 0.02 255)"
+      }
+    },
+    "amber": {
+      "color-amber-800": {
+        "$type": "color",
+        "$value": "oklch(0.46 0.11 60)"
+      },
+      "color-amber-100": {
+        "$type": "color",
+        "$value": "oklch(0.96 0.05 90)"
+      },
+      "color-amber-200": {
+        "$type": "color",
+        "$value": "oklch(0.91 0.09 90)"
+      }
+    },
+    "indigo": {
+      "color-indigo-800": {
+        "$type": "color",
+        "$value": "oklch(0.42 0.16 275)"
+      },
+      "color-indigo-100": {
+        "$type": "color",
+        "$value": "oklch(0.94 0.035 275)"
+      }
+    },
+    "neutral": {
+      "color-neutral-500": {
+        "$type": "color",
+        "$value": "oklch(0.48 0.03 257)",
+        "$description": "neutral badge text, 5.8:1 on its fill"
+      },
+      "color-neutral-100": {
+        "$type": "color",
+        "$value": "oklch(0.96 0.005 255)"
+      }
+    }
+  },
+  "radius": {
+    "radius-control": {
+      "$type": "dimension",
+      "$value": "8px",
+      "$description": "8px controls"
+    },
+    "radius-control-sm": {
+      "$type": "dimension",
+      "$value": "6px"
+    },
+    "radius-dialog": {
+      "$type": "dimension",
+      "$value": "12px"
+    }
+  },
+  "space": {
+    "space-table-cell-y": {
+      "$type": "dimension",
+      "$value": "0.5rem",
+      "$description": "compact table density"
+    },
+    "space-table-cell-x": {
+      "$type": "dimension",
+      "$value": "1rem"
+    }
+  },
+  "typography": {
+    "text-page-title": {
+      "$type": "dimension",
+      "$value": "1.5rem"
+    },
+    "font-weight-page-title": {
+      "$type": "fontWeight",
+      "$value": "600"
+    },
+    "letter-spacing-page-title": {
+      "$value": "-0.01em"
+    },
+    "font-variant-numeric-table": {
+      "$value": "tabular-nums",
+      "$description": "amounts line up"
+    }
+  },
+  "shadow": {
+    "shadow-raised": {
+      "$type": "shadow",
+      "$value": "0 1px 2px rgba(16, 24, 40, 0.05), 0 0 0 1px rgba(16, 24, 40, 0.06)"
+    },
+    "shadow-topbar": {
+      "$type": "shadow",
+      "$value": "0 1px 0 rgba(16, 24, 40, 0.04)"
+    },
+    "shadow-dialog": {
+      "$type": "shadow",
+      "$value": "0 12px 32px rgba(16, 24, 40, 0.16), 0 0 0 1px rgba(16, 24, 40, 0.06)"
+    },
+    "shadow-button-secondary": {
+      "$type": "shadow",
+      "$value": "inset 0 0 0 1px var(--cba-color-input-border)",
+      "$description": "outlined secondary button"
+    }
+  }
+}

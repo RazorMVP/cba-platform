@@ -163,8 +163,13 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: vercel pull --yes --environment=production --token="${VERCEL_TOKEN}"
 
+      # Restyle 1d (decision D3a): preview deployments show the v2 look (?theme=v1 compares);
+      # production never does — scripts/generate-env.js ignores NG_APP_THEME when
+      # VERCEL_ENV=production, and the production step below doesn't set it.
       - name: Build Angular (preview)
         if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/main') }}
+        env:
+          NG_APP_THEME: v2
         run: vercel build --token="${VERCEL_TOKEN}"
 
       - name: Build Angular (production)

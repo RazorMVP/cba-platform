@@ -6,33 +6,43 @@ import { VISUAL_ROUTES } from './routes';
 import { openScreen } from './screen';
 
 /**
- * WCAG 2.2 AA scan (axe) of every covered screen. Violations that existed when the gate was
- * introduced are listed in a11y-known.json; only NEW violations fail. The known list must
+ * WCAG 2.2 AA scan (axe) of every covered screen, in each look. Violations that existed when the
+ * gate was introduced are listed in a11y-known.json (v1) and a11y-known-v2.json (v2, restyle 1d);
+ * only NEW violations fail. The known list must
  * shrink to zero by restyle phase 4 (docs/plans/2026-12-15-back-office-restyle.md).
  *
  * Regenerate the known list (only when a PR fixes violations, never to hide new ones):
  *   UPDATE_A11Y=1 npm run e2e:visual:docker
  */
-const KNOWN_FILE = join(__dirname, 'a11y-known.json');
+// One known list per look (restyle 1d): v1 keeps the list phase 0 introduced; v2 has its own.
+const knownFile = (theme: string) => join(__dirname, theme === 'v1' ? 'a11y-known.json' : `a11y-known-${theme}.json`);
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const UPDATE = process.env.UPDATE_A11Y === '1';
 
 type Known = Record<string, string[]>;
-const known: Known = UPDATE ? {} : JSON.parse(readFileSync(KNOWN_FILE, 'utf8'));
-const found: Known = {};
+const knownByTheme = new Map<string, Known>();
+const known = (theme: string): Known => {
+  if (!knownByTheme.has(theme)) knownByTheme.set(theme, JSON.parse(readFileSync(knownFile(theme), 'utf8')));
+  return knownByTheme.get(theme)!;
+};
+// Per theme, in case one worker ever runs both projects.
+const found = new Map<string, Known>();
 
 for (const route of VISUAL_ROUTES) {
-  test(`no new accessibility violations: ${route.name}`, async ({ page }) => {
-    await openScreen(page, route.path);
+  test(`no new accessibility violations: ${route.name}`, async ({ page }, testInfo) => {
+    const theme = String(testInfo.project.metadata['theme'] ?? 'v1');
+    await openScreen(page, route.path, theme);
     const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
     // One entry per rule + element, e.g. "color-contrast | .sidebar__item > span".
     const current = violations
       .flatMap((v) => v.nodes.map((n) => `${v.id} | ${n.target.join(' ')}`))
       .sort();
-    found[route.name] = [...new Set(current)];
+    if (!found.has(theme)) found.set(theme, {});
+    const foundHere = found.get(theme)!;
+    foundHere[route.name] = [...new Set(current)];
     if (!UPDATE) {
-      const allowed = new Set(known[route.name] ?? []);
-      const added = found[route.name].filter((entry) => !allowed.has(entry));
+      const allowed = new Set(known(theme)[route.name] ?? []);
+      const added = foundHere[route.name].filter((entry) => !allowed.has(entry));
       expect(added, `new WCAG 2.2 AA violations on ${route.path}`).toEqual([]);
     }
   });
@@ -40,7 +50,9 @@ for (const route of VISUAL_ROUTES) {
 
 test.afterAll(() => {
   if (UPDATE) {
-    const sorted = Object.fromEntries(Object.entries(found).sort(([a], [b]) => a.localeCompare(b)));
-    writeFileSync(KNOWN_FILE, JSON.stringify(sorted, null, 2) + '\n');
+    for (const [theme, entries] of found) {
+      const sorted = Object.fromEntries(Object.entries(entries).sort(([a], [b]) => a.localeCompare(b)));
+      writeFileSync(knownFile(theme), JSON.stringify(sorted, null, 2) + '\n');
+    }
   }
 });

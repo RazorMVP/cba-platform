@@ -286,6 +286,11 @@
     },
     "shell": {
       "$description": "App shell — text and fills on the dark sidebar",
+      "color-shell-bg": {
+        "$type": "color",
+        "$value": "{color.primary.color-primary-900}",
+        "$description": "sidebar background (restyle 1d role token; v1 = primary-900)"
+      },
       "color-shell-text": {
         "$type": "color",
         "$value": "rgba(255, 255, 255, 0.65)",
@@ -391,6 +396,39 @@
       "color-border-error": {
         "$type": "color",
         "$value": "{color.status.color-error-600}"
+      }
+    },
+    "role": {
+      "$description": "Role tokens (restyle 1d): what a colour is FOR, so a theme can change one role without touching the palette. v1 values are the palette steps the shared classes used before.",
+      "color-divider": {
+        "$type": "color",
+        "$value": "{color.neutral.color-neutral-100}",
+        "$description": "row lines, modal header/footer, table footer, panel header"
+      },
+      "color-divider-strong": {
+        "$type": "color",
+        "$value": "{color.neutral.color-neutral-200}",
+        "$description": "table header line, tab bar"
+      },
+      "color-input-border": {
+        "$type": "color",
+        "$value": "{color.neutral.color-neutral-200}",
+        "$description": "form input border"
+      },
+      "color-table-header-bg": {
+        "$type": "color",
+        "$value": "{color.neutral.color-neutral-50}",
+        "$description": "data table header row"
+      },
+      "color-button-secondary-bg": {
+        "$type": "color",
+        "$value": "{color.neutral.color-neutral-100}",
+        "$description": "secondary button fill"
+      },
+      "color-focus-ring": {
+        "$type": "color",
+        "$value": "{color.primary.color-primary-600}",
+        "$description": "keyboard focus ring (used by the v2 theme rules only)"
       }
     }
   }

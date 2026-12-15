@@ -73,6 +73,14 @@
               "optimization": false,
               "extractLicenses": false,
               "sourceMap": true
+            },
+            "visual": {
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/environment.visual.ts"
+                }
+              ]
             }
           },
           "defaultConfiguration": "production"

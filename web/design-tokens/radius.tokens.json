@@ -24,6 +24,26 @@
       "$type": "dimension",
       "$value": "9999px",
       "$description": "pill buttons"
+    },
+    "radius-control-sm": {
+      "$type": "dimension",
+      "$value": "4px",
+      "$description": "icon buttons, small ghost buttons (role, 1d)"
+    },
+    "radius-control": {
+      "$type": "dimension",
+      "$value": "6px",
+      "$description": "buttons, inputs, inline messages, skeletons (role, 1d)"
+    },
+    "radius-surface": {
+      "$type": "dimension",
+      "$value": "12px",
+      "$description": "cards, section cards, form panels (role, 1d)"
+    },
+    "radius-dialog": {
+      "$type": "dimension",
+      "$value": "14px",
+      "$description": "modals (role, 1d)"
     }
   }
 }

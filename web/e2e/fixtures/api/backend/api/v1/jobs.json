@@ -1,0 +1,114 @@
+{
+  "data": [
+    {
+      "jobId": "8c000000-0000-4000-8000-000000000001",
+      "jobName": "standingOrderExecutionJob",
+      "displayName": "Standing Order Execution",
+      "cronExpression": "0 55 23 * * ?",
+      "nextRunTime": "2026-12-15T22:55:00Z",
+      "previousRunStartTime": "2026-12-14T22:55:00Z",
+      "previousRunEndTime": "2026-12-14T22:55:03Z",
+      "previousRunStatus": "SUCCESS",
+      "active": true,
+      "currentlyRunning": false
+    },
+    {
+      "jobId": "8c000000-0000-4000-8000-000000000002",
+      "jobName": "dormancyClassificationJob",
+      "displayName": "Dormancy Classification",
+      "cronExpression": "0 55 23 * * ?",
+      "nextRunTime": "2026-12-15T22:55:00Z",
+      "previousRunStartTime": "2026-12-14T22:55:04Z",
+      "previousRunEndTime": "2026-12-14T22:55:07Z",
+      "previousRunStatus": "SUCCESS",
+      "active": true,
+      "currentlyRunning": false
+    },
+    {
+      "jobId": "8c000000-0000-4000-8000-000000000003",
+      "jobName": "holdExpiryJob",
+      "displayName": "Hold Expiry",
+      "cronExpression": "0 55 23 * * ?",
+      "nextRunTime": "2026-12-15T22:55:00Z",
+      "previousRunStartTime": "2026-12-14T22:55:08Z",
+      "previousRunEndTime": "2026-12-14T22:55:11Z",
+      "previousRunStatus": "SUCCESS",
+      "active": true,
+      "currentlyRunning": false
+    },
+    {
+      "jobId": "8c000000-0000-4000-8000-000000000004",
+      "jobName": "interestAccrualJob",
+      "displayName": "Savings Interest Accrual",
+      "cronExpression": "0 55 23 * * ?",
+      "nextRunTime": "2026-12-15T22:55:00Z",
+      "previousRunStartTime": "2026-12-14T22:55:12Z",
+      "previousRunEndTime": "2026-12-14T22:55:15Z",
+      "previousRunStatus": "SUCCESS",
+      "active": true,
+      "currentlyRunning": false
+    },
+    {
+      "jobId": "8c000000-0000-4000-8000-000000000005",
+      "jobName": "arrearsClassificationJob",
+      "displayName": "Arrears Classification",
+      "cronExpression": "0 55 23 * * ?",
+      "nextRunTime": "2026-12-15T22:55:00Z",
+      "previousRunStartTime": "2026-12-14T22:55:16Z",
+      "previousRunEndTime": "2026-12-14T22:55:19Z",
+      "previousRunStatus": "SUCCESS",
+      "active": true,
+      "currentlyRunning": false
+    },
+    {
+      "jobId": "8c000000-0000-4000-8000-000000000006",
+      "jobName": "loanAccrualJob",
+      "displayName": "Loan Interest Accrual",
+      "cronExpression": "0 55 23 * * ?",
+      "nextRunTime": "2026-12-15T22:55:00Z",
+      "previousRunStartTime": "2026-12-14T22:55:20Z",
+      "previousRunEndTime": "2026-12-14T22:55:23Z",
+      "previousRunStatus": "SUCCESS",
+      "active": true,
+      "currentlyRunning": false
+    },
+    {
+      "jobId": "8c000000-0000-4000-8000-000000000007",
+      "jobName": "loanImpairmentJob",
+      "displayName": "Loan Impairment (IFRS 9 ECL)",
+      "cronExpression": "0 55 23 * * ?",
+      "nextRunTime": "2026-12-15T22:55:00Z",
+      "previousRunStartTime": "2026-12-14T22:55:24Z",
+      "previousRunEndTime": "2026-12-14T22:55:27Z",
+      "previousRunStatus": "SUCCESS",
+      "active": true,
+      "currentlyRunning": false
+    },
+    {
+      "jobId": "8c000000-0000-4000-8000-000000000008",
+      "jobName": "regulatoryRiskReserveJob",
+      "displayName": "CBN Regulatory Risk Reserve",
+      "cronExpression": "0 55 23 * * ?",
+      "nextRunTime": "2026-12-15T22:55:00Z",
+      "previousRunStartTime": "2026-12-14T22:55:28Z",
+      "previousRunEndTime": "2026-12-14T22:55:31Z",
+      "previousRunStatus": "SUCCESS",
+      "active": true,
+      "currentlyRunning": false
+    },
+    {
+      "jobId": "8c000000-0000-4000-8000-000000000009",
+      "jobName": "fxRevaluationJob",
+      "displayName": "FX Revaluation",
+      "cronExpression": "0 55 23 * * ?",
+      "nextRunTime": "2026-12-15T22:55:00Z",
+      "previousRunStartTime": "2026-12-14T22:55:32Z",
+      "previousRunEndTime": "2026-12-14T22:55:35Z",
+      "previousRunStatus": "FAILED",
+      "active": true,
+      "currentlyRunning": false
+    }
+  ],
+  "meta": {},
+  "errors": []
+}

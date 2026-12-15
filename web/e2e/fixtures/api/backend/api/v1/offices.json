@@ -1,0 +1,51 @@
+{
+  "data": [
+    {
+      "id": "0f000000-0000-4000-8000-000000000001",
+      "name": "Head Office",
+      "externalId": "HO-001",
+      "openingDate": "2018-01-02",
+      "parentId": null,
+      "parentName": null,
+      "hierarchy": "."
+    },
+    {
+      "id": "0f000000-0000-4000-8000-000000000002",
+      "name": "Lagos Island",
+      "externalId": "LG-002",
+      "openingDate": "2018-03-12",
+      "parentId": "0f000000-0000-4000-8000-000000000001",
+      "parentName": "Head Office",
+      "hierarchy": ".0f000000-0000-4000-8000-000000000002."
+    },
+    {
+      "id": "0f000000-0000-4000-8000-000000000003",
+      "name": "Ikeja",
+      "externalId": "LG-003",
+      "openingDate": "2019-06-03",
+      "parentId": "0f000000-0000-4000-8000-000000000001",
+      "parentName": "Head Office",
+      "hierarchy": ".0f000000-0000-4000-8000-000000000003."
+    },
+    {
+      "id": "0f000000-0000-4000-8000-000000000004",
+      "name": "Abuja",
+      "externalId": "FC-004",
+      "openingDate": "2019-09-16",
+      "parentId": "0f000000-0000-4000-8000-000000000001",
+      "parentName": "Head Office",
+      "hierarchy": ".0f000000-0000-4000-8000-000000000004."
+    },
+    {
+      "id": "0f000000-0000-4000-8000-000000000005",
+      "name": "Port Harcourt",
+      "externalId": "RV-005",
+      "openingDate": "2021-02-01",
+      "parentId": "0f000000-0000-4000-8000-000000000001",
+      "parentName": "Head Office",
+      "hierarchy": ".0f000000-0000-4000-8000-000000000005."
+    }
+  ],
+  "meta": {},
+  "errors": []
+}

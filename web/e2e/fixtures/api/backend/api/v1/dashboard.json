@@ -1,0 +1,13 @@
+{
+  "data": {
+    "totalCustomers": 1284,
+    "activeLoans": 342,
+    "totalDeposits": 1906,
+    "depositBalance": 4825600000,
+    "todayTransactions": 57,
+    "loansInArrears": 18,
+    "kycPending": 23
+  },
+  "meta": {},
+  "errors": []
+}

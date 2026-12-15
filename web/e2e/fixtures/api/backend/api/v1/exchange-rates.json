@@ -1,0 +1,60 @@
+{
+  "data": [
+    {
+      "id": "9f000000-0000-4000-8000-000000000001",
+      "fromCurrency": "USD",
+      "toCurrency": "NGN",
+      "rate": 1545.25,
+      "inverseRate": 0.00064714,
+      "active": true,
+      "updatedAt": "2026-12-15T08:00:00Z"
+    },
+    {
+      "id": "9f000000-0000-4000-8000-000000000002",
+      "fromCurrency": "NGN",
+      "toCurrency": "USD",
+      "rate": 0.00064714,
+      "inverseRate": 1545.26068548,
+      "active": true,
+      "updatedAt": "2026-12-14T08:00:00Z"
+    },
+    {
+      "id": "9f000000-0000-4000-8000-000000000003",
+      "fromCurrency": "GBP",
+      "toCurrency": "NGN",
+      "rate": 1968.4,
+      "inverseRate": 0.00050803,
+      "active": true,
+      "updatedAt": "2026-12-13T08:00:00Z"
+    },
+    {
+      "id": "9f000000-0000-4000-8000-000000000004",
+      "fromCurrency": "NGN",
+      "toCurrency": "GBP",
+      "rate": 0.00050802,
+      "inverseRate": 1968.4264399,
+      "active": true,
+      "updatedAt": "2026-12-12T08:00:00Z"
+    },
+    {
+      "id": "9f000000-0000-4000-8000-000000000005",
+      "fromCurrency": "EUR",
+      "toCurrency": "NGN",
+      "rate": 1682.75,
+      "inverseRate": 0.00059427,
+      "active": true,
+      "updatedAt": "2026-12-11T08:00:00Z"
+    },
+    {
+      "id": "9f000000-0000-4000-8000-000000000006",
+      "fromCurrency": "USD",
+      "toCurrency": "KES",
+      "rate": 129.5,
+      "inverseRate": 0.00772201,
+      "active": false,
+      "updatedAt": "2026-12-10T08:00:00Z"
+    }
+  ],
+  "meta": {},
+  "errors": []
+}

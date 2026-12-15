@@ -1,0 +1,120 @@
+{
+  "data": {
+    "content": [
+      {
+        "id": "7a000000-0000-4000-8000-000000000001",
+        "accountId": "a1000000-0000-4000-8000-000000000001",
+        "accountNumber": "0123456781",
+        "customerName": "Adaeze Okonkwo",
+        "transactionType": "DEPOSIT",
+        "amount": 250000,
+        "runningBalance": 1250400.5,
+        "currencyCode": "NGN",
+        "referenceNumber": "TXN-20261215-0001",
+        "transactionDate": "2026-12-15T07:52:10Z",
+        "createdAt": "2026-12-15T07:52:10Z"
+      },
+      {
+        "id": "7a000000-0000-4000-8000-000000000002",
+        "accountId": "a1000000-0000-4000-8000-000000000002",
+        "accountNumber": "0123456798",
+        "customerName": "Babatunde Adeyemi",
+        "transactionType": "WITHDRAWAL",
+        "amount": -120000,
+        "runningBalance": 8420115.75,
+        "currencyCode": "NGN",
+        "referenceNumber": "TXN-20261215-0002",
+        "transactionDate": "2026-12-15T07:41:33Z",
+        "createdAt": "2026-12-15T07:41:33Z"
+      },
+      {
+        "id": "7a000000-0000-4000-8000-000000000003",
+        "accountId": "a1000000-0000-4000-8000-000000000003",
+        "accountNumber": "0123456804",
+        "customerName": "Emeka Nwosu",
+        "transactionType": "TRANSFER_IN",
+        "amount": 85000,
+        "runningBalance": 356210,
+        "currencyCode": "NGN",
+        "referenceNumber": "TXN-20261215-0003",
+        "transactionDate": "2026-12-15T07:30:02Z",
+        "createdAt": "2026-12-15T07:30:02Z"
+      },
+      {
+        "id": "7a000000-0000-4000-8000-000000000004",
+        "accountId": "a1000000-0000-4000-8000-000000000004",
+        "accountNumber": "0123456811",
+        "customerName": "Babatunde Adeyemi",
+        "transactionType": "DEPOSIT",
+        "amount": 1500,
+        "runningBalance": 15420.35,
+        "currencyCode": "USD",
+        "referenceNumber": "TXN-20261215-0004",
+        "transactionDate": "2026-12-15T07:12:45Z",
+        "createdAt": "2026-12-15T07:12:45Z"
+      },
+      {
+        "id": "7a000000-0000-4000-8000-000000000005",
+        "accountId": "a1000000-0000-4000-8000-000000000002",
+        "accountNumber": "0123456798",
+        "customerName": "Babatunde Adeyemi",
+        "transactionType": "TRANSFER_OUT",
+        "amount": -450000,
+        "runningBalance": 8540115.75,
+        "currencyCode": "NGN",
+        "referenceNumber": "TXN-20261215-0005",
+        "transactionDate": "2026-12-15T06:58:19Z",
+        "createdAt": "2026-12-15T06:58:19Z"
+      },
+      {
+        "id": "7a000000-0000-4000-8000-000000000006",
+        "accountId": "a1000000-0000-4000-8000-000000000001",
+        "accountNumber": "0123456781",
+        "customerName": "Adaeze Okonkwo",
+        "transactionType": "INTEREST_CREDIT",
+        "amount": 1234.56,
+        "runningBalance": 1000400.5,
+        "currencyCode": "NGN",
+        "referenceNumber": "TXN-20261215-0006",
+        "transactionDate": "2026-12-14T22:56:00Z",
+        "createdAt": "2026-12-14T22:56:00Z"
+      },
+      {
+        "id": "7a000000-0000-4000-8000-000000000007",
+        "accountId": "a1000000-0000-4000-8000-000000000006",
+        "accountNumber": "0123456835",
+        "customerName": "Ibrahim Musa",
+        "transactionType": "FEE",
+        "amount": -2500,
+        "runningBalance": -45000,
+        "currencyCode": "NGN",
+        "referenceNumber": "TXN-20261215-0007",
+        "transactionDate": "2026-12-14T18:20:41Z",
+        "createdAt": "2026-12-14T18:20:41Z"
+      },
+      {
+        "id": "7a000000-0000-4000-8000-000000000008",
+        "accountId": "a1000000-0000-4000-8000-000000000003",
+        "accountNumber": "0123456804",
+        "customerName": "Emeka Nwosu",
+        "transactionType": "WITHDRAWAL",
+        "amount": -40000,
+        "runningBalance": 271210,
+        "currencyCode": "NGN",
+        "referenceNumber": "TXN-20261215-0008",
+        "transactionDate": "2026-12-14T16:04:07Z",
+        "createdAt": "2026-12-14T16:04:07Z"
+      }
+    ],
+    "totalElements": 8,
+    "totalPages": 1,
+    "size": 20,
+    "number": 0,
+    "numberOfElements": 8,
+    "first": true,
+    "last": true,
+    "empty": false
+  },
+  "meta": {},
+  "errors": []
+}

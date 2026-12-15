@@ -1,0 +1,53 @@
+import { defineConfig, devices } from '@playwright/test';
+
+/**
+ * Visual-regression + accessibility suite (restyle phase 0, docs/plans/2026-12-15-back-office-restyle.md).
+ *
+ * Unlike playwright.config.ts (smoke tests against the deployed Vercel URL), this runs the app
+ * locally with `ng serve` and answers every backend call from JSON fixtures
+ * (e2e/fixtures/api/README.md), so each screen renders the same pixels on every run.
+ *
+ * Screenshots are platform-specific: baselines are generated and compared ONLY inside the
+ * Playwright Linux image (mcr.microsoft.com/playwright:v<same version as @playwright/test>-noble),
+ * locally via `npm run e2e:visual:docker` and in CI by the "Visual regression" job.
+ */
+const PORT = 4300;
+
+export default defineConfig({
+  testDir: './e2e/visual',
+  fullyParallel: true,
+  forbidOnly: !!process.env.CI,
+  retries: 0, // a visual diff is a finding, not a flake to retry away
+  workers: process.env.CI ? 2 : undefined,
+  reporter: process.env.CI ? [['html', { open: 'never' }], ['list']] : 'list',
+  snapshotPathTemplate: '{testDir}/__screenshots__/{arg}{ext}',
+  expect: {
+    toHaveScreenshot: {
+      animations: 'disabled',
+      caret: 'hide',
+      scale: 'css',
+      stylePath: './e2e/visual/screenshot.css',
+    },
+  },
+  use: {
+    baseURL: `http://127.0.0.1:${PORT}`,
+    viewport: { width: 1440, height: 900 },
+    deviceScaleFactor: 1,
+    locale: 'en-NG',
+    timezoneId: 'Africa/Lagos',
+    colorScheme: 'light',
+    trace: 'retain-on-failure',
+  },
+  projects: [
+    {
+      name: 'chromium',
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+    },
+  ],
+  webServer: {
+    command: `npx ng serve --host 127.0.0.1 --port ${PORT}`,
+    url: `http://127.0.0.1:${PORT}`,
+    reuseExistingServer: !process.env.CI,
+    timeout: 180_000,
+  },
+});

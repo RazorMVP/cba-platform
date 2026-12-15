@@ -1,0 +1,214 @@
+{
+  "data": [
+    {
+      "id": "e2000000-0000-4000-8000-000000000001",
+      "name": "ADMIN",
+      "description": "Full platform access",
+      "disabled": false,
+      "permissions": [
+        {
+          "id": "8d000000-0000-4000-8000-000000000001",
+          "grouping": "portfolio",
+          "code": "READ_CLIENT",
+          "entityName": "CLIENT",
+          "actionName": "READ",
+          "canMakerChecker": false
+        },
+        {
+          "id": "8d000000-0000-4000-8000-000000000002",
+          "grouping": "portfolio",
+          "code": "CREATE_CLIENT",
+          "entityName": "CLIENT",
+          "actionName": "CREATE",
+          "canMakerChecker": true
+        },
+        {
+          "id": "8d000000-0000-4000-8000-000000000003",
+          "grouping": "portfolio",
+          "code": "READ_LOAN",
+          "entityName": "LOAN",
+          "actionName": "READ",
+          "canMakerChecker": false
+        },
+        {
+          "id": "8d000000-0000-4000-8000-000000000004",
+          "grouping": "transaction_loan",
+          "code": "APPROVE_LOAN",
+          "entityName": "LOAN",
+          "actionName": "APPROVE",
+          "canMakerChecker": true
+        },
+        {
+          "id": "8d000000-0000-4000-8000-000000000005",
+          "grouping": "transaction_loan",
+          "code": "DISBURSE_LOAN",
+          "entityName": "LOAN",
+          "actionName": "DISBURSE",
+          "canMakerChecker": true
+        },
+        {
+          "id": "8d000000-0000-4000-8000-000000000006",
+          "grouping": "transaction_savings",
+          "code": "DEPOSIT_SAVINGSACCOUNT",
+          "entityName": "SAVINGSACCOUNT",
+          "actionName": "DEPOSIT",
+          "canMakerChecker": true
+        },
+        {
+          "id": "8d000000-0000-4000-8000-000000000007",
+          "grouping": "accounting",
+          "code": "CREATE_JOURNALENTRY",
+          "entityName": "JOURNALENTRY",
+          "actionName": "CREATE",
+          "canMakerChecker": true
+        },
+        {
+          "id": "8d000000-0000-4000-8000-000000000008",
+          "grouping": "report",
+          "code": "READ_REPORT",
+          "entityName": "REPORT",
+          "actionName": "READ",
+          "canMakerChecker": false
+        }
+      ]
+    },
+    {
+      "id": "e2000000-0000-4000-8000-000000000002",
+      "name": "TELLER",
+      "description": "Customer, account and cash operations",
+      "disabled": false,
+      "permissions": [
+        {
+          "id": "8d000000-0000-4000-8000-000000000001",
+          "grouping": "portfolio",
+          "code": "READ_CLIENT",
+          "entityName": "CLIENT",
+          "actionName": "READ",
+          "canMakerChecker": false
+        },
+        {
+          "id": "8d000000-0000-4000-8000-000000000002",
+          "grouping": "portfolio",
+          "code": "CREATE_CLIENT",
+          "entityName": "CLIENT",
+          "actionName": "CREATE",
+          "canMakerChecker": true
+        },
+        {
+          "id": "8d000000-0000-4000-8000-000000000003",
+          "grouping": "portfolio",
+          "code": "READ_LOAN",
+          "entityName": "LOAN",
+          "actionName": "READ",
+          "canMakerChecker": false
+        },
+        {
+          "id": "8d000000-0000-4000-8000-000000000006",
+          "grouping": "transaction_savings",
+          "code": "DEPOSIT_SAVINGSACCOUNT",
+          "entityName": "SAVINGSACCOUNT",
+          "actionName": "DEPOSIT",
+          "canMakerChecker": true
+        }
+      ]
+    },
+    {
+      "id": "e2000000-0000-4000-8000-000000000003",
+      "name": "LOAN_OFFICER",
+      "description": "Loan origination and portfolio management",
+      "disabled": false,
+      "permissions": [
+        {
+          "id": "8d000000-0000-4000-8000-000000000001",
+          "grouping": "portfolio",
+          "code": "READ_CLIENT",
+          "entityName": "CLIENT",
+          "actionName": "READ",
+          "canMakerChecker": false
+        },
+        {
+          "id": "8d000000-0000-4000-8000-000000000003",
+          "grouping": "portfolio",
+          "code": "READ_LOAN",
+          "entityName": "LOAN",
+          "actionName": "READ",
+          "canMakerChecker": false
+        },
+        {
+          "id": "8d000000-0000-4000-8000-000000000004",
+          "grouping": "transaction_loan",
+          "code": "APPROVE_LOAN",
+          "entityName": "LOAN",
+          "actionName": "APPROVE",
+          "canMakerChecker": true
+        },
+        {
+          "id": "8d000000-0000-4000-8000-000000000005",
+          "grouping": "transaction_loan",
+          "code": "DISBURSE_LOAN",
+          "entityName": "LOAN",
+          "actionName": "DISBURSE",
+          "canMakerChecker": true
+        }
+      ]
+    },
+    {
+      "id": "e2000000-0000-4000-8000-000000000004",
+      "name": "ACCOUNTANT",
+      "description": "General ledger and financial reporting",
+      "disabled": false,
+      "permissions": [
+        {
+          "id": "8d000000-0000-4000-8000-000000000007",
+          "grouping": "accounting",
+          "code": "CREATE_JOURNALENTRY",
+          "entityName": "JOURNALENTRY",
+          "actionName": "CREATE",
+          "canMakerChecker": true
+        },
+        {
+          "id": "8d000000-0000-4000-8000-000000000008",
+          "grouping": "report",
+          "code": "READ_REPORT",
+          "entityName": "REPORT",
+          "actionName": "READ",
+          "canMakerChecker": false
+        }
+      ]
+    },
+    {
+      "id": "e2000000-0000-4000-8000-000000000005",
+      "name": "AUDITOR",
+      "description": "Read-only access for internal audit",
+      "disabled": true,
+      "permissions": [
+        {
+          "id": "8d000000-0000-4000-8000-000000000001",
+          "grouping": "portfolio",
+          "code": "READ_CLIENT",
+          "entityName": "CLIENT",
+          "actionName": "READ",
+          "canMakerChecker": false
+        },
+        {
+          "id": "8d000000-0000-4000-8000-000000000003",
+          "grouping": "portfolio",
+          "code": "READ_LOAN",
+          "entityName": "LOAN",
+          "actionName": "READ",
+          "canMakerChecker": false
+        },
+        {
+          "id": "8d000000-0000-4000-8000-000000000008",
+          "grouping": "report",
+          "code": "READ_REPORT",
+          "entityName": "REPORT",
+          "actionName": "READ",
+          "canMakerChecker": false
+        }
+      ]
+    }
+  ],
+  "meta": {},
+  "errors": []
+}

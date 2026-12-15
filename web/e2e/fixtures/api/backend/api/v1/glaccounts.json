@@ -1,0 +1,86 @@
+{
+  "data": [
+    {
+      "id": "91000000-0000-4000-8000-000000000010",
+      "glCode": "1000",
+      "name": "Cash at Teller",
+      "accountType": "ASSET",
+      "usage": "DETAIL",
+      "manualEntriesAllowed": true,
+      "description": "Cash at Teller (asset)",
+      "disabled": false
+    },
+    {
+      "id": "91000000-0000-4000-8000-000000000011",
+      "glCode": "1100",
+      "name": "Loan Portfolio",
+      "accountType": "ASSET",
+      "usage": "DETAIL",
+      "manualEntriesAllowed": false,
+      "description": "Loan Portfolio (asset)",
+      "disabled": false
+    },
+    {
+      "id": "91000000-0000-4000-8000-000000000012",
+      "glCode": "1101",
+      "name": "Interest Receivable",
+      "accountType": "ASSET",
+      "usage": "DETAIL",
+      "manualEntriesAllowed": false,
+      "description": "Interest Receivable (asset)",
+      "disabled": false
+    },
+    {
+      "id": "91000000-0000-4000-8000-000000000013",
+      "glCode": "1105",
+      "name": "Loan Loss Allowance",
+      "accountType": "ASSET",
+      "usage": "DETAIL",
+      "manualEntriesAllowed": false,
+      "description": "Loan Loss Allowance (asset)",
+      "disabled": false
+    },
+    {
+      "id": "91000000-0000-4000-8000-000000000014",
+      "glCode": "2001",
+      "name": "Savings Control",
+      "accountType": "LIABILITY",
+      "usage": "DETAIL",
+      "manualEntriesAllowed": false,
+      "description": "Savings Control (liability)",
+      "disabled": false
+    },
+    {
+      "id": "91000000-0000-4000-8000-000000000015",
+      "glCode": "3001",
+      "name": "Retained Earnings",
+      "accountType": "EQUITY",
+      "usage": "DETAIL",
+      "manualEntriesAllowed": true,
+      "description": "Retained Earnings (equity)",
+      "disabled": false
+    },
+    {
+      "id": "91000000-0000-4000-8000-000000000016",
+      "glCode": "4001",
+      "name": "Interest Income on Loans",
+      "accountType": "INCOME",
+      "usage": "DETAIL",
+      "manualEntriesAllowed": false,
+      "description": "Interest Income on Loans (income)",
+      "disabled": false
+    },
+    {
+      "id": "91000000-0000-4000-8000-000000000017",
+      "glCode": "5004",
+      "name": "Credit Impairment Charge",
+      "accountType": "EXPENSE",
+      "usage": "DETAIL",
+      "manualEntriesAllowed": false,
+      "description": "Credit Impairment Charge (expense)",
+      "disabled": false
+    }
+  ],
+  "meta": {},
+  "errors": []
+}

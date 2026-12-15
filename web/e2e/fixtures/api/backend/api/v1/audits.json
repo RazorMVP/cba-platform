@@ -1,0 +1,99 @@
+{
+  "data": {
+    "content": [
+      {
+        "id": "a0d00000-0000-4000-8000-000000000001",
+        "tenantId": "7f000000-0000-4000-8000-000000000001",
+        "entityType": "CUSTOMER",
+        "entityId": "c1000000-0000-4000-8000-000000000002",
+        "action": "CREATE",
+        "changedBy": "aokafor",
+        "changedAt": "2026-12-14T15:40:02Z",
+        "newValues": "{\"kycStatus\":\"PENDING_KYC\"}",
+        "sessionId": "sess-4100"
+      },
+      {
+        "id": "a0d00000-0000-4000-8000-000000000002",
+        "tenantId": "7f000000-0000-4000-8000-000000000001",
+        "entityType": "LOAN",
+        "entityId": "d1000000-0000-4000-8000-000000000003",
+        "action": "APPROVE",
+        "changedBy": "yabdullahi",
+        "changedAt": "2026-12-14T11:22:19Z",
+        "oldValues": "{\"status\":\"SUBMITTED\"}",
+        "newValues": "{\"status\":\"APPROVED\"}",
+        "sessionId": "sess-4101"
+      },
+      {
+        "id": "a0d00000-0000-4000-8000-000000000003",
+        "tenantId": "7f000000-0000-4000-8000-000000000001",
+        "entityType": "ACCOUNT",
+        "entityId": "a1000000-0000-4000-8000-000000000006",
+        "action": "FREEZE",
+        "changedBy": "oadebayo",
+        "changedAt": "2026-12-13T17:05:44Z",
+        "oldValues": "{\"status\":\"ACTIVE\"}",
+        "newValues": "{\"status\":\"FROZEN\"}",
+        "sessionId": "sess-4102"
+      },
+      {
+        "id": "a0d00000-0000-4000-8000-000000000004",
+        "tenantId": "7f000000-0000-4000-8000-000000000001",
+        "entityType": "PAYMENT",
+        "entityId": "7b000000-0000-4000-8000-000000000001",
+        "action": "REVERSE",
+        "changedBy": "oadebayo",
+        "changedAt": "2026-12-13T10:12:08Z",
+        "oldValues": "{\"status\":\"COMPLETED\"}",
+        "newValues": "{\"status\":\"REVERSED\"}",
+        "sessionId": "sess-4103"
+      },
+      {
+        "id": "a0d00000-0000-4000-8000-000000000005",
+        "tenantId": "7f000000-0000-4000-8000-000000000001",
+        "entityType": "USER",
+        "entityId": "e1000000-0000-4000-8000-000000000006",
+        "action": "DISABLE",
+        "changedBy": "oadebayo",
+        "changedAt": "2026-12-12T08:31:55Z",
+        "oldValues": "{\"enabled\":true}",
+        "newValues": "{\"enabled\":false}",
+        "sessionId": "sess-4104"
+      },
+      {
+        "id": "a0d00000-0000-4000-8000-000000000006",
+        "tenantId": "7f000000-0000-4000-8000-000000000001",
+        "entityType": "LOAN",
+        "entityId": "d1000000-0000-4000-8000-000000000006",
+        "action": "WRITE_OFF",
+        "changedBy": "oadebayo",
+        "changedAt": "2026-09-30T16:00:00Z",
+        "oldValues": "{\"status\":\"IN_ARREARS\"}",
+        "newValues": "{\"status\":\"WRITTEN_OFF\"}",
+        "sessionId": "sess-4105"
+      },
+      {
+        "id": "a0d00000-0000-4000-8000-000000000007",
+        "tenantId": "7f000000-0000-4000-8000-000000000001",
+        "entityType": "ROLE",
+        "entityId": "e2000000-0000-4000-8000-000000000005",
+        "action": "UPDATE",
+        "changedBy": "oadebayo",
+        "changedAt": "2026-09-02T12:44:10Z",
+        "oldValues": "{\"disabled\":false}",
+        "newValues": "{\"disabled\":true}",
+        "sessionId": "sess-4106"
+      }
+    ],
+    "totalElements": 42,
+    "totalPages": 3,
+    "size": 20,
+    "number": 0,
+    "numberOfElements": 7,
+    "first": true,
+    "last": false,
+    "empty": false
+  },
+  "meta": {},
+  "errors": []
+}

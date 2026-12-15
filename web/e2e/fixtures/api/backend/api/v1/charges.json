@@ -1,0 +1,100 @@
+{
+  "data": {
+    "content": [
+      {
+        "id": "c4000000-0000-4000-8000-000000000001",
+        "name": "Loan Processing Fee",
+        "currencyCode": "NGN",
+        "chargeAppliesTo": "LOAN",
+        "chargeTimeType": "DISBURSEMENT",
+        "chargeCalculation": "PERCENT_OF_AMOUNT",
+        "amount": 1,
+        "active": true,
+        "penalty": false,
+        "createdAt": "2026-01-15T09:00:00Z"
+      },
+      {
+        "id": "c4000000-0000-4000-8000-000000000002",
+        "name": "Late Repayment Penalty",
+        "currencyCode": "NGN",
+        "chargeAppliesTo": "LOAN",
+        "chargeTimeType": "OVERDUE_INSTALLMENT",
+        "chargeCalculation": "FLAT",
+        "amount": 5000,
+        "active": true,
+        "penalty": true,
+        "createdAt": "2026-02-15T09:00:00Z"
+      },
+      {
+        "id": "c4000000-0000-4000-8000-000000000003",
+        "name": "Loan Insurance Premium",
+        "currencyCode": "NGN",
+        "chargeAppliesTo": "LOAN",
+        "chargeTimeType": "INSTALLMENT_FEE",
+        "chargeCalculation": "PERCENT_OF_AMOUNT",
+        "amount": 0.25,
+        "active": true,
+        "penalty": false,
+        "createdAt": "2026-03-15T09:00:00Z"
+      },
+      {
+        "id": "c4000000-0000-4000-8000-000000000004",
+        "name": "Account Maintenance Fee",
+        "currencyCode": "NGN",
+        "chargeAppliesTo": "SAVINGS",
+        "chargeTimeType": "MONTHLY_FEE",
+        "chargeCalculation": "FLAT",
+        "amount": 50,
+        "active": true,
+        "penalty": false,
+        "createdAt": "2026-04-15T09:00:00Z"
+      },
+      {
+        "id": "c4000000-0000-4000-8000-000000000005",
+        "name": "Withdrawal Fee",
+        "currencyCode": "NGN",
+        "chargeAppliesTo": "SAVINGS",
+        "chargeTimeType": "WITHDRAWAL_FEE",
+        "chargeCalculation": "FLAT",
+        "amount": 100,
+        "active": true,
+        "penalty": false,
+        "createdAt": "2026-05-15T09:00:00Z"
+      },
+      {
+        "id": "c4000000-0000-4000-8000-000000000006",
+        "name": "Customer Onboarding Fee",
+        "currencyCode": "NGN",
+        "chargeAppliesTo": "CLIENT",
+        "chargeTimeType": "SPECIFIED_DUE_DATE",
+        "chargeCalculation": "FLAT",
+        "amount": 1000,
+        "active": false,
+        "penalty": false,
+        "createdAt": "2026-06-15T09:00:00Z"
+      },
+      {
+        "id": "c4000000-0000-4000-8000-000000000007",
+        "name": "Share Purchase Charge",
+        "currencyCode": "NGN",
+        "chargeAppliesTo": "SHARE",
+        "chargeTimeType": "SHARE_PURCHASE",
+        "chargeCalculation": "PERCENT_OF_AMOUNT",
+        "amount": 0.5,
+        "active": true,
+        "penalty": false,
+        "createdAt": "2026-07-15T09:00:00Z"
+      }
+    ],
+    "totalElements": 7,
+    "totalPages": 1,
+    "size": 20,
+    "number": 0,
+    "numberOfElements": 7,
+    "first": true,
+    "last": true,
+    "empty": false
+  },
+  "meta": {},
+  "errors": []
+}

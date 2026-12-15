@@ -1,0 +1,44 @@
+# API fixtures for the visual-regression tests
+
+`e2e/visual/mock-api.ts` answers every GET to the backend and card-service from a file here,
+matched by port + path. The query string is ignored.
+
+| Host | Fixture |
+|------|---------|
+| `http://localhost:8080/<path>` (backend) | `backend/<path>.json` |
+| `http://localhost:8081/<path>` (card-service) | `card/<path>.json` |
+
+Example: `GET http://localhost:8080/api/v1/dashboard/analytics/loans?x=1` →
+`backend/api/v1/dashboard/analytics/loans.json`.
+
+## Bodies
+
+Each file is the exact HTTP response body.
+
+- Backend: the envelope `{ "data": …, "meta": {}, "errors": [] }`. Calls through
+  `ApiService.getPage` expect `data` to be a Spring page
+  (`{ content, totalElements, totalPages, size, number, … }`); calls through `ApiService.get`
+  expect the bare object or array.
+- card-service: `{ "data": … }` (its `ApiResponse.ok` leaves out null `meta`/`errors`).
+
+One path serves every caller, so a file must suit all of them. `backend/api/v1/customers.json`
+feeds the customers list, the dashboard KYC queue and its count; `backend/api/v1/charges.json`
+feeds the charges screen and the loan "add charge" picker.
+
+## Data
+
+Fictional Nigerian bank demo: mostly NGN, some USD/GBP, 10-digit account numbers, `example.com`
+addresses, fake `+234 000 …` phone numbers, masked card numbers only (`panPrefix` + `panSuffix`).
+Ids are fixed UUIDs; dates sit around the tests' frozen clock, **2026-12-15T09:00:00+01:00**.
+
+Detail routes with fixtures:
+
+- `/operations/customers/c1000000-0000-4000-8000-000000000001` (Adaeze Okonkwo, ACTIVE) —
+  customer + `clients/<id>/images` (`hasImage: false`).
+- `/operations/loans/d1000000-0000-4000-8000-000000000002` (LN-000102, IN_ARREARS) — loan +
+  `repayment-schedule` (loaded on open for a loan in arrears; three instalments overdue).
+
+## Adding fixtures
+
+Add a fixture when a visual test needs data. Unmocked calls (and every non-GET) get a 404, the
+same "API unreachable" path the screens already degrade through.

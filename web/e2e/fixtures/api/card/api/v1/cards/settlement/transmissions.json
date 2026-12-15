@@ -1,0 +1,76 @@
+{
+  "data": [
+    {
+      "id": "cd000000-0000-4000-8000-000000000001",
+      "batchId": "cc000000-0000-4000-8000-000000000002",
+      "scheme": "VISA",
+      "status": "PENDING",
+      "endpoint": "sftp://settlement-visa.example.com:22/inbound",
+      "attemptCount": 1,
+      "lastAttemptAt": "2026-12-14T23:10:00Z",
+      "transmittedAt": null,
+      "nextRetryAt": "2026-12-15T09:15:00Z",
+      "errorMessage": "Connection timed out"
+    },
+    {
+      "id": "cd000000-0000-4000-8000-000000000002",
+      "batchId": "cc000000-0000-4000-8000-000000000002",
+      "scheme": "MASTERCARD",
+      "status": "TRANSMITTED",
+      "endpoint": "sftp://settlement-mc.example.com:22/ipm/in",
+      "attemptCount": 1,
+      "lastAttemptAt": "2026-12-14T23:10:02Z",
+      "transmittedAt": "2026-12-14T23:10:05Z",
+      "nextRetryAt": null,
+      "errorMessage": null
+    },
+    {
+      "id": "cd000000-0000-4000-8000-000000000003",
+      "batchId": "cc000000-0000-4000-8000-000000000003",
+      "scheme": "VISA",
+      "status": "ACKNOWLEDGED",
+      "endpoint": "sftp://settlement-visa.example.com:22/inbound",
+      "attemptCount": 1,
+      "lastAttemptAt": "2026-12-13T23:10:01Z",
+      "transmittedAt": "2026-12-13T23:10:04Z",
+      "nextRetryAt": null,
+      "errorMessage": null
+    },
+    {
+      "id": "cd000000-0000-4000-8000-000000000004",
+      "batchId": "cc000000-0000-4000-8000-000000000003",
+      "scheme": "VERVE",
+      "status": "TRANSMITTED",
+      "endpoint": "sftp://settlement-nibss.example.com:22/verve",
+      "attemptCount": 2,
+      "lastAttemptAt": "2026-12-13T23:25:00Z",
+      "transmittedAt": "2026-12-13T23:25:03Z",
+      "nextRetryAt": null,
+      "errorMessage": null
+    },
+    {
+      "id": "cd000000-0000-4000-8000-000000000005",
+      "batchId": "cc000000-0000-4000-8000-000000000004",
+      "scheme": "AFRIGO",
+      "status": "ACKNOWLEDGED",
+      "endpoint": "https://papss-clearing.example.com/batches",
+      "attemptCount": 1,
+      "lastAttemptAt": "2026-12-12T23:10:00Z",
+      "transmittedAt": "2026-12-12T23:10:02Z",
+      "nextRetryAt": null,
+      "errorMessage": null
+    },
+    {
+      "id": "cd000000-0000-4000-8000-000000000006",
+      "batchId": "cc000000-0000-4000-8000-000000000005",
+      "scheme": "UNIONPAY",
+      "status": "FAILED",
+      "endpoint": "sftp://settlement-cups.example.com:22/in",
+      "attemptCount": 5,
+      "lastAttemptAt": "2026-12-12T01:10:00Z",
+      "transmittedAt": null,
+      "nextRetryAt": null,
+      "errorMessage": "Host key not pinned for scheme UNIONPAY"
+    }
+  ]
+}

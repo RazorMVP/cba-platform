@@ -10,7 +10,10 @@
     "test": "ng test",
     "lint": "ng lint",
     "check:change-detection": "node scripts/check-change-detection.js",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "e2e:visual": "playwright test -c playwright.visual.config.ts",
+    "e2e:visual:docker": "bash scripts/visual-docker.sh",
+    "e2e:visual:update": "bash scripts/visual-docker.sh --update-snapshots"
   },
   "private": true,
   "packageManager": "npm@11.9.0",
@@ -32,6 +35,7 @@
     "@angular/build": "^22.2.5",
     "@angular/cli": "^22.2.5",
     "@angular/compiler-cli": "^22.2.3",
+    "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.61.1",
     "@vitest/coverage-v8": "^4.1.12",

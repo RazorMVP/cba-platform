@@ -66,7 +66,9 @@ Prompted by a complaint that the Angular back office looks dated and plain (1a).
 | File | Change |
 |------|--------|
 | `docs/research/2026-12-15-angular-back-office-ui-refresh.md` | NEW — the research report (4 parallel research threads + synthesis): framework case, Angular component libraries, data grids, modern banking UI patterns and a safe restyle process |
-| `CLAUDE.md` | Angular Web App table: new "UI stack" decision row; Material/CDK row notes it returns deliberately; PrimeNG row → **EXCLUDED — do not add** with the licence evidence |
+| `CLAUDE.md` | Angular Web App table: new "UI stack" decision row; Material/CDK row notes it returns deliberately; PrimeNG row → **EXCLUDED — do not add** with the licence evidence; CI/CD section: how the exclusion is enforced |
+| `scripts/check-excluded-packages.mjs` | NEW — fails (exit 1) when PrimeNG (`primeng`, `@primeng`/`@primeui`/`@primeuix` scopes) or AG Grid Enterprise (`ag-grid-enterprise`, `ag-grid-charts-enterprise`, `@ag-grid-enterprise/*`) is in any npm app's `package.json` or `package-lock.json` (transitive included); exit 2 if it finds no manifests (wrong directory) |
+| `.github/workflows/security-scan.yml` | `dependency-review` job (a required check): new step `Excluded paid-licence packages` runs the script; the action gains `deny-packages` + `deny-groups` for the same packages, so a PR that adds one fails |
 
 #### Key Patterns / Decisions
 - **No framework migration.** The dated look is the design system (near-black #040609 shell beside pure-white cards, pill buttons everywhere, hand-built `.data-table` in 64 templates and modals in 56 — all from `_tokens.scss` + `_design-system.scss`), not Angular. Angular 22 is supported to June 2028 (yearly majors, 24 months each); Angular Aria (stable in v22) is the headless accessible layer shadcn/ui gets from Radix. A rewrite: ~4–6 months for 4–6 developers (consultancy estimate) plus 1,145 tests and re-evidencing every money flow.
@@ -74,10 +76,11 @@ Prompted by a complaint that the Angular back office looks dated and plain (1a).
 - **No AG Grid Enterprise.** Community covers server-side paging/sort/filter, pinning, virtualisation, CSV. Grouping/totals/master-detail/Excel are Enterprise-only; reports already export CSV/XLSX/PDF server-side, which is the auditable path. Revisit only if a screen truly needs in-grid totals.
 - **AG Grid XSS rule for the restyle:** customer-entered text (names, narrations) goes through Angular templates, never string cell renderers (those are inserted as HTML).
 - **CSP unchanged:** `web/vercel.json` already has `style-src 'self' 'unsafe-inline'`; Material/CDK/Aria and AG Grid need nothing more. Nonce-based CSP is a separate, later hardening item.
+- **Enforced, not just written down (user: "enforce the excluded paid licencing").** Two layers under the required Dependency Review check: the script checks what is already in every manifest and lockfile; `deny-packages`/`deny-groups` block a PR that adds one (that action only diffs the PR, so it can't see what's already there). `deny-licenses` can't do it: PrimeNG's licence field is `SEE LICENSE IN LICENSE.md`, not an SPDX id. Verified: the repo passes (8 manifests/lockfiles); a fixture with `primeng` in a manifest and `@primeuix/themes` + `ag-grid-enterprise` deep in a lockfile fails with all three, while `ag-grid-angular` and `ag-grid-community` pass.
 - **Not started:** the restyle itself (5 phases, ~23–32 developer-weeks: baselines → tokens behind `[data-theme="v2"]` → shared primitives → screens by risk → cut-over + WCAG 2.2 AA audit). Plan it before installing anything.
 
 #### Build Verification
-Docs only — no code, dependency or config change.
+No application code or dependency change. `node scripts/check-excluded-packages.mjs` → exit 0 on the repo, exit 1 on the fixture, exit 2 on an empty directory.
 
 API surface unchanged — verified via gate grep; no api-reference/postman edits owed.
 

@@ -23,7 +23,7 @@ export async function openScreen(page: Page, path: string): Promise<MockApiLog> 
   // Skeleton loaders must settle; a screen stuck on skeletons fails here rather than as a
   // confusing pixel diff.
   await expect(page.locator('.skeleton, .skeleton-row, .spinner')).toHaveCount(0, {
-    timeout: 10_000,
+    timeout: 10_000 * (process.env["VISUAL_EMULATED"] === "1" ? 6 : 1),
   });
   return log;
 }

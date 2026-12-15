@@ -12,6 +12,9 @@ import { defineConfig, devices } from '@playwright/test';
  * locally via `npm run e2e:visual:docker` and in CI by the "Visual regression" job.
  */
 const PORT = 4300;
+// scripts/visual-docker.sh sets this when the amd64 image runs under emulation (Apple Silicon):
+// same pixels, several times slower, so only the time limits grow.
+const SLOW = process.env.VISUAL_EMULATED === '1' ? 6 : 1;
 
 export default defineConfig({
   testDir: './e2e/visual',
@@ -19,9 +22,11 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: 0, // a visual diff is a finding, not a flake to retry away
   workers: process.env.CI ? 2 : undefined,
+  timeout: 30_000 * SLOW,
   reporter: process.env.CI ? [['html', { open: 'never' }], ['list']] : 'list',
   snapshotPathTemplate: '{testDir}/__screenshots__/{arg}{ext}',
   expect: {
+    timeout: 5_000 * SLOW,
     toHaveScreenshot: {
       animations: 'disabled',
       caret: 'hide',
@@ -48,6 +53,6 @@ export default defineConfig({
     command: `npx ng serve --host 127.0.0.1 --port ${PORT}`,
     url: `http://127.0.0.1:${PORT}`,
     reuseExistingServer: !process.env.CI,
-    timeout: 180_000,
+    timeout: 180_000 * SLOW,
   },
 });

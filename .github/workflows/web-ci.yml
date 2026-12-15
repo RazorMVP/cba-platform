@@ -74,6 +74,10 @@ jobs:
       - name: Change detection check (Eager)
         run: npm run check:change-detection
 
+      # Restyle 1c: _tokens.scss is generated from design-tokens/*.tokens.json (Style Dictionary).
+      - name: Design tokens up to date
+        run: npm run tokens:check
+
       - name: Unit tests (Karma)
         run: npx ng test --watch=false --coverage
 

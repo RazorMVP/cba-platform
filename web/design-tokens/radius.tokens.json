@@ -1,0 +1,29 @@
+{
+  "radius": {
+    "radius-sm": {
+      "$type": "dimension",
+      "$value": "8px",
+      "$description": "show/hide badge, tags"
+    },
+    "radius-md": {
+      "$type": "dimension",
+      "$value": "12px",
+      "$description": "cards, inputs, modals"
+    },
+    "radius-lg": {
+      "$type": "dimension",
+      "$value": "16px",
+      "$description": "large panels"
+    },
+    "radius-xl": {
+      "$type": "dimension",
+      "$value": "24px",
+      "$description": "hero cards"
+    },
+    "radius-full": {
+      "$type": "dimension",
+      "$value": "9999px",
+      "$description": "pill buttons"
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "motion": {
+    "transition-fast": {
+      "$type": "transition",
+      "$value": "100ms ease-out"
+    },
+    "transition-normal": {
+      "$type": "transition",
+      "$value": "200ms ease-out"
+    },
+    "transition-slow": {
+      "$type": "transition",
+      "$value": "300ms ease-in-out"
+    }
+  }
+}

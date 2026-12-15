@@ -1,4 +1,4 @@
-> **Status:** approved 2026-12-15 (decisions taken as recommended — D1a, D2a, D3a — pending any override). **0a merged** (#301, `df45bf3`). **0b done** — spike on local branch `spike/restyle-0b` (`2ecbe3f`, never merged); findings below (#302, `4010f66`). **0c merged** (#303, `9f3d929`). **1a merged** (#304, `b323d06`) — approach chosen by the user: "1" (shared rules move to the global sheet with their per-component strength kept by `@include strong`). **1b in review** (user: "go 1b"). Next: 1c.
+> **Status:** approved 2026-12-15 (decisions taken as recommended — D1a, D2a, D3a — pending any override). **0a merged** (#301, `df45bf3`). **0b done** — spike on local branch `spike/restyle-0b` (`2ecbe3f`, never merged); findings below (#302, `4010f66`). **0c merged** (#303, `9f3d929`). **1a merged** (#304, `b323d06`) — approach chosen by the user: "1" (shared rules move to the global sheet with their per-component strength kept by `@include strong`). **1b merged** (#306, `d1ed747`, user: "go 1b"). **1c in review** (user: "go 1c"). Next: 1d.
 
 # Back-office restyle plan: Angular Material 3 + CDK + Aria, AG Grid Community, own tokens
 
@@ -138,6 +138,13 @@ Inside the chunk: `ag-grid-community` 1,018 kB + `ag-stack` 151 kB + `ag-grid-an
 - `web/design-tokens/*.tokens.json` generates `_tokens.generated.scss` and `tokens.css` through an `npm run tokens` step, run in CI before the build. The new dev dependency `style-dictionary` is Apache-2.0.
 - This is where a Stitch DESIGN.md export will plug in later.
 - **Proof:** pixel-identical baselines.
+
+**1c as built (2026-12-15).**
+- `web/design-tokens/*.tokens.json` — 9 DTCG files (typography, color, space, radius, shadow, size, breakpoint, motion, z-index), 141 tokens converted by script from the 1b `_tokens.scss` (values, comments → `$description`, 8 aliases → `{…}` references). `scripts/build-tokens.mjs` (Style Dictionary 5.8.0) generates `_tokens.scss`; `npm run tokens` / `tokens:check`; CI step **Design tokens up to date**.
+- **Deviation from the plan, on purpose:** no `tokens.css` and no build-time generation. The generated SCSS is **committed** and CI checks it for drift — so `ng serve`, `ng test`, the IDE, Vercel and the visual Docker run need no extra step, and a `tokens.css` would only duplicate the `--cba-*` variables `_css-variables.scss` already emits from the generated SCSS. Add one when something outside the Angular build (partner portal, a design tool) needs it.
+- Values stay CSS strings (DTCG 2025.10's colour/dimension objects can come when a tool needs them); names are the token key so nothing downstream renames.
+- `glob` 13 bundled by Style Dictionary had two moderate advisories; override `@bundled-es-modules/glob` → `glob ^14.0.9` keeps `npm audit` at 0.
+- **Proof: the production build is byte-identical to `main`** (all 36 files, `diff -r`); token order and values compared through Sass (141/141); drift and duplicate-key failures shown; unit 1226/1226.
 
 **PR 1d — the v2 look behind `[data-theme="v2"]`.**
 - Install `@angular/material`, `@angular/cdk` and `@angular/aria` (22.x).

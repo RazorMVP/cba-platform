@@ -13,7 +13,9 @@
     "e2e": "playwright test",
     "e2e:visual": "playwright test -c playwright.visual.config.ts",
     "e2e:visual:docker": "bash scripts/visual-docker.sh",
-    "e2e:visual:update": "bash scripts/visual-docker.sh --update-snapshots=all"
+    "e2e:visual:update": "bash scripts/visual-docker.sh --update-snapshots=all",
+    "tokens": "node scripts/build-tokens.mjs",
+    "tokens:check": "node scripts/build-tokens.mjs --check"
   },
   "private": true,
   "packageManager": "npm@11.9.0",
@@ -43,12 +45,16 @@
     "eslint": "^10.0.3",
     "jsdom": "^28.0.0",
     "prettier": "^3.8.1",
+    "style-dictionary": "^5.8.0",
     "typescript": "~6.0.3",
     "typescript-eslint": "8.72.1",
     "vitest": "^4.1.12"
   },
   "overrides": {
     "undici@^7": "^7.30.1",
-    "minimatch": "^11.0.8"
+    "minimatch": "^11.0.8",
+    "@bundled-es-modules/glob": {
+      "glob": "^14.0.9"
+    }
   }
 }

@@ -1,0 +1,30 @@
+{
+  "shadow": {
+    "shadow-input": {
+      "$type": "shadow",
+      "$value": "inset 0px -1px 0px rgba(47, 43, 67, 0.1), 0px 1px 3px rgba(47, 43, 67, 0.1)"
+    },
+    "shadow-card": {
+      "$type": "shadow",
+      "$value": "0px 1px 3px rgba(0, 0, 0, 0.08), 0px 4px 12px rgba(0, 0, 0, 0.04)"
+    },
+    "shadow-modal": {
+      "$type": "shadow",
+      "$value": "0px 8px 32px rgba(0, 0, 0, 0.16), 0px 2px 8px rgba(0, 0, 0, 0.08)"
+    },
+    "shadow-dropdown": {
+      "$type": "shadow",
+      "$value": "0px 4px 16px rgba(0, 0, 0, 0.12), 0px 1px 4px rgba(0, 0, 0, 0.06)"
+    },
+    "shadow-raised": {
+      "$type": "shadow",
+      "$value": "0 1px 4px rgba(0, 0, 0, 0.08)",
+      "$description": ".card, .section-card, .create-form-wrap"
+    },
+    "shadow-dialog": {
+      "$type": "shadow",
+      "$value": "0 8px 32px rgba(0, 0, 0, 0.18)",
+      "$description": ".modal"
+    }
+  }
+}

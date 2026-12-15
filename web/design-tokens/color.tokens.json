@@ -1,0 +1,397 @@
+{
+  "color": {
+    "primary": {
+      "$description": "Primary — deep navy (#1e2833 button, #000314 text)",
+      "color-primary-950": {
+        "$type": "color",
+        "$value": "#000314",
+        "$description": "deepest navy — text, headings"
+      },
+      "color-primary-900": {
+        "$type": "color",
+        "$value": "#0a1628"
+      },
+      "color-primary-800": {
+        "$type": "color",
+        "$value": "#1e2833",
+        "$description": "primary CTA button background"
+      },
+      "color-primary-700": {
+        "$type": "color",
+        "$value": "#2a3a4d"
+      },
+      "color-primary-600": {
+        "$type": "color",
+        "$value": "#3a5270"
+      },
+      "color-primary-500": {
+        "$type": "color",
+        "$value": "#4a6c93"
+      },
+      "color-primary-400": {
+        "$type": "color",
+        "$value": "#6589b0"
+      },
+      "color-primary-300": {
+        "$type": "color",
+        "$value": "#89aac7"
+      },
+      "color-primary-200": {
+        "$type": "color",
+        "$value": "#b5ccde"
+      },
+      "color-primary-100": {
+        "$type": "color",
+        "$value": "#d9e6f0"
+      },
+      "color-primary-50": {
+        "$type": "color",
+        "$value": "#eef4f8"
+      }
+    },
+    "grey": {
+      "$description": "Grey — neutrals",
+      "color-grey-900": {
+        "$type": "color",
+        "$value": "#1a1a1a"
+      },
+      "color-grey-700": {
+        "$type": "color",
+        "$value": "#3d3d3d"
+      },
+      "color-grey-500": {
+        "$type": "color",
+        "$value": "#646567"
+      },
+      "color-grey-400": {
+        "$type": "color",
+        "$value": "#888888",
+        "$description": "muted text, \"Forgot Password?\""
+      },
+      "color-grey-300": {
+        "$type": "color",
+        "$value": "#7E8187",
+        "$description": "placeholder text"
+      },
+      "color-grey-200": {
+        "$type": "color",
+        "$value": "#cccccc"
+      },
+      "color-grey-100": {
+        "$type": "color",
+        "$value": "#eeeeee",
+        "$description": "show/hide button bg"
+      },
+      "color-grey-50": {
+        "$type": "color",
+        "$value": "#f7f7f7"
+      }
+    },
+    "neutral": {
+      "$description": "Neutral — cool greys used by the shared classes (Tailwind gray/slate values)",
+      "color-neutral-50": {
+        "$type": "color",
+        "$value": "#f9fafb",
+        "$description": "table header, disabled input"
+      },
+      "color-neutral-100": {
+        "$type": "color",
+        "$value": "#f1f5f9",
+        "$description": "secondary button, row dividers, neutral badge"
+      },
+      "color-neutral-200": {
+        "$type": "color",
+        "$value": "#e5e7eb",
+        "$description": "input and tab-bar borders"
+      },
+      "color-neutral-400": {
+        "$type": "color",
+        "$value": "#94a3b8",
+        "$description": "code dump text"
+      },
+      "color-neutral-500": {
+        "$type": "color",
+        "$value": "#64748b",
+        "$description": "neutral badge text"
+      },
+      "color-neutral-900": {
+        "$type": "color",
+        "$value": "#0f172a",
+        "$description": "code dump background"
+      }
+    },
+    "surface": {
+      "$description": "Surface / background",
+      "color-bg-app": {
+        "$type": "color",
+        "$value": "#040609",
+        "$description": "main app shell background"
+      },
+      "color-bg-card": {
+        "$type": "color",
+        "$value": "#ffffff",
+        "$description": "card/panel background"
+      },
+      "color-bg-input": {
+        "$type": "color",
+        "$value": "#ffffff",
+        "$description": "input background"
+      },
+      "color-bg-subtle": {
+        "$type": "color",
+        "$value": "#f4f5f7",
+        "$description": "subtle section bg, table rows"
+      },
+      "color-bg-row-hover": {
+        "$type": "color",
+        "$value": "#fafafa",
+        "$description": "data-table row hover"
+      },
+      "color-skeleton-base": {
+        "$type": "color",
+        "$value": "#f0f0f0",
+        "$description": "loading skeleton"
+      },
+      "color-skeleton-highlight": {
+        "$type": "color",
+        "$value": "#e0e0e0",
+        "$description": "loading skeleton shimmer"
+      },
+      "color-overlay": {
+        "$type": "color",
+        "$value": "rgba(0, 0, 0, 0.45)",
+        "$description": "modal backdrop"
+      },
+      "color-divider-faint": {
+        "$type": "color",
+        "$value": "rgba(0, 0, 0, 0.04)",
+        "$description": "notification list rows"
+      }
+    },
+    "status": {
+      "$description": "Semantic status colours",
+      "color-success-600": {
+        "$type": "color",
+        "$value": "#16a34a"
+      },
+      "color-success-700": {
+        "$type": "color",
+        "$value": "#15803d",
+        "$description": "success badge / message text"
+      },
+      "color-success-100": {
+        "$type": "color",
+        "$value": "#dcfce7"
+      },
+      "color-success-200": {
+        "$type": "color",
+        "$value": "#bbf7d0",
+        "$description": "success message border"
+      },
+      "color-success-50": {
+        "$type": "color",
+        "$value": "#f0fdf4"
+      },
+      "color-warning-600": {
+        "$type": "color",
+        "$value": "#ca8a04"
+      },
+      "color-warning-100": {
+        "$type": "color",
+        "$value": "#fef9c3"
+      },
+      "color-warning-50": {
+        "$type": "color",
+        "$value": "#fefce8"
+      },
+      "color-error-600": {
+        "$type": "color",
+        "$value": "#dc2626"
+      },
+      "color-error-800": {
+        "$type": "color",
+        "$value": "#991b1b",
+        "$description": "error badge / message text"
+      },
+      "color-error-100": {
+        "$type": "color",
+        "$value": "#fee2e2"
+      },
+      "color-error-50": {
+        "$type": "color",
+        "$value": "#fef2f2"
+      },
+      "color-info-600": {
+        "$type": "color",
+        "$value": "#2563eb"
+      },
+      "color-info-700": {
+        "$type": "color",
+        "$value": "#1d4ed8",
+        "$description": "info badge text"
+      },
+      "color-info-100": {
+        "$type": "color",
+        "$value": "#dbeafe"
+      },
+      "color-info-50": {
+        "$type": "color",
+        "$value": "#eff6ff"
+      }
+    },
+    "amber": {
+      "$description": "Amber — warning messages (the warning scale is yellow)",
+      "color-amber-800": {
+        "$type": "color",
+        "$value": "#92400e",
+        "$description": "warning badge / message text"
+      },
+      "color-amber-200": {
+        "$type": "color",
+        "$value": "#fde68a",
+        "$description": "warning message border"
+      },
+      "color-amber-100": {
+        "$type": "color",
+        "$value": "#fef3c7",
+        "$description": "modal warning background"
+      }
+    },
+    "indigo": {
+      "$description": "Indigo — primary badge",
+      "color-indigo-800": {
+        "$type": "color",
+        "$value": "#3730a3"
+      },
+      "color-indigo-100": {
+        "$type": "color",
+        "$value": "#e0e7ff"
+      }
+    },
+    "alpha": {
+      "$description": "Alpha",
+      "color-alpha-black-10": {
+        "$type": "color",
+        "$value": "rgba(47, 43, 67, 0.1)",
+        "$description": "input border"
+      },
+      "color-alpha-black-5": {
+        "$type": "color",
+        "$value": "rgba(47, 43, 67, 0.05)"
+      },
+      "color-alpha-white-80": {
+        "$type": "color",
+        "$value": "rgba(255, 255, 255, 0.8)"
+      }
+    },
+    "shell": {
+      "$description": "App shell — text and fills on the dark sidebar",
+      "color-shell-text": {
+        "$type": "color",
+        "$value": "rgba(255, 255, 255, 0.65)",
+        "$description": "nav item"
+      },
+      "color-shell-text-strong": {
+        "$type": "color",
+        "$value": "#ffffff",
+        "$description": "logo, hovered/active nav item"
+      },
+      "color-shell-label": {
+        "$type": "color",
+        "$value": "rgba(255, 255, 255, 0.4)",
+        "$description": "nav group header"
+      },
+      "color-shell-label-hover": {
+        "$type": "color",
+        "$value": "rgba(255, 255, 255, 0.7)"
+      },
+      "color-shell-icon": {
+        "$type": "color",
+        "$value": "rgba(255, 255, 255, 0.5)",
+        "$description": "collapse toggle"
+      },
+      "color-shell-divider": {
+        "$type": "color",
+        "$value": "rgba(255, 255, 255, 0.08)",
+        "$description": "logo rule"
+      },
+      "color-shell-hover": {
+        "$type": "color",
+        "$value": "rgba(255, 255, 255, 0.06)",
+        "$description": "nav item hover"
+      },
+      "color-shell-hover-strong": {
+        "$type": "color",
+        "$value": "rgba(255, 255, 255, 0.08)",
+        "$description": "toggle hover"
+      },
+      "color-shell-active": {
+        "$type": "color",
+        "$value": "rgba(255, 255, 255, 0.1)",
+        "$description": "active nav item"
+      },
+      "color-scrollbar-thumb": {
+        "$type": "color",
+        "$value": "rgba(255, 255, 255, 0.15)"
+      }
+    },
+    "spinner": {
+      "$description": "Spinner",
+      "color-spinner-track": {
+        "$type": "color",
+        "$value": "rgba(255, 255, 255, 0.4)",
+        "$description": "on a filled button"
+      },
+      "color-spinner-track-dark": {
+        "$type": "color",
+        "$value": "rgba(0, 0, 0, 0.2)",
+        "$description": ".spinner--dark"
+      }
+    },
+    "text": {
+      "$description": "Text",
+      "color-text-primary": {
+        "$type": "color",
+        "$value": "{color.primary.color-primary-950}",
+        "$description": "#000314"
+      },
+      "color-text-secondary": {
+        "$type": "color",
+        "$value": "{color.grey.color-grey-500}"
+      },
+      "color-text-muted": {
+        "$type": "color",
+        "$value": "{color.grey.color-grey-400}",
+        "$description": "#888888"
+      },
+      "color-text-placeholder": {
+        "$type": "color",
+        "$value": "{color.grey.color-grey-300}",
+        "$description": "#7E8187"
+      },
+      "color-text-inverse": {
+        "$type": "color",
+        "$value": "#ffffff"
+      },
+      "color-text-link": {
+        "$type": "color",
+        "$value": "{color.primary.color-primary-600}"
+      }
+    },
+    "border": {
+      "$description": "Border",
+      "color-border-default": {
+        "$type": "color",
+        "$value": "{color.alpha.color-alpha-black-10}"
+      },
+      "color-border-focus": {
+        "$type": "color",
+        "$value": "{color.primary.color-primary-800}"
+      },
+      "color-border-error": {
+        "$type": "color",
+        "$value": "{color.status.color-error-600}"
+      }
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "z-index": {
+    "z-base": {
+      "$type": "number",
+      "$value": "0"
+    },
+    "z-above": {
+      "$type": "number",
+      "$value": "1"
+    },
+    "z-dropdown": {
+      "$type": "number",
+      "$value": "100"
+    },
+    "z-sticky": {
+      "$type": "number",
+      "$value": "200"
+    },
+    "z-modal": {
+      "$type": "number",
+      "$value": "300"
+    },
+    "z-toast": {
+      "$type": "number",
+      "$value": "400"
+    },
+    "z-tooltip": {
+      "$type": "number",
+      "$value": "500"
+    }
+  }
+}

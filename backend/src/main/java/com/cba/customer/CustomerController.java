@@ -49,11 +49,14 @@ public class CustomerController {
 
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'TELLER')")
-    @Operation(summary = "List all customers with pagination")
+    @Operation(summary = "List customers with pagination, optionally in one KYC status and/or "
+            + "matching part of the customer number (search). Names are encrypted and not searchable")
     public ResponseEntity<ApiResponse<Page<CustomerResponse>>> listCustomers(
+            @RequestParam(required = false) KycStatus kycStatus,
+            @RequestParam(required = false) String search,
             @PageableDefault(size = 20, sort = "createdAt") Pageable pageable) {
 
-        Page<CustomerResponse> page = customerService.listCustomers(pageable);
+        Page<CustomerResponse> page = customerService.listCustomers(kycStatus, search, pageable);
         return ResponseEntity.ok(ApiResponse.ok(page,
                 ApiResponse.PageMeta.of(page.getNumber(), page.getSize(), page.getTotalElements())));
     }

@@ -354,7 +354,9 @@ client_id=cba-web&amp;grant_type=password&amp;username=admin@cba.com&amp;passwor
 <h3>Filtering</h3>
 <p>Many endpoints support resource-specific filter parameters:</p>
 <pre>GET /api/v1/loans?customerId=&lt;uuid&gt;&amp;status=ACTIVE
-GET /api/v1/accounts?accountType=SAVINGS&amp;currencyCode=USD</pre>
+GET /api/v1/accounts?customerId=&lt;uuid&gt;&amp;accountType=SAVINGS
+GET /api/v1/customers?kycStatus=PENDING_KYC&amp;search=CUST-0001</pre>
+<p>A filter value of the wrong type (an unknown enum value, a malformed UUID) is <code>400 INVALID_PARAMETER</code> with the parameter in <code>errors[0].field</code> and, for an enum, the allowed values in the message; the rejected value is not echoed. Until cont. 96 it was a <code>500</code>.</p>
 </section>
 
 <!-- REQUEST CONVENTIONS ─────────────────────────────────────────────────── -->
@@ -655,14 +657,14 @@ Where:
     <span class="endpoint-summary">List all customers</span>
   </summary>
   <div class="endpoint-body">
-    <p>Returns a paginated list of customers. Supports <code>?page</code>, <code>?size</code>, <code>?sort</code>, <code>?search</code>, <code>?kycStatus</code> filter parameters.</p>
+    <p>Returns a paginated list of customers. Supports <code>?page</code>, <code>?size</code>, <code>?sort</code>, <code>?search</code>, <code>?kycStatus</code>; the two filters combine. Until cont. 96 both filters were ignored and every customer came back.</p>
     <h4>Query Parameters</h4>
     <table><tr><th>Parameter</th><th>Default</th><th>Description</th></tr>
     <tr><td>page</td><td>0</td><td>Page index</td></tr>
     <tr><td>size</td><td>20</td><td>Results per page</td></tr>
     <tr><td>sort</td><td>createdAt,desc</td><td>Sort field and direction</td></tr>
-    <tr><td>search</td><td>—</td><td>Free-text search across name / email</td></tr>
-    <tr><td>kycStatus</td><td>—</td><td>Filter by KYC status (e.g. <code>PENDING_KYC</code>)</td></tr>
+    <tr><td>search</td><td>—</td><td>Part of the <strong>customer number</strong> (<code>externalId</code>), any case; blank = no search. <strong>Names, emails and phones are not searchable</strong>: they are encrypted with a random IV (a blind-index name search is planned). <code>%</code> and <code>_</code> match literally</td></tr>
+    <tr><td>kycStatus</td><td>—</td><td>One KYC status: <code>PENDING_KYC</code>, <code>ACTIVE</code>, <code>SUSPENDED</code>, <code>CLOSED</code>, <code>REJECTED</code>, <code>WITHDRAWN</code>, <code>TRANSFER_IN_PROGRESS</code>. Any other value → <code>400 INVALID_PARAMETER</code></td></tr>
     </table>
     <h4>Required Role</h4><p>ADMIN, TELLER</p>
     <h4>Example Response</h4>
@@ -834,7 +836,9 @@ Where:
   <div class="endpoint-body">
     <p>Roles: ADMIN, TELLER. Dual-mode endpoint (Mifos <code>?template=true</code> convention):</p>
     <ul>
-      <li><code>?customerId=&lt;uuid&gt;</code> — paginated list of accounts for that customer. <code>customerId</code> is required when <code>template</code> is omitted or false.</li>
+      <li>No filter — paginated list of <strong>every</strong> account (staff Accounts list). Until cont. 96 this was <code>400 MISSING_PARAM</code>.</li>
+      <li><code>?customerId=&lt;uuid&gt;</code> — that customer's accounts.</li>
+      <li><code>?accountType=SAVINGS|CHECKING|FIXED_DEPOSIT</code> — one account type; combines with <code>customerId</code>. Any other value → <code>400 INVALID_PARAMETER</code>.</li>
       <li><code>?template=true</code> — returns deposit product options and valid account types for the Open Account form. Equivalent to <code>GET /api/v1/accounts/template</code>.</li>
     </ul>
     <p>The <code>AccountResponse</code> object includes product-derived fields: <code>allowOverdraft</code>, <code>overdraftLimit</code>, <code>minimumBalance</code>, and <code>lockinExpiryDate</code> (null when the product has no lock-in period). These are surfaced as visual indicators in the account header.</p>
@@ -1226,6 +1230,23 @@ Where:
   <span class="status-pill terminal">CLOSED_OBLIGATIONS_MET</span>
 </div>
 <p style="margin-top:.5rem">Sub-state: <code>IN_ARREARS</code> &nbsp;·&nbsp; Terminal states: <code>WRITTEN_OFF</code>, <code>CLOSED_OBLIGATIONS_MET</code></p>
+
+<details class="endpoint">
+  <summary class="endpoint-header">
+    <span class="method GET">GET</span>
+    <span class="endpoint-path">/api/v1/loans</span>
+    <span class="endpoint-summary">List loans</span>
+  </summary>
+  <div class="endpoint-body">
+    <p>Paginated list of loans, newest first by default (<code>?page</code>, <code>?size</code>, <code>?sort</code>). ADMIN, TELLER. Until cont. 96 both filters were ignored: a customer's Loans tab listed every customer's loans.</p>
+    <h4>Query Parameters</h4>
+    <table><tr><th>Parameter</th><th>Default</th><th>Description</th></tr>
+    <tr><td>customerId</td><td>—</td><td>That customer's loans only</td></tr>
+    <tr><td>status</td><td>—</td><td>One status: <code>SUBMITTED</code>, <code>UNDER_REVIEW</code>, <code>APPROVED</code>, <code>DISBURSED</code>, <code>ACTIVE</code>, <code>IN_ARREARS</code>, <code>CLOSED_OBLIGATIONS_MET</code>, <code>WRITTEN_OFF</code>, <code>FORECLOSED</code>, <code>REJECTED</code>; combines with <code>customerId</code>. Any other value → <code>400 INVALID_PARAMETER</code></td></tr>
+    </table>
+    <p>Each item is a <code>LoanResponse</code> (including <code>currencyCode</code>, the loan product's currency).</p>
+  </div>
+</details>
 
 <details class="endpoint">
   <summary class="endpoint-header">
@@ -3439,7 +3460,7 @@ V59 seeds placeholders: stage 1 0–30 days 2%, stage 2 31–90 20%, stage 3 91+
 <table>
 <tr><th>Method</th><th>Path</th><th>Description</th><th>Role</th></tr>
 <!-- Customers -->
-<tr><td>GET</td><td>/api/v1/customers</td><td>List customers</td><td>ADMIN, TELLER</td></tr>
+<tr><td>GET</td><td>/api/v1/customers</td><td>List customers (filter by ?kycStatus, ?search = customer number)</td><td>ADMIN, TELLER</td></tr>
 <tr><td>GET</td><td>/api/v1/customers/{id}</td><td>Get customer</td><td>ADMIN, TELLER</td></tr>
 <tr><td>POST</td><td>/api/v1/customers</td><td>Create customer</td><td>ADMIN</td></tr>
 <tr><td>PUT</td><td>/api/v1/customers/{id}</td><td>Update customer</td><td>ADMIN</td></tr>
@@ -3452,7 +3473,7 @@ V59 seeds placeholders: stage 1 0–30 days 2%, stage 2 31–90 20%, stage 3 91+
 <tr><td>PUT</td><td>/api/v1/clients/{id}/addresses/{aId}</td><td>Update address</td><td>ADMIN</td></tr>
 <tr><td>DELETE</td><td>/api/v1/clients/{id}/addresses/{aId}</td><td>Remove address</td><td>ADMIN</td></tr>
 <!-- Savings Accounts -->
-<tr><td>GET</td><td>/api/v1/accounts</td><td>List accounts (filter by ?customerId, ?accountType, ?status)</td><td>ADMIN, TELLER</td></tr>
+<tr><td>GET</td><td>/api/v1/accounts</td><td>List accounts (filter by ?customerId, ?accountType)</td><td>ADMIN, TELLER</td></tr>
 <tr><td>GET</td><td>/api/v1/accounts/{id}</td><td>Get account details</td><td>ADMIN, TELLER, CUSTOMER</td></tr>
 <tr><td>GET</td><td>/api/v1/accounts/{id}/balance</td><td>Spendable balance for a card authorization (card-service debit cards): <code>{accountId, currencyCode, availableBalance, debitAllowed, reason}</code>. No PII. Not rate-limited</td><td>CARD_SERVICE (card-service), ADMIN, TELLER</td></tr>
 <tr><td>POST</td><td>/api/v1/accounts/{id}/card-holds</td><td>Reserve a card authorization's amount: atomic check-and-hold under the account's row lock; idempotent on <code>reference</code>; decline = 200 with <code>approved=false</code> + reason</td><td>CARD_SERVICE, ADMIN</td></tr>
@@ -3480,7 +3501,7 @@ V59 seeds placeholders: stage 1 0–30 days 2%, stage 2 31–90 20%, stage 3 91+
 <tr><td>POST</td><td>/api/v1/accounts/{id}?command=postInterest</td><td>Manually credit daily interest; writes INTEREST_CREDIT transaction</td><td>ADMIN, TELLER</td></tr>
 <tr><td>GET</td><td>/api/v1/transactions</td><td>All transactions paginated — dashboard recent activity</td><td>ADMIN, TELLER</td></tr>
 <!-- Loans -->
-<tr><td>GET</td><td>/api/v1/loans</td><td>List loans</td><td>ADMIN, TELLER</td></tr>
+<tr><td>GET</td><td>/api/v1/loans</td><td>List loans (filter by ?customerId, ?status)</td><td>ADMIN, TELLER</td></tr>
 <tr><td>GET</td><td>/api/v1/loans/{id}</td><td>Get loan</td><td>ADMIN, TELLER</td></tr>
 <tr><td>POST</td><td>/api/v1/loans</td><td>Apply for loan</td><td>ADMIN, TELLER</td></tr>
 <tr><td>PUT</td><td>/api/v1/loans/{id}/approve</td><td>Approve loan</td><td>ADMIN</td></tr>

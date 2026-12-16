@@ -68,9 +68,11 @@ export interface AccountCreateRequest {
 export class AccountService {
   private readonly api = inject(ApiService);
 
-  list(page = 0, size = 20, customerId?: string): Observable<PageResponse<Account>> {
+  /** Every account, or one customer's, optionally of one type (`GET /accounts`; cont. 96). */
+  list(page = 0, size = 20, customerId?: string, accountType?: Account['accountType']): Observable<PageResponse<Account>> {
     const params: Record<string, string> = {};
-    if (customerId) params['customerId'] = customerId;
+    if (customerId)  params['customerId']  = customerId;
+    if (accountType) params['accountType'] = accountType;
     return this.api.getPage<Account>('/accounts', page, size, params);
   }
 

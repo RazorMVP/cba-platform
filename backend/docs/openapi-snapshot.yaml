@@ -12806,6 +12806,15 @@ paths:
           format: "uuid"
           type: "string"
       - in: "query"
+        name: "accountType"
+        required: false
+        schema:
+          enum:
+          - "SAVINGS"
+          - "CHECKING"
+          - "FIXED_DEPOSIT"
+          type: "string"
+      - in: "query"
         name: "template"
         required: false
         schema:
@@ -12825,8 +12834,8 @@ paths:
           description: "OK"
       security:
       - oauth2: []
-      summary: "List accounts for a customer, or retrieve the open-account template\
-        \ when ?template=true"
+      summary: "List accounts — all, or one customer's, optionally of one account\
+        \ type — or retrieve the open-account template when ?template=true"
       tags:
       - "Accounts"
     post:
@@ -15051,6 +15060,24 @@ paths:
       operationId: "listCustomers"
       parameters:
       - in: "query"
+        name: "kycStatus"
+        required: false
+        schema:
+          enum:
+          - "PENDING_KYC"
+          - "ACTIVE"
+          - "SUSPENDED"
+          - "CLOSED"
+          - "REJECTED"
+          - "WITHDRAWN"
+          - "TRANSFER_IN_PROGRESS"
+          type: "string"
+      - in: "query"
+        name: "search"
+        required: false
+        schema:
+          type: "string"
+      - in: "query"
         name: "pageable"
         required: true
         schema:
@@ -15064,7 +15091,9 @@ paths:
           description: "OK"
       security:
       - oauth2: []
-      summary: "List all customers with pagination"
+      summary: "List customers with pagination, optionally in one KYC status and/or\
+        \ matching part of the customer number (search). Names are encrypted and not\
+        \ searchable"
       tags:
       - "Customers"
     post:
@@ -17583,6 +17612,28 @@ paths:
       operationId: "listLoans"
       parameters:
       - in: "query"
+        name: "customerId"
+        required: false
+        schema:
+          format: "uuid"
+          type: "string"
+      - in: "query"
+        name: "status"
+        required: false
+        schema:
+          enum:
+          - "SUBMITTED"
+          - "UNDER_REVIEW"
+          - "APPROVED"
+          - "DISBURSED"
+          - "ACTIVE"
+          - "IN_ARREARS"
+          - "CLOSED_OBLIGATIONS_MET"
+          - "WRITTEN_OFF"
+          - "FORECLOSED"
+          - "REJECTED"
+          type: "string"
+      - in: "query"
         name: "pageable"
         required: true
         schema:
@@ -17596,7 +17647,8 @@ paths:
           description: "OK"
       security:
       - oauth2: []
-      summary: "List all loans with pagination"
+      summary: "List loans with pagination, optionally for one customer and/or in\
+        \ one status"
       tags:
       - "Loans"
     post:

@@ -19,7 +19,7 @@
       <button type="button" class="stat-card" (click)="onFilter(f.value)"
               [class.stat-card--active]="activeFilter === f.value" [attr.aria-pressed]="activeFilter === f.value">
         <span class="stat-label">{{ f.label }}</span>
-        <span class="stat-value">—</span>
+        <span class="stat-value">{{ countFor(f.value) === undefined ? '—' : (countFor(f.value) | number) }}</span>
       </button>
     }
   </div>
@@ -27,9 +27,9 @@
   <!-- Toolbar -->
   <div class="toolbar">
     <mat-form-field class="search-field">
-      <mat-label>Search customers</mat-label>
+      <mat-label>Search by customer number</mat-label>
       <span matIconPrefix class="material-icons search-icon" aria-hidden="true">search</span>
-      <input matInput placeholder="Name, email or ID" autocomplete="off"
+      <input matInput placeholder="e.g. CUST-000123" autocomplete="off"
              [(ngModel)]="searchQuery" (ngModelChange)="onSearch($event)" />
     </mat-form-field>
 

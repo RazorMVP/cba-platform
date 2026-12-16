@@ -1,6 +1,7 @@
 import { Component, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule, CurrencyPipe, DatePipe, PercentPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
+import { catchError, EMPTY } from 'rxjs';
 import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge';
 import { LoanService, Loan, RepaymentInstallment, isOverdue, stillOwed, installmentDisplayStatus } from './loan.service';
 
@@ -36,7 +37,18 @@ export class LoansListComponent implements OnInit {
 
   readonly statusFilters = ['', 'SUBMITTED', 'UNDER_REVIEW', 'APPROVED', 'ACTIVE', 'IN_ARREARS', 'CLOSED_OBLIGATIONS_MET'];
 
-  ngOnInit(): void { this.loadPage(); }
+  /** Loans per pipeline stage (one `size=1` request each, `GET /loans?status=`); absent = unknown. */
+  counts: Record<string, number> = {};
+
+  ngOnInit(): void {
+    this.loadPage();
+    for (const stage of this.pipeline) {
+      // A failed count leaves the stage at "—"; the list reports its own failure.
+      this.svc.list(0, 1, stage.status)
+        .pipe(catchError(() => EMPTY))
+        .subscribe(p => (this.counts = { ...this.counts, [stage.status]: p.totalElements }));
+    }
+  }
 
   loadPage(): void {
     this.loading = true;

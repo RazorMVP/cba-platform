@@ -34,7 +34,7 @@ export class AccountsListComponent implements OnInit {
 
   loadPage(): void {
     this.loading = true;
-    this.svc.list(this.page, this.pageSize)
+    this.svc.list(this.page, this.pageSize, undefined, this.typeFilter || undefined)
       .subscribe({ next: p => { this.accounts = p.content; this.totalElements = p.totalElements; this.loading = false; },
                    error: () => { this.loading = false; } });
   }

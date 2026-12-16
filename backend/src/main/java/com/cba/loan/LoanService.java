@@ -187,7 +187,23 @@ public class LoanService {
 
     @Transactional(readOnly = true)
     public Page<LoanResponse> listLoans(Pageable pageable) {
-        return loanRepository.findAll(pageable).map(this::toResponse);
+        return listLoans(null, null, pageable);
+    }
+
+    /** Staff loan list, optionally narrowed to one customer and/or one status. */
+    @Transactional(readOnly = true)
+    public Page<LoanResponse> listLoans(UUID customerId, LoanStatus status, Pageable pageable) {
+        Page<Loan> page;
+        if (customerId != null && status != null) {
+            page = loanRepository.findByCustomerIdAndStatus(customerId, status, pageable);
+        } else if (customerId != null) {
+            page = loanRepository.findByCustomerId(customerId, pageable);
+        } else if (status != null) {
+            page = loanRepository.findByStatus(status, pageable);
+        } else {
+            page = loanRepository.findAll(pageable);
+        }
+        return page.map(this::toResponse);
     }
 
     @Transactional(readOnly = true)

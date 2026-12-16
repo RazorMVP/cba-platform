@@ -96,6 +96,22 @@ public class AccountService {
         return accountRepository.findByCustomerId(customerId, pageable).map(this::toResponse);
     }
 
+    /** Staff account list: every account, optionally narrowed to one customer and/or one account type. */
+    @Transactional(readOnly = true)
+    public Page<AccountResponse> listAccounts(UUID customerId, AccountType accountType, Pageable pageable) {
+        Page<Account> page;
+        if (customerId != null && accountType != null) {
+            page = accountRepository.findByCustomerIdAndAccountType(customerId, accountType, pageable);
+        } else if (customerId != null) {
+            page = accountRepository.findByCustomerId(customerId, pageable);
+        } else if (accountType != null) {
+            page = accountRepository.findByAccountType(accountType, pageable);
+        } else {
+            page = accountRepository.findAll(pageable);
+        }
+        return page.map(this::toResponse);
+    }
+
     @Transactional
     public AccountResponse updateStatus(UUID id, AccountStatus newStatus) {
         Account account = findById(id);

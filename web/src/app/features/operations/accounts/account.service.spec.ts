@@ -38,6 +38,13 @@ describe('AccountService', () => {
     expect(api.getPage).toHaveBeenCalledWith('/accounts', 2, 50, { customerId: 'cust-1' });
   });
 
+  it('list() sends accountType, alone or with customerId', () => {
+    service.list(0, 20, undefined, 'CHECKING').subscribe();
+    expect(api.getPage).toHaveBeenLastCalledWith('/accounts', 0, 20, { accountType: 'CHECKING' });
+    service.list(0, 20, 'cust-1', 'SAVINGS').subscribe();
+    expect(api.getPage).toHaveBeenLastCalledWith('/accounts', 0, 20, { customerId: 'cust-1', accountType: 'SAVINGS' });
+  });
+
   it('list() omits the filter when no customerId is given', () => {
     service.list().subscribe();
     expect(api.getPage).toHaveBeenCalledWith('/accounts', 0, 20, {});

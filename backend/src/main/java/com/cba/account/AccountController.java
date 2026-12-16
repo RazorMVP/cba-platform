@@ -81,19 +81,17 @@ public class AccountController {
 
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'TELLER')")
-    @Operation(summary = "List accounts for a customer, or retrieve the open-account template when ?template=true")
+    @Operation(summary = "List accounts — all, or one customer's, optionally of one account type — "
+            + "or retrieve the open-account template when ?template=true")
     public ResponseEntity<?> getCustomerAccounts(
             @RequestParam(required = false) UUID customerId,
+            @RequestParam(required = false) AccountType accountType,
             @RequestParam(required = false, defaultValue = "false") boolean template,
             @PageableDefault(size = 20) Pageable pageable) {
         if (template) {
             return ResponseEntity.ok(ApiResponse.ok(accountService.getOpenAccountTemplate()));
         }
-        if (customerId == null) {
-            return ResponseEntity.badRequest()
-                .body(ApiResponse.error("MISSING_PARAM", "customerId is required when template=false"));
-        }
-        Page<AccountResponse> page = accountService.getCustomerAccounts(customerId, pageable);
+        Page<AccountResponse> page = accountService.listAccounts(customerId, accountType, pageable);
         return ResponseEntity.ok(ApiResponse.ok(page,
             ApiResponse.PageMeta.of(page.getNumber(), page.getSize(), page.getTotalElements())));
     }

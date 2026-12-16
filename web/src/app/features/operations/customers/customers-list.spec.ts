@@ -84,7 +84,29 @@ describe('CustomersListComponent', () => {
   it('the search field is labelled', () => {
     const { el } = render();
     const input = el.querySelector('input[matInput]') as HTMLInputElement;
-    expect(el.querySelector(`label[for="${input.id}"]`)?.textContent).toContain('Search customers');
+    expect(el.querySelector(`label[for="${input.id}"]`)?.textContent).toContain('Search by customer number');
+  });
+
+  it('each KYC stat card asks the server for its count (size 1) and shows the total', () => {
+    svc.list.mockImplementation((_p: number, size: number, _q?: string, status?: string) =>
+      size === 1 ? page([], { ACTIVE: 1200, PENDING_KYC: 7, SUSPENDED: 0, CLOSED: 3 }[status ?? ''] ?? 0)
+                 : page([], 0));
+    const { fixture, el } = render();
+    for (const s of ['ACTIVE', 'PENDING_KYC', 'SUSPENDED', 'CLOSED']) {
+      expect(svc.list).toHaveBeenCalledWith(0, 1, undefined, s);
+    }
+    fixture.detectChanges();
+    const values = Array.from(el.querySelectorAll('.stat-value')).map(v => v.textContent?.trim());
+    expect(values).toEqual(['1,200', '7', '0', '3']);
+  });
+
+  it('a count that fails to load stays "—"', () => {
+    svc.list.mockImplementation((_p: number, size: number, _q?: string, status?: string) =>
+      size === 1 && status === 'SUSPENDED' ? throwError(() => new Error('down')) : page([], 5));
+    const { fixture, el } = render();
+    fixture.detectChanges();
+    const values = Array.from(el.querySelectorAll('.stat-value')).map(v => v.textContent?.trim());
+    expect(values).toEqual(['5', '5', '—', '5']);
   });
 
   it('shows the total from the grid page report', () => {

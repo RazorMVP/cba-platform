@@ -46,7 +46,29 @@ public class CustomerService {
 
     @Transactional(readOnly = true)
     public Page<CustomerResponse> listCustomers(Pageable pageable) {
-        return customerRepository.findAll(pageable).map(customerMapper::toResponse);
+        return listCustomers(null, null, pageable);
+    }
+
+    /**
+     * Staff customer list, optionally narrowed to one KYC status and/or a customer-number search
+     * (case-insensitive, part of the number). Names, emails and phones are encrypted with a random
+     * IV, so they can't be searched in SQL; a name search needs a blind index (planned).
+     */
+    @Transactional(readOnly = true)
+    public Page<CustomerResponse> listCustomers(KycStatus kycStatus, String search, Pageable pageable) {
+        String q = search == null ? null : search.strip();
+        boolean searching = q != null && !q.isEmpty();
+        Page<Customer> page;
+        if (kycStatus != null && searching) {
+            page = customerRepository.findByKycStatusAndExternalIdContainingIgnoreCase(kycStatus, q, pageable);
+        } else if (searching) {
+            page = customerRepository.findByExternalIdContainingIgnoreCase(q, pageable);
+        } else if (kycStatus != null) {
+            page = customerRepository.findByKycStatus(kycStatus, pageable);
+        } else {
+            page = customerRepository.findAll(pageable);
+        }
+        return page.map(customerMapper::toResponse);
     }
 
     @Transactional(readOnly = true)

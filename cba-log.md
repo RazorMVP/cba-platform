@@ -57,6 +57,43 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 96) — 2026-12-16
+**Restyle 3a-3a: the staff list filters work. Starting 3a-3 found that the backend ignored the filters the screens sent: the Accounts list called `GET /accounts`, which answered `400 MISSING_PARAM` without `customerId`, so it never listed an account; `GET /loans` ignored `status` and `customerId`, so a customer's Loans tab (customer detail, #318) listed every customer's loans; `GET /customers` ignored `kycStatus` and `search` (3a-1's tabs and search box). The visual suite's fixtures ignore the query string, so nothing showed.** User: "go 3a-3", then "1.1 2.1": filters in their own PR first (1.1); customer search covers the customer number now, and a blind-index name search PR follows straight after this one (2.1); then 3a-3b restyles the accounts, loans and teller lists.
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `backend/.../account/AccountController.java`, `AccountService.java`, `AccountRepository.java` | `GET /accounts`: no `customerId` = every account (was 400); new optional `accountType`; `listAccounts(customerId, accountType, pageable)` over derived queries |
+| `backend/.../loan/LoanController.java`, `LoanService.java`, `LoanRepository.java` | `GET /loans`: optional `customerId`, `status`; `listLoans(customerId, status, pageable)`; `findByCustomerIdAndStatus` |
+| `backend/.../customer/CustomerController.java`, `CustomerService.java`, `CustomerRepository.java` | `GET /customers`: optional `kycStatus`, `search` (part of `externalId`, any case, trimmed, blank = none); `listCustomers(kycStatus, search, pageable)` |
+| `backend/.../common/exception/GlobalExceptionHandler.java` | `MethodArgumentTypeMismatchException` → `400 INVALID_PARAMETER` (field = the parameter, enum's allowed values in the message, value not echoed); was a 500 |
+| `backend/src/test/.../integration/ListFiltersIT.java` | **new**, 9 tests over HTTP + Postgres: each filter alone and combined, customer-scoped results exact, unknown status → 400, `%` literal |
+| `AccountServiceTest`, `LoanServiceTest`, `CustomerServiceTest` | +4: each filter combination reaches its query; blank search = no search |
+| `backend/docs/openapi-snapshot.yaml` | 5 new query parameters, 3 summaries |
+| `web/.../accounts/account.service.ts`, `accounts-list.ts` | `list(..., accountType)`; the type tabs send it |
+| `web/.../customers/customers-list.ts/html` | KYC stat cards show real counts (one `size=1` request each, "—" if it fails); search labelled "Search by customer number" |
+| `web/.../loans/loans-list.ts/html` | pipeline stages show real counts (`size=1` per status); "All" resets to page 0 |
+| specs (`account.service`, `accounts-list`, `customers-list`, `loans-list`) | +6 |
+| `web/e2e/visual/operations.spec.ts` | new describe "list filters go to the server": KYC and pipeline count requests, accounts `accountType` on page 0, customer detail Loans tab sends only its `customerId`; the 3a-1 search test searches a customer number |
+| `web/e2e/visual/__screenshots__/{,v2/}customers-list.png`, `loans-list.png` | counts instead of "—" (the mock answers every count with the fixture total, 8); customers: search label |
+| `web/e2e/visual/a11y-known.json` | customers-list template hash renamed (4 stat-label entries, same findings) |
+| `docs/api-reference.html` (+ docs-site copy) | customers/accounts params corrected (the page had promised `?status` on accounts and `?currencyCode` that never existed), new `GET /loans` section, `INVALID_PARAMETER`, matrix rows |
+| `docs/cba-postman-collection-v2.json` (+ docs-site copy) | List Customers / Accounts / Loans: optional params (disabled), descriptions, `400 — unknown status` example |
+| `docs/plans/2026-12-16-restyle-phase-3-screens.md`, `README.md`, `CLAUDE.md` | status, split, module notes, gotcha |
+
+#### Key Patterns / Decisions
+- **Derived queries per filter combination**, not one JPQL `(:x IS NULL OR …)`: a null UUID/enum in an `IS NULL` test can fail on Postgres ("could not determine data type"); derived queries bind typed values only. Spring Data's `Containing` escapes `%` and `_`.
+- **Counts by `size=1` requests** reading `totalElements` — no new counts endpoint. Customers: 4 requests; loans: 6.
+- Global filters are asserted in `ListFiltersIT` as "every row matches and ours is there" (the database is shared with other suites); customer-scoped ones exactly.
+- Decision 2.1: names, emails and phones are encrypted with a random IV, so SQL can't match them. The box now says what it searches. The blind-index PR is owed next.
+
+#### Build Verification
+- Backend unit **1148/1148**; `ListFiltersIT` **9/9**; `OpenApiSnapshotTest` regenerated; compile clean
+- Web unit **1307/1307**; lint 0 errors / 0 warnings in changed files; `check:change-detection` ✅; `tokens:check` ✅ (ratchet 1,801 unchanged); build initial **474.38 kB** (unchanged)
+- Visual + axe (Docker amd64), affected screens + new e2e: **46/46**; full suite **184/184**; untouched screens pixel-identical in v1 and v2
+
+Gate grep: **5 new `@RequestParam`s** (`accountType`, loans `customerId` + `status`, `kycStatus`, `search`) and behaviour changes (`GET /accounts` without `customerId` lists; `400 INVALID_PARAMETER`) — api-reference, Postman and the OpenAPI snapshot updated.
+
 ### Session 125 (cont. 95) — 2026-12-16
 **`semver` GHSA-rfgr-cjwv-66j6 (4 moderate Dependabot alerts, #361–#364) cleared in `docs-site` and `partner-docs`: 6.3.1 → 6.3.2 (under Babel) and 7.7.4 → 7.8.6 (top level), in range. Found when pushing #318 (restyle 3a-2); fixed under the no-deferral rule. Built sites byte-identical.**
 

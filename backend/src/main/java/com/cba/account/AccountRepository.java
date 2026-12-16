@@ -23,6 +23,10 @@ public interface AccountRepository extends JpaRepository<Account, UUID> {
 
     Page<Account> findByCustomerIdAndStatus(UUID customerId, AccountStatus status, Pageable pageable);
 
+    Page<Account> findByAccountType(AccountType accountType, Pageable pageable);
+
+    Page<Account> findByCustomerIdAndAccountType(UUID customerId, AccountType accountType, Pageable pageable);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT a FROM Account a WHERE a.id = :id")
     Optional<Account> findByIdWithLock(UUID id);

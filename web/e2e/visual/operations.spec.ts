@@ -34,13 +34,13 @@ test.describe('customers list (3a-1)', () => {
   test('a search goes to the server, from page 0', async ({ page }, info) => {
     await openScreen(page, '/operations/customers', theme(info));
     const request = nextCustomers(page);
-    // exact: the top bar's own field is named "Search customers, accounts, loans…".
-    await page.getByRole('textbox', { name: 'Search customers', exact: true }).fill('okonkwo');
+    // Names are encrypted, so the list searches the customer number (cont. 96).
+    await page.getByRole('textbox', { name: 'Search by customer number' }).fill('CUST-0001');
     // The suite freezes Date.now() (setFixedTime), and RxJS debounceTime measures the quiet
     // period with it: move the frozen clock past the 300 ms so the search goes out.
     await page.clock.setFixedTime(new Date(FIXED_NOW.getTime() + 1_000));
     const params = new URL((await request).url()).searchParams;
-    expect(params.get('search')).toBe('okonkwo');
+    expect(params.get('search')).toBe('CUST-0001');
     expect(params.get('page')).toBe('0');
   });
 
@@ -137,5 +137,55 @@ test.describe('customer detail (3a-2)', () => {
     await page.getByRole('button', { name: 'Withdraw', exact: true }).first().click();
     await expect(page.getByPlaceholder('e.g. Customer requested cancellation')).toBeVisible();
     await expect(page).toHaveScreenshot('customer-detail-withdraw-dialog.png');
+  });
+});
+
+/**
+ * List filters reach the server (cont. 96, PR 3a-3a). The backend ignored them until then, and
+ * these fixtures answer every query the same way, so the check is on the request the build sends;
+ * ListFiltersIT (backend) proves the server honours it.
+ */
+test.describe('list filters go to the server (3a-3a)', () => {
+  /** Every GET to `path` from now on, including the ones the screen makes while it loads. */
+  function collect(page: Page, path: string): URLSearchParams[] {
+    const seen: URLSearchParams[] = [];
+    page.on('request', (r) => {
+      const url = new URL(r.url());
+      if (r.method() === 'GET' && url.pathname === path) seen.push(url.searchParams);
+    });
+    return seen;
+  }
+  const pick = (seen: URLSearchParams[], key: string) =>
+    seen.filter((p) => p.get('size') === '1').map((p) => p.get(key)).sort();
+
+  test('customers: each KYC card counts its status with a size-1 request', async ({ page }, info) => {
+    const seen = collect(page, '/api/v1/customers');
+    await openScreen(page, '/operations/customers', theme(info));
+    expect(pick(seen, 'kycStatus')).toEqual(['ACTIVE', 'CLOSED', 'PENDING_KYC', 'SUSPENDED']);
+  });
+
+  test('accounts: a type tab sends accountType, from page 0', async ({ page }, info) => {
+    await openScreen(page, '/operations/accounts', theme(info));
+    const request = page.waitForRequest((r) => r.method() === 'GET' && new URL(r.url()).pathname === '/api/v1/accounts');
+    await page.getByRole('button', { name: 'Checking', exact: true }).click();
+    const params = new URL((await request).url()).searchParams;
+    expect(params.get('accountType')).toBe('CHECKING');
+    expect(params.get('page')).toBe('0');
+    expect(params.has('customerId')).toBe(false);
+  });
+
+  test('loans: each pipeline stage counts its status with a size-1 request', async ({ page }, info) => {
+    const seen = collect(page, '/api/v1/loans');
+    await openScreen(page, '/operations/loans', theme(info));
+    expect(pick(seen, 'status')).toEqual(
+      ['ACTIVE', 'APPROVED', 'CLOSED_OBLIGATIONS_MET', 'IN_ARREARS', 'SUBMITTED', 'UNDER_REVIEW']);
+  });
+
+  test("customer detail: the Loans tab asks for this customer's loans only", async ({ page }, info) => {
+    const seen = collect(page, '/api/v1/loans');
+    await openScreen(page, '/operations/customers/c1000000-0000-4000-8000-000000000001', theme(info));
+    await page.getByRole('button', { name: 'Loans', exact: true }).click();
+    await expect.poll(() => seen.length).toBeGreaterThan(0);
+    expect(seen.map((p) => p.get('customerId'))).toEqual(seen.map(() => 'c1000000-0000-4000-8000-000000000001'));
   });
 });

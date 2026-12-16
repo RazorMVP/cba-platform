@@ -5,7 +5,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { debounceTime, distinctUntilChanged, Subject } from 'rxjs';
+import { catchError, debounceTime, distinctUntilChanged, EMPTY, Subject } from 'rxjs';
 import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge';
 import { AvatarComponent } from '../../../shared/ui/avatar';
 import { CbaColumn, CellContext, col, DataGridComponent, GridPage, PageSource } from '../../../shared/ui/data-grid';
@@ -50,6 +50,9 @@ export class CustomersListComponent implements OnInit {
   source: PageSource<Customer> = this.sourceFor('', '');
   pageInfo: GridPage | null = null;
 
+  /** Customers per KYC status, for the stat cards (one `size=1` request each); absent = unknown. */
+  counts: Partial<Record<KycStatus, number>> = {};
+
   readonly kycFilters: Array<{ label: string; value: KycStatus | '' }> = [
     { label: 'All',         value: '' },
     { label: 'Active',      value: 'ACTIVE' },
@@ -68,6 +71,15 @@ export class CustomersListComponent implements OnInit {
       col.template<Customer>('open', 'Open', this.openCell, { width: 56, hideHeader: true }),
     ];
 
+    for (const f of this.kycFilters) {
+      const status = f.value;
+      if (!status) continue;
+      // A failed count leaves the card at "—"; the list reports its own failure.
+      this.svc.list(0, 1, undefined, status)
+        .pipe(catchError(() => EMPTY), takeUntilDestroyed(this.destroyRef))
+        .subscribe(p => (this.counts = { ...this.counts, [status]: p.totalElements }));
+    }
+
     this.search$
       .pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
       .subscribe(q => (this.source = this.sourceFor(q, this.activeFilter)));
@@ -81,6 +93,10 @@ export class CustomersListComponent implements OnInit {
   }
 
   onPage(page: GridPage): void { this.pageInfo = page; }
+
+  countFor(status: KycStatus | ''): number | undefined {
+    return status ? this.counts[status] : undefined;
+  }
 
   open(c: Customer): void {
     this.router.navigate([c.id], { relativeTo: this.route });

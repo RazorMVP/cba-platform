@@ -16,6 +16,11 @@ public interface CustomerRepository extends JpaRepository<Customer, UUID> {
 
     Page<Customer> findByKycStatus(KycStatus kycStatus, Pageable pageable);
 
+    /** Customer-number search. Names are encrypted (random IV), so they can't be searched in SQL. */
+    Page<Customer> findByExternalIdContainingIgnoreCase(String externalId, Pageable pageable);
+
+    Page<Customer> findByKycStatusAndExternalIdContainingIgnoreCase(KycStatus kycStatus, String externalId, Pageable pageable);
+
     @Query("SELECT c FROM Customer c WHERE c.kycStatus = :status ORDER BY c.createdAt DESC")
     Page<Customer> findByKycStatusOrderByCreatedAt(KycStatus status, Pageable pageable);
 

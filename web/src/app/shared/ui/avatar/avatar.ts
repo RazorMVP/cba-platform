@@ -9,6 +9,8 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
  * avatar is decorative (`aria-hidden`): put the name next to it.
  *
  *   <app-avatar [initials]="initials(c)" [seed]="c.id" />
+ *
+ * `size="sm"` (24 px) is for grid cells, whose rows are short in the dense v2 look.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -18,13 +20,15 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
   styleUrl: './avatar.scss',
   host: {
     'aria-hidden': 'true',
-    '[class]': '"app-avatar app-avatar--" + tone()',
+    '[class]': '"app-avatar app-avatar--" + tone() + (size() === "sm" ? " app-avatar--sm" : "")',
   },
 })
 export class AvatarComponent {
   readonly initials = input.required<string>();
   /** Anything stable for the person (an id); the same seed always gives the same colour. */
   readonly seed = input<string | number>('');
+  /** md 34 px (default); sm 24 px, for grid cells. */
+  readonly size = input<'md' | 'sm'>('md');
 
   readonly tone = computed(() => avatarTone(this.seed()));
 }

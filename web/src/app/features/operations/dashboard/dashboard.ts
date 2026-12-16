@@ -3,15 +3,14 @@ import { CommonModule, CurrencyPipe, DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { KpiCardComponent } from '../../../shared/components/kpi-card/kpi-card';
 import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge';
-import { DashboardService, DashboardKpi, LoanPortfolioItem, RecentTransaction, KycPendingCustomer, DepositAnalytics, RepaymentAnalytics } from './dashboard.service';
-
-const AVATAR_COLORS = ['#3b82f6','#16a34a','#7c3aed','#ea580c','#db2777','#0891b2'];
+import { AvatarComponent } from '../../../shared/ui/avatar';
+import { DashboardService, DashboardKpi, LoanPortfolioItem, PortfolioTone, RecentTransaction, KycPendingCustomer, DepositAnalytics, RepaymentAnalytics } from './dashboard.service';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, RouterLink, KpiCardComponent, StatusBadgeComponent, CurrencyPipe, DatePipe],
+  imports: [CommonModule, RouterLink, KpiCardComponent, StatusBadgeComponent, AvatarComponent, CurrencyPipe, DatePipe],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.scss',
 })
@@ -28,10 +27,10 @@ export class DashboardComponent implements OnInit {
   readonly today = new Date();
 
   loanPortfolio: LoanPortfolioItem[] = [
-    { label: 'Current (0–30 days)',   pct: 0, color: '#16a34a' },
-    { label: '30–60 days past due',   pct: 0, color: '#ca8a04' },
-    { label: '60–90 days past due',   pct: 0, color: '#ea580c' },
-    { label: '90+ days / Write-off',  pct: 0, color: '#dc2626' },
+    { label: 'Current (0–30 days)',   pct: 0, tone: 'success' },
+    { label: '30–60 days past due',   pct: 0, tone: 'warning' },
+    { label: '60–90 days past due',   pct: 0, tone: 'orange' },
+    { label: '90+ days / Write-off',  pct: 0, tone: 'error' },
   ];
 
   ngOnInit(): void {
@@ -44,10 +43,6 @@ export class DashboardComponent implements OnInit {
     this.svc.getKycPendingCustomers().subscribe(list => this.kycPending = list);
     this.svc.getDepositAnalytics().subscribe(d => this.depositAnalytics = d);
     this.svc.getRepaymentAnalytics().subscribe(r => this.repaymentAnalytics = r);
-  }
-
-  avatarColor(index: number): string {
-    return AVATAR_COLORS[index % AVATAR_COLORS.length];
   }
 
   txnAmountClass(amount: number): string {
@@ -72,9 +67,9 @@ export class DashboardComponent implements OnInit {
     return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(v);
   }
 
-  collectionBarColor(rate: number): string {
-    if (rate >= 90) return '#16a34a';
-    if (rate >= 70) return '#ca8a04';
-    return '#dc2626';
+  collectionTone(rate: number): PortfolioTone {
+    if (rate >= 90) return 'success';
+    if (rate >= 70) return 'warning';
+    return 'error';
   }
 }

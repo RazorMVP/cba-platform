@@ -12,10 +12,13 @@ export interface DashboardKpi {
   kycPending: number;
 }
 
+/** Colour of a portfolio band or the collection rate; the screen maps it to tokens (restyle 3a). */
+export type PortfolioTone = 'success' | 'warning' | 'orange' | 'error';
+
 export interface LoanPortfolioItem {
   label: string;
   pct: number;
-  color: string;
+  tone: PortfolioTone;
   count?: number;
 }
 
@@ -91,16 +94,16 @@ export class DashboardService {
       countActive: number; countInArrears: number; countWrittenOff: number;
     }>('/dashboard/analytics/loans').pipe(
       map(d => [
-        { label: 'Current (0–30 days)',  pct: d.pctCurrent, color: '#16a34a', count: d.countActive },
-        { label: '30–60 days past due',  pct: d.pct30to60,  color: '#ca8a04' },
-        { label: '60–90 days past due',  pct: d.pct60to90,  color: '#ea580c', count: d.countInArrears },
-        { label: '90+ days / Write-off', pct: d.pct90plus,  color: '#dc2626', count: d.countWrittenOff },
-      ]),
-      catchError(() => of([
-        { label: 'Current (0–30 days)',  pct: 0, color: '#16a34a' },
-        { label: '30–60 days past due',  pct: 0, color: '#ca8a04' },
-        { label: '60–90 days past due',  pct: 0, color: '#ea580c' },
-        { label: '90+ days / Write-off', pct: 0, color: '#dc2626' },
+        { label: 'Current (0–30 days)',  pct: d.pctCurrent, tone: 'success', count: d.countActive },
+        { label: '30–60 days past due',  pct: d.pct30to60,  tone: 'warning' },
+        { label: '60–90 days past due',  pct: d.pct60to90,  tone: 'orange', count: d.countInArrears },
+        { label: '90+ days / Write-off', pct: d.pct90plus,  tone: 'error', count: d.countWrittenOff },
+      ] satisfies LoanPortfolioItem[]),
+      catchError(() => of<LoanPortfolioItem[]>([
+        { label: 'Current (0–30 days)',  pct: 0, tone: 'success' },
+        { label: '30–60 days past due',  pct: 0, tone: 'warning' },
+        { label: '60–90 days past due',  pct: 0, tone: 'orange' },
+        { label: '90+ days / Write-off', pct: 0, tone: 'error' },
       ]))
     );
   }

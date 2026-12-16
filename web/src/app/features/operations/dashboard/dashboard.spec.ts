@@ -20,7 +20,7 @@ describe('DashboardComponent', () => {
         todayTransactions: 3, loansInArrears: 1, kycPending: 4,
       })),
       getLoanPortfolio: vi.fn().mockReturnValue(of([
-        { label: 'Current', pct: 80, color: '#16a34a', count: 40 },
+        { label: 'Current', pct: 80, tone: 'success', count: 40 },
       ])),
       getRecentTransactions: vi.fn().mockReturnValue(of([
         { id: 't1', accountNumber: '001', customerName: 'Jane', transactionType: 'TRANSFER_COMPLETED', amount: 50, runningBalance: 100, createdAt: '2026-06-01' },
@@ -75,10 +75,6 @@ describe('DashboardComponent', () => {
       c = TestBed.createComponent(DashboardComponent).componentInstance;
     });
 
-    it('avatarColor wraps around the palette', () => {
-      expect(c.avatarColor(0)).toBe(c.avatarColor(6)); // 6 % 6 === 0
-    });
-
     it('txnAmountClass distinguishes credit vs debit', () => {
       expect(c.txnAmountClass(100)).toBe('amount--credit');
       expect(c.txnAmountClass(-1)).toBe('amount--debit');
@@ -91,10 +87,10 @@ describe('DashboardComponent', () => {
       expect(c.txnBadgeVariant('SOMETHING')).toBe('info');
     });
 
-    it('collectionBarColor uses rate thresholds', () => {
-      expect(c.collectionBarColor(95)).toBe('#16a34a');
-      expect(c.collectionBarColor(75)).toBe('#ca8a04');
-      expect(c.collectionBarColor(50)).toBe('#dc2626');
+    it('collectionTone uses rate thresholds', () => {
+      expect(c.collectionTone(95)).toBe('success');
+      expect(c.collectionTone(75)).toBe('warning');
+      expect(c.collectionTone(50)).toBe('error');
     });
 
     it('depositBalanceFormatted formats a value or falls back to a dash', () => {

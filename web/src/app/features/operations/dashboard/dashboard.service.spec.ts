@@ -61,6 +61,7 @@ describe('DashboardService', () => {
       expect(buckets).toHaveLength(4);
       expect(buckets[0]).toMatchObject({ pct: 80, count: 40 });
       expect(buckets[3]).toMatchObject({ pct: 4, count: 2 });
+      expect(buckets.map(b => (b as { tone?: string }).tone)).toEqual(['success', 'warning', 'orange', 'error']);
     });
 
     it('returns zeroed buckets when the endpoint errors', () => {

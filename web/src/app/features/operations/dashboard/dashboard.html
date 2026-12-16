@@ -113,11 +113,11 @@
                   @if (segment.count != null) {
                     <span class="portfolio-count muted">{{ segment.count }}</span>
                   }
-                  <span class="portfolio-pct" [style.color]="segment.color">{{ segment.pct }}%</span>
+                  <span class="portfolio-pct tone--{{ segment.tone }}">{{ segment.pct }}%</span>
                 </div>
               </div>
               <div class="progress-track">
-                <div class="progress-fill" [style.width.%]="segment.pct" [style.background]="segment.color"></div>
+                <div class="progress-fill tone--{{ segment.tone }}" [style.width.%]="segment.pct"></div>
               </div>
             </div>
           }
@@ -134,9 +134,9 @@
           @if (kycPending.length === 0) {
             <p class="empty-list">No pending KYC reviews</p>
           }
-          @for (c of kycPending; let i = $index; track c.id) {
+          @for (c of kycPending; track c.id) {
             <div class="activity-item">
-              <div class="avatar" [style.background]="avatarColor(i)">{{ c.initials }}</div>
+              <app-avatar [initials]="c.initials" [seed]="c.id" />
               <div class="activity-info">
                 <div class="activity-name">{{ c.fullName }}</div>
                 <div class="activity-desc">Submitted {{ c.createdAt | date:'short' }}</div>
@@ -210,14 +210,13 @@
         @if (repaymentAnalytics) {
           <div class="collection-rate-row">
             <span class="collection-rate-label">Collection rate</span>
-            <span class="collection-rate-value" [style.color]="collectionBarColor(repaymentAnalytics.collectionRate)">
+            <span class="collection-rate-value tone--{{ collectionTone(repaymentAnalytics.collectionRate) }}">
               {{ repaymentAnalytics.collectionRate }}%
             </span>
           </div>
-          <div class="progress-track" style="margin-bottom: 16px;">
-            <div class="progress-fill"
-              [style.width.%]="repaymentAnalytics.collectionRate"
-              [style.background]="collectionBarColor(repaymentAnalytics.collectionRate)">
+          <div class="progress-track progress-track--spaced">
+            <div class="progress-fill tone--{{ collectionTone(repaymentAnalytics.collectionRate) }}"
+              [style.width.%]="repaymentAnalytics.collectionRate">
             </div>
           </div>
           <div class="analytics-stats">

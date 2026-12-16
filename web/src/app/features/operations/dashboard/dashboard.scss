@@ -106,6 +106,11 @@
 .amount--credit { color: var(--cba-color-success-600); }
 .amount--debit  { color: var(--cba-color-error-600); }
 .empty-row { text-align: center; color: var(--cba-color-text-muted); font-size: var(--cba-text-sm); padding: var(--cba-space-8) !important; }
+// Restyle 3a (rule 6): the shared `.data-table td` colour used to win over these, so the account
+// number, time and "No recent transactions" were never muted. Muted they are now, in text-secondary:
+// text-muted is 3.5:1 on white in v1, below WCAG's 4.5:1.
+.data-table td.muted,
+.data-table td.empty-row { color: var(--cba-color-text-secondary); }
 
 // Loan portfolio bars
 .portfolio-row {
@@ -130,6 +135,24 @@
   overflow: hidden;
 }
 .progress-fill { height: 100%; border-radius: var(--cba-radius-full); transition: width 0.6s ease; }
+.progress-track--spaced { margin-bottom: var(--cba-space-4); }
+
+// Portfolio and collection tones (restyle 3a; were hex in the component and the service). Bars use
+// the -600 colour; the figures the darker shade, ≥ 4.5:1 on the card in v1 and v2. "Orange"
+// (60–90 days) has no token: a mix of warning and error, so it follows the theme too.
+.progress-fill {
+  &.tone--success { background: var(--cba-color-success-600); }
+  &.tone--warning { background: var(--cba-color-warning-600); }
+  &.tone--orange  { background: color-mix(in oklch, var(--cba-color-warning-600), var(--cba-color-error-600)); }
+  &.tone--error   { background: var(--cba-color-error-600); }
+}
+.portfolio-pct,
+.collection-rate-value {
+  &.tone--success { color: var(--cba-color-success-700); }
+  &.tone--warning { color: var(--cba-color-amber-800); }
+  &.tone--orange  { color: color-mix(in oklch, var(--cba-color-amber-800), var(--cba-color-error-800)); }
+  &.tone--error   { color: var(--cba-color-error-800); }
+}
 
 // KYC activity list
 .activity-item {
@@ -139,14 +162,6 @@
   padding: var(--cba-space-3) 0;
   border-bottom: 1px solid var(--cba-color-divider-faint);
   &:last-child { border-bottom: none; }
-}
-.avatar {
-  width: 34px; height: 34px;
-  border-radius: 50%;
-  display: flex; align-items: center; justify-content: center;
-  font-size: 12px; font-weight: var(--cba-font-weight-semibold);
-  color: white;
-  flex-shrink: 0;
 }
 .activity-info { flex: 1; min-width: 0; }
 .activity-name { font-size: var(--cba-text-sm); font-weight: var(--cba-font-weight-medium); }
@@ -223,8 +238,8 @@
   color: var(--cba-color-text-muted);
 
   &--warn {
-    background: rgba(220, 38, 38, 0.05);
-    border-color: rgba(220, 38, 38, 0.2);
+    background: color-mix(in srgb, var(--cba-color-error-600) 5%, transparent);
+    border-color: color-mix(in srgb, var(--cba-color-error-600) 20%, transparent);
     color: var(--cba-color-error-600);
   }
 }

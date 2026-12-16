@@ -1,34 +1,54 @@
-import { Component, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, DestroyRef, inject, OnInit, ChangeDetectionStrategy, TemplateRef, ViewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { debounceTime, distinctUntilChanged, Subject, switchMap } from 'rxjs';
-import { PageHeaderComponent } from '../../../shared/components/page-header/page-header';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { debounceTime, distinctUntilChanged, Subject } from 'rxjs';
 import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge';
+import { AvatarComponent } from '../../../shared/ui/avatar';
+import { CbaColumn, CellContext, col, DataGridComponent, GridPage, PageSource } from '../../../shared/ui/data-grid';
+import { provideFormFieldDefaults } from '../../../shared/ui/form-field';
 import { CustomerService, Customer, KycStatus } from './customer.service';
 
-const AVATAR_COLORS = ['#3b82f6','#16a34a','#7c3aed','#ea580c','#db2777','#0891b2','#ca8a04'];
-
+/**
+ * Customers list (restyle 3a-1): the hand-written table and pager became `app-data-grid` over the
+ * same server page (`GET /customers?page&size&search&kycStatus`); a row opens by click or Enter.
+ */
 @Component({
   changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-customers-list',
   standalone: true,
-  imports: [CommonModule, RouterLink, FormsModule, PageHeaderComponent, StatusBadgeComponent],
+  imports: [
+    CommonModule, RouterLink, FormsModule, MatFormFieldModule, MatInputModule,
+    StatusBadgeComponent, AvatarComponent, DataGridComponent,
+  ],
+  providers: [provideFormFieldDefaults()],
   templateUrl: './customers-list.html',
   styleUrl: './customers-list.scss',
 })
 export class CustomersListComponent implements OnInit {
   private readonly svc = inject(CustomerService);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly search$ = new Subject<string>();
 
-  customers: Customer[] = [];
-  totalElements = 0;
-  page = 0;
-  readonly pageSize = 20;
-  loading = false;
+  @ViewChild('customerCell', { static: true }) customerCell!: TemplateRef<CellContext<Customer>>;
+  @ViewChild('kycCell', { static: true }) kycCell!: TemplateRef<CellContext<Customer>>;
+  @ViewChild('phoneCell', { static: true }) phoneCell!: TemplateRef<CellContext<Customer>>;
+  @ViewChild('openCell', { static: true }) openCell!: TemplateRef<CellContext<Customer>>;
+
+  readonly rowId = (c: Customer): string => c.id;
 
   searchQuery = '';
   activeFilter: KycStatus | '' = '';
+
+  columns: CbaColumn<Customer>[] = [];
+  /** A new function per search or filter: the grid reloads from page 1 when it changes. */
+  source: PageSource<Customer> = this.sourceFor('', '');
+  pageInfo: GridPage | null = null;
 
   readonly kycFilters: Array<{ label: string; value: KycStatus | '' }> = [
     { label: 'All',         value: '' },
@@ -39,31 +59,33 @@ export class CustomersListComponent implements OnInit {
   ];
 
   ngOnInit(): void {
-    this.loadPage();
+    this.columns = [
+      col.template<Customer>('customer', 'Customer', this.customerCell, { flex: 1.2, minWidth: 220 }),
+      col.text<Customer>('email', 'Email', { flex: 1.5, minWidth: 200, cellClass: 'customers-secondary' }),
+      col.template<Customer>('phone', 'Phone', this.phoneCell, { width: 170 }),
+      col.template<Customer>('kycStatus', 'KYC Status', this.kycCell, { field: 'kycStatus', width: 150 }),
+      col.date<Customer>('createdAt', 'Joined', { format: 'mediumDate', width: 130, cellClass: 'customers-secondary' }),
+      col.template<Customer>('open', 'Open', this.openCell, { width: 56, hideHeader: true }),
+    ];
 
     this.search$
-      .pipe(debounceTime(300), distinctUntilChanged(),
-            switchMap(q => { this.loading = true; return this.svc.list(0, this.pageSize, q, this.activeFilter || undefined); }))
-      .subscribe(p => { this.customers = p.content; this.totalElements = p.totalElements; this.page = 0; this.loading = false; });
-  }
-
-  loadPage(): void {
-    this.loading = true;
-    this.svc.list(this.page, this.pageSize, this.searchQuery || undefined, this.activeFilter || undefined)
-      .subscribe({ next: p => { this.customers = p.content; this.totalElements = p.totalElements; this.loading = false; },
-                   error: () => { this.loading = false; } });
+      .pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
+      .subscribe(q => (this.source = this.sourceFor(q, this.activeFilter)));
   }
 
   onSearch(q: string): void { this.search$.next(q); }
-  onFilter(f: KycStatus | ''): void { this.activeFilter = f; this.page = 0; this.loadPage(); }
-  prevPage(): void { if (this.page > 0) { this.page--; this.loadPage(); } }
-  nextPage(): void { if ((this.page + 1) * this.pageSize < this.totalElements) { this.page++; this.loadPage(); } }
 
-  get totalPages(): number { return Math.ceil(this.totalElements / this.pageSize); }
-  get startRow():   number { return this.totalElements === 0 ? 0 : this.page * this.pageSize + 1; }
-  get endRow():     number { return Math.min((this.page + 1) * this.pageSize, this.totalElements); }
+  onFilter(f: KycStatus | ''): void {
+    this.activeFilter = f;
+    this.source = this.sourceFor(this.searchQuery, f);
+  }
 
-  avatarColor(index: number): string { return AVATAR_COLORS[index % AVATAR_COLORS.length]; }
+  onPage(page: GridPage): void { this.pageInfo = page; }
+
+  open(c: Customer): void {
+    this.router.navigate([c.id], { relativeTo: this.route });
+  }
+
   initials(c: Customer): string {
     return `${c.firstName?.[0] ?? ''}${c.lastName?.[0] ?? ''}`.toUpperCase();
   }
@@ -75,5 +97,9 @@ export class CustomersListComponent implements OnInit {
   }
   kycLabel(status: KycStatus): string {
     return status === 'PENDING_KYC' ? 'Pending KYC' : status.charAt(0) + status.slice(1).toLowerCase();
+  }
+
+  private sourceFor(search: string, status: KycStatus | ''): PageSource<Customer> {
+    return req => this.svc.list(req.page, req.size, search || undefined, status || undefined);
   }
 }

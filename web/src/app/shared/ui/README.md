@@ -10,6 +10,23 @@ Plan: `docs/plans/2026-12-15-restyle-phase-2-primitives.md`.
 | Side sheet + dialog (`app-sheet`, `app-dialog`) | `overlay/` | Audit Log detail, Users create/delete | 2b |
 | Form fields, select, date input (`app-date-input`) | `form-field/` | Audit Log filters | 2c |
 | Combobox (`app-combobox`) | `combobox/` | Accounting Rules GL pickers | 2d |
+| Avatar (`app-avatar`) | `avatar/` | Dashboard KYC queue, Customers list | 3a-1 |
+
+## Avatar
+
+Initials in a coloured circle. **Never hard-code avatar colours** (the old `AVATAR_COLORS` arrays
+were hex with white text — some below 4.5:1, and blind to v2).
+
+```html
+<app-avatar [initials]="initials(c)" [seed]="c.id" />
+```
+
+- Six token backgrounds, each ≥ 5:1 against the white initials in v1 and v2.
+- `seed`: anything stable for the person (an id) — the same seed always gives the same colour,
+  so a customer keeps their colour across pages. A number is used directly (`% 6`).
+- `size`: `md` 34 px (default); `sm` 24 px **in grid cells** — the dense v2 rows are shorter
+  than 34 px.
+- Decorative (`aria-hidden`): put the person's name next to it.
 
 ## Data grid
 

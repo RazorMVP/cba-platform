@@ -13,6 +13,12 @@
   user-select: none;
 }
 
+:host(.app-avatar--sm) {
+  width: 24px;
+  height: 24px;
+  font-size: 10px;
+}
+
 :host(.app-avatar--0) { background: var(--cba-color-info-700); }
 :host(.app-avatar--1) { background: var(--cba-color-success-700); }
 :host(.app-avatar--2) { background: var(--cba-color-indigo-800); }

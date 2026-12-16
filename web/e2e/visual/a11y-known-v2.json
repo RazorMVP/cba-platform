@@ -44,22 +44,8 @@
     "select-name | select"
   ],
   "customer-detail": [],
-  "customers-list": [
-    "color-contrast | tr:nth-child(1) > td:nth-child(1) > .customer-cell > .avatar",
-    "color-contrast | tr:nth-child(2) > td:nth-child(1) > .customer-cell > .avatar",
-    "color-contrast | tr:nth-child(4) > td:nth-child(1) > .customer-cell > .avatar",
-    "color-contrast | tr:nth-child(6) > td:nth-child(1) > .customer-cell > .avatar",
-    "color-contrast | tr:nth-child(7) > td:nth-child(1) > .customer-cell > .avatar",
-    "color-contrast | tr:nth-child(8) > td:nth-child(1) > .customer-cell > .avatar"
-  ],
-  "dashboard": [
-    "color-contrast | .activity-item:nth-child(1) > .avatar",
-    "color-contrast | .activity-item:nth-child(2) > .avatar",
-    "color-contrast | .activity-item:nth-child(4) > .avatar",
-    "color-contrast | .portfolio-row:nth-child(1) > .portfolio-meta > .portfolio-right > .portfolio-pct",
-    "color-contrast | .portfolio-row:nth-child(2) > .portfolio-meta > .portfolio-right > .portfolio-pct",
-    "color-contrast | .portfolio-row:nth-child(3) > .portfolio-meta > .portfolio-right > .portfolio-pct"
-  ],
+  "customers-list": [],
+  "dashboard": [],
   "gl-accounts": [],
   "groups": [],
   "journal-entries": [

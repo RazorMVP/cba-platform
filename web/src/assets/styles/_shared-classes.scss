@@ -63,6 +63,7 @@
     font-weight: 500;
     cursor: pointer;
     border: none;
+    text-decoration: none; // also used on <a> (Add Customer …); a button never looks like a link
     transition: filter 0.15s;
     font-family: inherit;
   }

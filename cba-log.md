@@ -57,6 +57,36 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 93) — 2026-12-16
+**Restyle 3a-1: the Dashboard and Customers list are the first phase 3 screens. Neither has a hard-coded colour left. The Customers list is an `app-data-grid` with a labelled Material search, and its stat cards and tabs are toggle buttons. New shared `app-avatar` replaces the per-screen `AVATAR_COLORS` hex arrays.** Wave 3a is split into 4 PRs (3a-1 dashboard + customers list; 3a-2 customer detail; 3a-3 accounts/loans/teller lists; 3a-4 groups + open banking). User: "merge 314", "go 3a".
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `web/src/app/shared/ui/avatar/` (**new**) | `app-avatar`: initials on one of six token backgrounds (info-700, success-700, indigo-800, amber-800, error-800, primary-500; each ≥ 5:1 against the white initials in v1 and v2). Colour from `seed` (a number `% 6`, a string FNV-1a), `aria-hidden`, `size` `md` 34 px / `sm` 24 px. Spec: 5 tests |
+| `web/src/app/features/operations/dashboard/*` | `LoanPortfolioItem.tone` (`PortfolioTone` success/warning/orange/error) replaces hex `color`; `collectionTone()` replaces `collectionBarColor()`; bars use `-600`, figures the darker shade, "orange" = `color-mix(in oklch, warning, error)`; KYC queue → `app-avatar`; inline `margin-top` → `.progress-track--spaced`; muted table cells now win (`.data-table td.muted` in `text-secondary`, 5.7:1) |
+| `web/src/app/features/operations/customers/customers-list.*`, `customers.routes.ts` | hand-written table + pager → `app-data-grid` over `GET /customers` (same params). A new `PageSource` per search/filter restarts at page 1. A row opens by click or Enter, the chevron is decorative. Search → `mat-form-field` labelled "Search customers"; stat cards + tabs → `<button aria-pressed>`. Phone/KYC/Joined fixed widths, so emails aren't cut. Route → `loadComponent`. Local `.btn-primary`/`.data-table`/pager/skeleton/avatar copies removed. Spec rewritten (13 tests) |
+| `web/src/assets/styles/_shared-classes.scss` | `.btn-primary/-secondary/-danger`: `text-decoration: none`. An `<a class="btn-primary">` without a local copy was underlined; the 7 other anchor screens set it locally, so they don't move |
+| `web/e2e/visual/operations.spec.ts` (**new**) | customers list, both looks: grid labelled, search → `search` on page 0, KYC tab → `kycStatus` + `aria-pressed`, Enter opens the customer |
+| `web/e2e/visual/__screenshots__/{,v2/}{dashboard,customers-list}.png`, `a11y-known{,-v2}.json` | baselines (Docker amd64); known lists v1 851 → 825, v2 60 → 48, 0 new |
+| `web/design-tokens/colour-baseline.json` | 1,846 → 1,812 in 104 files (both screens 0) |
+| `web/src/app/shared/ui/README.md`, `CLAUDE.md`, phase 3 plan, parent plan, `docs/plans/README.md` | Avatar usage; component map (Avatar row new; Dashboard, Customers list); visual-suite gotcha; 3.0 marked merged (#314, `7e8460b`) |
+
+#### Key Patterns / Decisions
+- **A frozen clock stops `debounceTime`.** The suite's `page.clock.setFixedTime` keeps timers running but freezes `Date.now()`. RxJS `debounceTime` compares `Date.now()` with the last keystroke plus 300 ms, so it reschedules forever and the search request never leaves. The test only timed out. Fix: after typing, set the fixed time 1 s later. Every later debounced search test needs the same.
+- **`exact: true` on role locators.** The top bar's search is named "Search customers, accounts, loans…", which also matches `{ name: 'Search customers' }`.
+- **Grid cells get the small avatar.** v2's dense rows (~31 px) are shorter than the 34 px default.
+- **Same findings, new selectors.** The customers-list known-list entries came back as "new" because the DOM changed (sidebar labels, stat cards as buttons, badges inside AG Grid cells). Each was checked against a removed entry after normalising the `ng-c…` hash. `.cba-grid__page-info` is the shared grid's existing v1 finding (already listed for the Audit Log). A later template edit changed the component hash: renamed in place, not regenerated.
+- v1 visible changes (D1a, reviewed on screenshots): darker avatar backgrounds and band figures (contrast); the Add Customer button takes the shared shape (`radius-control`) instead of a local pill; the list rows are the grid's height.
+
+#### Build Verification
+- Unit **1296/1296**; `check:change-detection` ✅ (103 components); `tokens:check` ✅ (ratchet 1,812 in 104 files, none added); script tests **12/12**
+- Production build initial **474.38 kB raw / 127.81 kB** transferred; `customers-routes` lazy chunk 74.05 kB / 12.39 kB (AG Grid loads with the list)
+- Lint: no error in a file this PR changes except the existing `dashboard.html` `!= null` (eqeqeq; it catches both `null` from the API and `undefined`, so it was left as is)
+- Visual + axe amd64 (Docker): **160/160**; untouched screens pixel-identical in v1 and v2 (the shared `.btn-primary` change moved none); dashboard + customers-list v1/v2 regenerated and reviewed; known axe v1 851 → 825, v2 60 → 48, 0 new
+
+API surface unchanged — verified via gate grep; no api-reference/postman edits owed.
+
 ### Session 125 (cont. 92) — 2026-12-16
 **Restyle phase 3 planned and PR 3.0 built: colour tooling + ratchet, v2 badge contrast, dead files removed. No screen converted.** Phase 3 plan approved (decisions D1a money screens skin only, D2a every screen baselined before it is touched, D3a cut-over after all of phase 3) → `docs/plans/2026-12-16-restyle-phase-3-screens.md`. User: "merge 313", "plan phase 3", "go 3.0".
 

@@ -3,7 +3,12 @@ import { CommonModule, CurrencyPipe, DatePipe, TitleCasePipe } from '@angular/co
 import { RouterLink, ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
 import { StatusBadgeComponent } from '../../../../shared/components/status-badge/status-badge';
+import { AvatarComponent } from '../../../../shared/ui/avatar';
+import { DateInputComponent, provideFormFieldDefaults } from '../../../../shared/ui/form-field';
+import { DialogComponent } from '../../../../shared/ui/overlay';
 import {
   CustomerService, Customer, KycStatus,
   ClientIdentifier, ClientAddress, Beneficiary,
@@ -24,13 +29,16 @@ export type DetailTab =
   | 'transfer'
   | 'pockets';
 
-const AVATAR_COLORS = ['#3b82f6','#16a34a','#7c3aed','#ea580c','#db2777','#0891b2'];
-
 @Component({
   changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-customer-detail',
   standalone: true,
-  imports: [CommonModule, RouterLink, FormsModule, StatusBadgeComponent, CurrencyPipe, DatePipe, TitleCasePipe],
+  imports: [
+    CommonModule, RouterLink, FormsModule, MatFormFieldModule, MatInputModule,
+    StatusBadgeComponent, AvatarComponent, DateInputComponent, DialogComponent,
+    CurrencyPipe, DatePipe, TitleCasePipe,
+  ],
+  providers: [provideFormFieldDefaults()],
   templateUrl: './customer-detail.html',
   styleUrl: './customer-detail.scss',
 })
@@ -404,6 +412,17 @@ export class CustomerDetailComponent implements OnInit {
 
   // ── Utilities ─────────────────────────────────────────────────────────────
 
+  /** Esc, a backdrop click or the close button: refused while a command or delete is in flight. */
+  dismissModal(): void {
+    if (this.cmdWorking || this.deleteWorking) return;
+    this.closeAllModals();
+  }
+
+  dismissPocketModal(): void {
+    if (this.pocketSaving) return;
+    this.showCreatePocketModal = false;
+  }
+
   closeAllModals(): void {
     this.showRejectModal = false;
     this.showWithdrawModal = false;
@@ -434,12 +453,6 @@ export class CustomerDetailComponent implements OnInit {
   get initials(): string {
     if (!this.customer) return '?';
     return `${this.customer.firstName?.[0] ?? ''}${this.customer.lastName?.[0] ?? ''}`.toUpperCase();
-  }
-
-  get avatarColor(): string {
-    if (!this.customer) return AVATAR_COLORS[0];
-    const idx = this.customer.firstName.charCodeAt(0) % AVATAR_COLORS.length;
-    return AVATAR_COLORS[idx];
   }
 
   kycVariant(s: KycStatus): 'success' | 'warning' | 'error' | 'neutral' | 'info' {

@@ -117,6 +117,21 @@ test.describe('customer detail (3a-2)', () => {
     );
   });
 
+  test('dialogs are labelled, Esc closes, focus goes back to the button (after conversion)', async ({ page }, info) => {
+    await openScreen(page, `/operations/customers/${CUSTOMER}`, theme(info));
+    const opener = page.getByRole('button', { name: 'Withdraw', exact: true });
+    await opener.click();
+    const withdraw = page.getByRole('dialog', { name: 'Withdraw Customer' });
+    await expect(withdraw).toBeVisible();
+    await expect(withdraw.getByRole('textbox', { name: 'Reason (optional)' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(withdraw).toHaveCount(0);
+    await expect(opener).toBeFocused();
+    // Closing a customer can't be undone: an alertdialog.
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(page.getByRole('alertdialog', { name: 'Close Customer Account' })).toBeVisible();
+  });
+
   test('looks right with the Withdraw dialog open', async ({ page }, info) => {
     await openScreen(page, `/operations/customers/${CUSTOMER}`, theme(info));
     await page.getByRole('button', { name: 'Withdraw', exact: true }).first().click();

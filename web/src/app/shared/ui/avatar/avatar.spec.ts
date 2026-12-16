@@ -48,4 +48,12 @@ describe('AvatarComponent', () => {
     expect(el.classList).toContain('app-avatar--sm');
     expect(el.classList).toContain('app-avatar--3');
   });
+
+  it('size="lg" adds the large class', () => {
+    const fixture = TestBed.createComponent(AvatarComponent);
+    fixture.componentRef.setInput('initials', 'AO');
+    fixture.componentRef.setInput('size', 'lg');
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).classList).toContain('app-avatar--lg');
+  });
 });

@@ -281,6 +281,32 @@ describe('CustomerDetailComponent', () => {
       expect(c.loanStatusLabel('UNDER_REVIEW')).toBe('Under Review');
     });
 
+    it('dismissModal refuses while a command or a delete is in flight, then closes', () => {
+      c.showWithdrawModal = true;
+      c.cmdWorking = true;
+      c.dismissModal();
+      expect(c.showWithdrawModal).toBe(true);
+      c.cmdWorking = false;
+      c.showDeleteConfirm = true;
+      c.deleteWorking = true;
+      c.dismissModal();
+      expect(c.showDeleteConfirm).toBe(true);
+      c.deleteWorking = false;
+      c.dismissModal();
+      expect(c.showWithdrawModal).toBe(false);
+      expect(c.showDeleteConfirm).toBe(false);
+    });
+
+    it('dismissPocketModal refuses while the pocket is saving', () => {
+      c.showCreatePocketModal = true;
+      c.pocketSaving = true;
+      c.dismissPocketModal();
+      expect(c.showCreatePocketModal).toBe(true);
+      c.pocketSaving = false;
+      c.dismissPocketModal();
+      expect(c.showCreatePocketModal).toBe(false);
+    });
+
     it('closeAllModals clears every modal flag and form field', () => {
       c.showRejectModal = true;
       c.rejectReason = 'x';

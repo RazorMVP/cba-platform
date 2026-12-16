@@ -57,6 +57,36 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 94) — 2026-12-16
+**Restyle 3a-2: customer detail. All 13 modals are now `app-dialog`; the create form and dialog fields are Material fields with `app-date-input`; `app-avatar` gains `size="lg"`. No hard-coded colour is left on the screen. Each command still posts exactly what it did before, byte for byte. Also fixes the Pockets tab, which has never worked: it called `/api/v1/api/v1/pockets`.** User: "merge 317", "go 3a-2".
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `web/e2e/visual/operations.spec.ts`, `routes.ts`, `__screenshots__/{,v2/}customer-{detail,new,detail-withdraw-dialog}.png`, `a11y-known{,-v2}.json` | **Commit A, on the unchanged screen** (`a42a619`): byte-for-byte request checks for Withdraw, Propose Transfer and Add Customer, a screenshot with the Withdraw dialog open, and `customer-new` in the suite. After the conversion: a dialog check (labelled, Esc closes, focus back to the button, Close is an `alertdialog`) |
+| `customer-detail.ts` (+ spec) | **Pockets fix** (`4792bb9`): `${apiBaseUrl}/pockets` (was `${apiBaseUrl}/api/v1/pockets`, and `apiBaseUrl` already ends in `/api/v1` in every environment) for list, create and close, with a unit test on the three URLs and an e2e on the POST body. Conversion: `dismissModal()` / `dismissPocketModal()` refuse while a command, delete or save is in flight; `AVATAR_COLORS` removed; `provideFormFieldDefaults()`. Spec +3 |
+| `customer-detail.html` | 13 modals → `app-dialog` (Close + Delete are `alertdialog`, `tone="danger"`, `btn-danger`; Reject is `danger`), body in a `.dialog-stack`. Create form: a 2-column grid of `mat-form-field`s with labels and `required`, Date of Birth → `app-date-input`, Save disabled on `dob.invalid`. Transfer Date → `app-date-input`, Propose disabled on `transferOn.invalid`. Profile → `app-avatar size="lg"`. Tabs → `aria-pressed` buttons in a labelled group. Decorative icons `aria-hidden`. Numeric columns `.num`. 3 inline styles → classes |
+| `customer-detail.scss` | scripted colour swap (`fe79d23`, `--check` v1-identical). Local copies of shared `.btn-primary` / `.btn-secondary` / `.modal*` / `.spinner` / `.data-table` removed; `.data-table td.muted` / `.mono` / `.num` now apply; tab text `text-secondary` (was 3.5:1); field gaps set by the screen |
+| `web/src/app/shared/ui/avatar/*`, `README.md` | `size="lg"` (72 px); spec +1 |
+| `web/design-tokens/colour-baseline.json` | 1,812 → 1,801 (customer detail 0) |
+| `CLAUDE.md`, plans (phase 3, parent, `README.md`) | Customer detail + Avatar rows; 3a-1 marked merged (#317, `311709e`) |
+
+#### Key Patterns / Decisions
+- **The "before" tests must work on both versions,** so they use what both versions share: button text, placeholders, and the last matching button. A dialog's own button comes after the page's in the DOM, and after conversion CDK hides the page behind the dialog from the accessibility tree. Material icons spoil accessible names ("swap_horiz Transfer") until they are `aria-hidden`, so tab names are matched by regex with an optional icon prefix.
+- **A test that can't pass before a fix goes in with the fix.** The pocket request test couldn't pass on commit A (the screen posted to the doubled path), so it was added in the fix commit, not in A.
+- **`provideFormFieldDefaults()` reserves no space under a field.** Without a gap set by the screen, a floating label sits on the field or text above it. Use a grid `gap` for forms and `.dialog-stack` (flex column, `gap`) inside dialogs.
+- `dismissModal()` and the screen's own Cancel buttons are separate paths: Esc and backdrop call it; Cancel calls it too, so neither closes mid-request.
+- Known axe findings: the customer-detail "additions" are the same tab-label findings under `[type="button"]`, now fixed (v1 34 → 27); customer-new loses its unlabelled-field finding in both looks (v1 13 → 12, v2 1 → 0).
+- Follow-up, not in this PR: pocket balances still format as `USD` (each linked account carries its own `currency`); account-detail's QR call has the same doubled `/api/v1` (money screen, wave 3b).
+
+#### Build Verification
+- Unit **1300/1300**; `check:change-detection` ✅; `tokens:check` ✅ (ratchet 1,801 in 101 files); lint: 0 errors in changed files
+- Production build initial **474.38 kB** / 127.81 kB transferred (unchanged); `customers-routes` 69.57 kB / 12.31 kB
+- Request checks: the 3 commit A tests pass unchanged after the conversion (byte for byte); pocket POST checked after the fix
+- Visual + axe amd64 (Docker): **176/176**; untouched screens pixel-identical in v1 and v2; customer detail, customer-new and the Withdraw dialog regenerated and reviewed; known axe v1 838 → 830, v2 49 → 48, 0 new
+
+API surface unchanged — verified via gate grep; no api-reference/postman edits owed.
+
 ### Session 125 (cont. 93) — 2026-12-16
 **Restyle 3a-1: the Dashboard and Customers list are the first phase 3 screens. Neither has a hard-coded colour left. The Customers list is an `app-data-grid` with a labelled Material search, and its stat cards and tabs are toggle buttons. New shared `app-avatar` replaces the per-screen `AVATAR_COLORS` hex arrays.** Wave 3a is split into 4 PRs (3a-1 dashboard + customers list; 3a-2 customer detail; 3a-3 accounts/loans/teller lists; 3a-4 groups + open banking). User: "merge 314", "go 3a".
 

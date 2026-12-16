@@ -2,7 +2,7 @@
 
   <!-- Back nav -->
   <a routerLink=".." class="back-link">
-    <span class="material-icons">arrow_back</span> Customers
+    <span class="material-icons" aria-hidden="true">arrow_back</span> Customers
   </a>
 
   <!-- Loading / error states -->
@@ -16,58 +16,53 @@
     </div>
   } @else if (error) {
     <div class="error-state">
-      <span class="material-icons">error_outline</span>
+      <span class="material-icons" aria-hidden="true">error_outline</span>
       <p>{{ error }}</p>
       <a routerLink=".." class="btn-secondary">Go back</a>
     </div>
   } @else if (isNew) {
     <div class="create-form-wrap">
       <h2 class="create-title">Add New Customer</h2>
-      <div class="form-row">
-        <div class="form-field">
-          <label class="form-label">First Name <span class="required">*</span></label>
-          <input class="form-input" type="text" [(ngModel)]="newForm.firstName" placeholder="e.g. Amara" />
-        </div>
-        <div class="form-field">
-          <label class="form-label">Last Name <span class="required">*</span></label>
-          <input class="form-input" type="text" [(ngModel)]="newForm.lastName" placeholder="e.g. Osei" />
-        </div>
-      </div>
-      <div class="form-field">
-        <label class="form-label">Email Address <span class="required">*</span></label>
-        <input class="form-input" type="email" [(ngModel)]="newForm.email" placeholder="amara.osei@example.com" />
-      </div>
-      <div class="form-row">
-        <div class="form-field">
-          <label class="form-label">Phone</label>
-          <input class="form-input" type="text" [(ngModel)]="newForm.phone" placeholder="+234 800 000 0000" />
-        </div>
-        <div class="form-field">
-          <label class="form-label">Date of Birth</label>
-          <input class="form-input" type="date" [(ngModel)]="newForm.dateOfBirth" />
-        </div>
-      </div>
-      <div class="form-field">
-        <label class="form-label">National ID</label>
-        <input class="form-input" type="text" [(ngModel)]="newForm.nationalId" placeholder="NIN / Passport number" />
+      <div class="create-fields">
+        <mat-form-field>
+          <mat-label>First Name</mat-label>
+          <input matInput required autocomplete="off" [(ngModel)]="newForm.firstName" placeholder="e.g. Amara" />
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>Last Name</mat-label>
+          <input matInput required autocomplete="off" [(ngModel)]="newForm.lastName" placeholder="e.g. Osei" />
+        </mat-form-field>
+        <mat-form-field class="field-full">
+          <mat-label>Email Address</mat-label>
+          <input matInput required type="email" autocomplete="off" [(ngModel)]="newForm.email" placeholder="amara.osei@example.com" />
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>Phone</mat-label>
+          <input matInput autocomplete="off" [(ngModel)]="newForm.phone" placeholder="+234 800 000 0000" />
+        </mat-form-field>
+        <app-date-input #dob label="Date of Birth" [(ngModel)]="newForm.dateOfBirth" />
+        <mat-form-field class="field-full">
+          <mat-label>National ID</mat-label>
+          <input matInput autocomplete="off" [(ngModel)]="newForm.nationalId" placeholder="NIN / Passport number" />
+        </mat-form-field>
       </div>
 
       <!-- Photo upload (optional at creation) -->
       <div class="form-field">
-        <label class="form-label">
+        <div class="form-label">
           Customer Photo
           <span class="form-hint">&nbsp;optional — JPEG or PNG, max 5 MB</span>
-        </label>
+        </div>
         @if (photoPreviewUrl) {
           <div class="photo-preview-wrap">
             <img [src]="photoPreviewUrl" class="photo-preview" alt="Customer photo preview" />
             <button type="button" class="btn-ghost-sm" (click)="clearPhoto()">
-              <span class="material-icons">close</span> Remove
+              <span class="material-icons" aria-hidden="true">close</span> Remove
             </button>
           </div>
         } @else {
           <label class="file-upload-label">
-            <span class="material-icons">upload_file</span> Choose photo
+            <span class="material-icons" aria-hidden="true">upload_file</span> Choose photo
             <input type="file" accept="image/jpeg,image/png" (change)="onPhotoSelected($event)" hidden />
           </label>
         }
@@ -77,7 +72,7 @@
         <div class="modal__error">{{ saveError }}</div>
       }
       <div class="create-actions">
-        <button class="btn-primary" [disabled]="saving || !newForm.firstName || !newForm.lastName || !newForm.email" (click)="submitCreate()">
+        <button class="btn-primary" [disabled]="saving || dob.invalid || !newForm.firstName || !newForm.lastName || !newForm.email" (click)="submitCreate()">
           @if (saving) { <span class="spinner"></span> Saving… } @else { Save Customer }
         </button>
         <a routerLink=".." class="btn-secondary">Cancel</a>
@@ -91,22 +86,22 @@
         @if (photoDataUrl) {
           <img [src]="photoDataUrl" class="profile-avatar profile-avatar--photo" alt="Customer photo" />
         } @else {
-          <div class="profile-avatar" [style.background]="avatarColor">{{ initials }}</div>
+          <app-avatar size="lg" [initials]="initials" [seed]="customer.id" />
         }
         <div class="profile-info">
           <h1 class="profile-name">{{ customer.firstName }} {{ customer.lastName }}</h1>
           <p class="profile-id">ID: {{ customer.externalId ?? customer.id }}</p>
           <div class="profile-meta">
             <span class="meta-item">
-              <span class="material-icons">email</span> {{ customer.email }}
+              <span class="material-icons" aria-hidden="true">email</span> {{ customer.email }}
             </span>
             @if (customer.phone) {
               <span class="meta-item">
-                <span class="material-icons">phone</span> {{ customer.phone }}
+                <span class="material-icons" aria-hidden="true">phone</span> {{ customer.phone }}
               </span>
             }
             <span class="meta-item">
-              <span class="material-icons">calendar_today</span>
+              <span class="material-icons" aria-hidden="true">calendar_today</span>
               Joined {{ customer.createdAt | date:'mediumDate' }}
             </span>
           </div>
@@ -150,7 +145,7 @@
           <!-- Legacy KYC dropdown (for PENDING_KYC→ACTIVE, ACTIVE→SUSPENDED, etc.) -->
           @if (availableKycTransitions.length > 0) {
             <button class="btn-ghost" (click)="showKycDropdown = !showKycDropdown">
-              Change status <span class="material-icons">expand_more</span>
+              Change status <span class="material-icons" aria-hidden="true">expand_more</span>
             </button>
           }
 
@@ -178,16 +173,17 @@
     <!-- Global command error -->
     @if (cmdError) {
       <div class="cmd-error-banner">
-        <span class="material-icons">error_outline</span> {{ cmdError }}
+        <span class="material-icons" aria-hidden="true">error_outline</span> {{ cmdError }}
         <button class="btn-ghost btn-sm" (click)="cmdError = ''">Dismiss</button>
       </div>
     }
 
     <!-- Tab bar -->
-    <div class="tab-bar">
+    <div class="tab-bar" role="group" aria-label="Customer sections">
       @for (tab of tabs; track tab.id) {
-        <button class="tab-item" [class.tab-item--active]="activeTab === tab.id" (click)="selectTab(tab.id)">
-          <span class="material-icons">{{ tab.icon }}</span>
+        <button type="button" class="tab-item" [class.tab-item--active]="activeTab === tab.id"
+                [attr.aria-pressed]="activeTab === tab.id" (click)="selectTab(tab.id)">
+          <span class="material-icons" aria-hidden="true">{{ tab.icon }}</span>
           {{ tab.label }}
         </button>
       }
@@ -282,27 +278,27 @@
             <div class="card__header"><div class="card__title">Quick Actions</div></div>
             <div class="card__body card__body--actions">
               <button class="action-tile" (click)="selectTab('accounts')">
-                <span class="material-icons">account_balance</span>
+                <span class="material-icons" aria-hidden="true">account_balance</span>
                 <span>View Accounts</span>
               </button>
               <button class="action-tile" (click)="selectTab('loans')">
-                <span class="material-icons">payments</span>
+                <span class="material-icons" aria-hidden="true">payments</span>
                 <span>View Loans</span>
               </button>
               <button class="action-tile" (click)="selectTab('staff')">
-                <span class="material-icons">manage_accounts</span>
+                <span class="material-icons" aria-hidden="true">manage_accounts</span>
                 <span>Staff Assignment</span>
               </button>
               <button class="action-tile" (click)="selectTab('transfer')">
-                <span class="material-icons">swap_horiz</span>
+                <span class="material-icons" aria-hidden="true">swap_horiz</span>
                 <span>Branch Transfer</span>
               </button>
               <button class="action-tile" (click)="selectTab('identifiers')">
-                <span class="material-icons">badge</span>
+                <span class="material-icons" aria-hidden="true">badge</span>
                 <span>ID Documents</span>
               </button>
               <button class="action-tile" (click)="selectTab('beneficiaries')">
-                <span class="material-icons">group</span>
+                <span class="material-icons" aria-hidden="true">group</span>
                 <span>Beneficiaries</span>
               </button>
             </div>
@@ -317,14 +313,14 @@
           <div class="card__header">
             <div class="card__title">Accounts</div>
             <button class="btn-primary btn-sm">
-              <span class="material-icons">add</span> Open Account
+              <span class="material-icons" aria-hidden="true">add</span> Open Account
             </button>
           </div>
           @if (accountsLoading) {
             <div class="tab-loading">Loading accounts…</div>
           } @else if (accounts.length === 0) {
             <div class="tab-empty">
-              <span class="material-icons">account_balance</span>
+              <span class="material-icons" aria-hidden="true">account_balance</span>
               <p>No accounts found for this customer.</p>
             </div>
           } @else {
@@ -333,7 +329,7 @@
                 <tr>
                   <th>Account Number</th>
                   <th>Type</th>
-                  <th>Balance</th>
+                  <th class="num">Balance</th>
                   <th>Currency</th>
                   <th>Status</th>
                   <th>Opened</th>
@@ -345,7 +341,7 @@
                   <tr>
                     <td class="mono">{{ a.accountNumber }}</td>
                     <td>{{ a.accountType | titlecase }}</td>
-                    <td class="amount" [class.amount--neg]="a.balance < 0">
+                    <td class="amount num" [class.amount--neg]="a.balance < 0">
                       {{ a.balance | currency:a.currencyCode:'symbol':'1.2-2' }}
                     </td>
                     <td class="muted">{{ a.currencyCode }}</td>
@@ -366,14 +362,14 @@
           <div class="card__header">
             <div class="card__title">Loans</div>
             <button class="btn-primary btn-sm">
-              <span class="material-icons">add</span> Apply for Loan
+              <span class="material-icons" aria-hidden="true">add</span> Apply for Loan
             </button>
           </div>
           @if (loansLoading) {
             <div class="tab-loading">Loading loans…</div>
           } @else if (loans.length === 0) {
             <div class="tab-empty">
-              <span class="material-icons">payments</span>
+              <span class="material-icons" aria-hidden="true">payments</span>
               <p>No loans found for this customer.</p>
             </div>
           } @else {
@@ -382,9 +378,9 @@
                 <tr>
                   <th>Loan #</th>
                   <th>Product</th>
-                  <th>Principal</th>
-                  <th>Outstanding</th>
-                  <th>Rate</th>
+                  <th class="num">Principal</th>
+                  <th class="num">Outstanding</th>
+                  <th class="num">Rate</th>
                   <th>Status</th>
                   <th>Created</th>
                   <th></th>
@@ -395,9 +391,9 @@
                   <tr>
                     <td class="mono">{{ l.loanAccountNumber }}</td>
                     <td class="muted">{{ l.productName ?? '—' }}</td>
-                    <td>{{ l.principalAmount | currency:'USD':'symbol':'1.0-0' }}</td>
-                    <td>{{ l.outstandingBalance | currency:'USD':'symbol':'1.0-0' }}</td>
-                    <td class="muted">{{ l.interestRate / 100 | percent:'1.1-2' }}</td>
+                    <td class="num">{{ l.principalAmount | currency:'USD':'symbol':'1.0-0' }}</td>
+                    <td class="num">{{ l.outstandingBalance | currency:'USD':'symbol':'1.0-0' }}</td>
+                    <td class="muted num">{{ l.interestRate / 100 | percent:'1.1-2' }}</td>
                     <td><app-status-badge [variant]="loanStatusVariant(l.status)" [label]="loanStatusLabel(l.status)" /></td>
                     <td class="muted">{{ l.createdAt | date:'mediumDate' }}</td>
                     <td><a [routerLink]="['/operations/loans', l.id]" class="link-btn">View →</a></td>
@@ -416,12 +412,12 @@
           <div class="card">
             <div class="card__header">
               <div class="card__title">Identity Documents</div>
-              <button class="btn-ghost btn-sm"><span class="material-icons">add</span> Add</button>
+              <button class="btn-ghost btn-sm"><span class="material-icons" aria-hidden="true">add</span> Add</button>
             </div>
             @if (identifiersLoading) {
               <div class="tab-loading">Loading…</div>
             } @else if (identifiers.length === 0) {
-              <div class="tab-empty"><span class="material-icons">badge</span><p>No documents on file.</p></div>
+              <div class="tab-empty"><span class="material-icons" aria-hidden="true">badge</span><p>No documents on file.</p></div>
             } @else {
               <div class="card__body">
                 @for (ident of identifiers; track ident.id) {
@@ -443,12 +439,12 @@
           <div class="card">
             <div class="card__header">
               <div class="card__title">Addresses</div>
-              <button class="btn-ghost btn-sm"><span class="material-icons">add</span> Add</button>
+              <button class="btn-ghost btn-sm"><span class="material-icons" aria-hidden="true">add</span> Add</button>
             </div>
             @if (identifiersLoading) {
               <div class="tab-loading">Loading…</div>
             } @else if (addresses.length === 0) {
-              <div class="tab-empty"><span class="material-icons">location_on</span><p>No addresses on file.</p></div>
+              <div class="tab-empty"><span class="material-icons" aria-hidden="true">location_on</span><p>No addresses on file.</p></div>
             } @else {
               <div class="card__body">
                 @for (addr of addresses; track addr.id) {
@@ -472,13 +468,13 @@
         <div class="card">
           <div class="card__header">
             <div class="card__title">Beneficiaries</div>
-            <button class="btn-primary btn-sm"><span class="material-icons">add</span> Add Beneficiary</button>
+            <button class="btn-primary btn-sm"><span class="material-icons" aria-hidden="true">add</span> Add Beneficiary</button>
           </div>
           @if (beneficiariesLoading) {
             <div class="tab-loading">Loading beneficiaries…</div>
           } @else if (beneficiaries.length === 0) {
             <div class="tab-empty">
-              <span class="material-icons">group</span>
+              <span class="material-icons" aria-hidden="true">group</span>
               <p>No beneficiaries registered.</p>
             </div>
           } @else {
@@ -488,7 +484,7 @@
                   <th>Name</th>
                   <th>Account Number</th>
                   <th>Bank</th>
-                  <th>Transfer Limit</th>
+                  <th class="num">Transfer Limit</th>
                   <th>Status</th>
                 </tr>
               </thead>
@@ -498,7 +494,7 @@
                     <td>{{ b.name }}</td>
                     <td class="mono">{{ b.accountNumber }}</td>
                     <td class="muted">{{ b.bankName ?? '—' }}</td>
-                    <td>{{ b.transferLimit ? (b.transferLimit | currency:'USD':'symbol':'1.0-0') : 'No limit' }}</td>
+                    <td class="num">{{ b.transferLimit ? (b.transferLimit | currency:'USD':'symbol':'1.0-0') : 'No limit' }}</td>
                     <td><app-status-badge [variant]="b.active ? 'success' : 'neutral'" [label]="b.active ? 'Active' : 'Inactive'" /></td>
                   </tr>
                 }
@@ -515,14 +511,14 @@
             <div class="card__title">Staff Assignment</div>
             @if (!customer.staffId) {
               <button class="btn-primary btn-sm" (click)="showAssignStaffModal = true">
-                <span class="material-icons">person_add</span> Assign Staff
+                <span class="material-icons" aria-hidden="true">person_add</span> Assign Staff
               </button>
             }
           </div>
           <div class="card__body">
             @if (customer.staffId) {
               <div class="staff-assigned">
-                <span class="material-icons staff-icon">manage_accounts</span>
+                <span class="material-icons staff-icon" aria-hidden="true">manage_accounts</span>
                 <div class="staff-info">
                   <div class="staff-label">Assigned Staff Officer</div>
                   <div class="staff-id mono">{{ customer.staffId }}</div>
@@ -534,7 +530,7 @@
               </div>
             } @else {
               <div class="tab-empty">
-                <span class="material-icons">manage_accounts</span>
+                <span class="material-icons" aria-hidden="true">manage_accounts</span>
                 <p>No staff officer assigned to this customer.</p>
                 <button class="btn-primary btn-sm" (click)="showAssignStaffModal = true">Assign Staff</button>
               </div>
@@ -550,7 +546,7 @@
             <div class="card__title">Inter-Branch Transfer</div>
             @if (customer.kycStatus === 'ACTIVE') {
               <button class="btn-primary btn-sm" (click)="showProposeTransferModal = true">
-                <span class="material-icons">swap_horiz</span> Propose Transfer
+                <span class="material-icons" aria-hidden="true">swap_horiz</span> Propose Transfer
               </button>
             }
           </div>
@@ -590,11 +586,11 @@
                 <span class="detail-val mono">{{ customer.officeId }}</span>
               </div>
               @if (customer.kycStatus !== 'ACTIVE') {
-                <p class="muted" style="margin-top:12px">Customer must be ACTIVE to initiate a transfer.</p>
+                <p class="muted transfer-hint">Customer must be ACTIVE to initiate a transfer.</p>
               }
             } @else {
               <div class="tab-empty">
-                <span class="material-icons">swap_horiz</span>
+                <span class="material-icons" aria-hidden="true">swap_horiz</span>
                 <p>No inter-branch transfer in progress. Customer must be ACTIVE to propose a transfer.</p>
               </div>
             }
@@ -608,15 +604,15 @@
           <div class="card__header">
             <div class="card__title">Pockets</div>
             <button class="btn-primary btn-sm" (click)="openCreatePocketModal()">
-              <span class="material-icons">add</span> New Pocket
+              <span class="material-icons" aria-hidden="true">add</span> New Pocket
             </button>
           </div>
           <div class="card__body">
             @if (pocketsLoading) {
-              <div class="tab-empty"><span class="material-icons spin">refresh</span><p>Loading pockets…</p></div>
+              <div class="tab-empty"><span class="material-icons spin" aria-hidden="true">refresh</span><p>Loading pockets…</p></div>
             } @else if (pockets.length === 0) {
               <div class="tab-empty">
-                <span class="material-icons">folder_open</span>
+                <span class="material-icons" aria-hidden="true">folder_open</span>
                 <p>No pockets yet. Create one to group savings accounts into named envelopes.</p>
               </div>
             } @else {
@@ -646,11 +642,10 @@
                         }
                       </div>
                     } @else {
-                      <p class="muted" style="font-size:12px;margin:8px 0 0">No accounts linked yet.</p>
+                      <p class="muted pocket-empty">No accounts linked yet.</p>
                     }
                     <div class="pocket-actions">
-                      <button class="btn-ghost btn-sm" style="color:var(--color-danger,var(--cba-color-error-600))"
-                              (click)="closePocket(pocket.id)">Close Pocket</button>
+                      <button class="btn-ghost btn-sm cmd-danger" (click)="closePocket(pocket.id)">Close Pocket</button>
                     </div>
                   </div>
                 }
@@ -665,334 +660,235 @@
 
 </div>
 
-<!-- ═══════════════════════ MODALS ═══════════════════════════════════════════ -->
+<!-- ═══════════════════════ DIALOGS ══════════════════════════════════════════
+     app-dialog (restyle 3a-2): focus trap, Esc / backdrop → (dismiss), focus back to the opener.
+     dismissModal() refuses while a command is in flight. -->
 
-<!-- Create pocket modal -->
+
 @if (showCreatePocketModal) {
-  <div class="modal-backdrop" (click)="showCreatePocketModal = false">
-    <div class="modal" (click)="$event.stopPropagation()">
-      <div class="modal__header">
-        <h3 class="modal__title">New Pocket</h3>
-        <button class="modal__close" (click)="showCreatePocketModal = false">
-          <span class="material-icons">close</span>
-        </button>
-      </div>
-      <div class="modal__body">
-        @if (pocketError) { <p class="form-error">{{ pocketError }}</p> }
-        <div class="form-group">
-          <label class="form-label">Name *</label>
-          <input class="form-input" [(ngModel)]="pocketForm.name" placeholder="e.g. Holiday Fund" />
-        </div>
-        <div class="form-group">
-          <label class="form-label">Description</label>
-          <input class="form-input" [(ngModel)]="pocketForm.description" placeholder="Optional description" />
-        </div>
-      </div>
-      <div class="modal__footer">
-        <button class="btn-ghost" (click)="showCreatePocketModal = false">Cancel</button>
-        <button class="btn-primary" [disabled]="pocketSaving || !pocketForm.name.trim()" (click)="savePocket()">
-          {{ pocketSaving ? 'Creating…' : 'Create Pocket' }}
-        </button>
-      </div>
+  <app-dialog heading="New Pocket" icon="folder_open" (dismiss)="dismissPocketModal()">
+    <div class="dialog-stack">
+    @if (pocketError) { <div class="modal__error">{{ pocketError }}</div> }
+    <mat-form-field class="field-full">
+      <mat-label>Name</mat-label>
+      <input matInput required autocomplete="off" [(ngModel)]="pocketForm.name" placeholder="e.g. Holiday Fund" />
+    </mat-form-field>
+    <mat-form-field class="field-full">
+      <mat-label>Description</mat-label>
+      <input matInput autocomplete="off" [(ngModel)]="pocketForm.description" placeholder="Optional description" />
+    </mat-form-field>
     </div>
-  </div>
+    <ng-container dialogFooter>
+      <button type="button" class="btn-secondary" (click)="dismissPocketModal()">Cancel</button>
+      <button type="button" class="btn-primary" [disabled]="pocketSaving || !pocketForm.name.trim()" (click)="savePocket()">
+        {{ pocketSaving ? 'Creating…' : 'Create Pocket' }}
+      </button>
+    </ng-container>
+  </app-dialog>
 }
 
-<!-- Reject modal -->
 @if (showRejectModal) {
-  <div class="modal-backdrop" (click)="closeAllModals()">
-    <div class="modal" (click)="$event.stopPropagation()">
-      <div class="modal__header">
-        <h3 class="modal__title">Reject Customer</h3>
-        <button class="modal__close" (click)="closeAllModals()">
-          <span class="material-icons">close</span>
-        </button>
-      </div>
-      <div class="modal__body">
-        <p class="modal__desc">This customer will be moved to <strong>REJECTED</strong> status.</p>
-        <div class="form-field">
-          <label class="form-label">Reason <span class="muted">(optional)</span></label>
-          <textarea class="form-input" rows="3" [(ngModel)]="rejectReason" placeholder="e.g. Incomplete documentation"></textarea>
-        </div>
-        @if (cmdError) { <div class="modal__error">{{ cmdError }}</div> }
-      </div>
-      <div class="modal__footer">
-        <button class="btn-primary" [disabled]="cmdWorking" (click)="rejectCustomer()">
-          {{ cmdWorking ? 'Saving…' : 'Reject Customer' }}
-        </button>
-        <button class="btn-ghost" (click)="closeAllModals()">Cancel</button>
-      </div>
+  <app-dialog heading="Reject Customer" icon="block" tone="danger" (dismiss)="dismissModal()">
+    <div class="dialog-stack">
+    <p class="dialog-desc">This customer will be moved to <strong>REJECTED</strong> status.</p>
+    <mat-form-field class="field-full">
+      <mat-label>Reason (optional)</mat-label>
+      <textarea matInput rows="3" [(ngModel)]="rejectReason" placeholder="e.g. Incomplete documentation"></textarea>
+    </mat-form-field>
+    @if (cmdError) { <div class="modal__error">{{ cmdError }}</div> }
     </div>
-  </div>
+    <ng-container dialogFooter>
+      <button type="button" class="btn-secondary" (click)="dismissModal()">Cancel</button>
+      <button type="button" class="btn-danger" [disabled]="cmdWorking" (click)="rejectCustomer()">
+        {{ cmdWorking ? 'Saving…' : 'Reject Customer' }}
+      </button>
+    </ng-container>
+  </app-dialog>
 }
 
-<!-- Withdraw modal -->
 @if (showWithdrawModal) {
-  <div class="modal-backdrop" (click)="closeAllModals()">
-    <div class="modal" (click)="$event.stopPropagation()">
-      <div class="modal__header">
-        <h3 class="modal__title">Withdraw Customer</h3>
-        <button class="modal__close" (click)="closeAllModals()">
-          <span class="material-icons">close</span>
-        </button>
-      </div>
-      <div class="modal__body">
-        <p class="modal__desc">The customer application will be <strong>WITHDRAWN</strong>.</p>
-        <div class="form-field">
-          <label class="form-label">Reason <span class="muted">(optional)</span></label>
-          <textarea class="form-input" rows="3" [(ngModel)]="withdrawReason" placeholder="e.g. Customer requested cancellation"></textarea>
-        </div>
-        @if (cmdError) { <div class="modal__error">{{ cmdError }}</div> }
-      </div>
-      <div class="modal__footer">
-        <button class="btn-primary" [disabled]="cmdWorking" (click)="withdrawCustomer()">
-          {{ cmdWorking ? 'Saving…' : 'Withdraw' }}
-        </button>
-        <button class="btn-ghost" (click)="closeAllModals()">Cancel</button>
-      </div>
+  <app-dialog heading="Withdraw Customer" icon="undo" (dismiss)="dismissModal()">
+    <div class="dialog-stack">
+    <p class="dialog-desc">The customer application will be <strong>WITHDRAWN</strong>.</p>
+    <mat-form-field class="field-full">
+      <mat-label>Reason (optional)</mat-label>
+      <textarea matInput rows="3" [(ngModel)]="withdrawReason" placeholder="e.g. Customer requested cancellation"></textarea>
+    </mat-form-field>
+    @if (cmdError) { <div class="modal__error">{{ cmdError }}</div> }
     </div>
-  </div>
+    <ng-container dialogFooter>
+      <button type="button" class="btn-secondary" (click)="dismissModal()">Cancel</button>
+      <button type="button" class="btn-primary" [disabled]="cmdWorking" (click)="withdrawCustomer()">
+        {{ cmdWorking ? 'Saving…' : 'Withdraw' }}
+      </button>
+    </ng-container>
+  </app-dialog>
 }
 
-<!-- Close modal -->
 @if (showCloseModal) {
-  <div class="modal-backdrop" (click)="closeAllModals()">
-    <div class="modal" (click)="$event.stopPropagation()">
-      <div class="modal__header">
-        <h3 class="modal__title">Close Customer Account</h3>
-        <button class="modal__close" (click)="closeAllModals()">
-          <span class="material-icons">close</span>
-        </button>
-      </div>
-      <div class="modal__body">
-        <p class="modal__desc">The customer will be permanently <strong>CLOSED</strong>. This cannot be undone.</p>
-        <div class="form-field">
-          <label class="form-label">Closure Reason <span class="muted">(optional)</span></label>
-          <textarea class="form-input" rows="3" [(ngModel)]="closeReason" placeholder="e.g. Account consolidation"></textarea>
-        </div>
-        @if (cmdError) { <div class="modal__error">{{ cmdError }}</div> }
-      </div>
-      <div class="modal__footer">
-        <button class="btn-primary" [disabled]="cmdWorking" (click)="closeCustomer()">
-          {{ cmdWorking ? 'Saving…' : 'Close Customer' }}
-        </button>
-        <button class="btn-ghost" (click)="closeAllModals()">Cancel</button>
-      </div>
+  <app-dialog heading="Close Customer Account" icon="lock" tone="danger" role="alertdialog" (dismiss)="dismissModal()">
+    <div class="dialog-stack">
+    <p class="dialog-desc">The customer will be permanently <strong>CLOSED</strong>. This cannot be undone.</p>
+    <mat-form-field class="field-full">
+      <mat-label>Closure reason (optional)</mat-label>
+      <textarea matInput rows="3" [(ngModel)]="closeReason" placeholder="e.g. Account consolidation"></textarea>
+    </mat-form-field>
+    @if (cmdError) { <div class="modal__error">{{ cmdError }}</div> }
     </div>
-  </div>
+    <ng-container dialogFooter>
+      <button type="button" class="btn-secondary" (click)="dismissModal()">Cancel</button>
+      <button type="button" class="btn-danger" [disabled]="cmdWorking" (click)="closeCustomer()">
+        {{ cmdWorking ? 'Saving…' : 'Close Customer' }}
+      </button>
+    </ng-container>
+  </app-dialog>
 }
 
-<!-- Reactivate confirm -->
 @if (showReactivateConfirm) {
-  <div class="modal-backdrop" (click)="closeAllModals()">
-    <div class="modal" (click)="$event.stopPropagation()">
-      <div class="modal__header">
-        <h3 class="modal__title">Reactivate Customer</h3>
-        <button class="modal__close" (click)="closeAllModals()"><span class="material-icons">close</span></button>
-      </div>
-      <div class="modal__body">
-        <p class="modal__desc">Customer will be moved back to <strong>ACTIVE</strong> status.</p>
-        @if (cmdError) { <div class="modal__error">{{ cmdError }}</div> }
-      </div>
-      <div class="modal__footer">
-        <button class="btn-primary" [disabled]="cmdWorking" (click)="reactivateCustomer()">
-          {{ cmdWorking ? 'Saving…' : 'Reactivate' }}
-        </button>
-        <button class="btn-ghost" (click)="closeAllModals()">Cancel</button>
-      </div>
+  <app-dialog heading="Reactivate Customer" icon="restart_alt" (dismiss)="dismissModal()">
+    <div class="dialog-stack">
+    <p class="dialog-desc">Customer will be moved back to <strong>ACTIVE</strong> status.</p>
+    @if (cmdError) { <div class="modal__error">{{ cmdError }}</div> }
     </div>
-  </div>
+    <ng-container dialogFooter>
+      <button type="button" class="btn-secondary" (click)="dismissModal()">Cancel</button>
+      <button type="button" class="btn-primary" [disabled]="cmdWorking" (click)="reactivateCustomer()">
+        {{ cmdWorking ? 'Saving…' : 'Reactivate' }}
+      </button>
+    </ng-container>
+  </app-dialog>
 }
 
-<!-- Undo rejection confirm -->
 @if (showUndoRejectionConfirm) {
-  <div class="modal-backdrop" (click)="closeAllModals()">
-    <div class="modal" (click)="$event.stopPropagation()">
-      <div class="modal__header">
-        <h3 class="modal__title">Undo Rejection</h3>
-        <button class="modal__close" (click)="closeAllModals()"><span class="material-icons">close</span></button>
-      </div>
-      <div class="modal__body">
-        <p class="modal__desc">Customer will return to <strong>PENDING_KYC</strong> status with rejection cleared.</p>
-        @if (cmdError) { <div class="modal__error">{{ cmdError }}</div> }
-      </div>
-      <div class="modal__footer">
-        <button class="btn-primary" [disabled]="cmdWorking" (click)="undoRejection()">
-          {{ cmdWorking ? 'Saving…' : 'Undo Rejection' }}
-        </button>
-        <button class="btn-ghost" (click)="closeAllModals()">Cancel</button>
-      </div>
+  <app-dialog heading="Undo Rejection" icon="undo" (dismiss)="dismissModal()">
+    <div class="dialog-stack">
+    <p class="dialog-desc">Customer will return to <strong>PENDING_KYC</strong> status with rejection cleared.</p>
+    @if (cmdError) { <div class="modal__error">{{ cmdError }}</div> }
     </div>
-  </div>
+    <ng-container dialogFooter>
+      <button type="button" class="btn-secondary" (click)="dismissModal()">Cancel</button>
+      <button type="button" class="btn-primary" [disabled]="cmdWorking" (click)="undoRejection()">
+        {{ cmdWorking ? 'Saving…' : 'Undo Rejection' }}
+      </button>
+    </ng-container>
+  </app-dialog>
 }
 
-<!-- Undo withdrawal confirm -->
 @if (showUndoWithdrawalConfirm) {
-  <div class="modal-backdrop" (click)="closeAllModals()">
-    <div class="modal" (click)="$event.stopPropagation()">
-      <div class="modal__header">
-        <h3 class="modal__title">Undo Withdrawal</h3>
-        <button class="modal__close" (click)="closeAllModals()"><span class="material-icons">close</span></button>
-      </div>
-      <div class="modal__body">
-        <p class="modal__desc">Customer will return to <strong>PENDING_KYC</strong> status.</p>
-        @if (cmdError) { <div class="modal__error">{{ cmdError }}</div> }
-      </div>
-      <div class="modal__footer">
-        <button class="btn-primary" [disabled]="cmdWorking" (click)="undoWithdrawal()">
-          {{ cmdWorking ? 'Saving…' : 'Undo Withdrawal' }}
-        </button>
-        <button class="btn-ghost" (click)="closeAllModals()">Cancel</button>
-      </div>
+  <app-dialog heading="Undo Withdrawal" icon="undo" (dismiss)="dismissModal()">
+    <div class="dialog-stack">
+    <p class="dialog-desc">Customer will return to <strong>PENDING_KYC</strong> status.</p>
+    @if (cmdError) { <div class="modal__error">{{ cmdError }}</div> }
     </div>
-  </div>
+    <ng-container dialogFooter>
+      <button type="button" class="btn-secondary" (click)="dismissModal()">Cancel</button>
+      <button type="button" class="btn-primary" [disabled]="cmdWorking" (click)="undoWithdrawal()">
+        {{ cmdWorking ? 'Saving…' : 'Undo Withdrawal' }}
+      </button>
+    </ng-container>
+  </app-dialog>
 }
 
-<!-- Assign staff modal -->
 @if (showAssignStaffModal) {
-  <div class="modal-backdrop" (click)="closeAllModals()">
-    <div class="modal" (click)="$event.stopPropagation()">
-      <div class="modal__header">
-        <h3 class="modal__title">Assign Staff Officer</h3>
-        <button class="modal__close" (click)="closeAllModals()"><span class="material-icons">close</span></button>
-      </div>
-      <div class="modal__body">
-        <div class="form-field">
-          <label class="form-label">Staff ID (UUID) <span class="required">*</span></label>
-          <input class="form-input" type="text" [(ngModel)]="assignStaffId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" />
-        </div>
-        @if (cmdError) { <div class="modal__error">{{ cmdError }}</div> }
-      </div>
-      <div class="modal__footer">
-        <button class="btn-primary" [disabled]="cmdWorking || !assignStaffId.trim()" (click)="assignStaff()">
-          {{ cmdWorking ? 'Saving…' : 'Assign Staff' }}
-        </button>
-        <button class="btn-ghost" (click)="closeAllModals()">Cancel</button>
-      </div>
+  <app-dialog heading="Assign Staff Officer" icon="person_add" (dismiss)="dismissModal()">
+    <div class="dialog-stack">
+    <mat-form-field class="field-full">
+      <mat-label>Staff ID (UUID)</mat-label>
+      <input matInput required autocomplete="off" [(ngModel)]="assignStaffId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" />
+    </mat-form-field>
+    @if (cmdError) { <div class="modal__error">{{ cmdError }}</div> }
     </div>
-  </div>
+    <ng-container dialogFooter>
+      <button type="button" class="btn-secondary" (click)="dismissModal()">Cancel</button>
+      <button type="button" class="btn-primary" [disabled]="cmdWorking || !assignStaffId.trim()" (click)="assignStaff()">
+        {{ cmdWorking ? 'Saving…' : 'Assign Staff' }}
+      </button>
+    </ng-container>
+  </app-dialog>
 }
 
-<!-- Propose transfer modal -->
 @if (showProposeTransferModal) {
-  <div class="modal-backdrop" (click)="closeAllModals()">
-    <div class="modal" (click)="$event.stopPropagation()">
-      <div class="modal__header">
-        <h3 class="modal__title">Propose Inter-Branch Transfer</h3>
-        <button class="modal__close" (click)="closeAllModals()"><span class="material-icons">close</span></button>
-      </div>
-      <div class="modal__body">
-        <div class="form-field">
-          <label class="form-label">Destination Office ID <span class="required">*</span></label>
-          <input class="form-input" type="text" [(ngModel)]="transferDestinationOfficeId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" />
-        </div>
-        <div class="form-field">
-          <label class="form-label">Transfer Date</label>
-          <input class="form-input" type="date" [(ngModel)]="transferDate" />
-        </div>
-        <div class="form-field">
-          <label class="form-label">Note</label>
-          <textarea class="form-input" rows="2" [(ngModel)]="transferNote" placeholder="Reason for transfer"></textarea>
-        </div>
-        @if (cmdError) { <div class="modal__error">{{ cmdError }}</div> }
-      </div>
-      <div class="modal__footer">
-        <button class="btn-primary" [disabled]="cmdWorking || !transferDestinationOfficeId.trim()" (click)="proposeTransfer()">
-          {{ cmdWorking ? 'Saving…' : 'Propose Transfer' }}
-        </button>
-        <button class="btn-ghost" (click)="closeAllModals()">Cancel</button>
-      </div>
+  <app-dialog heading="Propose Inter-Branch Transfer" icon="swap_horiz" (dismiss)="dismissModal()">
+    <div class="dialog-stack">
+    <mat-form-field class="field-full">
+      <mat-label>Destination Office ID</mat-label>
+      <input matInput required autocomplete="off" [(ngModel)]="transferDestinationOfficeId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" />
+    </mat-form-field>
+    <app-date-input #transferOn class="field-full" label="Transfer Date" [(ngModel)]="transferDate" />
+    <mat-form-field class="field-full">
+      <mat-label>Note</mat-label>
+      <textarea matInput rows="2" [(ngModel)]="transferNote" placeholder="Reason for transfer"></textarea>
+    </mat-form-field>
+    @if (cmdError) { <div class="modal__error">{{ cmdError }}</div> }
     </div>
-  </div>
+    <ng-container dialogFooter>
+      <button type="button" class="btn-secondary" (click)="dismissModal()">Cancel</button>
+      <button type="button" class="btn-primary" [disabled]="cmdWorking || transferOn.invalid || !transferDestinationOfficeId.trim()" (click)="proposeTransfer()">
+        {{ cmdWorking ? 'Saving…' : 'Propose Transfer' }}
+      </button>
+    </ng-container>
+  </app-dialog>
 }
 
-<!-- Accept transfer confirm -->
 @if (showAcceptTransferConfirm) {
-  <div class="modal-backdrop" (click)="closeAllModals()">
-    <div class="modal" (click)="$event.stopPropagation()">
-      <div class="modal__header">
-        <h3 class="modal__title">Accept Transfer</h3>
-        <button class="modal__close" (click)="closeAllModals()"><span class="material-icons">close</span></button>
-      </div>
-      <div class="modal__body">
-        <p class="modal__desc">The customer will be transferred to the destination office and set to <strong>ACTIVE</strong>.</p>
-        @if (cmdError) { <div class="modal__error">{{ cmdError }}</div> }
-      </div>
-      <div class="modal__footer">
-        <button class="btn-primary" [disabled]="cmdWorking" (click)="acceptTransfer()">
-          {{ cmdWorking ? 'Saving…' : 'Accept Transfer' }}
-        </button>
-        <button class="btn-ghost" (click)="closeAllModals()">Cancel</button>
-      </div>
+  <app-dialog heading="Accept Transfer" icon="check_circle" (dismiss)="dismissModal()">
+    <div class="dialog-stack">
+    <p class="dialog-desc">The customer will be transferred to the destination office and set to <strong>ACTIVE</strong>.</p>
+    @if (cmdError) { <div class="modal__error">{{ cmdError }}</div> }
     </div>
-  </div>
+    <ng-container dialogFooter>
+      <button type="button" class="btn-secondary" (click)="dismissModal()">Cancel</button>
+      <button type="button" class="btn-primary" [disabled]="cmdWorking" (click)="acceptTransfer()">
+        {{ cmdWorking ? 'Saving…' : 'Accept Transfer' }}
+      </button>
+    </ng-container>
+  </app-dialog>
 }
 
-<!-- Reject transfer confirm -->
 @if (showRejectTransferConfirm) {
-  <div class="modal-backdrop" (click)="closeAllModals()">
-    <div class="modal" (click)="$event.stopPropagation()">
-      <div class="modal__header">
-        <h3 class="modal__title">Reject Transfer</h3>
-        <button class="modal__close" (click)="closeAllModals()"><span class="material-icons">close</span></button>
-      </div>
-      <div class="modal__body">
-        <p class="modal__desc">The transfer proposal will be rejected. Customer returns to <strong>ACTIVE</strong>.</p>
-        @if (cmdError) { <div class="modal__error">{{ cmdError }}</div> }
-      </div>
-      <div class="modal__footer">
-        <button class="btn-primary" [disabled]="cmdWorking" (click)="rejectTransfer()">
-          {{ cmdWorking ? 'Saving…' : 'Reject Transfer' }}
-        </button>
-        <button class="btn-ghost" (click)="closeAllModals()">Cancel</button>
-      </div>
+  <app-dialog heading="Reject Transfer" icon="cancel" (dismiss)="dismissModal()">
+    <div class="dialog-stack">
+    <p class="dialog-desc">The transfer proposal will be rejected. Customer returns to <strong>ACTIVE</strong>.</p>
+    @if (cmdError) { <div class="modal__error">{{ cmdError }}</div> }
     </div>
-  </div>
+    <ng-container dialogFooter>
+      <button type="button" class="btn-secondary" (click)="dismissModal()">Cancel</button>
+      <button type="button" class="btn-primary" [disabled]="cmdWorking" (click)="rejectTransfer()">
+        {{ cmdWorking ? 'Saving…' : 'Reject Transfer' }}
+      </button>
+    </ng-container>
+  </app-dialog>
 }
 
-<!-- Withdraw transfer confirm -->
 @if (showWithdrawTransferConfirm) {
-  <div class="modal-backdrop" (click)="closeAllModals()">
-    <div class="modal" (click)="$event.stopPropagation()">
-      <div class="modal__header">
-        <h3 class="modal__title">Withdraw Transfer Proposal</h3>
-        <button class="modal__close" (click)="closeAllModals()"><span class="material-icons">close</span></button>
-      </div>
-      <div class="modal__body">
-        <p class="modal__desc">The transfer proposal will be cancelled. Customer returns to <strong>ACTIVE</strong>.</p>
-        @if (cmdError) { <div class="modal__error">{{ cmdError }}</div> }
-      </div>
-      <div class="modal__footer">
-        <button class="btn-primary" [disabled]="cmdWorking" (click)="withdrawTransfer()">
-          {{ cmdWorking ? 'Saving…' : 'Withdraw Proposal' }}
-        </button>
-        <button class="btn-ghost" (click)="closeAllModals()">Cancel</button>
-      </div>
+  <app-dialog heading="Withdraw Transfer Proposal" icon="undo" (dismiss)="dismissModal()">
+    <div class="dialog-stack">
+    <p class="dialog-desc">The transfer proposal will be cancelled. Customer returns to <strong>ACTIVE</strong>.</p>
+    @if (cmdError) { <div class="modal__error">{{ cmdError }}</div> }
     </div>
-  </div>
+    <ng-container dialogFooter>
+      <button type="button" class="btn-secondary" (click)="dismissModal()">Cancel</button>
+      <button type="button" class="btn-primary" [disabled]="cmdWorking" (click)="withdrawTransfer()">
+        {{ cmdWorking ? 'Saving…' : 'Withdraw Proposal' }}
+      </button>
+    </ng-container>
+  </app-dialog>
 }
 
-<!-- Delete confirm -->
 @if (showDeleteConfirm) {
-  <div class="modal-backdrop" (click)="closeAllModals()">
-    <div class="modal" (click)="$event.stopPropagation()">
-      <div class="modal__header">
-        <h3 class="modal__title">Delete Customer</h3>
-        <button class="modal__close" (click)="closeAllModals()"><span class="material-icons">close</span></button>
-      </div>
-      <div class="modal__body">
-        <p class="modal__desc">
-          This will permanently delete <strong>{{ customer?.firstName }} {{ customer?.lastName }}</strong>.
-          Only customers in <strong>PENDING_KYC</strong> status can be deleted.
-        </p>
-        @if (cmdError) { <div class="modal__error">{{ cmdError }}</div> }
-      </div>
-      <div class="modal__footer">
-        <button class="btn-primary" [disabled]="deleteWorking" (click)="confirmDelete()">
-          {{ deleteWorking ? 'Deleting…' : 'Delete Customer' }}
-        </button>
-        <button class="btn-ghost" (click)="closeAllModals()">Cancel</button>
-      </div>
+  <app-dialog heading="Delete Customer" icon="delete" tone="danger" role="alertdialog" (dismiss)="dismissModal()">
+    <div class="dialog-stack">
+    <p class="dialog-desc">
+      This will permanently delete <strong>{{ customer?.firstName }} {{ customer?.lastName }}</strong>.
+      Only customers in <strong>PENDING_KYC</strong> status can be deleted.
+    </p>
+    @if (cmdError) { <div class="modal__error">{{ cmdError }}</div> }
     </div>
-  </div>
+    <ng-container dialogFooter>
+      <button type="button" class="btn-secondary" (click)="dismissModal()">Cancel</button>
+      <button type="button" class="btn-danger" [disabled]="deleteWorking" (click)="confirmDelete()">
+        {{ deleteWorking ? 'Deleting…' : 'Delete Customer' }}
+      </button>
+    </ng-container>
+  </app-dialog>
 }

@@ -44,9 +44,7 @@
     "select-name | select"
   ],
   "customer-detail": [],
-  "customer-new": [
-    "label | input[type=\"date\"]"
-  ],
+  "customer-new": [],
   "customers-list": [],
   "dashboard": [],
   "gl-accounts": [],

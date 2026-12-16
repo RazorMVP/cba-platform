@@ -1,4 +1,4 @@
-> **Status:** approved 2026-12-16 (user approved the plan; decisions taken as recommended — D1a, D2a, D3a — pending any override). **3.0 merged** (#314, `7e8460b`, user: "go 3.0", "merge 314"). **3a-1 in review** (dashboard + customers list; user: "go 3a"). Wave 3a is split into 4 PRs: 3a-1 dashboard + customers list, 3a-2 customer detail, 3a-3 accounts / loans / teller lists, 3a-4 groups + open banking.
+> **Status:** approved 2026-12-16 (user approved the plan; decisions taken as recommended — D1a, D2a, D3a — pending any override). **3.0 merged** (#314, `7e8460b`, user: "go 3.0", "merge 314"). **3a-1 merged** (#317, `311709e`; user: "go 3a", "merge 317"). **3a-2 in review** (customer detail; user: "go 3a-2"). Wave 3a is split into 4 PRs: 3a-1 dashboard + customers list, 3a-2 customer detail, 3a-3 accounts / loans / teller lists, 3a-4 groups + open banking.
 
 # Restyle phase 3: screens by risk (skin every screen, convert the non-money ones to the phase 2 building blocks)
 

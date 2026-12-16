@@ -1,0 +1,58 @@
+{
+  "data": {
+    "content": [
+      {
+        "id": "a2000000-0000-4000-8000-000000000001",
+        "name": "Loan Disbursement",
+        "description": "Principal leaves the till when a loan is paid out in cash",
+        "debitAccountId": "91000000-0000-4000-8000-000000000011",
+        "debitAccountCode": "1100",
+        "debitAccountName": "Loan Portfolio",
+        "creditAccountId": "91000000-0000-4000-8000-000000000010",
+        "creditAccountCode": "1000",
+        "creditAccountName": "Cash at Teller",
+        "allowMultipleDebits": false,
+        "allowMultipleCredits": false,
+        "active": true
+      },
+      {
+        "id": "a2000000-0000-4000-8000-000000000002",
+        "name": "Interest Accrual",
+        "description": "Daily accrual of interest earned on performing loans",
+        "debitAccountId": "91000000-0000-4000-8000-000000000012",
+        "debitAccountCode": "1101",
+        "debitAccountName": "Interest Receivable",
+        "creditAccountId": "91000000-0000-4000-8000-000000000016",
+        "creditAccountCode": "4001",
+        "creditAccountName": "Interest Income on Loans",
+        "allowMultipleDebits": false,
+        "allowMultipleCredits": false,
+        "active": true
+      },
+      {
+        "id": "a2000000-0000-4000-8000-000000000003",
+        "name": "Impairment Charge",
+        "description": null,
+        "debitAccountId": "91000000-0000-4000-8000-000000000017",
+        "debitAccountCode": "5004",
+        "debitAccountName": "Credit Impairment Charge",
+        "creditAccountId": "91000000-0000-4000-8000-000000000013",
+        "creditAccountCode": "1105",
+        "creditAccountName": "Loan Loss Allowance",
+        "allowMultipleDebits": true,
+        "allowMultipleCredits": false,
+        "active": false
+      }
+    ],
+    "totalElements": 3,
+    "totalPages": 1,
+    "size": 20,
+    "number": 0,
+    "numberOfElements": 3,
+    "first": true,
+    "last": true,
+    "empty": false
+  },
+  "meta": {},
+  "errors": []
+}

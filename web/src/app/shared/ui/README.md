@@ -9,7 +9,7 @@ Plan: `docs/plans/2026-12-15-restyle-phase-2-primitives.md`.
 | Data grid (`app-data-grid`) | `data-grid/` | Audit Log | 2a |
 | Side sheet + dialog (`app-sheet`, `app-dialog`) | `overlay/` | Audit Log detail, Users create/delete | 2b |
 | Form fields, select, date input (`app-date-input`) | `form-field/` | Audit Log filters | 2c |
-| Combobox | — | Accounting Rules GL pickers | 2d (planned) |
+| Combobox (`app-combobox`) | `combobox/` | Accounting Rules GL pickers | 2d |
 
 ## Data grid
 
@@ -161,3 +161,51 @@ import { MatSelectModule } from '@angular/material/select';
   previous day in UTC). Use `toIsoDate()` / `fromIsoDate()` / `parseDmy()` from `form-field/`.
 - A select's empty choice is `<mat-option [value]="undefined">`, with the same text as the
   select's `placeholder`, so an unset filter reads the same as a cleared one.
+
+## Combobox
+
+"Type to find, then pick" for long lists — GL accounts, offices, products. Binds the chosen
+option's **`value`** (an id) or null. Use it instead of a `<select>` once a list is long enough
+that people search it rather than scroll it.
+
+```ts
+import { ComboboxComponent, ComboOption } from '../../shared/ui/combobox';
+
+glOptions: ComboOption[] = [];
+// once the accounts arrive:
+this.glOptions = accounts.map(a => ({ value: a.id, code: a.glCode, label: a.name }));
+```
+
+```html
+<app-combobox label="Debit Account" required [options]="glOptions"
+              noMatchText="No matching GL account" placeholder="Type a GL code or name"
+              [(ngModel)]="form.debitAccountId" />
+```
+
+- Shows "`code` — `label`" (`1100 — Loan Portfolio`); typing filters by code or label, **every
+  word typed must match**, in any order and case (`loan 11`). Arrow keys move, Enter picks, Esc
+  closes. The first match starts highlighted, so "1100, Enter" picks 1100.
+- **Only a listed option can become the value.** While the text isn't a pick the value is null
+  (the screen's Save stays disabled); leave the field without picking — Tab or a click elsewhere
+  — and the text is cleared. Tab never picks the highlighted match: a value goes in only by
+  Enter or a click.
+- Options may arrive after the form's value (Edit before the list has loaded): the field shows
+  the option as soon as it's there, without changing the value. A value that is never among the
+  options shows nothing — give the picker every value the form can hold.
+- The whole Material field is inside the component (as `app-date-input`), so it takes the
+  screen's `provideFormFieldDefaults()` look without the screen importing Material.
+- Inside a dialog: use `app-dialog`. The list opens in the same CDK overlay stack, above it.
+
+**Why `mat-autocomplete`, not `@angular/aria`'s combobox (2d decision).** The plan's default was
+Aria. It can do this, but:
+1. **Its API isn't settled.** Between 21.0.0 and 22.3.3 every combobox selector changed
+   (`input[ngComboboxInput]`, `ngComboboxPopupContainer`, `ngComboboxDialog` →
+   `[ngCombobox]`, `ngComboboxPopup`, `ngComboboxWidget`). A picker used on dozens of screens
+   would break on Angular updates.
+2. **It is headless.** We would write the popup positioning (CDK overlay), option styling and
+   the "must pick" rule ourselves, and keep them looking like `mat-select`'s list.
+3. `mat-autocomplete` sits in the same `mat-form-field` as every other field, already takes the
+   2c option/panel overrides, and has `requireSelection` built in.
+
+Revisit when Aria's API has been stable for a few releases.
+

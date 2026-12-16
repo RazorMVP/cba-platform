@@ -97,96 +97,66 @@
 
 </div>
 
-<!-- ── Create / Edit Modal ── -->
+<!-- ── Create / Edit Dialog ── -->
 @if (activeModal === 'create' || activeModal === 'edit') {
-  <div class="modal-backdrop" (click)="closeModal()">
-    <div class="modal modal--lg" (click)="$event.stopPropagation()">
-      <div class="modal__header">
-        <span class="material-icons modal__icon">rule</span>
-        {{ activeModal === 'edit' ? 'Edit' : 'New' }} Accounting Rule
-      </div>
-      <div class="modal__body">
-        @if (modalError) { <div class="modal__error">{{ modalError }}</div> }
+  <app-dialog [heading]="(activeModal === 'edit' ? 'Edit' : 'New') + ' Accounting Rule'" icon="rule" size="wide"
+              (dismiss)="closeModal()">
+    @if (modalError) { <div class="modal__error">{{ modalError }}</div> }
 
-        <div class="form-row">
-          <div class="form-field">
-            <label class="form-label">Name <span class="required">*</span></label>
-            <input class="form-input" [(ngModel)]="form.name" placeholder="e.g. Loan Disbursement Rule" />
-          </div>
-          <div class="form-field">
-            <label class="form-label">Description <span class="form-hint">(optional)</span></label>
-            <input class="form-input" [(ngModel)]="form.description" placeholder="Brief description" />
-          </div>
-        </div>
-        <div class="form-row">
-          <div class="form-field">
-            <label class="form-label">Debit Account <span class="required">*</span></label>
-            <select class="form-input" [(ngModel)]="form.debitAccountId">
-              <option value="">— Select GL account —</option>
-              @for (a of glAccounts; track a.id) {
-                <option [value]="a.id">{{ a.glCode }} — {{ a.name }}</option>
-              }
-            </select>
-          </div>
-          <div class="form-field">
-            <label class="form-label">Credit Account <span class="required">*</span></label>
-            <select class="form-input" [(ngModel)]="form.creditAccountId">
-              <option value="">— Select GL account —</option>
-              @for (a of glAccounts; track a.id) {
-                <option [value]="a.id">{{ a.glCode }} — {{ a.name }}</option>
-              }
-            </select>
-          </div>
-        </div>
-        <div class="check-row">
-          <label class="checkbox-label">
-            <input type="checkbox" [(ngModel)]="form.allowMultipleDebits" />
-            Allow Multiple Debits
-          </label>
-          <label class="checkbox-label">
-            <input type="checkbox" [(ngModel)]="form.allowMultipleCredits" />
-            Allow Multiple Credits
-          </label>
-          <label class="checkbox-label">
-            <input type="checkbox" [(ngModel)]="form.active" />
-            Active
-          </label>
-        </div>
-      </div>
-      <div class="modal__footer">
-        <button class="btn-secondary" (click)="closeModal()" [disabled]="working">Cancel</button>
-        <button class="btn-primary"
-          [disabled]="working || !form.name.trim() || !form.debitAccountId || !form.creditAccountId"
-          (click)="save()">
-          @if (working) { <span class="spinner"></span> }
-          {{ activeModal === 'edit' ? 'Save Changes' : 'Create Rule' }}
-        </button>
-      </div>
+    <div class="rule-form">
+      <mat-form-field>
+        <mat-label>Name</mat-label>
+        <input matInput required [(ngModel)]="form.name" placeholder="e.g. Loan Disbursement Rule" />
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>Description (optional)</mat-label>
+        <input matInput [(ngModel)]="form.description" placeholder="Brief description" />
+      </mat-form-field>
+      <app-combobox label="Debit Account" required [options]="glOptions" noMatchText="No matching GL account"
+                    placeholder="Type a GL code or name" [(ngModel)]="form.debitAccountId" />
+      <app-combobox label="Credit Account" required [options]="glOptions" noMatchText="No matching GL account"
+                    placeholder="Type a GL code or name" [(ngModel)]="form.creditAccountId" />
     </div>
-  </div>
+    <div class="check-row">
+      <label class="checkbox-label">
+        <input type="checkbox" [(ngModel)]="form.allowMultipleDebits" />
+        Allow Multiple Debits
+      </label>
+      <label class="checkbox-label">
+        <input type="checkbox" [(ngModel)]="form.allowMultipleCredits" />
+        Allow Multiple Credits
+      </label>
+      <label class="checkbox-label">
+        <input type="checkbox" [(ngModel)]="form.active" />
+        Active
+      </label>
+    </div>
+
+    <ng-container dialogFooter>
+      <button class="btn-secondary" (click)="closeModal()" [disabled]="working">Cancel</button>
+      <button class="btn-primary"
+        [disabled]="working || !form.name.trim() || !form.debitAccountId || !form.creditAccountId"
+        (click)="save()">
+        @if (working) { <span class="spinner"></span> }
+        {{ activeModal === 'edit' ? 'Save Changes' : 'Create Rule' }}
+      </button>
+    </ng-container>
+  </app-dialog>
 }
 
-<!-- ── Delete Confirm Modal ── -->
+<!-- ── Delete Confirm Dialog ── -->
 @if (activeModal === 'delete' && deleteTarget) {
-  <div class="modal-backdrop" (click)="closeModal()">
-    <div class="modal modal--sm" (click)="$event.stopPropagation()">
-      <div class="modal__header">
-        <span class="material-icons modal__icon">delete</span>
-        Delete Rule
-      </div>
-      <div class="modal__body">
-        <p class="confirm-text">
-          Delete rule <strong>{{ deleteTarget.name }}</strong>? This action cannot be undone.
-        </p>
-        @if (modalError) { <div class="modal__error">{{ modalError }}</div> }
-      </div>
-      <div class="modal__footer">
-        <button class="btn-secondary" (click)="closeModal()" [disabled]="working">Cancel</button>
-        <button class="btn-danger" [disabled]="working" (click)="confirmDelete()">
-          @if (working) { <span class="spinner"></span> }
-          Delete
-        </button>
-      </div>
-    </div>
-  </div>
+  <app-dialog heading="Delete Rule" icon="delete" tone="danger" size="sm" role="alertdialog" (dismiss)="closeModal()">
+    <p class="confirm-text">
+      Delete rule <strong>{{ deleteTarget.name }}</strong>? This action cannot be undone.
+    </p>
+    @if (modalError) { <div class="modal__error">{{ modalError }}</div> }
+    <ng-container dialogFooter>
+      <button class="btn-secondary" (click)="closeModal()" [disabled]="working">Cancel</button>
+      <button class="btn-danger" [disabled]="working" (click)="confirmDelete()">
+        @if (working) { <span class="spinner"></span> }
+        Delete
+      </button>
+    </ng-container>
+  </app-dialog>
 }

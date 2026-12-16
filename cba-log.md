@@ -57,6 +57,35 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 91) — 2026-12-15
+**Restyle 2d: `app-combobox` — type to find a GL account by code or name, arrows + Enter pick, typed text never becomes a value. Pilot: Accounting Rules (both modals → `app-dialog`, GL `<select>`s → comboboxes, screen added to the visual suite). Built on `mat-autocomplete`, not `@angular/aria` (deviation from the plan's default, reasons below). Also fixes a v2 bug: a second focus box drawn inside every focused Material field.** User: "merge 312", "go 2d".
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `web/src/app/shared/ui/combobox/` (**new**) | `combo-option.ts` (`ComboOption`, `optionText`, `filterOptions`), `combobox.ts/.html/.scss` (`app-combobox`: CVA, `mat-autocomplete` + `requireSelection` + `autoActiveFirstOption`, binds the option's `value` or null), `index.ts`, 2 specs (11 tests) |
+| `web/src/app/features/accounting/accounting-rules.*` | create/edit + delete modals → `app-dialog` (delete an `alertdialog`); Name/Description → `matInput`; Debit/Credit → `app-combobox` over `glOptions`; `provideFormFieldDefaults()`; dead local `.modal*` / `.form-*` rules removed; spec +2 |
+| `web/src/assets/styles/_theme-v2.scss` | no `:focus-visible` ring on a Material field's own input/select (the field's outline shows focus) |
+| `web/e2e/visual/routes.ts`, `fixtures/api/backend/api/v1/accountingrules.json` (**new**) | `accounting-rules` screen in the visual suite; 3 fictional rules on the existing GL fixture |
+| `web/e2e/visual/primitives.spec.ts` | 6 combobox tests: filter + arrows/Enter, typed text refused (Tab leaves nothing, Create disabled), POST carries the picked ids, Edit shows the rule's accounts, axe on the open dialog + list = 0 violations, screenshot |
+| `web/e2e/visual/__screenshots__/{,v2/}accounting-rules.png`, `accounting-rules-combobox.png`, `a11y-known{,-v2}.json` | new baselines (Docker amd64); known lists gain the new screen's existing `color-contrast` findings (v1 +30 → 851, v2 +2 → 140) |
+| `web/src/app/shared/ui/README.md`, `CLAUDE.md`, plan (+ "2d as built"), `docs/plans/README.md`, parent plan | usage + the Aria decision, component map, styling note; 2c marked merged (#312, `883a58b`) |
+
+#### Key Patterns / Decisions
+- **`mat-autocomplete`, not `@angular/aria` — a deviation from the approved plan's default.** The plan said "Aria; fall back to `mat-autocomplete` if it can't". Aria can, but: every combobox selector changed between 21.0.0 and 22.3.3 (checked in both published packages), and it is headless (positioning, option styling and the must-pick rule would be ours). The plan made this a technical call recorded in the PR; recorded in `shared/ui/README.md` and the plan.
+- **Must pick, in a bank's terms:** a GL id can only come from the list. Typed text → value null (Save disabled at once); leaving without picking clears it; Tab never picks the highlighted match (`autoSelectActiveOption` off) — only Enter or a click commits.
+- **Material with `requireSelection` never writes typed text to the form control** (only a pick, or null on close), so filtering hangs off the input's `input` event — a `valueChanges` filter silently never runs (caught by the unit test).
+- **v2 focus bug (also in 2c's fields):** `html[data-theme='v2'] :focus-visible` (0,2,1) beat Material's `outline: none` on its `<input>`; 2c's screenshots never captured a focused field. Fixed for field inputs/selects only.
+- **E2E race found by the full run:** "type then Enter" before the list rendered picked nothing (Create stayed disabled → 3-minute timeout). Tests now wait for the expected first match before Enter; a fast real typist gets the same safe outcome (no value). Combobox tests then passed 3× each in both looks (36/36). **CI then found a second race:** the open-list screenshot was 4 px low on CI's faster runners — typed before the dialog's `slide-up` entrance (16 px, 0.2 s) ended, so the list was placed against the field's mid-slide position (CDK doesn't re-place it when the origin moves). The test now waits for the overlay's finite animations to finish; cosmetic for users (typing within 0.2 s of opening).
+- Same GL list as the old `<select>` (all accounts). Offering only DETAIL (postable) accounts would be a behaviour change — not made here.
+
+#### Build Verification
+- Unit **1289/1289** (+13); `check:change-detection` ✅ (102 components); `tokens:check` ✅; lint clean on changed files
+- Production build initial **474.35 kB raw / 127.88 kB** transferred (+0.5 / +0.2 kB vs 2c); `accounting-routes` chunk 139.2 kB raw / 22.7 kB transferred
+- Visual + axe amd64 (Docker): **152/152** (136 + 16 new); every screen not touched by this PR pixel-identical
+
+API surface unchanged — verified via gate grep; no api-reference/postman edits owed.
+
 ### Session 125 (cont. 90) — 2026-12-15
 **Restyle 2c: Material form fields + `app-date-input` (strict DD/MM/YYYY, binds yyyy-MM-dd) — Audit Log filters are the pilot; their 3 axe findings (2 `label`, 1 `select-name`) cleared in both looks. Also fixes a 2a bug: the grid's header row showed under "Failed to load…".** User: "merge 311", "go 2c".
 

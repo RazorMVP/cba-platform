@@ -27,6 +27,7 @@ export const VISUAL_ROUTES: VisualRoute[] = [
   { name: 'gl-accounts', path: '/accounting/gl-accounts' },
   { name: 'journal-entries', path: '/accounting/journal-entries' },
   { name: 'trial-balance', path: '/accounting/trial-balance' },
+  { name: 'accounting-rules', path: '/accounting/accounting-rules' }, // restyle 2d pilot
   { name: 'cards-list', path: '/cards' },
   { name: 'cards-settlement', path: '/cards/settlement' },
   { name: 'cards-disputes', path: '/cards/disputes' },

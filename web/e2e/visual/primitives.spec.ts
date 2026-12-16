@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, Page, test } from '@playwright/test';
 import { openScreen } from './screen';
 
@@ -13,6 +14,8 @@ import { openScreen } from './screen';
  * open (the screen screenshots in visual.spec.ts show them closed).
  * Form fields (2c) — Audit Log filters: labelled Material fields; dates typed DD/MM/YYYY go to
  * the API as yyyy-MM-dd, anything else is refused before a request is made.
+ * Combobox (2d) — Accounting Rules GL pickers: typing filters by code or name, arrows + Enter
+ * pick, only a listed account can be sent (never typed text), Edit shows the rule's accounts.
  */
 const theme = (info: { project: { metadata: Record<string, unknown> } }) =>
   String(info.project.metadata['theme'] ?? 'v1');
@@ -178,5 +181,117 @@ test.describe('form fields — Audit Log filters', () => {
     await page.getByRole('button', { name: 'Apply' }).click();
     await expect(page.getByText('Failed to load audit logs.')).toBeVisible();
     await expect(page.getByRole('grid', { name: 'Audit records' })).toBeHidden();
+  });
+});
+
+test.describe('combobox — Accounting Rules GL pickers', () => {
+  const dialog = (page: Page, name = 'New Accounting Rule') => page.getByRole('dialog', { name });
+  const picker = (page: Page, label: 'Debit Account' | 'Credit Account', name?: string) =>
+    dialog(page, name).getByRole('combobox', { name: label });
+  const create = (page: Page) => dialog(page).getByRole('button', { name: 'Create Rule' });
+
+  /** Types, waits for the list to show `first` highlighted at the top, then Enter picks it. */
+  async function pick(page: Page, label: 'Debit Account' | 'Credit Account', text: string, first: RegExp) {
+    await picker(page, label).fill(text);
+    await expect(page.getByRole('listbox').getByRole('option').first()).toHaveText(first);
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('listbox')).toHaveCount(0);
+  }
+
+  async function openNew(page: Page, look: string) {
+    await openScreen(page, '/accounting/accounting-rules', look);
+    await page.getByRole('button', { name: /New Rule/ }).click();
+    await expect(dialog(page)).toBeVisible();
+    // The dialog slides up 16 px (shared .modal `slide-up`, 0.2 s). A list opened before that
+    // ends is placed against the field's mid-slide position and stays a few px low (CI is fast
+    // enough to type that soon), so let the entrance finish first.
+    await page.evaluate(() =>
+      Promise.all(
+        (document.querySelector('.cdk-overlay-container')?.getAnimations({ subtree: true }) ?? [])
+          .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+          .map((a) => a.finished),
+      ),
+    );
+  }
+
+  test('typing filters by code or name; arrow keys and Enter pick', async ({ page }, info) => {
+    await openNew(page, theme(info));
+    await picker(page, 'Debit Account').fill('loan');
+    await expect(page.getByRole('listbox').getByRole('option')).toHaveText([
+      /1100\s+Loan Portfolio/,
+      /1105\s+Loan Loss Allowance/,
+      /4001\s+Interest Income on Loans/,
+    ]);
+    await page.keyboard.press('ArrowDown'); // the first match starts highlighted
+    await page.keyboard.press('Enter');
+    await expect(picker(page, 'Debit Account')).toHaveValue('1105 — Loan Loss Allowance');
+    await expect(page.getByRole('listbox')).toHaveCount(0);
+
+    await pick(page, 'Credit Account', '1000', /1000\s+Cash at Teller/);
+    await expect(picker(page, 'Credit Account')).toHaveValue('1000 — Cash at Teller');
+  });
+
+  test('typed text never becomes an account', async ({ page }, info) => {
+    await openNew(page, theme(info));
+    await dialog(page).getByRole('textbox', { name: 'Name' }).fill('Fee Income');
+    await pick(page, 'Credit Account', '4001', /4001\s+Interest Income on Loans/);
+
+    await picker(page, 'Debit Account').fill('zzz');
+    await expect(page.getByRole('listbox').getByRole('option')).toHaveText(['No matching GL account']);
+    await page.keyboard.press('Tab'); // leave without picking
+    await expect(picker(page, 'Debit Account')).toHaveValue('');
+    await expect(create(page)).toBeDisabled();
+
+    // Nearly an account name, highlighted match and all: leaving still doesn't pick it.
+    await picker(page, 'Debit Account').fill('Loan Portfoli');
+    await page.keyboard.press('Tab');
+    await expect(picker(page, 'Debit Account')).toHaveValue('');
+    await expect(create(page)).toBeDisabled();
+  });
+
+  test('Create sends the ids of the picked accounts', async ({ page }, info) => {
+    await openNew(page, theme(info));
+    await dialog(page).getByRole('textbox', { name: 'Name' }).fill('Fee Income');
+    await pick(page, 'Debit Account', 'cash', /1000\s+Cash at Teller/);
+    await pick(page, 'Credit Account', 'interest income', /4001\s+Interest Income on Loans/);
+    await expect(create(page)).toBeEnabled();
+
+    const sent = page.waitForRequest(
+      (r) => r.method() === 'POST' && new URL(r.url()).pathname === '/api/v1/accountingrules',
+    );
+    await create(page).click();
+    expect((await sent).postDataJSON()).toMatchObject({
+      name: 'Fee Income',
+      debitAccountId: '91000000-0000-4000-8000-000000000010', // 1000 Cash at Teller
+      creditAccountId: '91000000-0000-4000-8000-000000000016', // 4001 Interest Income on Loans
+    });
+  });
+
+  test("Edit shows the rule's accounts", async ({ page }, info) => {
+    await openScreen(page, '/accounting/accounting-rules', theme(info));
+    await page.getByRole('button', { name: 'Edit' }).first().click();
+    const name = 'Edit Accounting Rule';
+    await expect(picker(page, 'Debit Account', name)).toHaveValue('1100 — Loan Portfolio');
+    await expect(picker(page, 'Credit Account', name)).toHaveValue('1000 — Cash at Teller');
+  });
+
+  test('the open dialog and its list have no WCAG 2.2 AA violations', async ({ page }, info) => {
+    await openNew(page, theme(info));
+    await dialog(page).getByRole('textbox', { name: 'Name' }).fill('Loan Disbursement');
+    await picker(page, 'Debit Account').fill('loan');
+    await expect(page.getByRole('listbox').getByRole('option')).toHaveCount(3);
+    const { violations } = await new AxeBuilder({ page })
+      .include('.cdk-overlay-container') // the dialog and the list; the page behind is a11y.spec's
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(violations.flatMap((v) => v.nodes.map((n) => `${v.id} | ${n.target.join(' ')}`))).toEqual([]);
+  });
+
+  test('looks right open, with the list filtered', async ({ page }, info) => {
+    await openNew(page, theme(info));
+    await dialog(page).getByRole('textbox', { name: 'Name' }).fill('Loan Disbursement');
+    await picker(page, 'Debit Account').fill('loan');
+    await expect(page.getByRole('listbox').getByRole('option')).toHaveCount(3);
+    await expect(page).toHaveScreenshot('accounting-rules-combobox.png');
   });
 });

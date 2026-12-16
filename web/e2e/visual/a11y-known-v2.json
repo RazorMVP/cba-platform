@@ -1,4 +1,8 @@
 {
+  "accounting-rules": [
+    "color-contrast | tr:nth-child(1) > td:nth-child(6) > app-status-badge > .badge--success.badge[_ngcontent-ng-c2733039458=\"\"]",
+    "color-contrast | tr:nth-child(2) > td:nth-child(6) > app-status-badge > .badge--success.badge[_ngcontent-ng-c2733039458=\"\"]"
+  ],
   "accounts-list": [
     "color-contrast | .badge--error",
     "color-contrast | tr:nth-child(1) > td:nth-child(7) > app-status-badge > .badge--success.badge[_ngcontent-ng-c2733039458=\"\"]",

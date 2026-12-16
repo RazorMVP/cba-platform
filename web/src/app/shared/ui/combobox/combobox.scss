@@ -1,0 +1,18 @@
+:host { display: block; }
+mat-form-field { width: 100%; }
+
+.app-combobox__icon {
+  color: var(--cba-color-text-muted);
+  font-size: 20px;
+  pointer-events: none;
+}
+
+// Rendered in the overlay at the end of <body>, but it's this component's markup, so these
+// rules still reach it.
+.app-combobox__code {
+  display: inline-block;
+  min-width: 4.5ch;
+  margin-right: var(--cba-space-2);
+  color: var(--cba-color-text-muted);
+  font-variant-numeric: tabular-nums;
+}

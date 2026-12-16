@@ -68,10 +68,12 @@ public class LoanController {
 
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'TELLER')")
-    @Operation(summary = "List all loans with pagination")
+    @Operation(summary = "List loans with pagination, optionally for one customer and/or in one status")
     public ResponseEntity<ApiResponse<Page<LoanResponse>>> listLoans(
+            @RequestParam(required = false) UUID customerId,
+            @RequestParam(required = false) LoanStatus status,
             @PageableDefault(size = 20, sort = "createdAt") Pageable pageable) {
-        Page<LoanResponse> page = loanService.listLoans(pageable);
+        Page<LoanResponse> page = loanService.listLoans(customerId, status, pageable);
         return ResponseEntity.ok(ApiResponse.ok(page,
             ApiResponse.PageMeta.of(page.getNumber(), page.getSize(), page.getTotalElements())));
     }

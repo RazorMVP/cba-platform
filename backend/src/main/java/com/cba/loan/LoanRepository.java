@@ -17,6 +17,8 @@ public interface LoanRepository extends JpaRepository<Loan, UUID> {
 
     Page<Loan> findByStatus(LoanStatus status, Pageable pageable);
 
+    Page<Loan> findByCustomerIdAndStatus(UUID customerId, LoanStatus status, Pageable pageable);
+
     Page<Loan> findByStatusIn(List<LoanStatus> statuses, Pageable pageable);
 
     /** Ids only, so a CoB job can process each loan in its own transaction. */

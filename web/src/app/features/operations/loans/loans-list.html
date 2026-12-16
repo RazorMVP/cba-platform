@@ -17,7 +17,7 @@
            (click)="statusFilter = stage.status; page = 0; loadPage()"
            [class.pipeline-stage--active]="statusFilter === stage.status">
         <div class="pipeline-label">{{ stage.label }}</div>
-        <div class="pipeline-count">—</div>
+        <div class="pipeline-count">{{ counts[stage.status] === undefined ? '—' : (counts[stage.status] | number) }}</div>
       </div>
     }
   </div>
@@ -30,7 +30,7 @@
       <div class="card-header">
         <div class="card-title">Loan Portfolio</div>
         <div class="filter-tabs">
-          <button class="tab" [class.tab--active]="!statusFilter" (click)="statusFilter=''; loadPage()">All</button>
+          <button class="tab" [class.tab--active]="!statusFilter" (click)="statusFilter=''; page=0; loadPage()">All</button>
           @for (s of statusFilters.slice(1); track s) {
             <button class="tab" [class.tab--active]="statusFilter===s" (click)="statusFilter=s; page=0; loadPage()">
               {{ s | titlecase }}

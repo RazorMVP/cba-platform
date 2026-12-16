@@ -128,6 +128,30 @@ class CustomerServiceTest {
             Page<CustomerResponse> result = customerService.listCustomersByStatus(KycStatus.ACTIVE, Pageable.unpaged());
             assertThat(result.getContent()).hasSize(1);
         }
+
+        @Test
+        @DisplayName("listCustomers: kycStatus and a trimmed customer-number search reach their queries")
+        void listCustomers_dispatchesByFilter() {
+            Page<Customer> page = new PageImpl<>(List.of(activeCustomer));
+            when(customerRepository.findByKycStatus(eq(KycStatus.ACTIVE), any(Pageable.class))).thenReturn(page);
+            when(customerRepository.findByExternalIdContainingIgnoreCase(eq("cust-01"), any(Pageable.class))).thenReturn(page);
+            when(customerRepository.findByKycStatusAndExternalIdContainingIgnoreCase(
+                eq(KycStatus.ACTIVE), eq("cust-01"), any(Pageable.class))).thenReturn(page);
+
+            assertThat(customerService.listCustomers(KycStatus.ACTIVE, null, Pageable.unpaged()).getContent()).hasSize(1);
+            assertThat(customerService.listCustomers(null, "  cust-01 ", Pageable.unpaged()).getContent()).hasSize(1);
+            assertThat(customerService.listCustomers(KycStatus.ACTIVE, "cust-01", Pageable.unpaged()).getContent()).hasSize(1);
+            verify(customerRepository, never()).findAll(any(Pageable.class));
+        }
+
+        @Test
+        @DisplayName("listCustomers: a blank search is no search")
+        void listCustomers_blankSearchListsAll() {
+            when(customerRepository.findAll(any(Pageable.class))).thenReturn(new PageImpl<>(List.of(activeCustomer)));
+
+            assertThat(customerService.listCustomers(null, "   ", Pageable.unpaged()).getContent()).hasSize(1);
+            verify(customerRepository, never()).findByExternalIdContainingIgnoreCase(any(), any(Pageable.class));
+        }
     }
 
     @Nested

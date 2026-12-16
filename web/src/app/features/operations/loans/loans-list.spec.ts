@@ -27,6 +27,32 @@ describe('LoansListComponent', () => {
     expect(fixture.componentInstance.loans).toHaveLength(1);
   });
 
+  it('each pipeline stage asks the server for its count (size 1) and shows it', () => {
+    const totals: Record<string, number> = { SUBMITTED: 4, UNDER_REVIEW: 2, APPROVED: 1, ACTIVE: 1530, IN_ARREARS: 9, CLOSED_OBLIGATIONS_MET: 0 };
+    svc.list.mockImplementation((_p: number, size: number, status?: string) =>
+      of({ content: [], totalElements: size === 1 ? totals[status ?? ''] : 0, totalPages: 1, size, number: 0 }));
+    const fixture = TestBed.createComponent(LoansListComponent);
+    fixture.detectChanges();
+    for (const s of Object.keys(totals)) expect(svc.list).toHaveBeenCalledWith(0, 1, s);
+    fixture.detectChanges();
+    const counts = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.pipeline-count'))
+      .map(c => c.textContent?.trim());
+    expect(counts).toEqual(['4', '2', '1', '1,530', '9', '0']);
+  });
+
+  it('"All" returns to page 0', () => {
+    const fixture = TestBed.createComponent(LoansListComponent);
+    fixture.detectChanges();
+    const c = fixture.componentInstance;
+    c.statusFilter = 'ACTIVE';
+    c.page = 3;
+    const all = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button.tab'))
+      .find(b => b.textContent?.trim() === 'All') as HTMLButtonElement;
+    all.click();
+    expect(c.page).toBe(0);
+    expect(svc.list).toHaveBeenLastCalledWith(0, 20, undefined);
+  });
+
   it('selectLoan loads the repayment schedule', () => {
     svc.getSchedule.mockReturnValue(of([{ id: 'i1', status: 'OVERDUE' }]));
     const c = TestBed.createComponent(LoansListComponent).componentInstance;

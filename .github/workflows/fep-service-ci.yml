@@ -60,7 +60,21 @@ jobs:
         with:
           java-version: '21'
           distribution: temurin
-          cache: maven
+
+      # Own Maven cache per job, saved from main only (cont. 96). setup-java's `cache: maven` key is
+      # a hash of every pom in the repo, shared by every Maven job of every workflow, and a saved key
+      # never changes: whichever job saved first decided its contents, so jobs needing other plugins
+      # (surefire here, on #320) fetched them from Maven Central on every run and hit its 429 limit.
+      # PRs read main's entry; they don't save their own (the repo sits at the 10 GB cache cap).
+      - name: Restore Maven repository
+        id: m2
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.m2/repository
+          key: m2-fep-service-ci-test-${{ runner.os }}-${{ hashFiles('fep-service/pom.xml') }}
+          restore-keys: |
+            m2-fep-service-ci-test-${{ runner.os }}-
+            setup-java-${{ runner.os }}-
 
       - name: Run tests
         run: mvn test --no-transfer-progress
@@ -72,6 +86,13 @@ jobs:
           name: fep-service-test-reports
           path: fep-service/target/surefire-reports/
           retention-days: 7
+
+      - name: Save Maven repository
+        if: always() && github.ref == 'refs/heads/main' && steps.m2.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.m2/repository
+          key: m2-fep-service-ci-test-${{ runner.os }}-${{ hashFiles('fep-service/pom.xml') }}
 
   # ─── Gate ────────────────────────────────────────────────────────────────────
   gate:

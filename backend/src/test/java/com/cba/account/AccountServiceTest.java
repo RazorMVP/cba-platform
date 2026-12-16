@@ -768,6 +768,28 @@ class AccountServiceTest {
         }
 
         @Test
+        @DisplayName("listAccounts: each filter combination reaches its query; none = every account")
+        void listAccounts_dispatchesByFilter() {
+            Page<Account> page = new PageImpl<>(List.of(activeAccount));
+            stubNoHolds(accountId);
+            when(accountRepository.findAll(any(Pageable.class))).thenReturn(page);
+            when(accountRepository.findByCustomerId(eq(customerId), any(Pageable.class))).thenReturn(page);
+            when(accountRepository.findByAccountType(eq(AccountType.CHECKING), any(Pageable.class))).thenReturn(page);
+            when(accountRepository.findByCustomerIdAndAccountType(eq(customerId), eq(AccountType.SAVINGS), any(Pageable.class)))
+                .thenReturn(page);
+
+            assertThat(accountService.listAccounts(null, null, Pageable.unpaged()).getContent()).hasSize(1);
+            assertThat(accountService.listAccounts(customerId, null, Pageable.unpaged()).getContent()).hasSize(1);
+            assertThat(accountService.listAccounts(null, AccountType.CHECKING, Pageable.unpaged()).getContent()).hasSize(1);
+            assertThat(accountService.listAccounts(customerId, AccountType.SAVINGS, Pageable.unpaged()).getContent()).hasSize(1);
+
+            verify(accountRepository).findAll(any(Pageable.class));
+            verify(accountRepository).findByCustomerId(eq(customerId), any(Pageable.class));
+            verify(accountRepository).findByAccountType(eq(AccountType.CHECKING), any(Pageable.class));
+            verify(accountRepository).findByCustomerIdAndAccountType(eq(customerId), eq(AccountType.SAVINGS), any(Pageable.class));
+        }
+
+        @Test
         @DisplayName("getHolds returns list of holds for account")
         void getHolds_returnsHoldList() {
             AccountHold hold = new AccountHold();

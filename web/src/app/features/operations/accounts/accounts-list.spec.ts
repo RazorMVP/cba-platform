@@ -22,8 +22,20 @@ describe('AccountsListComponent', () => {
   it('loads the first page on init', () => {
     const fixture = TestBed.createComponent(AccountsListComponent);
     fixture.detectChanges();
-    expect(svc.list).toHaveBeenCalledWith(0, 20);
+    expect(svc.list).toHaveBeenCalledWith(0, 20, undefined, undefined);
     expect(fixture.componentInstance.accounts).toHaveLength(1);
+  });
+
+  it('a type tab asks the server for that type, from page 0', () => {
+    const fixture = TestBed.createComponent(AccountsListComponent);
+    fixture.detectChanges();
+    const c = fixture.componentInstance;
+    c.page = 2;
+    const tab = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button.tab'))
+      .find(b => b.textContent?.trim() === 'Checking') as HTMLButtonElement;
+    tab.click();
+    expect(c.page).toBe(0);
+    expect(svc.list).toHaveBeenLastCalledWith(0, 20, undefined, 'CHECKING');
   });
 
   it('clears loading on list error', () => {

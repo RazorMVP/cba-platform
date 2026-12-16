@@ -447,6 +447,23 @@ class LoanServiceTest {
         }
 
         @Test
+        @DisplayName("listLoans: customerId and status each reach their query, together the combined one")
+        void listLoans_dispatchesByFilter() {
+            UUID customerId = UUID.randomUUID();
+            Page<Loan> page = new PageImpl<>(List.of(activeLoan));
+            when(loanRepository.findByCustomerId(eq(customerId), any(Pageable.class))).thenReturn(page);
+            when(loanRepository.findByStatus(eq(LoanStatus.APPROVED), any(Pageable.class))).thenReturn(page);
+            when(loanRepository.findByCustomerIdAndStatus(eq(customerId), eq(LoanStatus.ACTIVE), any(Pageable.class)))
+                .thenReturn(page);
+
+            assertThat(loanService.listLoans(customerId, null, Pageable.unpaged()).getContent()).hasSize(1);
+            assertThat(loanService.listLoans(null, LoanStatus.APPROVED, Pageable.unpaged()).getContent()).hasSize(1);
+            assertThat(loanService.listLoans(customerId, LoanStatus.ACTIVE, Pageable.unpaged()).getContent()).hasSize(1);
+
+            verify(loanRepository, never()).findAll(any(Pageable.class));
+        }
+
+        @Test
         @DisplayName("getCustomerLoans returns page for customer")
         void getCustomerLoans_returnsPage() {
             Page<Loan> page = new PageImpl<>(List.of(activeLoan));

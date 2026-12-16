@@ -11,8 +11,11 @@ import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
+import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -70,6 +73,23 @@ public class GlobalExceptionHandler {
             response.allow(supported.toArray(org.springframework.http.HttpMethod[]::new));
         }
         return response.body(ApiResponse.error("METHOD_NOT_ALLOWED", ex.getMessage()));
+    }
+
+    /**
+     * A query or path value of the wrong type (e.g. {@code ?status=FOO} for an enum) is the
+     * caller's mistake: 400 naming the parameter, and the allowed values for an enum — not a 500
+     * from the catch-all below. The rejected value is not echoed back.
+     */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiResponse<Void>> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
+        Class<?> type = ex.getRequiredType();
+        String message = "Invalid value for parameter '" + ex.getName() + "'";
+        if (type != null && type.isEnum()) {
+            message += "; allowed: " + Arrays.stream(type.getEnumConstants())
+                .map(Object::toString).collect(Collectors.joining(", "));
+        }
+        return ResponseEntity.badRequest().body(ApiResponse.errors(List.of(
+            new ApiResponse.ApiError("INVALID_PARAMETER", message, ex.getName()))));
     }
 
     @ExceptionHandler(Exception.class)

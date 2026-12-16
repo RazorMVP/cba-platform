@@ -663,7 +663,7 @@ Where:
     <tr><td>page</td><td>0</td><td>Page index</td></tr>
     <tr><td>size</td><td>20</td><td>Results per page</td></tr>
     <tr><td>sort</td><td>createdAt,desc</td><td>Sort field and direction</td></tr>
-    <tr><td>search</td><td>—</td><td>Part of the <strong>customer number</strong> (<code>externalId</code>), any case; blank = no search. <strong>Names, emails and phones are not searchable</strong>: they are encrypted with a random IV (a blind-index name search is planned). <code>%</code> and <code>_</code> match literally</td></tr>
+    <tr><td>search</td><td>—</td><td>Part of the <strong>customer number</strong> (<code>externalId</code>), any case, <strong>or the name</strong>: every typed word must match a name word — a whole word (needed for 1–2 letters, e.g. <code>li</code>) or its first 3+ letters (<code>ade</code> finds Adebayo, Adeola) — accents, tone marks and case ignored (<code>adebayo</code> finds Adébáyọ̀). Names are encrypted, so they are matched through a keyed-hash <strong>blind index</strong>: the server hashes the typed words and compares hashes; no name is readable in the database. Emails and phones are not searchable. Blank = no search; <code>%</code> and <code>_</code> match literally (cont. 98)</td></tr>
     <tr><td>kycStatus</td><td>—</td><td>One KYC status: <code>PENDING_KYC</code>, <code>ACTIVE</code>, <code>SUSPENDED</code>, <code>CLOSED</code>, <code>REJECTED</code>, <code>WITHDRAWN</code>, <code>TRANSFER_IN_PROGRESS</code>. Any other value → <code>400 INVALID_PARAMETER</code></td></tr>
     </table>
     <h4>Required Role</h4><p>ADMIN, TELLER</p>
@@ -2879,7 +2879,24 @@ Content-Type: application/json
 
 <section id="search">
 <h2>Global Search</h2>
-<p>Cross-entity search across clients, loans, savings accounts, and groups. Uses JDBC queries for loose coupling to domain packages. Filter by resource type with <code>?resource=</code>. Returns entityId, entityType, entityAccountNo, entityStatus.</p>
+<p>Cross-entity search across clients, loans, savings accounts, and groups. Uses JDBC queries for loose coupling to domain packages. Filter by resource type with <code>?resource=</code>. Returns entityId, entityType, entityName, entityAccountNo, entityStatus, entityExternalId; at most 20 hits per entity type. The query is matched as text: <code>%</code> and <code>_</code> are literal (they were wildcards until cont. 98).</p>
+<p><strong>Clients</strong> match on part of the customer number <strong>or the name</strong>, with the same rules as <code>GET /api/v1/customers?search=</code> (every word, whole or its first 3+ letters, accents and case ignored, through the blind index), and <code>entityName</code> carries the decrypted name (it was always null).</p>
+<details><summary>Example — <code>GET /api/v1/search?query=ade%20oku&amp;resource=CLIENTS</code></summary>
+<pre><code>{
+  "data": [
+    {
+      "entityId": "c1000000-0000-4000-8000-000000000001",
+      "entityType": "CLIENT",
+      "entityName": "Adébáyọ̀ Okunola",
+      "entityAccountNo": "CUST-000123",
+      "entityStatus": "ACTIVE",
+      "entityExternalId": "CUST-000123"
+    }
+  ],
+  "meta": null,
+  "errors": []
+}</code></pre>
+</details>
 <table>
 <tr><th>Method</th><th>Path</th><th>Description</th><th>Role</th></tr>
 <tr><td>GET</td><td>/api/v1/search?query={q}</td><td>Search all entities</td><td>ADMIN, TELLER</td></tr>
@@ -3460,7 +3477,7 @@ V59 seeds placeholders: stage 1 0–30 days 2%, stage 2 31–90 20%, stage 3 91+
 <table>
 <tr><th>Method</th><th>Path</th><th>Description</th><th>Role</th></tr>
 <!-- Customers -->
-<tr><td>GET</td><td>/api/v1/customers</td><td>List customers (filter by ?kycStatus, ?search = customer number)</td><td>ADMIN, TELLER</td></tr>
+<tr><td>GET</td><td>/api/v1/customers</td><td>List customers (filter by ?kycStatus, ?search = customer number or name)</td><td>ADMIN, TELLER</td></tr>
 <tr><td>GET</td><td>/api/v1/customers/{id}</td><td>Get customer</td><td>ADMIN, TELLER</td></tr>
 <tr><td>POST</td><td>/api/v1/customers</td><td>Create customer</td><td>ADMIN</td></tr>
 <tr><td>PUT</td><td>/api/v1/customers/{id}</td><td>Update customer</td><td>ADMIN</td></tr>
@@ -3793,7 +3810,7 @@ V59 seeds placeholders: stage 1 0–30 days 2%, stage 2 31–90 20%, stage 3 91+
 <tr><td>GET</td><td>/api/v1/dashboard/analytics/deposits</td><td>Deposit portfolio by type: counts, balances, new-this-month, avg balance</td><td>ADMIN, TELLER</td></tr>
 <tr><td>GET</td><td>/api/v1/dashboard/analytics/repayments</td><td>Repayment collection rate, amounts due/collected, overdue count and balance</td><td>ADMIN, TELLER</td></tr>
 <!-- Search -->
-<tr><td>GET</td><td>/api/v1/search?query={q}</td><td>Global entity search</td><td>ADMIN, TELLER</td></tr>
+<tr><td>GET</td><td>/api/v1/search?query={q}</td><td>Global entity search (clients by number or name)</td><td>ADMIN, TELLER</td></tr>
 <!-- Two-Factor Auth -->
 <tr><td>POST</td><td>/api/v1/twofactor/generate</td><td>Generate 2FA token</td><td>ADMIN, TELLER</td></tr>
 <tr><td>POST</td><td>/api/v1/twofactor/verify</td><td>Verify 2FA token (caller's own only)</td><td>ADMIN, TELLER</td></tr>

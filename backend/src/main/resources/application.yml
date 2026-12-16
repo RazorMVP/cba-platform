@@ -63,6 +63,12 @@ springdoc:
 cba:
   encryption:
     secret-key: ${ENCRYPTION_KEY:changeme-32-char-secret-key!!!!}
+    # Keys the customer name search index (HMAC blind index, com.cba.customer.CustomerNameIndex). Separate from
+    # ENCRYPTION_KEY and as sensitive: with it, a guessed name can be tested against the index. The backend refuses
+    # to start without a private value of 32+ bytes. Generate: openssl rand -base64 48. Changing it re-indexes
+    # every customer at the next start. allow-dev-name-index-key is true only in the docker / dev / test profiles.
+    name-index-key: ${CUSTOMER_NAME_INDEX_KEY:}
+    allow-dev-name-index-key: false
   pagination:
     default-page-size: 20
     max-page-size: 100
@@ -163,6 +169,10 @@ app:
       password: ${REPORTING_DB_PASSWORD:cba_reporting_dev}   # local only
   partner:
     allow-dev-jwt-secret: true   # local only: unset PARTNER_JWT_SECRET → public dev secret. Never on a reachable host
+
+cba:
+  encryption:
+    allow-dev-name-index-key: true   # local only: unset CUSTOMER_NAME_INDEX_KEY → public dev key
 
 spring:
   config:
@@ -328,6 +338,7 @@ springdoc:
 cba:
   encryption:
     secret-key: ${ENCRYPTION_KEY:changeme-32-char-secret-key!!!!}
+    allow-dev-name-index-key: true   # local only: unset CUSTOMER_NAME_INDEX_KEY → public dev key
   pagination:
     default-page-size: 20
     max-page-size: 100
@@ -399,6 +410,7 @@ app:
 cba:
   encryption:
     secret-key: test-encryption-key-32-chars!!!!
+    allow-dev-name-index-key: true   # tests use the public dev key
 
 ---
 # ═══════════════════════════════════════════════════

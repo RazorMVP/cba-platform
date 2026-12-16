@@ -134,6 +134,16 @@ Legend for **State**:
   (`app.partner.allow-dev-jwt-secret`) fall back to the public dev secret. Anyone holding the secret can mint a token for
   any partner organisation, so treat it like a signing key: secret manager, never in git. Rotating it logs every partner
   out (tokens last 24 h), nothing else.
+- **Customer name search index** (cont. 98): `CUSTOMER_NAME_INDEX_KEY` (k8s `backend-secret`), ≥ 32 bytes, **its own
+  value** — `openssl rand -base64 48`. Names are encrypted, so the backend keeps keyed hashes (HMAC-SHA256) of each name
+  word and its 3–12-letter prefixes in `customers.name_index` to search them. With the key, anyone holding a database copy
+  can test guessed names against it, so it is as sensitive as `ENCRYPTION_KEY` and must not be the same value (one leak
+  would expose both). The backend **refuses to start** without it, with one under 32 bytes, or with a known public value;
+  only the docker / dev / test profiles (`cba.encryption.allow-dev-name-index-key`) fall back to a public dev key.
+  **Rotating it** is safe: at the next start `CustomerNameIndexRebuilder` sees a new key check value in
+  `customer_name_index_state` and re-indexes every customer (one transaction, advisory lock — pods don't race) before the
+  app reports ready; until then that pod's searches may miss customers, so roll pods one at a time. Each start also indexes
+  customers left without an index (created by an older pod during a rolling deploy).
 - **card-service card numbers at rest** (backlog 2 PR B, cont. 68): `cards.pan_encrypted` and `token_vault.dpan_encrypted`
   are `ENC1:` ciphertext under card-service's key (`JASYPT_ENCRYPTOR_PASSWORD`, k8s secret `platform-secrets`; or
   `ENCRYPTION_KEY`). card-service **refuses to start** with a blank key, one under 32 characters, or a known public value

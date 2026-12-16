@@ -84,7 +84,7 @@ describe('CustomersListComponent', () => {
   it('the search field is labelled', () => {
     const { el } = render();
     const input = el.querySelector('input[matInput]') as HTMLInputElement;
-    expect(el.querySelector(`label[for="${input.id}"]`)?.textContent).toContain('Search by customer number');
+    expect(el.querySelector(`label[for="${input.id}"]`)?.textContent).toContain('Search by name or customer number');
   });
 
   it('each KYC stat card asks the server for its count (size 1) and shows the total', () => {

@@ -34,6 +34,7 @@ Every change that goes through plan mode has its approved plan kept here, one fi
 | 2026-11-17 | [Backlog 9 — drop SonarCloud, enforce the 70% backend coverage rule with JaCoCo](2026-11-17-backlog-9-coverage-gate.md) | #260 | `2342f4b` |
 | 2026-12-15 | [Back-office restyle — Angular Material 3 + CDK + Aria, AG Grid Community, own tokens (phases 0–4)](2026-12-15-back-office-restyle.md) | 0a #301 · 0b #302 (spike not merged) · 0c #303 · 1a #304 · 1b #306 · 1c #307 · 1d #308 · 1e + v2 direction #309 | `df45bf3` · `4010f66` · `9f3d929` · `b323d06` · `d1ed747` · `d3672f7` · `c11e9d7` · `4de1823` |
 | 2026-12-15 | [Restyle phase 2 — shared primitives: data grid, side sheet + dialog, form fields + datepicker, combobox](2026-12-15-restyle-phase-2-primitives.md) | 2a #310 · 2b #311 · 2c #312 · 2d #313 | `5046c81` · `c30c9bb` · `883a58b` · `9eeb4ef` |
-| 2026-12-16 | [Restyle phase 3 — screens by risk: skin every screen, convert the non-money ones to the phase 2 building blocks](2026-12-16-restyle-phase-3-screens.md) | 3.0 #314 · 3a-1 #317 · 3a-2 #318 · 3a-3a (open) | `7e8460b` · `311709e` · `3a40b2e` · — |
+| 2026-12-16 | [Restyle phase 3 — screens by risk: skin every screen, convert the non-money ones to the phase 2 building blocks](2026-12-16-restyle-phase-3-screens.md) | 3.0 #314 · 3a-1 #317 · 3a-2 #318 · 3a-3a #320 | `7e8460b` · `311709e` · `3a40b2e` · `0dcbe68` |
+| 2026-12-16 | [Customer name search through a blind index (HMAC tokens, separate key, global search too)](2026-12-16-customer-name-blind-index.md) | (open) | — |
 
 **Not here:** work done without an approved plan, including the overdue fix (#150, `f3f22fe`) and everything before 2026-10-13. Plans from those sessions weren't kept. `cba-log.md` is the record for them.

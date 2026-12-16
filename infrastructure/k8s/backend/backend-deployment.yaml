@@ -42,6 +42,11 @@ spec:
                 secretKeyRef:
                   name: backend-secret
                   key: PARTNER_JWT_SECRET
+            - name: CUSTOMER_NAME_INDEX_KEY   # customer name search index key; backend refuses to start without it
+              valueFrom:
+                secretKeyRef:
+                  name: backend-secret
+                  key: CUSTOMER_NAME_INDEX_KEY
             - name: JASYPT_ENCRYPTOR_PASSWORD
               valueFrom:
                 secretKeyRef:

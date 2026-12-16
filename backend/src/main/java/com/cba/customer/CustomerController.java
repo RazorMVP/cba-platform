@@ -49,8 +49,9 @@ public class CustomerController {
 
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'TELLER')")
-    @Operation(summary = "List customers with pagination, optionally in one KYC status and/or "
-            + "matching part of the customer number (search). Names are encrypted and not searchable")
+    @Operation(summary = "List customers with pagination, optionally in one KYC status and/or matching a search: "
+            + "part of the customer number, or the name — every word must match, a whole name word or its first "
+            + "3+ letters, accents and case ignored (names are encrypted; matched through a keyed-hash blind index)")
     public ResponseEntity<ApiResponse<Page<CustomerResponse>>> listCustomers(
             @RequestParam(required = false) KycStatus kycStatus,
             @RequestParam(required = false) String search,

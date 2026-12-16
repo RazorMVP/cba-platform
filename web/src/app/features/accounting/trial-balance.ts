@@ -1,5 +1,5 @@
 import { Component, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
-import { CommonModule, DatePipe } from '@angular/common';
+import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AccountingService, TrialBalanceResponse } from './accounting.service';
 
@@ -7,7 +7,7 @@ import { AccountingService, TrialBalanceResponse } from './accounting.service';
   changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-trial-balance',
   standalone: true,
-  imports: [CommonModule, FormsModule, DatePipe],
+  imports: [CommonModule, FormsModule],
   templateUrl: './trial-balance.html',
   styleUrl: './trial-balance.scss',
 })

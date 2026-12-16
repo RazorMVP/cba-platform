@@ -22,6 +22,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.*;
+import static org.mockito.AdditionalMatchers.aryEq;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
@@ -32,6 +33,7 @@ class CustomerServiceTest {
     @Mock CustomerRepository customerRepository;
     @Mock AuditLogService auditLogService;
     @Spy  CustomerMapper customerMapper = new CustomerMapperImpl();
+    @Spy  CustomerNameIndex nameIndex = new CustomerNameIndex("customer-service-test-name-index-key-0123", false);
 
     @InjectMocks CustomerService customerService;
 
@@ -130,18 +132,32 @@ class CustomerServiceTest {
         }
 
         @Test
-        @DisplayName("listCustomers: kycStatus and a trimmed customer-number search reach their queries")
+        @DisplayName("listCustomers: a trimmed search goes to the number-or-name queries, with the words' hashes")
         void listCustomers_dispatchesByFilter() {
             Page<Customer> page = new PageImpl<>(List.of(activeCustomer));
+            String[] tokens = nameIndex.queryTokens("Ade cust-01");
             when(customerRepository.findByKycStatus(eq(KycStatus.ACTIVE), any(Pageable.class))).thenReturn(page);
-            when(customerRepository.findByExternalIdContainingIgnoreCase(eq("cust-01"), any(Pageable.class))).thenReturn(page);
-            when(customerRepository.findByKycStatusAndExternalIdContainingIgnoreCase(
-                eq(KycStatus.ACTIVE), eq("cust-01"), any(Pageable.class))).thenReturn(page);
+            when(customerRepository.searchByNumberOrName(eq("%ade cust-01%"), aryEq(tokens), any(Pageable.class))).thenReturn(page);
+            when(customerRepository.searchByKycStatusAndNumberOrName(
+                eq(KycStatus.ACTIVE), eq("%ade cust-01%"), aryEq(tokens), any(Pageable.class))).thenReturn(page);
 
             assertThat(customerService.listCustomers(KycStatus.ACTIVE, null, Pageable.unpaged()).getContent()).hasSize(1);
-            assertThat(customerService.listCustomers(null, "  cust-01 ", Pageable.unpaged()).getContent()).hasSize(1);
-            assertThat(customerService.listCustomers(KycStatus.ACTIVE, "cust-01", Pageable.unpaged()).getContent()).hasSize(1);
+            assertThat(customerService.listCustomers(null, "  Ade cust-01 ", Pageable.unpaged()).getContent()).hasSize(1);
+            assertThat(customerService.listCustomers(KycStatus.ACTIVE, "Ade cust-01", Pageable.unpaged()).getContent()).hasSize(1);
             verify(customerRepository, never()).findAll(any(Pageable.class));
+        }
+
+        @Test
+        @DisplayName("listCustomers: a search with no letters or digits matches the customer number only (no name hashes)")
+        void listCustomers_punctuationIsNumberOnly() {
+            Page<Customer> page = new PageImpl<>(List.of(activeCustomer));
+            when(customerRepository.findByExternalIdContainingIgnoreCase(eq("%_"), any(Pageable.class))).thenReturn(page);
+            when(customerRepository.findByKycStatusAndExternalIdContainingIgnoreCase(
+                eq(KycStatus.ACTIVE), eq("%_"), any(Pageable.class))).thenReturn(page);
+
+            assertThat(customerService.listCustomers(null, " %_ ", Pageable.unpaged()).getContent()).hasSize(1);
+            assertThat(customerService.listCustomers(KycStatus.ACTIVE, "%_", Pageable.unpaged()).getContent()).hasSize(1);
+            verify(customerRepository, never()).searchByNumberOrName(any(), any(), any(Pageable.class));
         }
 
         @Test

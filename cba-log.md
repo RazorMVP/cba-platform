@@ -57,6 +57,50 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 98) — 2026-12-16
+**Customer name search through a blind index (decision 2.1; plan `docs/plans/2026-12-16-customer-name-blind-index.md`, D1a D2a D3a). Names are encrypted with a random IV, so until now the Customers list and the global search matched only the customer number. Also: `%`/`_` literal in every global search, and the customers list showed only the first 8 characters of each customer number.**
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `backend/.../customer/CustomerNameIndex.java` (new) | Normalise (NFKD, marks dropped, lower case, apostrophes dropped, split on non-letters/digits), whole-word `w:` + 3–12-letter prefix `p:` tokens, `base64url(HMAC-SHA256(key, "cba-name-v1\|"+token))` cut to 16 bytes, padded with random values to 64 entries, shuffled; `queryTokens` (under 3 letters → whole word, else prefix cut to 12); `keyCheckValue`; `checkKey` (missing / < 32 bytes / public refused unless the dev flag) |
+| `CustomerNameIndexListener.java` (new) | Entity listener bean: `@PostLoad` remembers the indexed names; `@PrePersist`/`@PreUpdate` re-index only when the name changed or the index is empty |
+| `CustomerNameIndexRebuilder.java` (new) | `ApplicationRunner`: advisory lock, one transaction; key check value differs (first deploy, rotated key) → re-index everyone, else fill empty indexes; JDBC `UPDATE` of `name_index` only; logs counts |
+| `db/migration/V71__customer_name_index.sql` (new) | `customers.name_index VARCHAR[] NOT NULL DEFAULT '{}'` + GIN; one-row `customer_name_index_state(key_check, customers, rebuilt_at)` |
+| `Customer.java` | `nameIndex` (`@JdbcTypeCode(ARRAY)`, `@JsonIgnore`), transient `indexedNames` (`@JsonIgnore`), `@EntityListeners` |
+| `CustomerRepository.java`, `CustomerService.java` | `searchByNumberOrName` / `searchByKycStatusAndNumberOrName` (JPQL `lower(externalId) LIKE … ESCAPE '\' OR array_includes(nameIndex, :tokens)`); used when the search has tokens, else the number-only queries |
+| `search/SearchService.java`, `SearchController.java` | Clients: number OR `name_index @> string_to_array(?, ',')::varchar[]`, `entityName` = decrypted name; every LIKE escaped (`ESCAPE '\'`) |
+| `common/persistence/LikePattern.java` (new) | `escape`, `containsLower` — shared by both services (keeps `customer` ↛ `search`) |
+| `CustomerMapper.java` | `toEntity` ignores `nameIndex`, `indexedNames` and `keycloakId` (the last was an unmapped-target warning) |
+| `CustomerController.java` | list summary describes the name search |
+| `application.yml` | `cba.encryption.name-index-key: ${CUSTOMER_NAME_INDEX_KEY:}`, `allow-dev-name-index-key` false; true in docker, dev, test |
+| `infrastructure/k8s/secrets/platform-secrets.yaml`, `backend/backend-deployment.yaml` | `CUSTOMER_NAME_INDEX_KEY` placeholder + env |
+| `docs/integration-runbook.md` §9 | the key: own value, refused at startup, rotation re-indexes |
+| Tests | NEW `CustomerNameIndexTest` (14), NEW `CustomerNameSearchIT` (10); `SearchServiceTest` rewritten for the new constructor + 4 tests; `CustomerServiceTest` routing tests |
+| `web/.../customers-list.html` (+ spec) | label "Search by name or customer number", placeholder "e.g. Ade Okafor or CUST-000123"; **`{{ row.externalId ?? (row.id \| slice:0:8) }}`** — the pipe bound the whole `??`, so every number showed as "CUST-000" |
+| `web/e2e/visual/operations.spec.ts`, `__screenshots__/{,v2/}customers-list.png`, `a11y-known.json` | search test types a name with tone marks; grid shows `CUST-000101`; baselines regenerated; customers-list scope hash renamed (4 entries) |
+| `web/.../accounting/trial-balance.ts` | unused `DatePipe` import removed — the build's only warning (NG8113); `CommonModule` already provides it, the template has no `date` pipe; trial-balance spec 10/10, visual + a11y unchanged (v1 + v2) |
+| `docs/api-reference.html`, Postman (+ docs-site copies), `backend/docs/openapi-snapshot.yaml` | `GET /customers` `search` and `GET /search` descriptions; example client hit with `entityName` |
+| `CLAUDE.md`, plans | Customer module, Global Search, Field Encryption, version + component rows; plan copied with an "As built" section; 3a-3a marked merged |
+
+#### Found by CI on this PR (fixed here)
+- **SpotBugs `CT_CONSTRUCTOR_THROW`** on `CustomerNameIndex` (the constructor refuses a bad key): the class is now `final`, like `PartnerJwtService` — no subclass can catch a half-built object through `finalize()`. SpotBugs runs only in CI (Java 25 locally).
+- **Every integration test failed on Docker Hub, not on code:** `auth.docker.io/token` answered the shared runner `429 Too Many Requests` (seen as 401 / 500 by Testcontainers) for `postgres:16-alpine`, `mailhog`, `s3mock` at once, and Testcontainers gives up on the first refusal. A first fix (retry Docker Hub for ≈ 7.5 min) failed in both service workflows — the refusals lasted the whole time. NEW `scripts/ci/pull-testcontainers-images.sh <test dir>`: reads the images from the test code (`DockerImageName.parse("…")`, `PostgreSQLContainer<>("…")`), pulls Docker Hub images from **`mirror.gcr.io`** (Google's public cache of Docker Hub; mailhog v1.0.1 has the same digest there) and tags them with their Docker Hub name, falls back to Docker Hub, retries refusals, fails within seconds on an image that doesn't exist (checked: 3 s). A step runs it before `-Pfull-integration` in `backend-ci.yml` and `card-service-ci.yml`; Testcontainers then uses the local images. Re-running would not have been a fix (same lesson as Maven Central, cont. 3 / 96).
+
+#### Key Patterns / Decisions
+- **Blind index, not decrypt-and-filter:** SQL can page and count only what it can compare; decrypting every customer per search doesn't scale and loads every name into memory. The index leaks equality (which rows share a token) — accepted with a separate key (D2a): with the key, a guessed name can be tested, so it is as sensitive as `ENCRYPTION_KEY` and must differ from it. Padding to 64 hides name length.
+- **`VARCHAR[]`, not `text[]`:** Hibernate binds `String[]` as `varchar[]`; Postgres has no `@>` across the two ("operator does not exist" on the first IT run).
+- **JPQL `array_includes`** (Hibernate 6.4+; we run 6.6.53) keeps `Pageable` sort by property names working; an empty token array is included in every array, so it is never sent.
+- **Re-index only on a name change:** random padding would otherwise change the array each flush and keep the entity dirty. Hibernate writes `@PreUpdate` changes (the profile-update IT proves it).
+- **Found by the full suite:** the Open Banking ITs failed with `\u0000 cannot be converted to text` while writing an **audit row** — `ConsentService.createConsent` audits the whole consent entity, whose `customer` serialised (decrypted names included) into `audit_log`. The index fields are now `@JsonIgnore` and the separator is a space; **the audit-PII issue itself is pre-existing and wider (about 40 audit calls pass entities) — raised with the user, not fixed here.**
+- Deviations from the plan (recorded in its "As built"): `VARCHAR[]`; own state table instead of `global_configurations` (admin-editable); no `mat-hint` (no room in the toolbar); empty indexes filled at every start.
+
+#### Build Verification
+- Backend `clean verify -Pfull-integration` (SpotBugs skipped locally — Java 25; CI runs it): **1186/1186**, JaCoCo "All coverage checks have been met". Startup log: "Customer name index rebuilt for 6 customers (first build)".
+- Web: production build clean (no warnings), initial 482 kB (budget 500 kB); `ng test` **1307/1307**; lint unchanged (10 errors / 57 warnings in tracked files, all pre-existing); `check:change-detection` ✅; `tokens:check` ✅; visual suite (Docker, amd64) **184/184** (v1 + v2) — only `customers-list` changed (label, placeholder, full customer number), both looks regenerated.
+
+API surface changed in descriptions and behaviour only (no new endpoint or parameter): `GET /api/v1/customers` `search` now matches names; `GET /api/v1/search` clients match names and return `entityName`; `%`/`_` literal. api-reference + Postman + OpenAPI snapshot updated.
+
 ### Session 125 (cont. 97) — 2026-12-16
 **vite GHSA-p4f5-76q4-ffq7 (critical: remote code execution through a Vite dev server exposed with `--host`; Dependabot #369 partner-portal, #370 web) cleared in both npm apps, plus `semver` GHSA-rfgr-cjwv-66j6 (moderate) in both. Reported by GitHub when pushing the #320 branch delete.**
 

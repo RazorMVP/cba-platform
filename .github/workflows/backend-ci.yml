@@ -127,6 +127,13 @@ jobs:
         working-directory: backend
         run: mvn test --no-transfer-progress
 
+      # Docker Hub's token service answers the shared runner addresses with 429 when they are busy
+      # (#323: for 7+ minutes), and Testcontainers gives up on the first refusal. Pull the images the
+      # tests use from mirror.gcr.io (Google's cache of Docker Hub; Docker Hub as fallback), tagged
+      # with their Docker Hub names, so the tests find them locally. The list is read from the tests.
+      - name: Pull Testcontainers images (mirror.gcr.io, Docker Hub fallback)
+        run: scripts/ci/pull-testcontainers-images.sh backend/src/test
+
       # Also enforces the 70% line-coverage rule (JaCoCo `check` in verify, backend/pom.xml) over the
       # unit + integration run — the only place it runs (backlog 9; SonarCloud was never configured).
       - name: Run integration tests + coverage check (Testcontainers + PostgreSQL)

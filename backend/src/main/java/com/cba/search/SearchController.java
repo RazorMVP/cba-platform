@@ -17,7 +17,9 @@ public class SearchController {
 
     private final SearchService searchService;
 
-    @Operation(summary = "Search across all entity types; filter to one with ?resource=CLIENTS|LOANS|SAVINGS|GROUPS")
+    @Operation(summary = "Search across all entity types; filter to one with ?resource=CLIENTS|LOANS|SAVINGS|GROUPS. "
+            + "Clients match on the customer number or the name (every word, whole or its first 3+ letters) and "
+            + "return the name; % and _ are literal")
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN','TELLER')")
     public ApiResponse<List<SearchResult>> search(

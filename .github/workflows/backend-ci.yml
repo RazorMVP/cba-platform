@@ -107,7 +107,21 @@ jobs:
         with:
           java-version: '21'
           distribution: temurin
-          cache: maven
+
+      # Own Maven cache per job, saved from main only (cont. 96). setup-java's `cache: maven` key is
+      # a hash of every pom in the repo, shared by every Maven job of every workflow, and a saved key
+      # never changes: whichever job saved first decided its contents, so jobs needing other plugins
+      # (surefire here, on #320) fetched them from Maven Central on every run and hit its 429 limit.
+      # PRs read main's entry; they don't save their own (the repo sits at the 10 GB cache cap).
+      - name: Restore Maven repository
+        id: m2
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.m2/repository
+          key: m2-backend-ci-test-${{ runner.os }}-${{ hashFiles('backend/pom.xml') }}
+          restore-keys: |
+            m2-backend-ci-test-${{ runner.os }}-
+            setup-java-${{ runner.os }}-
 
       - name: Run unit tests
         working-directory: backend
@@ -143,6 +157,13 @@ jobs:
           name: Backend Tests
           path: backend/target/surefire-reports/*.xml
           reporter: java-junit
+
+      - name: Save Maven repository
+        if: always() && github.ref == 'refs/heads/main' && steps.m2.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.m2/repository
+          key: m2-backend-ci-test-${{ runner.os }}-${{ hashFiles('backend/pom.xml') }}
 
   # ─── Security — OWASP Dependency Check ───────────────────────────────────────
   # NOTE: First run downloads ~346K NVD records (~70 min locally, ~3h in CI).
@@ -224,7 +245,7 @@ jobs:
             --no-transfer-progress
 
       - name: Save Maven repository
-        if: always() && steps.m2.outputs.cache-hit != 'true'
+        if: always() && github.ref == 'refs/heads/main' && steps.m2.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: |
@@ -260,7 +281,21 @@ jobs:
         with:
           java-version: '21'
           distribution: temurin
-          cache: maven
+
+      # Own Maven cache per job, saved from main only (cont. 96). setup-java's `cache: maven` key is
+      # a hash of every pom in the repo, shared by every Maven job of every workflow, and a saved key
+      # never changes: whichever job saved first decided its contents, so jobs needing other plugins
+      # (surefire here, on #320) fetched them from Maven Central on every run and hit its 429 limit.
+      # PRs read main's entry; they don't save their own (the repo sits at the 10 GB cache cap).
+      - name: Restore Maven repository
+        id: m2
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.m2/repository
+          key: m2-backend-ci-spotbugs-${{ runner.os }}-${{ hashFiles('backend/pom.xml') }}
+          restore-keys: |
+            m2-backend-ci-spotbugs-${{ runner.os }}-
+            setup-java-${{ runner.os }}-
 
       - name: Run SpotBugs
         working-directory: backend
@@ -272,6 +307,13 @@ jobs:
         with:
           name: spotbugs-report
           path: backend/target/spotbugsXml.xml
+
+      - name: Save Maven repository
+        if: always() && github.ref == 'refs/heads/main' && steps.m2.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.m2/repository
+          key: m2-backend-ci-spotbugs-${{ runner.os }}-${{ hashFiles('backend/pom.xml') }}
 
   # ─── Docker Build + Push ─────────────────────────────────────────────────────
   docker:
@@ -297,7 +339,21 @@ jobs:
         with:
           java-version: '21'
           distribution: temurin
-          cache: maven
+
+      # Own Maven cache per job, saved from main only (cont. 96). setup-java's `cache: maven` key is
+      # a hash of every pom in the repo, shared by every Maven job of every workflow, and a saved key
+      # never changes: whichever job saved first decided its contents, so jobs needing other plugins
+      # (surefire here, on #320) fetched them from Maven Central on every run and hit its 429 limit.
+      # PRs read main's entry; they don't save their own (the repo sits at the 10 GB cache cap).
+      - name: Restore Maven repository
+        id: m2
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.m2/repository
+          key: m2-backend-ci-docker-${{ runner.os }}-${{ hashFiles('backend/pom.xml') }}
+          restore-keys: |
+            m2-backend-ci-docker-${{ runner.os }}-
+            setup-java-${{ runner.os }}-
 
       - name: Build JAR (skip tests — already ran)
         working-directory: backend
@@ -353,6 +409,13 @@ jobs:
         uses: github/codeql-action/upload-sarif@v3
         with:
           sarif_file: trivy-docker.sarif
+
+      - name: Save Maven repository
+        if: always() && github.ref == 'refs/heads/main' && steps.m2.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.m2/repository
+          key: m2-backend-ci-docker-${{ runner.os }}-${{ hashFiles('backend/pom.xml') }}
 
   # ─── Deploy ──────────────────────────────────────────────────────────────────
   # Rewritten Session 125 cont. 10 — the previous jobs could never have deployed:

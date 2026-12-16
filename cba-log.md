@@ -81,6 +81,11 @@ _None — all Phase 1 backend modules are now complete._
 | `docs/cba-postman-collection-v2.json` (+ docs-site copy) | List Customers / Accounts / Loans: optional params (disabled), descriptions, `400 — unknown status` example |
 | `docs/plans/2026-12-16-restyle-phase-3-screens.md`, `README.md`, `CLAUDE.md` | status, split, module notes, gotcha |
 
+#### CI: every Maven job gets its own cache (found on this PR)
+- The backend **Test** job failed on `429 Too Many Requests` resolving `maven-surefire-plugin:3.5.6` — the second Central 429 today (#318's was the OWASP plugin). setup-java's `cache: maven` key is a hash of every pom in the repo, shared by every Maven job of every workflow; a saved key never changes, so whichever job saved first decided its contents (main's 171 MB entry evidently came from Trivy's `dependency:resolve`, which never downloads test plugins), and every other job fetched what it lacked from Central on every run.
+- Now every Maven job — backend `test` / `spotbugs` / `docker`, card-service `test` / `docker`, fep-service `test`, security-scan `codeql` / `trivy-fs` / `snyk` — restores its own `m2-<workflow>-<job>-<os>-<pom hash>` (falling back to its older entries, then setup-java's) and **saves from `main` only**; the OWASP jobs' cache (#318) saves from `main` only too. No workflow uses `cache: maven` any more.
+- Why main-only: the Actions cache sits at the **10 GB cap** (10,006 MB: 5.6 GB stale PR-scoped npm caches, which only their PR can read). PRs can read main's entries; their own would only add churn. GitHub evicts least-recently-used first, so the stale PR caches go before main's.
+
 #### Key Patterns / Decisions
 - **Derived queries per filter combination**, not one JPQL `(:x IS NULL OR …)`: a null UUID/enum in an `IS NULL` test can fail on Postgres ("could not determine data type"); derived queries bind typed values only. Spring Data's `Containing` escapes `%` and `_`.
 - **Counts by `size=1` requests** reading `totalElements` — no new counts endpoint. Customers: 4 requests; loans: 6.

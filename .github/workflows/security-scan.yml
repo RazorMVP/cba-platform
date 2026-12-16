@@ -32,7 +32,18 @@ jobs:
         with:
           java-version: '21'
           distribution: temurin
-          cache: maven
+
+      # Own Maven cache per job, saved from main only — see backend-ci.yml (cont. 96).
+      - name: Restore Maven repository
+        id: m2
+        if: matrix.language == 'java'
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.m2/repository
+          key: m2-security-scan-codeql-${{ runner.os }}-${{ hashFiles('backend/pom.xml') }}
+          restore-keys: |
+            m2-security-scan-codeql-${{ runner.os }}-
+            setup-java-${{ runner.os }}-
 
       - name: Initialize CodeQL
         uses: github/codeql-action/init@v3
@@ -61,6 +72,13 @@ jobs:
         with:
           category: /language:${{ matrix.language }}
 
+      - name: Save Maven repository
+        if: always() && matrix.language == 'java' && github.ref == 'refs/heads/main' && steps.m2.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.m2/repository
+          key: m2-security-scan-codeql-${{ runner.os }}-${{ hashFiles('backend/pom.xml') }}
+
   # ─── Trivy — Filesystem + IaC Scanning ───────────────────────────────────────
   trivy-fs:
     name: Trivy Filesystem Scan
@@ -79,11 +97,17 @@ jobs:
         with:
           java-version: '21'
           distribution: temurin
-          cache: maven
-          cache-dependency-path: |
-            backend/pom.xml
-            card-service/pom.xml
-            fep-service/pom.xml
+
+      # Own Maven cache per job, saved from main only — see backend-ci.yml (cont. 96).
+      - name: Restore Maven repository
+        id: m2
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.m2/repository
+          key: m2-security-scan-trivy-fs-${{ runner.os }}-${{ hashFiles('backend/pom.xml', 'card-service/pom.xml', 'fep-service/pom.xml') }}
+          restore-keys: |
+            m2-security-scan-trivy-fs-${{ runner.os }}-
+            setup-java-${{ runner.os }}-
 
       - name: Pre-resolve Maven dependencies into ~/.m2
         # The three modules are independent projects (no reactor parent), so a
@@ -113,6 +137,13 @@ jobs:
         with:
           sarif_file: trivy-fs.sarif
           category: trivy-filesystem
+
+      - name: Save Maven repository
+        if: always() && github.ref == 'refs/heads/main' && steps.m2.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.m2/repository
+          key: m2-security-scan-trivy-fs-${{ runner.os }}-${{ hashFiles('backend/pom.xml', 'card-service/pom.xml', 'fep-service/pom.xml') }}
 
   # ─── Secret Detection — Gitleaks ─────────────────────────────────────────────
   gitleaks:
@@ -180,7 +211,18 @@ jobs:
         with:
           java-version: '21'
           distribution: temurin
-          cache: maven
+
+      # Own Maven cache per job, saved from main only — see backend-ci.yml (cont. 96).
+      - name: Restore Maven repository
+        id: m2
+        if: matrix.type == 'maven'
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.m2/repository
+          key: m2-security-scan-snyk-${{ runner.os }}-${{ hashFiles('backend/pom.xml') }}
+          restore-keys: |
+            m2-security-scan-snyk-${{ runner.os }}-
+            setup-java-${{ runner.os }}-
 
       - name: Set up Node.js (web only)
         if: matrix.type == 'npm'
@@ -212,6 +254,13 @@ jobs:
         with:
           args: --severity-threshold=high
         continue-on-error: true
+
+      - name: Save Maven repository
+        if: always() && matrix.type == 'maven' && github.ref == 'refs/heads/main' && steps.m2.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.m2/repository
+          key: m2-security-scan-snyk-${{ runner.os }}-${{ hashFiles('backend/pom.xml') }}
 
   # ─── Infrastructure Security — k8s + Docker Compose ──────────────────────────
   infra-scan:

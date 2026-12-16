@@ -57,6 +57,25 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 95) — 2026-12-16
+**`semver` GHSA-rfgr-cjwv-66j6 (4 moderate Dependabot alerts, #361–#364) cleared in `docs-site` and `partner-docs`: 6.3.1 → 6.3.2 (under Babel) and 7.7.4 → 7.8.6 (top level), in range. Found when pushing #318 (restyle 3a-2); fixed under the no-deferral rule. Built sites byte-identical.**
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `docs-site/package-lock.json` | 8 `semver` entries: 7 × 6.3.1 → 6.3.2, 1 × 7.7.4 → 7.8.6 |
+| `partner-docs/package-lock.json` | same |
+
+#### Key Patterns / Decisions
+- `npm update semver --package-lock-only` — every copy is inside its declared range, so no `overrides` and no manifest change. **Not `npm audit fix`**, which downgrades `@docusaurus/core` in these sites.
+- Dependabot's #315 / #316 bump only the 6.x copies; the 7.x copy had no PR. This supersedes both.
+- Lockfile proof against `origin/main`: 0 package keys added, 0 removed, 8 changed, all `node_modules/semver`.
+
+#### Build Verification
+- Each site: `npm ci` ✅ on the new lockfile; `npm run build` before (main's lockfile) and after ✅; `diff -rq` of the two `build/` trees: **0 files differ**; `npm audit`: **0 at any level**.
+
+API surface unchanged — verified via gate grep; no api-reference/postman edits owed.
+
 ### Session 125 (cont. 94) — 2026-12-16
 **Restyle 3a-2: customer detail. All 13 modals are now `app-dialog`; the create form and dialog fields are Material fields with `app-date-input`; `app-avatar` gains `size="lg"`. No hard-coded colour is left on the screen. Each command still posts exactly what it did before, byte for byte. Also fixes the Pockets tab, which has never worked: it called `/api/v1/api/v1/pockets`.** User: "merge 317", "go 3a-2".
 

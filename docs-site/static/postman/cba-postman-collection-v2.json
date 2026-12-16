@@ -2825,7 +2825,7 @@
                 }
               ]
             },
-            "description": "Returns all loans. Filter by `?customerId=<uuid>` or `?status=ACTIVE`."
+            "description": "Returns all loans. Filter by `?customerId=<uuid>` or `?status=ACTIVE`.\n\nEach loan in the response carries `currencyCode` (ISO 4217): the currency of every amount on the loan, which is its product's currency."
           },
           "x-code-samples": [
             {
@@ -2888,7 +2888,7 @@
                 "{{loanId}}"
               ]
             },
-            "description": "Retrieve loan details including current status, outstanding balance, and next payment date."
+            "description": "Retrieve loan details including current status, outstanding balance, and next payment date.\n\nEach loan in the response carries `currencyCode` (ISO 4217): the currency of every amount on the loan, which is its product's currency."
           },
           "x-code-samples": [
             {
@@ -3774,7 +3774,7 @@
                 }
               ]
             },
-            "description": "Retrieve all loans for a specific customer, including closed and written-off loans."
+            "description": "Retrieve all loans for a specific customer, including closed and written-off loans.\n\nEach loan in the response carries `currencyCode` (ISO 4217): the currency of every amount on the loan, which is its product's currency."
           },
           "x-code-samples": [
             {
@@ -14048,7 +14048,7 @@
                 "loans"
               ]
             },
-            "description": "",
+            "description": "Each loan in the response carries `currencyCode` (ISO 4217): the currency of every amount on the loan, which is its product's currency.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -14306,7 +14306,7 @@
                 "pockets"
               ]
             },
-            "description": "Returns active pockets for the authenticated customer with linked accounts and aggregate balance."
+            "description": "Returns active pockets for the authenticated customer with linked accounts and aggregate balance.\n\n**One currency per pocket** (IAS 21 \u00a721 \u2014 amounts in different currencies are never added without translation). Linking an account in another currency than the pocket's other accounts is refused with `400 POCKET_CURRENCY_MISMATCH`, nothing linked. Response: `totalBalance` is in `currencyCode` (the accounts' currency; `null` for an empty pocket, whose total is 0). A pocket linked before this rule that still mixes currencies returns `totalBalance: null`, `currencyCode: null`."
           },
           "response": []
         },
@@ -14344,9 +14344,104 @@
               "mode": "raw",
               "raw": "{\n  \"name\": \"Holiday Fund\",\n  \"description\": \"Saving for Ibiza 2026\",\n  \"accountIds\": []\n}"
             },
-            "description": "Creates a pocket for the authenticated customer. accountIds links savings accounts at creation time."
+            "description": "Creates a pocket for the authenticated customer. accountIds links savings accounts at creation time.\n\n**One currency per pocket** (IAS 21 \u00a721 \u2014 amounts in different currencies are never added without translation). Linking an account in another currency than the pocket's other accounts is refused with `400 POCKET_CURRENCY_MISMATCH`, nothing linked. Response: `totalBalance` is in `currencyCode` (the accounts' currency; `null` for an empty pocket, whose total is 0). A pocket linked before this rule that still mixes currencies returns `totalBalance: null`, `currencyCode: null`."
           },
-          "response": []
+          "response": [
+            {
+              "name": "Created (one currency)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  },
+                  {
+                    "key": "X-Tenant-ID",
+                    "value": "{{tenantId}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/self/pockets",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "self",
+                    "pockets"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Holiday Fund\",\n  \"description\": \"Saving for Ibiza 2026\",\n  \"accountIds\": []\n}"
+                },
+                "description": "Creates a pocket for the authenticated customer. accountIds links savings accounts at creation time.\n\n**One currency per pocket** (IAS 21 \u00a721 \u2014 amounts in different currencies are never added without translation). Linking an account in another currency than the pocket's other accounts is refused with `400 POCKET_CURRENCY_MISMATCH`, nothing linked. Response: `totalBalance` is in `currencyCode` (the accounts' currency; `null` for an empty pocket, whose total is 0). A pocket linked before this rule that still mixes currencies returns `totalBalance: null`, `currencyCode: null`."
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": \"7a000000-0000-4000-8000-000000000001\",\n    \"customerId\": \"c1000000-0000-4000-8000-000000000001\",\n    \"name\": \"School fees\",\n    \"description\": null,\n    \"status\": \"ACTIVE\",\n    \"totalBalance\": 1250.5,\n    \"currencyCode\": \"NGN\",\n    \"accounts\": [\n      {\n        \"accountId\": \"a1000000-0000-4000-8000-000000000001\",\n        \"accountNumber\": \"0123456781\",\n        \"accountType\": \"SAVINGS\",\n        \"balance\": 1000.5,\n        \"currency\": \"NGN\"\n      },\n      {\n        \"accountId\": \"a1000000-0000-4000-8000-000000000002\",\n        \"accountNumber\": \"0123456798\",\n        \"accountType\": \"SAVINGS\",\n        \"balance\": 250.0,\n        \"currency\": \"NGN\"\n      }\n    ]\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
+            },
+            {
+              "name": "400 \u2014 accounts in two currencies",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  },
+                  {
+                    "key": "X-Tenant-ID",
+                    "value": "{{tenantId}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/self/pockets",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "self",
+                    "pockets"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Holiday Fund\",\n  \"description\": \"Saving for Ibiza 2026\",\n  \"accountIds\": []\n}"
+                },
+                "description": "Creates a pocket for the authenticated customer. accountIds links savings accounts at creation time.\n\n**One currency per pocket** (IAS 21 \u00a721 \u2014 amounts in different currencies are never added without translation). Linking an account in another currency than the pocket's other accounts is refused with `400 POCKET_CURRENCY_MISMATCH`, nothing linked. Response: `totalBalance` is in `currencyCode` (the accounts' currency; `null` for an empty pocket, whose total is 0). A pocket linked before this rule that still mixes currencies returns `totalBalance: null`, `currencyCode: null`."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": [\n    {\n      \"code\": \"POCKET_CURRENCY_MISMATCH\",\n      \"message\": \"Account a1000000-0000-4000-8000-000000000003 is in USD; this pocket holds NGN accounts only\",\n      \"field\": null\n    }\n  ]\n}"
+            }
+          ]
         },
         {
           "name": "Link Accounts to Pocket (Self)",
@@ -14384,7 +14479,7 @@
               "mode": "raw",
               "raw": "{\n  \"accountIds\": [\"{{accountId}}\"]\n}"
             },
-            "description": "Links additional savings accounts to an existing pocket. One-account-per-pocket enforced \u2014 delink first if already in another pocket."
+            "description": "Links additional savings accounts to an existing pocket. One-account-per-pocket enforced \u2014 delink first if already in another pocket.\n\n**One currency per pocket** (IAS 21 \u00a721 \u2014 amounts in different currencies are never added without translation). Linking an account in another currency than the pocket's other accounts is refused with `400 POCKET_CURRENCY_MISMATCH`, nothing linked. Response: `totalBalance` is in `currencyCode` (the accounts' currency; `null` for an empty pocket, whose total is 0). A pocket linked before this rule that still mixes currencies returns `totalBalance: null`, `currencyCode: null`."
           },
           "response": []
         },
@@ -14514,7 +14609,7 @@
                 }
               ]
             },
-            "description": "List active pockets for a customer."
+            "description": "List active pockets for a customer.\n\n**One currency per pocket** (IAS 21 \u00a721 \u2014 amounts in different currencies are never added without translation). Linking an account in another currency than the pocket's other accounts is refused with `400 POCKET_CURRENCY_MISMATCH`, nothing linked. Response: `totalBalance` is in `currencyCode` (the accounts' currency; `null` for an empty pocket, whose total is 0). A pocket linked before this rule that still mixes currencies returns `totalBalance: null`, `currencyCode: null`."
           },
           "response": []
         },
@@ -14551,9 +14646,102 @@
               "mode": "raw",
               "raw": "{\n  \"customerId\": \"{{customerId}}\",\n  \"name\": \"Emergency Fund\",\n  \"description\": \"3-month buffer\",\n  \"accountIds\": []\n}"
             },
-            "description": "Creates a named pocket for a customer."
+            "description": "Creates a named pocket for a customer.\n\n**One currency per pocket** (IAS 21 \u00a721 \u2014 amounts in different currencies are never added without translation). Linking an account in another currency than the pocket's other accounts is refused with `400 POCKET_CURRENCY_MISMATCH`, nothing linked. Response: `totalBalance` is in `currencyCode` (the accounts' currency; `null` for an empty pocket, whose total is 0). A pocket linked before this rule that still mixes currencies returns `totalBalance: null`, `currencyCode: null`."
           },
-          "response": []
+          "response": [
+            {
+              "name": "Created (one currency)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  },
+                  {
+                    "key": "X-Tenant-ID",
+                    "value": "{{tenantId}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/pockets",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "pockets"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"customerId\": \"{{customerId}}\",\n  \"name\": \"Emergency Fund\",\n  \"description\": \"3-month buffer\",\n  \"accountIds\": []\n}"
+                },
+                "description": "Creates a named pocket for a customer.\n\n**One currency per pocket** (IAS 21 \u00a721 \u2014 amounts in different currencies are never added without translation). Linking an account in another currency than the pocket's other accounts is refused with `400 POCKET_CURRENCY_MISMATCH`, nothing linked. Response: `totalBalance` is in `currencyCode` (the accounts' currency; `null` for an empty pocket, whose total is 0). A pocket linked before this rule that still mixes currencies returns `totalBalance: null`, `currencyCode: null`."
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": \"7a000000-0000-4000-8000-000000000001\",\n    \"customerId\": \"c1000000-0000-4000-8000-000000000001\",\n    \"name\": \"School fees\",\n    \"description\": null,\n    \"status\": \"ACTIVE\",\n    \"totalBalance\": 1250.5,\n    \"currencyCode\": \"NGN\",\n    \"accounts\": [\n      {\n        \"accountId\": \"a1000000-0000-4000-8000-000000000001\",\n        \"accountNumber\": \"0123456781\",\n        \"accountType\": \"SAVINGS\",\n        \"balance\": 1000.5,\n        \"currency\": \"NGN\"\n      },\n      {\n        \"accountId\": \"a1000000-0000-4000-8000-000000000002\",\n        \"accountNumber\": \"0123456798\",\n        \"accountType\": \"SAVINGS\",\n        \"balance\": 250.0,\n        \"currency\": \"NGN\"\n      }\n    ]\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
+            },
+            {
+              "name": "400 \u2014 accounts in two currencies",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  },
+                  {
+                    "key": "X-Tenant-ID",
+                    "value": "{{tenantId}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/pockets",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "pockets"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"customerId\": \"{{customerId}}\",\n  \"name\": \"Emergency Fund\",\n  \"description\": \"3-month buffer\",\n  \"accountIds\": []\n}"
+                },
+                "description": "Creates a named pocket for a customer.\n\n**One currency per pocket** (IAS 21 \u00a721 \u2014 amounts in different currencies are never added without translation). Linking an account in another currency than the pocket's other accounts is refused with `400 POCKET_CURRENCY_MISMATCH`, nothing linked. Response: `totalBalance` is in `currencyCode` (the accounts' currency; `null` for an empty pocket, whose total is 0). A pocket linked before this rule that still mixes currencies returns `totalBalance: null`, `currencyCode: null`."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": [\n    {\n      \"code\": \"POCKET_CURRENCY_MISMATCH\",\n      \"message\": \"Account a1000000-0000-4000-8000-000000000003 is in USD; this pocket holds NGN accounts only\",\n      \"field\": null\n    }\n  ]\n}"
+            }
+          ]
         },
         {
           "name": "Generate QR Code",

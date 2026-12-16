@@ -11,7 +11,7 @@ import { DateInputComponent, provideFormFieldDefaults } from '../../../../shared
 import { DialogComponent } from '../../../../shared/ui/overlay';
 import {
   CustomerService, Customer, KycStatus,
-  ClientIdentifier, ClientAddress, Beneficiary,
+  ClientIdentifier, ClientAddress, Beneficiary, Pocket, Envelope,
   CustomerCreateRequest, CustomerCommandRequest,
   ImageMeta,
 } from '../customer.service';
@@ -104,7 +104,7 @@ export class CustomerDetailComponent implements OnInit {
   beneficiariesLoading = false;
 
   // ── Pockets tab ──────────────────────────────────────────────────────────
-  pockets: any[] = [];
+  pockets: Pocket[] = [];
   pocketsLoaded = false;
   pocketsLoading = false;
   showCreatePocketModal = false;
@@ -276,9 +276,9 @@ export class CustomerDetailComponent implements OnInit {
     const id = this.customer?.id;
     if (!id) return;
     this.pocketsLoading = true;
-    this.http.get<any>(`${this.apiBase}/pockets?customerId=${id}`).subscribe({
+    this.http.get<Envelope<Pocket[]>>(`${this.apiBase}/pockets?customerId=${id}`).subscribe({
       next: r => {
-        this.pockets = r?.data ?? r ?? [];
+        this.pockets = r.data ?? [];
         this.pocketsLoaded = true;
         this.pocketsLoading = false;
       },
@@ -297,14 +297,14 @@ export class CustomerDetailComponent implements OnInit {
     if (!id || !this.pocketForm.name.trim()) return;
     this.pocketSaving = true;
     this.pocketError = '';
-    this.http.post<any>(`${this.apiBase}/pockets`, {
+    this.http.post<Envelope<Pocket>>(`${this.apiBase}/pockets`, {
       customerId: id,
       name: this.pocketForm.name,
       description: this.pocketForm.description || null,
       accountIds: [],
     }).subscribe({
       next: r => {
-        const pocket = r?.data ?? r;
+        const pocket = r.data;
         this.pockets = [pocket, ...this.pockets];
         this.pocketSaving = false;
         this.showCreatePocketModal = false;
@@ -319,7 +319,7 @@ export class CustomerDetailComponent implements OnInit {
   closePocket(pocketId: string): void {
     const customerId = this.customer?.id;
     if (!customerId) return;
-    this.http.delete<any>(`${this.apiBase}/pockets/${pocketId}?customerId=${customerId}`).subscribe({
+    this.http.delete<Envelope<null>>(`${this.apiBase}/pockets/${pocketId}?customerId=${customerId}`).subscribe({
       next: () => { this.pockets = this.pockets.filter(p => p.id !== pocketId); },
     });
   }

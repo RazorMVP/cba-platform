@@ -7656,6 +7656,8 @@ components:
           type: "string"
         approvedAmount:
           type: "number"
+        currencyCode:
+          type: "string"
         customerId:
           format: "uuid"
           type: "string"
@@ -10081,6 +10083,8 @@ components:
           items:
             $ref: "#/components/schemas/LinkedAccountSummary"
           type: "array"
+        currencyCode:
+          type: "string"
         customerId:
           format: "uuid"
           type: "string"

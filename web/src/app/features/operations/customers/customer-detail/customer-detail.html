@@ -391,8 +391,8 @@
                   <tr>
                     <td class="mono">{{ l.loanAccountNumber }}</td>
                     <td class="muted">{{ l.productName ?? '—' }}</td>
-                    <td class="num">{{ l.principalAmount | currency:'USD':'symbol':'1.0-0' }}</td>
-                    <td class="num">{{ l.outstandingBalance | currency:'USD':'symbol':'1.0-0' }}</td>
+                    <td class="num">{{ l.currencyCode ? (l.principalAmount | currency:l.currencyCode:'symbol':'1.0-0') : (l.principalAmount | number:'1.0-0') }}</td>
+                    <td class="num">{{ l.currencyCode ? (l.outstandingBalance | currency:l.currencyCode:'symbol':'1.0-0') : (l.outstandingBalance | number:'1.0-0') }}</td>
                     <td class="muted num">{{ l.interestRate / 100 | percent:'1.1-2' }}</td>
                     <td><app-status-badge [variant]="loanStatusVariant(l.status)" [label]="loanStatusLabel(l.status)" /></td>
                     <td class="muted">{{ l.createdAt | date:'mediumDate' }}</td>
@@ -494,7 +494,7 @@
                     <td>{{ b.name }}</td>
                     <td class="mono">{{ b.accountNumber }}</td>
                     <td class="muted">{{ b.bankName ?? '—' }}</td>
-                    <td class="num">{{ b.transferLimit ? (b.transferLimit | currency:'USD':'symbol':'1.0-0') : 'No limit' }}</td>
+                    <td class="num">{{ b.transferLimit ? (b.transferLimit | number:'1.0-0') : 'No limit' }}</td>
                     <td><app-status-badge [variant]="b.active ? 'success' : 'neutral'" [label]="b.active ? 'Active' : 'Inactive'" /></td>
                   </tr>
                 }
@@ -627,7 +627,15 @@
                         }
                       </div>
                       <div class="pocket-meta">
-                        <div class="pocket-balance">{{ pocket.totalBalance | currency:'USD':'symbol':'1.2-2' }}</div>
+                        <div class="pocket-balance">
+                          @if (pocket.totalBalance === null) {
+                            <span class="muted" title="Accounts in more than one currency are never added together">Mixed currencies</span>
+                          } @else if (pocket.currencyCode) {
+                            {{ pocket.totalBalance | currency:pocket.currencyCode:'symbol':'1.2-2' }}
+                          } @else {
+                            {{ pocket.totalBalance | number:'1.2-2' }}
+                          }
+                        </div>
                         <app-status-badge [label]="pocket.status" [variant]="pocket.status === 'ACTIVE' ? 'success' : 'neutral'" />
                       </div>
                     </div>
@@ -637,7 +645,7 @@
                           <div class="pocket-account-row">
                             <span class="mono">{{ acc.accountNumber }}</span>
                             <span class="pocket-acc-type muted">{{ acc.accountType }}</span>
-                            <span class="pocket-acc-balance">{{ acc.balance | currency:'USD':'symbol':'1.2-2' }}</span>
+                            <span class="pocket-acc-balance">{{ acc.balance | currency:acc.currency:'symbol':'1.2-2' }}</span>
                           </div>
                         }
                       </div>

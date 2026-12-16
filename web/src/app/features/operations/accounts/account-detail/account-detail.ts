@@ -12,6 +12,18 @@ import { environment } from '../../../../../environments/environment';
 type ActiveTab = 'overview' | 'transactions' | 'interest' | 'holds' | 'qr';
 type ModalType = 'approve' | 'activate' | 'reject' | 'freeze' | 'unfreeze' | 'close' | 'deposit' | 'withdraw' | 'statement' | 'placeHold' | 'releaseHold' | 'reactivate' | 'postInterest' | null;
 
+/** Backend QrPaymentService.QrResponse. */
+export interface QrCode {
+  tokenId: string;
+  qrBase64: string;
+  payload: string;
+  accountNumber: string;
+  accountName: string;
+  presetAmount: number | null;
+  currency: string;
+  expiresAt: string;
+}
+
 @Component({
   changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-account-detail',
@@ -26,6 +38,7 @@ export class AccountDetailComponent implements OnInit {
   private readonly svc        = inject(AccountService);
   private readonly custSvc    = inject(CustomerService);
   private readonly http       = inject(HttpClient);
+  /** Already ends in /api/v1 (every environment). */
   private readonly apiBase    = environment.apiBaseUrl;
 
   account: Account | null = null;
@@ -79,7 +92,7 @@ export class AccountDetailComponent implements OnInit {
   holdForm: AccountHoldRequest = { amount: 0, reason: '' };
 
   // QR tab (lazy-loaded)
-  qrData: any = null;
+  qrData: QrCode | null = null;
   qrLoading   = false;
   qrLoaded    = false;
   qrError     = '';
@@ -208,8 +221,8 @@ export class AccountDetailComponent implements OnInit {
     if (!this.account) return;
     this.qrLoading = true;
     this.qrError   = '';
-    this.http.get<any>(`${this.apiBase}/api/v1/accounts/${this.account.id}/qr`).subscribe({
-      next: r  => { this.qrData = r?.data ?? r; this.qrLoaded = true; this.qrLoading = false; },
+    this.http.get<{ data: QrCode }>(`${this.apiBase}/accounts/${this.account.id}/qr`).subscribe({
+      next: r  => { this.qrData = r.data; this.qrLoaded = true; this.qrLoading = false; },
       error: err => {
         this.qrError = err?.error?.errors?.[0]?.message ?? 'Failed to generate QR code';
         this.qrLoading = false;

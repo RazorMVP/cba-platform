@@ -445,6 +445,7 @@ X-Tenant-ID: default
 <tr><td><code>termMonths</code></td><td>Integer</td><td>Loan duration in months</td></tr>
 <tr><td><code>repaymentType</code></td><td>Enum</td><td>ANNUITY, FLAT, DECLINING_BALANCE</td></tr>
 <tr><td><code>loanAccountNumber</code></td><td>String</td><td>Auto-generated unique loan reference</td></tr>
+<tr><td><code>currencyCode</code></td><td>String</td><td>ISO 4217 currency of every amount on the loan — its product's currency (a loan has no currency of its own). In every loan response, staff and self-service</td></tr>
 </table>
 </section>
 
@@ -2228,6 +2229,8 @@ difference = actual_cash - closing_balance</pre>
 <tr><td>PUT</td><td>/api/v1/pockets/{id}?customerId={id}</td><td>Rename or update description — body: <code>{ name, description }</code></td><td>ADMIN, TELLER</td></tr>
 <tr><td>DELETE</td><td>/api/v1/pockets/{id}?customerId={id}</td><td>Close pocket (delinks all accounts, sets status CLOSED)</td><td>ADMIN, TELLER</td></tr>
 </table>
+<p><strong>One currency per pocket.</strong> A pocket's total is a sum of its accounts' balances, and amounts in different currencies are never added without translation (IAS 21 §21). Creating or linking an account in a currency other than the pocket's other accounts is refused with <code>400 POCKET_CURRENCY_MISMATCH</code> (nothing linked). Applies to the self-service pocket endpoints too.</p>
+<p>Response (<code>data</code>): <code>{ id, customerId, name, description, status, totalBalance, currencyCode, accounts: [{ accountId, accountNumber, accountType, balance, currency }] }</code>. <code>currencyCode</code> is the accounts' currency — <code>null</code> for an empty pocket (<code>totalBalance</code> 0). A pocket linked before this rule that still mixes currencies returns <code>totalBalance: null</code> and <code>currencyCode: null</code> rather than a sum across currencies.</p>
 
 <h3>QR Payments — Teller/Admin API</h3>
 <table>

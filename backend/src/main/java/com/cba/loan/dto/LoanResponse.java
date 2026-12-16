@@ -12,6 +12,8 @@ public record LoanResponse(
         UUID customerId,
         String customerName,
         String productName,
+        /** The loan's currency — its product's (a loan has no currency of its own). */
+        String currencyCode,
         BigDecimal principalAmount,
         BigDecimal approvedAmount,
         BigDecimal outstandingBalance,
@@ -53,7 +55,7 @@ public record LoanResponse(
      * and board approval, interest waived and the modification discount) are removed. Staff (ADMIN/TELLER) get the full response.
      */
     public LoanResponse forCustomer() {
-        return new LoanResponse(id, loanAccountNumber, customerId, customerName, productName,
+        return new LoanResponse(id, loanAccountNumber, customerId, customerName, productName, currencyCode,
                 principalAmount, approvedAmount, outstandingBalance, interestRate, termMonths, status,
                 applicationDate, approvalDate, disbursementDate, maturityDate,
                 daysPastDue, false, null, null,

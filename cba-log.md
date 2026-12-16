@@ -77,15 +77,21 @@ _None — all Phase 1 backend modules are now complete._
 - **`provideFormFieldDefaults()` reserves no space under a field.** Without a gap set by the screen, a floating label sits on the field or text above it. Use a grid `gap` for forms and `.dialog-stack` (flex column, `gap`) inside dialogs.
 - `dismissModal()` and the screen's own Cancel buttons are separate paths: Esc and backdrop call it; Cancel calls it too, so neither closes mid-request.
 - Known axe findings: the customer-detail "additions" are the same tab-label findings under `[type="button"]`, now fixed (v1 34 → 27); customer-new loses its unlabelled-field finding in both looks (v1 13 → 12, v2 1 → 0).
-- Follow-up, not in this PR: pocket balances still format as `USD` (each linked account carries its own `currency`); account-detail's QR call has the same doubled `/api/v1` (money screen, wave 3b).
+- **Findings fixed in this PR, not deferred** (standing no-deferral policy):
+  - **Pocket totals added currencies together** (backend). `PocketService` summed NGN and USD balances as plain numbers. Now a pocket holds one currency: linking another is `400 POCKET_CURRENCY_MISMATCH` and nothing is linked. `PocketResponse` gains `currencyCode`. A pocket mixed by earlier data returns `totalBalance: null` rather than a sum across currencies (IAS 21 §21, the same rule as the trial balance). `PocketServiceTest` (**new**, 5 tests).
+  - **Loans had no currency in the API.** `LoanResponse.currencyCode` = the product's, kept in the customer view too (`LoanServiceTest` +1).
+  - **The screen assumed USD.** Loan amounts now use the loan's `currencyCode`, pocket accounts their `currency`, and a pocket total its `currencyCode` ("Mixed currencies" when null). A beneficiary transfer limit is a plain number, because the model holds no currency for it.
+  - **account-detail's QR call had the same doubled `/api/v1`.** It is now `${apiBaseUrl}/accounts/{id}/qr`, with a unit test. This is a GET and changes no posting; the screen's skin-only rule (D1a) covers the restyle, not bug fixes.
+  - **Lint:** `any` replaced by `Pocket`, `PocketAccount`, `Envelope<T>` and `QrCode` types. The `!= null` in `dashboard.html` from 3a-1 is fixed too, so lint reports 0 errors and 0 warnings in the changed areas.
+- API surface: `PocketResponse.currencyCode`, `LoanResponse.currencyCode` and the error `POCKET_CURRENCY_MISMATCH` are new. Updated: `backend/docs/openapi-snapshot.yaml` (+2 fields), `docs/api-reference.html` (pocket rule and response, loan field), `docs/cba-postman-collection-v2.json` (5 pocket requests described, 2 Create Pocket examples each, 4 loan reads noted), and the deployed copies in `docs-site/static/`.
 
 #### Build Verification
-- Unit **1300/1300**; `check:change-detection` ✅; `tokens:check` ✅ (ratchet 1,801 in 101 files); lint: 0 errors in changed files
+- Web unit **1301/1301**; backend unit **1144/1144** (`-o test`); `OpenApiSnapshotTest` regenerated and passing; `check:change-detection` ✅; `tokens:check` ✅ (ratchet 1,801 in 101 files); lint: 0 errors, 0 warnings in the changed areas
 - Production build initial **474.38 kB** / 127.81 kB transferred (unchanged); `customers-routes` 69.57 kB / 12.31 kB
 - Request checks: the 3 commit A tests pass unchanged after the conversion (byte for byte); pocket POST checked after the fix
 - Visual + axe amd64 (Docker): **176/176**; untouched screens pixel-identical in v1 and v2; customer detail, customer-new and the Withdraw dialog regenerated and reviewed; known axe v1 838 → 830, v2 49 → 48, 0 new
 
-API surface unchanged — verified via gate grep; no api-reference/postman edits owed.
+Gate grep: no mapping or parameter change; **response shape changed** (`currencyCode` on pocket and loan, new 400 `POCKET_CURRENCY_MISMATCH`) — api-reference, Postman and the OpenAPI snapshot updated above.
 
 ### Session 125 (cont. 93) — 2026-12-16
 **Restyle 3a-1: the Dashboard and Customers list are the first phase 3 screens. Neither has a hard-coded colour left. The Customers list is an `app-data-grid` with a labelled Material search, and its stat cards and tabs are toggle buttons. New shared `app-avatar` replaces the per-screen `AVATAR_COLORS` hex arrays.** Wave 3a is split into 4 PRs (3a-1 dashboard + customers list; 3a-2 customer detail; 3a-3 accounts/loans/teller lists; 3a-4 groups + open banking). User: "merge 314", "go 3a".

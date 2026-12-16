@@ -1,13 +1,14 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { of, throwError } from 'rxjs';
 import { AccountDetailComponent } from './account-detail';
 import {
   AccountService, Account, Transaction, AccountHold, InterestCalculation, OpenAccountTemplate,
 } from '../account.service';
 import { CustomerService } from '../../customers/customer.service';
+import { environment } from '../../../../../environments/environment';
 
 type AccSvc = Record<
   'get' | 'getOpenAccountTemplate' | 'create' | 'approve' | 'activate' | 'reject' |
@@ -109,6 +110,18 @@ describe('AccountDetailComponent', () => {
     expect(c.account?.id).toBe('acc-1');
     expect(c.loading).toBe(false);
     expect(c.activeTab).toBe('overview');
+  });
+
+  it('the QR tab calls /accounts/{id}/qr under apiBaseUrl (it already ends in /api/v1)', () => {
+    const c = make();
+    const http = TestBed.inject(HttpTestingController);
+    c.setTab('qr');
+    const req = http.expectOne(`${environment.apiBaseUrl}/accounts/acc-1/qr`);
+    expect(req.request.method).toBe('GET');
+    req.flush({ data: { tokenId: 't1' } });
+    expect(c.qrData).toEqual({ tokenId: 't1' });
+    expect(environment.apiBaseUrl.endsWith('/api/v1')).toBe(true);
+    http.verify();
   });
 
   it('sets an error when the account is not found', () => {

@@ -44,6 +44,7 @@
     "select-name | select"
   ],
   "customer-detail": [],
+  "customer-new": [],
   "customers-list": [],
   "dashboard": [],
   "gl-accounts": [],

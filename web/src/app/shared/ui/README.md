@@ -25,7 +25,7 @@ were hex with white text — some below 4.5:1, and blind to v2).
 - `seed`: anything stable for the person (an id) — the same seed always gives the same colour,
   so a customer keeps their colour across pages. A number is used directly (`% 6`).
 - `size`: `md` 34 px (default); `sm` 24 px **in grid cells** — the dense v2 rows are shorter
-  than 34 px.
+  than 34 px; `lg` 72 px for a profile header (customer detail).
 - Decorative (`aria-hidden`): put the person's name next to it.
 
 ## Data grid

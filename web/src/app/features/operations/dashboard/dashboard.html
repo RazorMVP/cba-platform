@@ -110,7 +110,7 @@
               <div class="portfolio-meta">
                 <span class="portfolio-label">{{ segment.label }}</span>
                 <div class="portfolio-right">
-                  @if (segment.count != null) {
+                  @if (segment.count !== undefined && segment.count !== null) {
                     <span class="portfolio-count muted">{{ segment.count }}</span>
                   }
                   <span class="portfolio-pct tone--{{ segment.tone }}">{{ segment.pct }}%</span>

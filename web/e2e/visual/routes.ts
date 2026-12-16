@@ -15,6 +15,7 @@ export const VISUAL_ROUTES: VisualRoute[] = [
   { name: 'accounts-list', path: '/operations/accounts' },
   { name: 'loans-list', path: '/operations/loans' },
   { name: 'customer-detail', path: '/operations/customers/c1000000-0000-4000-8000-000000000001' },
+  { name: 'customer-new', path: '/operations/customers/new' }, // restyle 3a-2
   { name: 'loan-detail', path: '/operations/loans/d1000000-0000-4000-8000-000000000002' },
   // (b) money flows — skin only during the restyle
   { name: 'payments-list', path: '/operations/payments' },

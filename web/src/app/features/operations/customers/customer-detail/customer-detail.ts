@@ -3,10 +3,15 @@ import { CommonModule, CurrencyPipe, DatePipe, TitleCasePipe } from '@angular/co
 import { RouterLink, ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
 import { StatusBadgeComponent } from '../../../../shared/components/status-badge/status-badge';
+import { AvatarComponent } from '../../../../shared/ui/avatar';
+import { DateInputComponent, provideFormFieldDefaults } from '../../../../shared/ui/form-field';
+import { DialogComponent } from '../../../../shared/ui/overlay';
 import {
   CustomerService, Customer, KycStatus,
-  ClientIdentifier, ClientAddress, Beneficiary,
+  ClientIdentifier, ClientAddress, Beneficiary, Pocket, Envelope,
   CustomerCreateRequest, CustomerCommandRequest,
   ImageMeta,
 } from '../customer.service';
@@ -24,13 +29,16 @@ export type DetailTab =
   | 'transfer'
   | 'pockets';
 
-const AVATAR_COLORS = ['#3b82f6','#16a34a','#7c3aed','#ea580c','#db2777','#0891b2'];
-
 @Component({
   changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-customer-detail',
   standalone: true,
-  imports: [CommonModule, RouterLink, FormsModule, StatusBadgeComponent, CurrencyPipe, DatePipe, TitleCasePipe],
+  imports: [
+    CommonModule, RouterLink, FormsModule, MatFormFieldModule, MatInputModule,
+    StatusBadgeComponent, AvatarComponent, DateInputComponent, DialogComponent,
+    CurrencyPipe, DatePipe, TitleCasePipe,
+  ],
+  providers: [provideFormFieldDefaults()],
   templateUrl: './customer-detail.html',
   styleUrl: './customer-detail.scss',
 })
@@ -41,6 +49,7 @@ export class CustomerDetailComponent implements OnInit {
   private readonly accSvc   = inject(AccountService);
   private readonly loanSvc  = inject(LoanService);
   private readonly http     = inject(HttpClient);
+  /** Already ends in /api/v1 (every environment). */
   private readonly apiBase  = environment.apiBaseUrl;
 
   customer: Customer | null = null;
@@ -95,7 +104,7 @@ export class CustomerDetailComponent implements OnInit {
   beneficiariesLoading = false;
 
   // ── Pockets tab ──────────────────────────────────────────────────────────
-  pockets: any[] = [];
+  pockets: Pocket[] = [];
   pocketsLoaded = false;
   pocketsLoading = false;
   showCreatePocketModal = false;
@@ -267,9 +276,9 @@ export class CustomerDetailComponent implements OnInit {
     const id = this.customer?.id;
     if (!id) return;
     this.pocketsLoading = true;
-    this.http.get<any>(`${this.apiBase}/api/v1/pockets?customerId=${id}`).subscribe({
+    this.http.get<Envelope<Pocket[]>>(`${this.apiBase}/pockets?customerId=${id}`).subscribe({
       next: r => {
-        this.pockets = r?.data ?? r ?? [];
+        this.pockets = r.data ?? [];
         this.pocketsLoaded = true;
         this.pocketsLoading = false;
       },
@@ -288,14 +297,14 @@ export class CustomerDetailComponent implements OnInit {
     if (!id || !this.pocketForm.name.trim()) return;
     this.pocketSaving = true;
     this.pocketError = '';
-    this.http.post<any>(`${this.apiBase}/api/v1/pockets`, {
+    this.http.post<Envelope<Pocket>>(`${this.apiBase}/pockets`, {
       customerId: id,
       name: this.pocketForm.name,
       description: this.pocketForm.description || null,
       accountIds: [],
     }).subscribe({
       next: r => {
-        const pocket = r?.data ?? r;
+        const pocket = r.data;
         this.pockets = [pocket, ...this.pockets];
         this.pocketSaving = false;
         this.showCreatePocketModal = false;
@@ -310,7 +319,7 @@ export class CustomerDetailComponent implements OnInit {
   closePocket(pocketId: string): void {
     const customerId = this.customer?.id;
     if (!customerId) return;
-    this.http.delete<any>(`${this.apiBase}/api/v1/pockets/${pocketId}?customerId=${customerId}`).subscribe({
+    this.http.delete<Envelope<null>>(`${this.apiBase}/pockets/${pocketId}?customerId=${customerId}`).subscribe({
       next: () => { this.pockets = this.pockets.filter(p => p.id !== pocketId); },
     });
   }
@@ -403,6 +412,17 @@ export class CustomerDetailComponent implements OnInit {
 
   // ── Utilities ─────────────────────────────────────────────────────────────
 
+  /** Esc, a backdrop click or the close button: refused while a command or delete is in flight. */
+  dismissModal(): void {
+    if (this.cmdWorking || this.deleteWorking) return;
+    this.closeAllModals();
+  }
+
+  dismissPocketModal(): void {
+    if (this.pocketSaving) return;
+    this.showCreatePocketModal = false;
+  }
+
   closeAllModals(): void {
     this.showRejectModal = false;
     this.showWithdrawModal = false;
@@ -433,12 +453,6 @@ export class CustomerDetailComponent implements OnInit {
   get initials(): string {
     if (!this.customer) return '?';
     return `${this.customer.firstName?.[0] ?? ''}${this.customer.lastName?.[0] ?? ''}`.toUpperCase();
-  }
-
-  get avatarColor(): string {
-    if (!this.customer) return AVATAR_COLORS[0];
-    const idx = this.customer.firstName.charCodeAt(0) % AVATAR_COLORS.length;
-    return AVATAR_COLORS[idx];
   }
 
   kycVariant(s: KycStatus): 'success' | 'warning' | 'error' | 'neutral' | 'info' {

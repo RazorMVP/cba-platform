@@ -778,7 +778,7 @@ public class LoanService {
         return new LoanResponse(
             l.getId(), l.getLoanAccountNumber(),
             l.getCustomer().getId(), customerName,
-            l.getProduct().getName(),
+            l.getProduct().getName(), l.getProduct().getCurrencyCode(),
             l.getPrincipalAmount(), l.getApprovedAmount(), l.getOutstandingBalance(),
             l.getInterestRate(), l.getTermMonths(), l.getStatus(),
             l.getApplicationDate(), l.getApprovalDate(),

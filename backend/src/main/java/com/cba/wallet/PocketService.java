@@ -40,7 +40,10 @@ public class PocketService {
             String name,
             String description,
             Pocket.PocketStatus status,
+            /** Sum of the linked balances, in {@code currencyCode}; null when the accounts are in more than one currency. */
             BigDecimal totalBalance,
+            /** The linked accounts' currency (ISO 4217); null when there are none, or more than one. */
+            String currencyCode,
             List<LinkedAccountSummary> accounts
     ) {}
 
@@ -125,7 +128,14 @@ public class PocketService {
 
     // ── Internals ─────────────────────────────────────────────────────────────
 
+    /**
+     * One currency per pocket: its total is a sum of balances, and amounts in different currencies are
+     * never added without translation (IAS 21 §21) — the same rule as the trial balance.
+     */
     private void linkAccountsToPocket(Pocket pocket, UUID customerId, List<UUID> accountIds) {
+        String pocketCurrency = pocket.getPocketAccounts().stream()
+                .map(pa -> pa.getAccount().getCurrencyCode())
+                .findFirst().orElse(null);
         for (UUID accountId : accountIds) {
             Account account = accountRepository.findById(accountId)
                     .orElseThrow(() -> CbaException.notFound("Account", accountId.toString()));
@@ -137,6 +147,13 @@ public class PocketService {
             if (pocketAccountRepository.existsByAccountId(accountId)) {
                 throw CbaException.badRequest("ACCOUNT_ALREADY_IN_POCKET",
                         "Account " + accountId + " is already linked to a pocket. Delink it first.");
+            }
+            if (pocketCurrency == null) {
+                pocketCurrency = account.getCurrencyCode();
+            } else if (!pocketCurrency.equals(account.getCurrencyCode())) {
+                throw CbaException.badRequest("POCKET_CURRENCY_MISMATCH",
+                        "Account " + accountId + " is in " + account.getCurrencyCode()
+                                + "; this pocket holds " + pocketCurrency + " accounts only");
             }
             PocketAccount pa = new PocketAccount();
             pa.setPocket(pocket);
@@ -171,14 +188,17 @@ public class PocketService {
                     );
                 }).toList();
 
-        BigDecimal total = accounts.stream()
+        // Pockets linked before the one-currency rule may mix currencies: no total rather than a wrong one.
+        List<String> currencies = accounts.stream().map(LinkedAccountSummary::currency).distinct().toList();
+        String currency = currencies.size() == 1 ? currencies.get(0) : null;
+        BigDecimal total = currencies.size() > 1 ? null : accounts.stream()
                 .map(LinkedAccountSummary::balance)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         return new PocketResponse(
                 pocket.getId(), pocket.getCustomerId(),
                 pocket.getName(), pocket.getDescription(),
-                pocket.getStatus(), total, accounts
+                pocket.getStatus(), total, currency, accounts
         );
     }
 }

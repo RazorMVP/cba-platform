@@ -122,6 +122,15 @@ class LoanServiceTest {
         activeLoan.setRepaymentSchedule(new ArrayList<>());
     }
 
+    @Test
+    @DisplayName("a loan reports its product's currency (it has none of its own)")
+    void response_carriesTheProductCurrency() {
+        loanProduct.setCurrencyCode("NGN");
+        LoanResponse resp = loanService.toResponse(activeLoan);
+        assertThat(resp.currencyCode()).isEqualTo("NGN");
+        assertThat(resp.forCustomer().currencyCode()).isEqualTo("NGN");
+    }
+
     @Nested
     @DisplayName("applyForLoan")
     class ApplyForLoan {

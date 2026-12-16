@@ -146,7 +146,26 @@ jobs:
         with:
           java-version: '21'
           distribution: temurin
-          cache: maven
+
+      # Own Maven-repository cache, not setup-java's `cache: maven`: that one is keyed on
+      # pom.xml alone, the build job saves it first and a saved key never changes, so it
+      # never held dependency-check-maven (run by coordinates, not declared in the pom).
+      # Every run then fetched the plugin from Maven Central, which rate-limits shared
+      # runner IPs (429 on #318). The NVD data has its own daily cache below, so it is
+      # left out here. Saved even when the gate fails, like the NVD cache.
+      - name: Restore Maven repository
+        id: m2
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.m2/repository
+            !~/.m2/repository/org/owasp/dependency-check-data
+          key: owasp-m2-${{ runner.os }}-dc-13.0.0-${{ hashFiles('card-service/pom.xml') }}
+          # Fallback: setup-java's own entry (setup-java-<os>-<arch>-maven-<hash>), so a
+          # first run starts with the project's dependencies and fetches only the plugin.
+          restore-keys: |
+            owasp-m2-${{ runner.os }}-dc-13.0.0-
+            setup-java-${{ runner.os }}-
 
       # The NVD database is cached with restore/save split, NOT plain actions/cache:
       # plain actions/cache only saves when the job succeeds, and this job fails
@@ -183,6 +202,15 @@ jobs:
             -DretireJsAnalyzerEnabled=false \
             -DossIndexAnalyzerEnabled=false \
             --no-transfer-progress
+
+      - name: Save Maven repository
+        if: always() && steps.m2.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.m2/repository
+            !~/.m2/repository/org/owasp/dependency-check-data
+          key: owasp-m2-${{ runner.os }}-dc-13.0.0-${{ hashFiles('card-service/pom.xml') }}
 
       - name: Save NVD database cache
         if: always()

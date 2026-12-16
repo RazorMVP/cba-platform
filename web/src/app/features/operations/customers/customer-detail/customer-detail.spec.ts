@@ -1,12 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { of, throwError } from 'rxjs';
 import { CustomerDetailComponent } from './customer-detail';
 import { CustomerService, Customer } from '../customer.service';
 import { AccountService } from '../../accounts/account.service';
 import { LoanService } from '../../loans/loan.service';
+import { environment } from '../../../../../environments/environment';
 
 type CustSvc = Record<
   'get' | 'create' | 'executeCommand' | 'delete' | 'updateKycStatus' |
@@ -134,6 +135,29 @@ describe('CustomerDetailComponent', () => {
     });
   });
 
+  describe('pockets call /pockets under apiBaseUrl (it already ends in /api/v1)', () => {
+    it('lists, creates and closes on the backend paths', () => {
+      const c = make();
+      const http = TestBed.inject(HttpTestingController);
+      const base = `${environment.apiBaseUrl}/pockets`;
+      c.selectTab('pockets');
+      http.expectOne(`${base}?customerId=cust-1`).flush({ data: [] });
+      c.pocketForm = { name: 'School fees', description: '' };
+      c.savePocket();
+      const post = http.expectOne(base);
+      expect(post.request.method).toBe('POST');
+      expect(post.request.body).toEqual({ customerId: 'cust-1', name: 'School fees', description: null, accountIds: [] });
+      post.flush({ data: { id: 'p1', name: 'School fees' } });
+      c.closePocket('p1');
+      const del = http.expectOne(`${base}/p1?customerId=cust-1`);
+      expect(del.request.method).toBe('DELETE');
+      del.flush({ data: null });
+      expect(c.pockets).toEqual([]);
+      expect(environment.apiBaseUrl.endsWith('/api/v1')).toBe(true);
+      http.verify();
+    });
+  });
+
   describe('command modals (representative)', () => {
     it('rejectCustomer runs the reject command with the reason', () => {
       const c = make();
@@ -255,6 +279,32 @@ describe('CustomerDetailComponent', () => {
       expect(c.loanStatusVariant('ACTIVE')).toBe('primary');
       expect(c.loanStatusVariant('IN_ARREARS')).toBe('error');
       expect(c.loanStatusLabel('UNDER_REVIEW')).toBe('Under Review');
+    });
+
+    it('dismissModal refuses while a command or a delete is in flight, then closes', () => {
+      c.showWithdrawModal = true;
+      c.cmdWorking = true;
+      c.dismissModal();
+      expect(c.showWithdrawModal).toBe(true);
+      c.cmdWorking = false;
+      c.showDeleteConfirm = true;
+      c.deleteWorking = true;
+      c.dismissModal();
+      expect(c.showDeleteConfirm).toBe(true);
+      c.deleteWorking = false;
+      c.dismissModal();
+      expect(c.showWithdrawModal).toBe(false);
+      expect(c.showDeleteConfirm).toBe(false);
+    });
+
+    it('dismissPocketModal refuses while the pocket is saving', () => {
+      c.showCreatePocketModal = true;
+      c.pocketSaving = true;
+      c.dismissPocketModal();
+      expect(c.showCreatePocketModal).toBe(true);
+      c.pocketSaving = false;
+      c.dismissPocketModal();
+      expect(c.showCreatePocketModal).toBe(false);
     });
 
     it('closeAllModals clears every modal flag and form field', () => {

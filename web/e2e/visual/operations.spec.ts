@@ -1,4 +1,5 @@
 import { expect, Page, test } from '@playwright/test';
+import { expectRequest } from './request';
 import { FIXED_NOW, openScreen } from './screen';
 
 /**
@@ -8,6 +9,12 @@ import { FIXED_NOW, openScreen } from './screen';
  *
  * Customers list (3a-1): the grid is labelled; search and the KYC tabs go to the server as
  * `search` / `kycStatus` on page 0; Enter on a row opens that customer.
+ *
+ * Customer detail (3a-2): each command posts exactly what it posted before the conversion. These
+ * tests were added on the unchanged screen (commit A) and pass unchanged after it, so their
+ * selectors are ones both versions share: button text, placeholders, the last matching button
+ * (a dialog's own button sits after the page's in the DOM, and after conversion the page behind
+ * an open dialog is hidden from the accessibility tree).
  */
 const theme = (info: { project: { metadata: Record<string, unknown> } }) =>
   String(info.project.metadata['theme'] ?? 'v1');
@@ -51,5 +58,84 @@ test.describe('customers list (3a-1)', () => {
     await page.locator('[row-index="0"] [role="gridcell"]').first().focus();
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/operations\/customers\/c1000000-0000-4000-8000-000000000001$/);
+  });
+});
+
+const CUSTOMER = 'c1000000-0000-4000-8000-000000000001'; // Adaeze Okonkwo, ACTIVE
+
+test.describe('customer detail (3a-2)', () => {
+  test('Withdraw posts the reason, nothing else', async ({ page }, info) => {
+    await openScreen(page, `/operations/customers/${CUSTOMER}`, theme(info));
+    await page.getByRole('button', { name: 'Withdraw', exact: true }).first().click();
+    await page.getByPlaceholder('e.g. Customer requested cancellation').fill('Customer moved abroad');
+    await expectRequest(
+      page, 'POST', `/api/v1/customers/${CUSTOMER}`,
+      () => page.getByRole('button', { name: 'Withdraw', exact: true }).last().click(),
+      { reason: 'Customer moved abroad' },
+      { exact: true, query: { command: 'withdraw' } },
+    );
+  });
+
+  test('Propose Transfer posts the office and the note', async ({ page }, info) => {
+    await openScreen(page, `/operations/customers/${CUSTOMER}`, theme(info));
+    await page.getByRole('button', { name: /^(swap_horiz )?Transfer$/ }).click();
+    await page.getByRole('button', { name: /Propose Transfer$/ }).first().click();
+    await page.getByPlaceholder('xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx').fill('0f000000-0000-4000-8000-000000000003');
+    await page.getByPlaceholder('Reason for transfer').fill('Relocating to Abuja');
+    await expectRequest(
+      page, 'POST', `/api/v1/customers/${CUSTOMER}`,
+      () => page.getByRole('button', { name: /Propose Transfer$/ }).last().click(),
+      { destinationOfficeId: '0f000000-0000-4000-8000-000000000003', transferNote: 'Relocating to Abuja' },
+      { exact: true, query: { command: 'proposeTransfer' } },
+    );
+  });
+
+  // Added with the path fix (commit B): before it, the screen posted to /api/v1/api/v1/pockets.
+  test('New Pocket posts the customer, name and no accounts', async ({ page }, info) => {
+    await openScreen(page, `/operations/customers/${CUSTOMER}`, theme(info));
+    await page.getByRole('button', { name: /^(folder_open )?Pockets$/ }).click();
+    await page.getByRole('button', { name: /New Pocket$/ }).click();
+    await page.getByPlaceholder('e.g. Holiday Fund').fill('School fees');
+    await expectRequest(
+      page, 'POST', '/api/v1/pockets',
+      () => page.getByRole('button', { name: 'Create Pocket' }).click(),
+      { customerId: CUSTOMER, name: 'School fees', description: null, accountIds: [] },
+      { exact: true },
+    );
+  });
+
+  test('Add Customer posts the required fields only', async ({ page }, info) => {
+    await openScreen(page, '/operations/customers/new', theme(info));
+    await page.getByPlaceholder('e.g. Amara').fill('Amara');
+    await page.getByPlaceholder('e.g. Osei').fill('Osei');
+    await page.getByPlaceholder('amara.osei@example.com').fill('amara.osei@example.com');
+    await expectRequest(
+      page, 'POST', '/api/v1/customers',
+      () => page.getByRole('button', { name: /Save Customer/ }).click(),
+      { firstName: 'Amara', lastName: 'Osei', email: 'amara.osei@example.com' },
+      { exact: true },
+    );
+  });
+
+  test('dialogs are labelled, Esc closes, focus goes back to the button (after conversion)', async ({ page }, info) => {
+    await openScreen(page, `/operations/customers/${CUSTOMER}`, theme(info));
+    const opener = page.getByRole('button', { name: 'Withdraw', exact: true });
+    await opener.click();
+    const withdraw = page.getByRole('dialog', { name: 'Withdraw Customer' });
+    await expect(withdraw).toBeVisible();
+    await expect(withdraw.getByRole('textbox', { name: 'Reason (optional)' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(withdraw).toHaveCount(0);
+    await expect(opener).toBeFocused();
+    // Closing a customer can't be undone: an alertdialog.
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(page.getByRole('alertdialog', { name: 'Close Customer Account' })).toBeVisible();
+  });
+
+  test('looks right with the Withdraw dialog open', async ({ page }, info) => {
+    await openScreen(page, `/operations/customers/${CUSTOMER}`, theme(info));
+    await page.getByRole('button', { name: 'Withdraw', exact: true }).first().click();
+    await expect(page.getByPlaceholder('e.g. Customer requested cancellation')).toBeVisible();
+    await expect(page).toHaveScreenshot('customer-detail-withdraw-dialog.png');
   });
 });

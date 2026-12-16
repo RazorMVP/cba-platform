@@ -19,6 +19,12 @@
   font-size: 10px;
 }
 
+:host(.app-avatar--lg) {
+  width: 72px;
+  height: 72px;
+  font-size: var(--cba-text-2xl);
+}
+
 :host(.app-avatar--0) { background: var(--cba-color-info-700); }
 :host(.app-avatar--1) { background: var(--cba-color-success-700); }
 :host(.app-avatar--2) { background: var(--cba-color-indigo-800); }

@@ -90,6 +90,30 @@ export interface ClientAddress {
   countryCode: string;
 }
 
+/** Backend PocketService.LinkedAccountSummary. */
+export interface PocketAccount {
+  accountId: string;
+  accountNumber: string;
+  accountType: string | null;
+  balance: number;
+  currency: string;
+}
+
+/** Backend PocketService.PocketResponse. One currency per pocket; `totalBalance` is null when legacy data mixes them. */
+export interface Pocket {
+  id: string;
+  customerId: string;
+  name: string;
+  description: string | null;
+  status: 'ACTIVE' | 'CLOSED';
+  totalBalance: number | null;
+  currencyCode: string | null;
+  accounts: PocketAccount[];
+}
+
+/** The backend envelope, for the screens that call HttpClient directly. */
+export interface Envelope<T> { data: T }
+
 export interface Beneficiary {
   id: string;
   name: string;

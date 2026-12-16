@@ -11,6 +11,8 @@ export interface Loan {
   customerName?: string;
   productId: string;
   productName?: string;
+  /** ISO 4217 — every amount on the loan; its product's currency (backend LoanResponse). */
+  currencyCode?: string;
   principalAmount: number;
   outstandingBalance: number;
   interestRate: number;

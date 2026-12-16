@@ -75,8 +75,13 @@ jobs:
         run: npm run check:change-detection
 
       # Restyle 1c: _tokens.scss is generated from design-tokens/*.tokens.json (Style Dictionary).
+      # Restyle 3.0: also fails if a file under src/app gained a hard-coded colour (colour ratchet).
       - name: Design tokens up to date
         run: npm run tokens:check
+
+      # Restyle 3.0: tests for the colour codemod and ratchet (scripts/colours.test.mjs).
+      - name: Script tests
+        run: npm run test:scripts
 
       - name: Unit tests (Karma)
         run: npx ng test --watch=false --coverage

@@ -1,4 +1,4 @@
-> **Status:** approved 2026-12-15 (user approved the plan; decisions taken as recommended — D1a, D2a, D3a — pending any override). **2a merged** (#310, `5046c81`, user: "go 2a", "merge 310"). **2b merged** (#311, `c30c9bb`, user: "go 2b", "merge 311"). **2c merged** (#312, `883a58b`, user: "go 2c", "merge 312"). **2d in review** (user: "go 2d").
+> **Status:** approved 2026-12-15 (user approved the plan; decisions taken as recommended — D1a, D2a, D3a — pending any override). **2a merged** (#310, `5046c81`, user: "go 2a", "merge 310"). **2b merged** (#311, `c30c9bb`, user: "go 2b", "merge 311"). **2c merged** (#312, `883a58b`, user: "go 2c", "merge 312"). **2d merged** (#313, `9eeb4ef`, user: "go 2d", "merge 313"). **Phase 2 complete.**
 
 # Restyle phase 2: shared primitives (data grid, side sheet + dialog, form fields + datepicker, combobox)
 

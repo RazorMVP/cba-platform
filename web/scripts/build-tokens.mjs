@@ -3,8 +3,9 @@
 // generated and committed, so `ng serve`, `ng test` and the IDE need no extra step.
 //
 //   npm run tokens          regenerate _tokens.scss and _tokens-v2.scss
-//   npm run tokens:check    fail if either is not what the JSON generates, or if a component
-//                           stylesheet uses a Sass $token instead of var(--cba-*) (CI)
+//   npm run tokens:check    fail if either is not what the JSON generates, if a component
+//                           stylesheet uses a Sass $token instead of var(--cba-*), or if a file
+//                           under src/app gained a hard-coded colour (scripts/colour-ratchet.mjs) (CI)
 //
 // design-tokens/themes/v2.tokens.json (restyle 1d) holds the v2 theme: overrides of base
 // tokens, at the same paths. It becomes an SCSS map that src/styles.scss emits as --cba-*
@@ -18,6 +19,7 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import StyleDictionary from 'style-dictionary';
+import { check as checkColourRatchet } from './colour-ratchet.mjs';
 
 const web = join(dirname(fileURLToPath(import.meta.url)), '..');
 const target = join(web, 'src/assets/styles/_tokens.scss');
@@ -164,6 +166,8 @@ if (process.argv.includes('--check')) {
     }
     process.exit(1);
   }
+  // Restyle phase 3: hard-coded colours under src/app may only go down (scripts/colour-ratchet.mjs).
+  if (!checkColourRatchet()) process.exit(1);
   console.log('tokens: _tokens.scss and _tokens-v2.scss match design-tokens/; component stylesheets use var(--cba-*)');
 } else {
   for (const [path, text] of files) writeFileSync(path, text);

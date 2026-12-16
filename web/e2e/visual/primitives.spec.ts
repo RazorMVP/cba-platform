@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, Page, test } from '@playwright/test';
+import { expectRequest } from './request';
 import { openScreen } from './screen';
 
 /**
@@ -256,15 +257,16 @@ test.describe('combobox — Accounting Rules GL pickers', () => {
     await pick(page, 'Credit Account', 'interest income', /4001\s+Interest Income on Loans/);
     await expect(create(page)).toBeEnabled();
 
-    const sent = page.waitForRequest(
-      (r) => r.method() === 'POST' && new URL(r.url()).pathname === '/api/v1/accountingrules',
-    );
-    await create(page).click();
-    expect((await sent).postDataJSON()).toMatchObject({
+    // Byte for byte (restyle 3.0 helper, exact mode): the whole body, in the order the screen sends it.
+    await expectRequest(page, 'POST', '/api/v1/accountingrules', () => create(page).click(), {
       name: 'Fee Income',
+      description: '',
       debitAccountId: '91000000-0000-4000-8000-000000000010', // 1000 Cash at Teller
       creditAccountId: '91000000-0000-4000-8000-000000000016', // 4001 Interest Income on Loans
-    });
+      allowMultipleDebits: false,
+      allowMultipleCredits: false,
+      active: true,
+    }, { exact: true });
   });
 
   test("Edit shows the rule's accounts", async ({ page }, info) => {

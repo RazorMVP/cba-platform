@@ -15,7 +15,8 @@
     "e2e:visual:docker": "bash scripts/visual-docker.sh",
     "e2e:visual:update": "bash scripts/visual-docker.sh --update-snapshots=all",
     "tokens": "node scripts/build-tokens.mjs",
-    "tokens:check": "node scripts/build-tokens.mjs --check"
+    "tokens:check": "node scripts/build-tokens.mjs --check",
+    "test:scripts": "node --test scripts/*.test.mjs"
   },
   "private": true,
   "packageManager": "npm@11.9.0",

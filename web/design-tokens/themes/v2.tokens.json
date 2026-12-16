@@ -123,8 +123,8 @@
     "status": {
       "color-success-600": {
         "$type": "color",
-        "$value": "oklch(0.52 0.13 150)",
-        "$description": "5.2:1"
+        "$value": "oklch(0.5 0.13 150)",
+        "$description": "5.7:1 on white; 4.8:1 on success-100 (status badge — 0.52 was 4.43, restyle 3.0)"
       },
       "color-success-700": {
         "$type": "color",
@@ -153,8 +153,8 @@
       },
       "color-error-600": {
         "$type": "color",
-        "$value": "oklch(0.55 0.2 27)",
-        "$description": "5.4:1"
+        "$value": "oklch(0.53 0.2 27)",
+        "$description": "5.9:1 on white; 4.8:1 on error-100 (status badge — 0.55 was 4.42, restyle 3.0)"
       },
       "color-error-800": {
         "$type": "color",

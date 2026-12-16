@@ -57,6 +57,40 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 92) — 2026-12-16
+**Restyle phase 3 planned and PR 3.0 built: colour tooling + ratchet, v2 badge contrast, dead files removed. No screen converted.** Phase 3 plan approved (decisions D1a money screens skin only, D2a every screen baselined before it is touched, D3a cut-over after all of phase 3) → `docs/plans/2026-12-16-restyle-phase-3-screens.md`. User: "merge 313", "plan phase 3", "go 3.0".
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `web/scripts/colours.mjs` (**new**) | colour scanner for `.scss` (property + nested selector + Sass-function detection; comments, strings, `#{}` interpolation skipped), templates (`style=""`, `[style.x]`, `[ngStyle]`, SVG paint) and TS strings; `pickToken` — role token by CSS property and selector context |
+| `web/scripts/colour-to-token.mjs` (**new**) | codemod: report / `--write` / `--check [--base ref]` (compile before and after with Sass, inline v1 token values, compare canonical colours) |
+| `web/scripts/colour-ratchet.mjs` (**new**), `web/design-tokens/colour-baseline.json` (**new**) | per-file hard-coded colour counts; 1,846 in 109 files |
+| `web/scripts/build-tokens.mjs` | `tokens:check` also runs the ratchet |
+| `web/scripts/colours.test.mjs` (**new**), `web/package.json`, `.github/workflows/web-ci.yml` | 12 `node:test` tests; `npm run test:scripts`; CI step "Script tests" in Lint & Test |
+| `web/design-tokens/themes/v2.tokens.json`, `_tokens-v2.scss` | v2 `color-success-600` L 0.52 → 0.50, `color-error-600` 0.55 → 0.53 |
+| `web/e2e/visual/request.ts` (**new**), `primitives.spec.ts` | `expectRequest` (body `toMatchObject`, or byte for byte with `exact`); Accounting Rules "Create" uses exact mode |
+| `web/e2e/visual/__screenshots__/v2/` (21 PNGs), `a11y-known-v2.json` | v2 baselines (colour only) and known list 140 → 60 |
+| 19 files removed | 17 `features/**/screens/*.prototype.html`, `src/app/app.html` (CLI placeholder), empty `src/app/app.scss` — unreferenced |
+| plans: phase 3 (**new**), phase 2 + parent + `README.md` | 2d marked merged (#313, `9eeb4ef`); phase 3 row |
+| `CLAUDE.md` | ratchet + codemod note (styling section); `expectRequest` note (visual suite) |
+
+#### Key Patterns / Decisions
+- **A colour value is not a role.** `#f1f5f9` is `color-divider`, `color-button-secondary-bg` and `color-neutral-100` — identical in v1, different in v2. The codemod picks by CSS property (border → divider, background → neutral/bg, color → text), offers context-bound tokens (table header, button, skeleton, input, shell, focus, error) only when the selector shows that context, and leaves ambiguous, off-palette, custom-property, Sass-variable and Sass-function uses to a person. `--check` proves the scripted swaps are v1-identical; hand picks go in a separate, screenshot-reviewed commit.
+- **The ratchet fails on a fall too** until `--update` lowers the baseline (and `--update` refuses to raise one) — a stale baseline would let a later PR add colours back up to the old count.
+- **Default screenshot threshold hides small colour changes:** the darker v2 greens/reds passed the compare run (Playwright's 0.2 per-pixel threshold); the v2 baselines were regenerated anyway so they record the new values (21 PNGs, max channel delta 11/255, same sizes). `UPDATE_A11Y=1` runs only the axe tests — screenshots need their own update run.
+- **Plan correction:** avatars are per-screen TypeScript colour arrays with white text — moved to wave 3a. Dead files were 19, not 17.
+- An IDE formatter reformatted 5 files on save; 4 were not part of this PR and were restored from HEAD (format-only, checked with Prettier), and `primitives.spec.ts` was rebuilt from HEAD with only the intended edit.
+
+#### Build Verification
+- Unit **1289/1289**; script tests **12/12**; `check:change-detection` ✅ (102 components); `tokens:check` ✅ (ratchet: 1,846 in 109 files, none added)
+- Production build initial **474.35 kB raw / 127.91 kB** transferred (unchanged)
+- Lint: 12 errors, all in files this PR doesn't touch (`prefer-inject` and similar; one in a gitignored local plugin file)
+- Visual + axe amd64 (Docker): **152/152**; v1 pixel-identical (0 PNGs changed); v2 21 PNGs colour-only; v2 known axe **140 → 60**, 0 new
+- Codemod trial on 3 real stylesheets: 99 colours → tokens, `--check` ✅; planted wrong role → `--check` ✗ naming the line; files restored
+
+API surface unchanged — verified via gate grep; no api-reference/postman edits owed.
+
 ### Session 125 (cont. 91) — 2026-12-15
 **Restyle 2d: `app-combobox` — type to find a GL account by code or name, arrows + Enter pick, typed text never becomes a value. Pilot: Accounting Rules (both modals → `app-dialog`, GL `<select>`s → comboboxes, screen added to the visual suite). Built on `mat-autocomplete`, not `@angular/aria` (deviation from the plan's default, reasons below). Also fixes a v2 bug: a second focus box drawn inside every focused Material field.** User: "merge 312", "go 2d".
 

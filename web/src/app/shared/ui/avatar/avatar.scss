@@ -1,0 +1,21 @@
+// Six backgrounds, each ≥ 5:1 against the white initials in v1 and v2 (restyle 3a).
+:host {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: var(--cba-font-weight-semibold);
+  color: var(--cba-color-text-inverse);
+  user-select: none;
+}
+
+:host(.app-avatar--0) { background: var(--cba-color-info-700); }
+:host(.app-avatar--1) { background: var(--cba-color-success-700); }
+:host(.app-avatar--2) { background: var(--cba-color-indigo-800); }
+:host(.app-avatar--3) { background: var(--cba-color-amber-800); }
+:host(.app-avatar--4) { background: var(--cba-color-error-800); }
+:host(.app-avatar--5) { background: var(--cba-color-primary-500); }

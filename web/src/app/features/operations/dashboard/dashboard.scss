@@ -94,7 +94,7 @@
     padding: 14px var(--cba-space-5);
     font-size: var(--cba-text-sm);
     color: var(--cba-color-text-primary);
-    border-bottom: 1px solid rgba(0,0,0,0.04);
+    border-bottom: 1px solid var(--cba-color-divider-faint);
     vertical-align: middle;
   }
   tr:last-child td { border-bottom: none; }
@@ -110,7 +110,7 @@
 // Loan portfolio bars
 .portfolio-row {
   padding: var(--cba-space-3) 0;
-  border-bottom: 1px solid rgba(0,0,0,0.04);
+  border-bottom: 1px solid var(--cba-color-divider-faint);
   &:last-child { border-bottom: none; }
 }
 .portfolio-meta {
@@ -137,7 +137,7 @@
   align-items: center;
   gap: var(--cba-space-3);
   padding: var(--cba-space-3) 0;
-  border-bottom: 1px solid rgba(0,0,0,0.04);
+  border-bottom: 1px solid var(--cba-color-divider-faint);
   &:last-child { border-bottom: none; }
 }
 .avatar {

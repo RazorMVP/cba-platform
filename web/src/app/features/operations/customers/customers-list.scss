@@ -96,7 +96,7 @@
   }
   td {
     padding: 14px var(--cba-space-5); font-size: var(--cba-text-sm); color: var(--cba-color-text-primary);
-    border-bottom: 1px solid rgba(0,0,0,0.04); vertical-align: middle;
+    border-bottom: 1px solid var(--cba-color-divider-faint); vertical-align: middle;
   }
   tr:last-child td { border-bottom: none; }
   tr:hover td { background: var(--cba-color-grey-50); }

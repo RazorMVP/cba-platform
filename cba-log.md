@@ -83,6 +83,10 @@ _None — all Phase 1 backend modules are now complete._
 | `docs/api-reference.html`, Postman (+ docs-site copies), `backend/docs/openapi-snapshot.yaml` | `GET /customers` `search` and `GET /search` descriptions; example client hit with `entityName` |
 | `CLAUDE.md`, plans | Customer module, Global Search, Field Encryption, version + component rows; plan copied with an "As built" section; 3a-3a marked merged |
 
+#### Found by CI on this PR (fixed here)
+- **SpotBugs `CT_CONSTRUCTOR_THROW`** on `CustomerNameIndex` (the constructor refuses a bad key): the class is now `final`, like `PartnerJwtService` — no subclass can catch a half-built object through `finalize()`. SpotBugs runs only in CI (Java 25 locally).
+- **Every integration test failed on Docker Hub, not on code:** `auth.docker.io/token` answered the shared runner `429 Too Many Requests` (seen as 401 / 500 by Testcontainers) for `postgres:16-alpine`, `mailhog`, `s3mock` at once, and Testcontainers gives up on the first refusal. NEW `scripts/ci/pull-testcontainers-images.sh <test dir>`: reads the images from the test code (`DockerImageName.parse("…")`, `PostgreSQLContainer<>("…")`), pulls each with 5 attempts (15 s → 240 s waits), fails at once on an image that doesn't exist; the tests then find them locally. A step runs it before `-Pfull-integration` in `backend-ci.yml` and `card-service-ci.yml`. Re-running would not have been a fix (same lesson as Maven Central, cont. 3 / 96).
+
 #### Key Patterns / Decisions
 - **Blind index, not decrypt-and-filter:** SQL can page and count only what it can compare; decrypting every customer per search doesn't scale and loads every name into memory. The index leaks equality (which rows share a token) — accepted with a separate key (D2a): with the key, a guessed name can be tested, so it is as sensitive as `ENCRYPTION_KEY` and must differ from it. Padding to 64 hides name length.
 - **`VARCHAR[]`, not `text[]`:** Hibernate binds `String[]` as `varchar[]`; Postgres has no `@>` across the two ("operator does not exist" on the first IT run).

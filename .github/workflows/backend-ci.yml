@@ -127,6 +127,13 @@ jobs:
         working-directory: backend
         run: mvn test --no-transfer-progress
 
+      # Docker Hub answers the shared runner addresses with 429 when they are busy, and
+      # Testcontainers gives up on the first refusal (#323: every integration test failed).
+      # Pull the images the tests use first, retrying with a growing wait; the tests then find
+      # them locally. The list is read from the test code.
+      - name: Pull Testcontainers images (retry on Docker Hub refusals)
+        run: scripts/ci/pull-testcontainers-images.sh backend/src/test
+
       # Also enforces the 70% line-coverage rule (JaCoCo `check` in verify, backend/pom.xml) over the
       # unit + integration run — the only place it runs (backlog 9; SonarCloud was never configured).
       - name: Run integration tests + coverage check (Testcontainers + PostgreSQL)

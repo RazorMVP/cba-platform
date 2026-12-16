@@ -35,7 +35,7 @@ import java.util.Set;
  * customers share a token. Changing it rebuilds the index ({@link CustomerNameIndexRebuilder}).
  */
 @Component
-public class CustomerNameIndex {
+public final class CustomerNameIndex {
 
     /** Entries per row: real tokens plus random padding. More real tokens than this are all kept. */
     static final int ENTRIES = 64;

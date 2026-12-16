@@ -1,12 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { of, throwError } from 'rxjs';
 import { CustomerDetailComponent } from './customer-detail';
 import { CustomerService, Customer } from '../customer.service';
 import { AccountService } from '../../accounts/account.service';
 import { LoanService } from '../../loans/loan.service';
+import { environment } from '../../../../../environments/environment';
 
 type CustSvc = Record<
   'get' | 'create' | 'executeCommand' | 'delete' | 'updateKycStatus' |
@@ -131,6 +132,29 @@ describe('CustomerDetailComponent', () => {
       expect(custSvc.getIdentifiers).toHaveBeenCalledWith('cust-1');
       expect(custSvc.getAddresses).toHaveBeenCalledWith('cust-1');
       expect(c.identifiersLoaded).toBe(true);
+    });
+  });
+
+  describe('pockets call /pockets under apiBaseUrl (it already ends in /api/v1)', () => {
+    it('lists, creates and closes on the backend paths', () => {
+      const c = make();
+      const http = TestBed.inject(HttpTestingController);
+      const base = `${environment.apiBaseUrl}/pockets`;
+      c.selectTab('pockets');
+      http.expectOne(`${base}?customerId=cust-1`).flush({ data: [] });
+      c.pocketForm = { name: 'School fees', description: '' };
+      c.savePocket();
+      const post = http.expectOne(base);
+      expect(post.request.method).toBe('POST');
+      expect(post.request.body).toEqual({ customerId: 'cust-1', name: 'School fees', description: null, accountIds: [] });
+      post.flush({ data: { id: 'p1', name: 'School fees' } });
+      c.closePocket('p1');
+      const del = http.expectOne(`${base}/p1?customerId=cust-1`);
+      expect(del.request.method).toBe('DELETE');
+      del.flush({ data: null });
+      expect(c.pockets).toEqual([]);
+      expect(environment.apiBaseUrl.endsWith('/api/v1')).toBe(true);
+      http.verify();
     });
   });
 

@@ -90,6 +90,20 @@ test.describe('customer detail (3a-2)', () => {
     );
   });
 
+  // Added with the path fix (commit B): before it, the screen posted to /api/v1/api/v1/pockets.
+  test('New Pocket posts the customer, name and no accounts', async ({ page }, info) => {
+    await openScreen(page, `/operations/customers/${CUSTOMER}`, theme(info));
+    await page.getByRole('button', { name: /^(folder_open )?Pockets$/ }).click();
+    await page.getByRole('button', { name: /New Pocket$/ }).click();
+    await page.getByPlaceholder('e.g. Holiday Fund').fill('School fees');
+    await expectRequest(
+      page, 'POST', '/api/v1/pockets',
+      () => page.getByRole('button', { name: 'Create Pocket' }).click(),
+      { customerId: CUSTOMER, name: 'School fees', description: null, accountIds: [] },
+      { exact: true },
+    );
+  });
+
   test('Add Customer posts the required fields only', async ({ page }, info) => {
     await openScreen(page, '/operations/customers/new', theme(info));
     await page.getByPlaceholder('e.g. Amara').fill('Amara');

@@ -41,6 +41,7 @@ export class CustomerDetailComponent implements OnInit {
   private readonly accSvc   = inject(AccountService);
   private readonly loanSvc  = inject(LoanService);
   private readonly http     = inject(HttpClient);
+  /** Already ends in /api/v1 (every environment). */
   private readonly apiBase  = environment.apiBaseUrl;
 
   customer: Customer | null = null;
@@ -267,7 +268,7 @@ export class CustomerDetailComponent implements OnInit {
     const id = this.customer?.id;
     if (!id) return;
     this.pocketsLoading = true;
-    this.http.get<any>(`${this.apiBase}/api/v1/pockets?customerId=${id}`).subscribe({
+    this.http.get<any>(`${this.apiBase}/pockets?customerId=${id}`).subscribe({
       next: r => {
         this.pockets = r?.data ?? r ?? [];
         this.pocketsLoaded = true;
@@ -288,7 +289,7 @@ export class CustomerDetailComponent implements OnInit {
     if (!id || !this.pocketForm.name.trim()) return;
     this.pocketSaving = true;
     this.pocketError = '';
-    this.http.post<any>(`${this.apiBase}/api/v1/pockets`, {
+    this.http.post<any>(`${this.apiBase}/pockets`, {
       customerId: id,
       name: this.pocketForm.name,
       description: this.pocketForm.description || null,
@@ -310,7 +311,7 @@ export class CustomerDetailComponent implements OnInit {
   closePocket(pocketId: string): void {
     const customerId = this.customer?.id;
     if (!customerId) return;
-    this.http.delete<any>(`${this.apiBase}/api/v1/pockets/${pocketId}?customerId=${customerId}`).subscribe({
+    this.http.delete<any>(`${this.apiBase}/pockets/${pocketId}?customerId=${customerId}`).subscribe({
       next: () => { this.pockets = this.pockets.filter(p => p.id !== pocketId); },
     });
   }

@@ -57,6 +57,34 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 97) — 2026-12-16
+**vite GHSA-p4f5-76q4-ffq7 (critical: remote code execution through a Vite dev server exposed with `--host`; Dependabot #369 partner-portal, #370 web) cleared in both npm apps, plus `semver` GHSA-rfgr-cjwv-66j6 (moderate) in both. Reported by GitHub when pushing the #320 branch delete.**
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `web/package.json` | `@angular/build` / `@angular/cli` `^22.2.5` → `^22.3.1`; the 8 framework packages (`animations`, `common`, `compiler`, `core`, `forms`, `platform-browser`, `router`, `compiler-cli`) `^22.2.3` → `^22.3.3`; `angular-eslint` `22.6.0` → `22.8.0` (exact pin kept) |
+| `web/package-lock.json` | vite 8.3.5 → **8.3.8**; Angular framework 22.3.3, build/CLI 22.3.1, Material/CDK/Aria 22.3.4; `@angular-eslint/*` 22.8.0; `semver` 6.3.2 / 7.8.6 |
+| `web/e2e/visual/a11y-known.json` | 300 selectors: 6 component scope hashes renamed (Angular 22.3 compiler); no finding added or removed |
+| `partner-portal/package.json` | `vite` `^8.3.4` → `^8.3.8` |
+| `partner-portal/package-lock.json` | vite 8.3.4 → 8.4.4 (newest in range); `semver` 6.3.2 / 7.8.6 |
+| `CLAUDE.md` | Angular, CLI/build, Material, TypeScript, npm-audit, Vite and both Last-commit rows; the lockfile recipe for an Angular minor |
+
+#### Key Patterns / Decisions
+- **`@angular/build` pins vite exactly.** Every 22.2.x (through 22.2.8) depends on `vite: 8.3.5`, so no lockfile refresh or floor change in the 22.2 line could reach 8.3.7. 22.3.0+ depends on 8.3.8. Chosen over an `overrides` entry for vite: an override would run the 22.2.5 builder on a vite it was never released with, while 22.3.1 + 8.3.8 is the pair the Angular team shipped.
+- **Angular packages peer each other at exact patch versions**, so build/CLI 22.3 pulled `compiler-cli` 22.3.3, which needs `compiler` 22.3.3: the whole framework moved 22.2.3 → 22.3.3 (a minor inside major 22; peers of `keycloak-angular ^22`, `zone.js ~0.16`, TypeScript `>=6.0 <6.1` all still met; Material/CDK/Aria were already 22.3.x).
+- **Lockfile recipe that worked:** `npm install --package-lock-only` failed with ERESOLVE three ways — floors raised; then every package named with its exact version in one install — because npm reconciles one package at a time against the locked 22.2.3 peer set. Deleting only the `node_modules/@angular/*` entries and `vite` from `package-lock.json` (55 entries) and re-running the plain lockfile-only install resolved them fresh while every other package stayed locked. Not `--force` / `--legacy-peer-deps`; not a full lockfile delete.
+- **Package keys vs `origin/main`:** web — 6 removed (nested Babel/`obug`/`verkit` duplicates, a wasm binding's `@emnapi/wasi-threads`, top-level `@angular-devkit/core` now nested under architect/schematics/cli), 52 added (vite 8.3.8's own `rolldown` + its platform bindings incl. `linux-x64-gnu`, `yuku`, `rolldown-plugin-dts`); no `@rollup/*` binary lost. partner-portal — 0 removed, 2 added.
+- **`semver` GHSA-rfgr-cjwv-66j6 was already on main in both apps** (`npm audit` on main's lockfile: 3 moderate), not added here — the same advisory cont. 95 cleared in the docs sites. web: `@angular-eslint/schematics` 22.6.0 pinned 7.8.5, 22.8.0 pins 7.8.6; the rest in range. No Dependabot alert existed for it in these two apps.
+- **Exposure:** none known — local dev servers here bind 127.0.0.1 (`ng serve --host 127.0.0.1`), and production serves the built files, not a dev server.
+- Lint, compared with `origin/main` in a temporary worktree: web 10 errors / 57 warnings on both (CLAUDE.md's "7 pre-existing errors" dates from cont. 51); partner-portal 0 errors / 13 warnings on both. One extra local error came from a gitignored plugin temp file (`terminal-simulator/.remember/tmp/last-ndc.ts`), not from the bump.
+
+#### Build Verification
+- web: `npm ci` ✅; `ng test` **1307/1307** (125 files); `npm run build` ✅ (initial 482.26 kB raw / 126.16 kB transferred, under 500 kB); `check:change-detection` ✅ (103 components); `tokens:check` ✅; `npm audit` **0**; visual suite (Docker, linux/amd64, v1 + v2): **all 159 screenshot and behaviour tests pass unchanged — every screen pixel-identical**; the 25 v1 accessibility checks failed only because the new compiler gives components new `_ngcontent-ng-c…` scope ids, which `a11y-known.json` selectors contain. Known list regenerated (`UPDATE_A11Y=1`, v1, one worker), then proven a pure rename: 6 one-to-one hash renames, same 830 entries in the same order, old file with the renames applied == regenerated file byte for byte; v1 a11y 29/29. `a11y-known-v2.json` has no hashed selectors and is unchanged.
+- partner-portal: `npm ci` ✅; `vitest run` **81/81**; `npm run build` ✅; `npm audit` **0**.
+
+API surface unchanged — verified via gate grep; no api-reference/postman edits owed.
+
 ### Session 125 (cont. 96) — 2026-12-16
 **Restyle 3a-3a: the staff list filters work. Starting 3a-3 found that the backend ignored the filters the screens sent: the Accounts list called `GET /accounts`, which answered `400 MISSING_PARAM` without `customerId`, so it never listed an account; `GET /loans` ignored `status` and `customerId`, so a customer's Loans tab (customer detail, #318) listed every customer's loans; `GET /customers` ignored `kycStatus` and `search` (3a-1's tabs and search box). The visual suite's fixtures ignore the query string, so nothing showed.** User: "go 3a-3", then "1.1 2.1": filters in their own PR first (1.1); customer search covers the customer number now, and a blind-index name search PR follows straight after this one (2.1); then 3a-3b restyles the accounts, loans and teller lists.
 

@@ -2,6 +2,7 @@ package com.cba.customer;
 
 import com.cba.audit.AuditLogService;
 import com.cba.common.exception.CbaException;
+import com.cba.common.persistence.LikePattern;
 import com.cba.customer.dto.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -21,6 +22,7 @@ public class CustomerService {
     private final CustomerRepository customerRepository;
     private final CustomerMapper customerMapper;
     private final AuditLogService auditLogService;
+    private final CustomerNameIndex nameIndex;
 
     // ── Create ───────────────────────────────────────────────────────────────
 
@@ -50,16 +52,23 @@ public class CustomerService {
     }
 
     /**
-     * Staff customer list, optionally narrowed to one KYC status and/or a customer-number search
-     * (case-insensitive, part of the number). Names, emails and phones are encrypted with a random
-     * IV, so they can't be searched in SQL; a name search needs a blind index (planned).
+     * Staff customer list, optionally narrowed to one KYC status and/or a search. The search matches
+     * part of the customer number (any case; {@code %} and {@code _} literal) or the name: names are
+     * encrypted, so the typed words go through the blind index ({@link CustomerNameIndex}) — every
+     * word must match, a whole name word or (3+ letters) its start, accents and case ignored.
      */
     @Transactional(readOnly = true)
     public Page<CustomerResponse> listCustomers(KycStatus kycStatus, String search, Pageable pageable) {
         String q = search == null ? null : search.strip();
         boolean searching = q != null && !q.isEmpty();
+        String[] tokens = searching ? nameIndex.queryTokens(q) : new String[0];
         Page<Customer> page;
-        if (kycStatus != null && searching) {
+        if (searching && tokens.length > 0) {
+            String like = LikePattern.containsLower(q);
+            page = kycStatus != null
+                    ? customerRepository.searchByKycStatusAndNumberOrName(kycStatus, like, tokens, pageable)
+                    : customerRepository.searchByNumberOrName(like, tokens, pageable);
+        } else if (kycStatus != null && searching) {
             page = customerRepository.findByKycStatusAndExternalIdContainingIgnoreCase(kycStatus, q, pageable);
         } else if (searching) {
             page = customerRepository.findByExternalIdContainingIgnoreCase(q, pageable);

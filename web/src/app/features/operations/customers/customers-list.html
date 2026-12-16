@@ -27,9 +27,9 @@
   <!-- Toolbar -->
   <div class="toolbar">
     <mat-form-field class="search-field">
-      <mat-label>Search by customer number</mat-label>
+      <mat-label>Search by name or customer number</mat-label>
       <span matIconPrefix class="material-icons search-icon" aria-hidden="true">search</span>
-      <input matInput placeholder="e.g. CUST-000123" autocomplete="off"
+      <input matInput placeholder="e.g. Ade Okafor or CUST-000123" autocomplete="off"
              [(ngModel)]="searchQuery" (ngModelChange)="onSearch($event)" />
     </mat-form-field>
 
@@ -66,7 +66,7 @@
     <app-avatar size="sm" [initials]="initials(row)" [seed]="row.id" />
     <div>
       <div class="customer-name">{{ row.firstName }} {{ row.lastName }}</div>
-      <div class="customer-id">{{ row.externalId ?? row.id | slice:0:8 }}</div>
+      <div class="customer-id">{{ row.externalId ?? (row.id | slice:0:8) }}</div>
     </div>
   </div>
 </ng-template>

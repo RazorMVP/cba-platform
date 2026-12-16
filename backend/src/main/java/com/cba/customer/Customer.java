@@ -2,16 +2,20 @@ package com.cba.customer;
 
 import com.cba.common.audit.AuditableEntity;
 import com.cba.common.crypto.EncryptedStringConverter;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.time.LocalDate;
 import java.util.UUID;
 
 @Entity
 @Table(name = "customers")
+@EntityListeners(CustomerNameIndexListener.class)
 @Getter
 @Setter
 @NoArgsConstructor
@@ -34,6 +38,21 @@ public class Customer extends AuditableEntity {
     @Convert(converter = EncryptedStringConverter.class)
     @Column(name = "last_name_encrypted", nullable = false)
     private String lastName;
+
+    /**
+     * Blind index of the name ({@link CustomerNameIndex}): keyed hashes only, never a readable
+     * name. Kept by {@link CustomerNameIndexListener} on every write; never serialised (not in any
+     * response or audit value).
+     */
+    @JsonIgnore
+    @JdbcTypeCode(SqlTypes.ARRAY)
+    @Column(name = "name_index", nullable = false, columnDefinition = "varchar[]")
+    private String[] nameIndex = new String[0];
+
+    /** The names {@link #nameIndex} was built from (set on load and on indexing); never stored or serialised. */
+    @JsonIgnore
+    @Transient
+    private String indexedNames;
 
     @Convert(converter = EncryptedStringConverter.class)
     @Column(name = "email_encrypted", nullable = false)

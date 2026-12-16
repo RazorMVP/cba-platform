@@ -293,13 +293,13 @@
                 },
                 {
                   "key": "search",
-                  "value": "CUST-0001",
-                  "description": "Part of the customer number, any case",
+                  "value": "ade okafor",
+                  "description": "Part of the customer number, or name words (whole, or their first 3+ letters)",
                   "disabled": true
                 }
               ]
             },
-            "description": "Paginated list of customers. ADMIN, TELLER.\n\n- `kycStatus` \u2014 one KYC status (`PENDING_KYC`, `ACTIVE`, `SUSPENDED`, `CLOSED`, `REJECTED`, `WITHDRAWN`, `TRANSFER_IN_PROGRESS`).\n- `search` \u2014 part of the **customer number** (`externalId`), any case. Names, emails and phones are encrypted with a random IV and **can't be searched** (a blind-index name search is planned). `%` and `_` match literally.\n\nThe filters combine. A wrong value \u2192 `400 INVALID_PARAMETER` naming the parameter. Until cont. 96 both filters were ignored."
+            "description": "Paginated list of customers. ADMIN, TELLER.\n\n- `kycStatus` \u2014 one KYC status (`PENDING_KYC`, `ACTIVE`, `SUSPENDED`, `CLOSED`, `REJECTED`, `WITHDRAWN`, `TRANSFER_IN_PROGRESS`).\n- `search` \u2014 part of the **customer number** (`externalId`), any case, **or the name**: every typed word must match a name word, whole (needed for 1\u20132 letters) or its first 3+ letters, accents and case ignored. Names are encrypted, so they are matched through a keyed-hash blind index (cont. 98). Emails and phones are not searchable. `%` and `_` match literally.\n\nThe filters combine. A wrong value \u2192 `400 INVALID_PARAMETER` naming the parameter. Until cont. 96 both filters were ignored."
           },
           "x-code-samples": [
             {
@@ -18811,7 +18811,7 @@
                 }
               ]
             },
-            "description": "Search across clients, loans, accounts and groups",
+            "description": "Search across clients, loans, accounts and groups (at most 20 hits per type). Clients match on the customer number or the name (every word, whole or its first 3+ letters, accents and case ignored) and return `entityName`. `%` and `_` are literal (cont. 98).",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -18856,7 +18856,7 @@
                 }
               ]
             },
-            "description": "",
+            "description": "Clients by part of the customer number or by name, through the blind index: every typed word must match a name word, whole or its first 3+ letters. `entityName` is the decrypted name (cont. 98; it was always null).",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -18868,7 +18868,62 @@
               ]
             }
           },
-          "response": []
+          "response": [
+            {
+              "name": "200 \u2014 found by name",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/search?query=john&resource=CLIENTS",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "search"
+                  ],
+                  "query": [
+                    {
+                      "key": "query",
+                      "value": "john"
+                    },
+                    {
+                      "key": "resource",
+                      "value": "CLIENTS"
+                    }
+                  ]
+                },
+                "description": "Clients by part of the customer number or by name, through the blind index: every typed word must match a name word, whole or its first 3+ letters. `entityName` is the decrypted name (cont. 98; it was always null).",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": [\n    {\n      \"entityId\": \"c1000000-0000-4000-8000-000000000001\",\n      \"entityType\": \"CLIENT\",\n      \"entityName\": \"Ad\u00e9b\u00e1y\u1ecd\u0300 Okunola\",\n      \"entityAccountNo\": \"CUST-000123\",\n      \"entityStatus\": \"ACTIVE\",\n      \"entityExternalId\": \"CUST-000123\"\n    }\n  ],\n  \"meta\": null,\n  \"errors\": []\n}"
+            }
+          ]
         },
         {
           "name": "Search loans only",

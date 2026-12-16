@@ -28,6 +28,11 @@ public interface CustomerMapper {
     @Mapping(target = "transferToOfficeId", ignore = true)
     @Mapping(target = "transferDate", ignore = true)
     @Mapping(target = "transferNote", ignore = true)
+    // Blind index — kept by CustomerNameIndexListener
+    @Mapping(target = "nameIndex", ignore = true)
+    @Mapping(target = "indexedNames", ignore = true)
+    // Self-service login link — set when a Keycloak user is linked, never from the create request
+    @Mapping(target = "keycloakId", ignore = true)
     Customer toEntity(CreateCustomerRequest request);
 
     CustomerResponse toResponse(Customer customer);

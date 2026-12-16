@@ -29,18 +29,21 @@ test.describe('customers list (3a-1)', () => {
     const grid = page.getByRole('grid', { name: 'Customers' });
     await expect(grid).toBeVisible();
     await expect(grid).toContainText('Adaeze Okonkwo');
+    // The whole customer number, not its first 8 characters (the slice binds only the UUID fallback).
+    await expect(grid).toContainText('CUST-000101');
   });
 
   test('a search goes to the server, from page 0', async ({ page }, info) => {
     await openScreen(page, '/operations/customers', theme(info));
     const request = nextCustomers(page);
-    // Names are encrypted, so the list searches the customer number (cont. 96).
-    await page.getByRole('textbox', { name: 'Search by customer number' }).fill('CUST-0001');
+    // Names are encrypted; the server matches them through a blind index (cont. 98), so the screen
+    // sends what was typed, accents included, and the backend normalises it.
+    await page.getByRole('textbox', { name: 'Search by name or customer number' }).fill('Adébáyọ̀ oka');
     // The suite freezes Date.now() (setFixedTime), and RxJS debounceTime measures the quiet
     // period with it: move the frozen clock past the 300 ms so the search goes out.
     await page.clock.setFixedTime(new Date(FIXED_NOW.getTime() + 1_000));
     const params = new URL((await request).url()).searchParams;
-    expect(params.get('search')).toBe('CUST-0001');
+    expect(params.get('search')).toBe('Adébáyọ̀ oka');
     expect(params.get('page')).toBe('0');
   });
 

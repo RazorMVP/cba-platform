@@ -15092,8 +15092,9 @@ paths:
       security:
       - oauth2: []
       summary: "List customers with pagination, optionally in one KYC status and/or\
-        \ matching part of the customer number (search). Names are encrypted and not\
-        \ searchable"
+        \ matching a search: part of the customer number, or the name — every word\
+        \ must match, a whole name word or its first 3+ letters, accents and case\
+        \ ignored (names are encrypted; matched through a keyed-hash blind index)"
       tags:
       - "Customers"
     post:
@@ -20779,7 +20780,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiResponseListSearchResult"
           description: "OK"
-      summary: "Search across all entity types; filter to one with ?resource=CLIENTS|LOANS|SAVINGS|GROUPS"
+      summary: "Search across all entity types; filter to one with ?resource=CLIENTS|LOANS|SAVINGS|GROUPS.\
+        \ Clients match on the customer number or the name (every word, whole or its\
+        \ first 3+ letters) and return the name; % and _ are literal"
       tags:
       - "Global Search"
   /api/v1/security-policy:

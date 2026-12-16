@@ -127,11 +127,11 @@ jobs:
         working-directory: backend
         run: mvn test --no-transfer-progress
 
-      # Docker Hub answers the shared runner addresses with 429 when they are busy, and
-      # Testcontainers gives up on the first refusal (#323: every integration test failed).
-      # Pull the images the tests use first, retrying with a growing wait; the tests then find
-      # them locally. The list is read from the test code.
-      - name: Pull Testcontainers images (retry on Docker Hub refusals)
+      # Docker Hub's token service answers the shared runner addresses with 429 when they are busy
+      # (#323: for 7+ minutes), and Testcontainers gives up on the first refusal. Pull the images the
+      # tests use from mirror.gcr.io (Google's cache of Docker Hub; Docker Hub as fallback), tagged
+      # with their Docker Hub names, so the tests find them locally. The list is read from the tests.
+      - name: Pull Testcontainers images (mirror.gcr.io, Docker Hub fallback)
         run: scripts/ci/pull-testcontainers-images.sh backend/src/test
 
       # Also enforces the 70% line-coverage rule (JaCoCo `check` in verify, backend/pom.xml) over the

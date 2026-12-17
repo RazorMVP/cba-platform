@@ -57,6 +57,34 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 100) — 2026-12-17
+**OWASP suppressions re-reviewed before they expire on 2026-12-22 (decision S.1 of "merge 324, R.1 M.1 S.1"; #324 merged first as `5ec8c55`). Spring still has no fix outside Spring Boot 4, so the 15 Spring CVEs are extended 30 days to 2027-01-21 — but every "not used" claim is now a test that fails naming the CVE. Also: 17 dead suppressions deleted, commons-lang3 pinned (a real CVE suppressed as a "false positive"), PDFBox 3.0.8.**
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `backend/.../integration/SpringCveSuppressionGuardIT.java` (new), `card-service/.../integration/SpringCveSuppressionGuardIntegrationTest.java` (new) | 7 checks against the running app: first argument resolver of every endpoint parameter is never `ModelAttributeMethodProcessor` (CVE-2026-59282); no SSE / `ResponseBodyEmitter` / `Publisher` / `text/event-stream` endpoint and no MVC `RouterFunction` (47890, 59313); servlet context, no `DispatcherHandler`/`HttpHandler`/reactive `RouterFunction`, no Jetty or Aalto (47885/47889/47891/47892/47893); no XsltView (47884); no RSocket (47888); no webauthn4j / UnboundID / WebAuthn filter (47841, 59270); no SpEL parsing in `src/main` (47886, 59283) |
+| `docs/owasp-suppressions.xml` | rewritten: 9 entries (was 26). Spring entries `until="2027-01-21Z"`, each naming its guard; 59282 moved from "risk accepted" to not used; Keycloak 0871 narrowed to `keycloak-admin-client` with the right reason (server-side, CVSS 4.9); policy + clean-up header |
+| `backend/pom.xml`, `card-service/pom.xml` | security pin `commons-lang3.version` 3.18.0 (CVE-2025-48924, 5.3); backend PDFBox 3.0.3 → 3.0.8 |
+| `.github/workflows/backend-ci.yml` | stale suppressions comment |
+| `CLAUDE.md` | pins row (eight, incl. Jackson which the row had missed), OWASP section, both version rows |
+| `docs/plans/README.md`, audit plan | #324 merged |
+
+#### Key Patterns / Decisions
+- **Re-checked, not re-dated.** Maven Central 2026-12-17: spring-core 6.2.19, spring-security-core 6.5.11, spring-boot 3.5.16 newest in their lines; GitHub Advisory DB: fixes only in Framework 7.0.9 / Security 7.x.
+- **A "not used" claim is a test.** The guards were proven on a planted controller (an unannotated object parameter + an `SseEmitter` endpoint): both checks failed naming exactly the planted methods, nothing else.
+- **CVE-2026-59282's old reasoning was wrong.** It accepted risk because of Spring Data `Pageable`/`Sort`; sort names go through Spring Data's `PropertyPath`, not Spring's `DataBinder`. The real surface — a parameter Spring binds request values onto — doesn't exist (proven by the resolver check).
+- **Dead suppressions found from the CI reports**, not guessed: the "Suppressed Vulnerabilities" sections of the latest backend and card-service `owasp-report` artifacts list what each entry still matches; 17 matched nothing (Tomcat, Netty, PostgreSQL… were fixed by the pins). Deleting them means a downgrade fails the build again.
+- **commons-lang3 CVE-2025-48924 was real** (uncontrolled recursion, fixed 3.18.0), suppressed since April as a "false positive". A CVSS < 7 finding never fails the gate anyway — upgrade it or leave it in the report, don't suppress it.
+- **Found, raised for a decision:** fep-service (Spring Boot 3.2.5, TCP 8583) has no OWASP job at all.
+
+#### Build Verification
+- Backend `clean verify -Pfull-integration` (SpotBugs skipped locally — Java 25): **1206/1206**, JaCoCo check met.
+- card-service `clean verify -Pfull-integration`: **396/397** — the one error is `SettlementFileTransmitterSftpIntegrationTest.transmitsOverSftp`, local only: `atmoz/sftp:alpine` was rebuilt 2026-12-16 (OpenSSH 10.6) and is amd64-only; under QEMU on Apple Silicon sshd logs `ssh_sandbox_child: prctl(PR_SET_SECCOMP): Invalid argument` and drops the connection before authentication. CI runs it natively on amd64.
+- Web untouched.
+
+API surface unchanged — verified via gate grep; no api-reference/postman edits owed.
+
 ### Session 125 (cont. 99) — 2026-12-17
 **The audit log records facts, never entities (decision 1.1 of "merge 323, 1.1 2.1 3.1"; plan `docs/plans/2026-12-16-audit-log-personal-data.md`, D1a D2a). `audit_log` is append-only and kept ten years, and ~105 calls passed whole entities into it — a consent's customer with decrypted names (the #323 finding), beneficiaries' names and account numbers, document numbers, addresses, note text, report recipients, maker-checker commands and webhook secrets. Also: the test profile's cache and Redis-outage handling.**
 

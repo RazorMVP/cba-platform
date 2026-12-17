@@ -32,7 +32,9 @@
          httpcore5  5.3.6   -> CVE-2026-54399/54428 fixed in 5.4.3
          httpclient5 5.5.2  -> CVE-2026-71290 (9.1) fixed in 5.6.4
          log4j2     2.24.3  -> CVE-2026-34479 fixed in 2.25.4
-         jackson    2.21.4  -> CVE-2026-54515 fixed in 2.21.5 (Session 125 cont. 18) -->
+         jackson    2.21.4  -> CVE-2026-54515 fixed in 2.21.5 (Session 125 cont. 18)
+         commons-lang3 3.17.0 -> CVE-2025-48924 (5.3, uncontrolled recursion) fixed in 3.18.0
+                    (cont. 100 — was suppressed as a "false positive"; it is real) -->
     <tomcat.version>10.1.60</tomcat.version>
     <netty.version>4.1.138.Final</netty.version>
     <postgresql.version>42.7.13</postgresql.version>
@@ -40,6 +42,7 @@
     <httpclient5.version>5.6.4</httpclient5.version>
     <log4j2.version>2.26.1</log4j2.version>
     <jackson-bom.version>2.21.7</jackson-bom.version>
+    <commons-lang3.version>3.18.0</commons-lang3.version>
     <lombok.version>1.18.38</lombok.version>
     <bouncycastle.version>1.86</bouncycastle.version>
     <jasypt.version>3.0.5</jasypt.version>

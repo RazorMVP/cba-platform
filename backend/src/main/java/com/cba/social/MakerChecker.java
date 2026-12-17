@@ -32,11 +32,17 @@ public class MakerChecker {
     @Column(nullable = false, length = 20)
     private Status status = Status.PENDING;
 
-    @Column(name = "made_by_user_id", nullable = false)
-    private UUID madeByUserId;
+    /**
+     * Who made the request: the signed-in user ({@code AuditorAware}), never a value from the request
+     * body. Until V72 the maker and checker were UUIDs the client sent, so anyone could approve their
+     * own request by naming someone else.
+     */
+    @Column(name = "made_by", nullable = false, updatable = false, length = 100)
+    private String madeBy;
 
-    @Column(name = "checked_by_user_id")
-    private UUID checkedByUserId;
+    /** Who approved or rejected it: the signed-in user, never the maker ({@code 403 SAME_USER}). */
+    @Column(name = "checked_by", length = 100)
+    private String checkedBy;
 
     @Column(name = "made_on_date", nullable = false, updatable = false)
     private OffsetDateTime madeOnDate = OffsetDateTime.now();

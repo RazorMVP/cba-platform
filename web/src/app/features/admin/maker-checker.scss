@@ -34,3 +34,11 @@
 .meta-label { font-weight: 600; color: var(--color-muted); min-width: 80px; }
 .confirm-text { margin: 0; font-size: 0.875rem; color: var(--color-text); }
 .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid rgba(0,0,0,.2); border-top-color: var(--color-text); border-radius: 50%; animation: spin 0.7s linear infinite; &--dark { border-color: rgba(0,0,0,.2); border-top-color: var(--color-text); } }
+// The checker reads the command before deciding (cont. 101).
+.command-label { font-size: 0.75rem; font-weight: 600; color: var(--color-muted); margin-bottom: 0.25rem; }
+.command {
+  margin: 0 0 1rem; max-height: 14rem; overflow: auto; white-space: pre-wrap; word-break: break-word;
+  font-family: monospace; font-size: 0.8125rem;
+  background: var(--cba-color-neutral-50); border: 1px solid var(--cba-color-divider);
+  border-radius: var(--cba-radius-sm); padding: 0.75rem;
+}

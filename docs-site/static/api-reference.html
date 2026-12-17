@@ -2678,15 +2678,21 @@ Content-Type: application/json
 <!-- MAKER-CHECKER ───────────────────────────────────────────────────────── -->
 <section id="maker-checker">
 <h2>Maker-Checker</h2>
-<p>4-eyes approval workflow. When enabled, write operations create a PENDING entry storing the full <code>commandAsJson</code>. A checker then approves or rejects. Approval re-executes the operation.</p>
-<div class="callout info">Controlled by the <code>maker-checker</code> global configuration flag.</div>
+<p>Four-eyes approval records: one staff user submits a request (<code>commandAsJson</code>, a JSON object), and a <strong>different</strong> administrator approves or rejects it. Both identities are the <strong>signed-in users</strong> — the maker is never taken from the request body and the checker never from a parameter (until Session 125 cont. 101 they were, as <code>madeByUserId</code> / <code>checkerUserId</code>, so the rule could be bypassed). Approving <strong>records the decision only</strong>: the command is not executed, and no operation creates entries automatically (the <code>maker-checker</code> global configuration value is not read by any code).</p>
 <table>
 <tr><th>Method</th><th>Path</th><th>Description</th><th>Role</th></tr>
-<tr><td>GET</td><td>/api/v1/makercheckers</td><td>List pending entries</td><td>ADMIN</td></tr>
-<tr><td>POST</td><td>/api/v1/makercheckers</td><td>Create pending entry</td><td>Authenticated</td></tr>
-<tr><td>POST</td><td>/api/v1/makercheckers/{id}?command=approve</td><td>Approve/Reject</td><td>ADMIN</td></tr>
-<tr><td>DELETE</td><td>/api/v1/makercheckers/{id}</td><td>Delete pending entry</td><td>Authenticated</td></tr>
+<tr><td>GET</td><td>/api/v1/makercheckers?status=&amp;page=&amp;size=</td><td>List entries, newest first. <code>status</code> optional: <code>PENDING</code>, <code>APPROVED</code>, <code>REJECTED</code> (all when omitted; anything else <code>400 INVALID_PARAMETER</code>). Spring page.</td><td>ADMIN</td></tr>
+<tr><td>GET</td><td>/api/v1/makercheckers/{id}</td><td>One entry, with the command</td><td>ADMIN</td></tr>
+<tr><td>POST</td><td>/api/v1/makercheckers</td><td>Submit <code>{actionName, entityName, entityId?, commandAsJson}</code> — the maker is the signed-in user; <code>commandAsJson</code> not a JSON object → <code>400 INVALID_COMMAND_JSON</code>; missing fields → <code>400 VALIDATION_ERROR</code></td><td>ADMIN, TELLER</td></tr>
+<tr><td>POST</td><td>/api/v1/makercheckers/{id}?command=approve|reject</td><td>Decide a PENDING entry. By the maker → <code>403 SAME_USER</code>; already decided → <code>400 NOT_PENDING</code>; another command → <code>400 UNKNOWN_COMMAND</code>; decided at the same moment by someone else → <code>409 CONCURRENT_UPDATE</code></td><td>ADMIN</td></tr>
+<tr><td>DELETE</td><td>/api/v1/makercheckers/{id}</td><td>Withdraw a PENDING entry — by its maker or an ADMIN (<code>403 NOT_MAKER</code> otherwise)</td><td>ADMIN, TELLER</td></tr>
 </table>
+<p>Response (<code>MakerCheckerResponse</code>):</p>
+<pre><code>{ "id": "…", "actionName": "CREATE", "entityName": "CLIENT", "entityId": null,
+  "commandAsJson": "{\"officeId\":\"…\"}", "status": "APPROVED",
+  "madeBy": "teller.bola", "madeOnDate": "2026-12-17T09:00:00Z",
+  "checkedBy": "admin.ade", "checkedOnDate": "2026-12-17T09:05:00Z", "processingResult": "APPROVED" }</code></pre>
+<div class="callout info">Entries made before V72 show <code>madeBy</code> / <code>checkedBy</code> as <code>unverified:&lt;id&gt;</code> — those ids came from the client and were never checked.</div>
 </section>
 
 <!-- DATATABLES ──────────────────────────────────────────────────────────── -->
@@ -3767,12 +3773,12 @@ V59 seeds placeholders: stage 1 0–30 days 2%, stage 2 31–90 20%, stage 3 91+
 <tr><td>POST</td><td>/api/v1/holidays/{id}?command=activate</td><td>Activate holiday</td><td>ADMIN</td></tr>
 <tr><td>DELETE</td><td>/api/v1/holidays/{id}</td><td>Delete holiday</td><td>ADMIN</td></tr>
 <!-- Maker-Checker & DataTables -->
-<tr><td>GET</td><td>/api/v1/makercheckers</td><td>List pending maker-checker tasks</td><td>ADMIN</td></tr>
-<tr><td>GET</td><td>/api/v1/makercheckers/{id}</td><td>Get maker-checker task</td><td>ADMIN</td></tr>
-<tr><td>POST</td><td>/api/v1/makercheckers</td><td>Submit maker-checker task</td><td>authenticated</td></tr>
-<tr><td>POST</td><td>/api/v1/makercheckers/{id}?command=approve</td><td>Approve task</td><td>ADMIN</td></tr>
-<tr><td>POST</td><td>/api/v1/makercheckers/{id}?command=reject</td><td>Reject task</td><td>ADMIN</td></tr>
-<tr><td>DELETE</td><td>/api/v1/makercheckers/{id}</td><td>Delete task</td><td>authenticated</td></tr>
+<tr><td>GET</td><td>/api/v1/makercheckers?status=</td><td>List maker-checker entries (optional status, newest first)</td><td>ADMIN</td></tr>
+<tr><td>GET</td><td>/api/v1/makercheckers/{id}</td><td>Get maker-checker entry</td><td>ADMIN</td></tr>
+<tr><td>POST</td><td>/api/v1/makercheckers</td><td>Submit entry (maker = signed-in user)</td><td>ADMIN, TELLER</td></tr>
+<tr><td>POST</td><td>/api/v1/makercheckers/{id}?command=approve</td><td>Approve entry (not by its maker — 403 SAME_USER)</td><td>ADMIN</td></tr>
+<tr><td>POST</td><td>/api/v1/makercheckers/{id}?command=reject</td><td>Reject entry (not by its maker — 403 SAME_USER)</td><td>ADMIN</td></tr>
+<tr><td>DELETE</td><td>/api/v1/makercheckers/{id}</td><td>Withdraw entry (its maker or an ADMIN)</td><td>ADMIN, TELLER</td></tr>
 <tr><td>GET</td><td>/api/v1/datatables</td><td>List data tables</td><td>ADMIN</td></tr>
 <tr><td>POST</td><td>/api/v1/datatables</td><td>Register data table</td><td>ADMIN</td></tr>
 <tr><td>DELETE</td><td>/api/v1/datatables/{registeredTableName}</td><td>Deregister data table</td><td>ADMIN</td></tr>

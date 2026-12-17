@@ -17072,7 +17072,7 @@
       "description": "",
       "item": [
         {
-          "name": "List pending maker-checker tasks",
+          "name": "List maker-checker entries",
           "request": {
             "method": "GET",
             "header": [
@@ -17090,9 +17090,27 @@
                 "api",
                 "v1",
                 "makercheckers"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "PENDING",
+                  "description": "Optional: PENDING | APPROVED | REJECTED \u2014 all statuses when omitted (anything else 400 INVALID_PARAMETER)",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "0",
+                  "disabled": true
+                },
+                {
+                  "key": "size",
+                  "value": "20",
+                  "disabled": true
+                }
               ]
             },
-            "description": "",
+            "description": "Newest first. Spring page of MakerCheckerResponse. madeBy/checkedBy are the signed-in users who made and decided each entry (pre-V72 entries: unverified:<id>). ADMIN.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -17104,7 +17122,70 @@
               ]
             }
           },
-          "response": []
+          "response": [
+            {
+              "name": "200 \u2014 page",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/makercheckers",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "makercheckers"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "PENDING",
+                      "description": "Optional: PENDING | APPROVED | REJECTED \u2014 all statuses when omitted (anything else 400 INVALID_PARAMETER)",
+                      "disabled": true
+                    },
+                    {
+                      "key": "page",
+                      "value": "0",
+                      "disabled": true
+                    },
+                    {
+                      "key": "size",
+                      "value": "20",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Newest first. Spring page of MakerCheckerResponse. madeBy/checkedBy are the signed-in users who made and decided each entry (pre-V72 entries: unverified:<id>). ADMIN.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"content\": [\n      {\n        \"id\": \"7b1c\\u2026\",\n        \"actionName\": \"CREATE\",\n        \"entityName\": \"CLIENT\",\n        \"entityId\": null,\n        \"commandAsJson\": \"{\\\"officeId\\\":\\\"\\u2026\\\"}\",\n        \"status\": \"PENDING\",\n        \"madeBy\": \"teller.bola\",\n        \"madeOnDate\": \"2026-12-17T09:00:00Z\",\n        \"checkedBy\": null,\n        \"checkedOnDate\": null,\n        \"processingResult\": null\n      }\n    ],\n    \"totalElements\": 1,\n    \"totalPages\": 1,\n    \"number\": 0,\n    \"size\": 20\n  },\n  \"meta\": null,\n  \"errors\": []\n}"
+            }
+          ]
         },
         {
           "name": "Get maker-checker task",
@@ -17128,7 +17209,7 @@
                 "{{makerCheckerId}}"
               ]
             },
-            "description": "",
+            "description": "One entry, including the command the checker is deciding. ADMIN.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -17143,7 +17224,7 @@
           "response": []
         },
         {
-          "name": "Submit maker-checker task",
+          "name": "Submit maker-checker entry",
           "request": {
             "method": "POST",
             "header": [
@@ -17163,7 +17244,7 @@
                 "makercheckers"
               ]
             },
-            "description": "",
+            "description": "The maker is the signed-in user (a madeByUserId sent by older clients is ignored). commandAsJson must be a JSON object \u2192 else 400 INVALID_COMMAND_JSON; actionName/entityName/commandAsJson required \u2192 400 VALIDATION_ERROR. ADMIN, TELLER.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -17184,7 +17265,61 @@
               }
             }
           },
-          "response": []
+          "response": [
+            {
+              "name": "201 \u2014 created",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/makercheckers",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "makercheckers"
+                  ]
+                },
+                "description": "The maker is the signed-in user (a madeByUserId sent by older clients is ignored). commandAsJson must be a JSON object \u2192 else 400 INVALID_COMMAND_JSON; actionName/entityName/commandAsJson required \u2192 400 VALIDATION_ERROR. ADMIN, TELLER.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"actionName\": \"CREATE\",\n  \"entityName\": \"LOAN\",\n  \"commandAsJson\": \"{\\\"clientId\\\":\\\"{{customerId}}\\\",\\\"productId\\\":\\\"{{loanProductId}}\\\",\\\"principal\\\":5000}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": \"7b1c\\u2026\",\n    \"actionName\": \"CREATE\",\n    \"entityName\": \"CLIENT\",\n    \"entityId\": null,\n    \"commandAsJson\": \"{\\\"officeId\\\":\\\"\\u2026\\\"}\",\n    \"status\": \"PENDING\",\n    \"madeBy\": \"teller.bola\",\n    \"madeOnDate\": \"2026-12-17T09:00:00Z\",\n    \"checkedBy\": null,\n    \"checkedOnDate\": null,\n    \"processingResult\": null\n  },\n  \"meta\": null,\n  \"errors\": []\n}"
+            }
+          ]
         },
         {
           "name": "Approve task",
@@ -17214,7 +17349,7 @@
                 }
               ]
             },
-            "description": "",
+            "description": "?command=approve. The checker is the signed-in user and must not be the maker \u2192 403 SAME_USER. Already decided \u2192 400 NOT_PENDING; other command \u2192 400 UNKNOWN_COMMAND; decided by someone else at the same moment \u2192 409 CONCURRENT_UPDATE. Records the decision; the command is not executed. (The old checkerUserId parameter is gone.) ADMIN.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -17226,7 +17361,59 @@
               ]
             }
           },
-          "response": []
+          "response": [
+            {
+              "name": "403 \u2014 the maker tried to decide",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/makercheckers/{{makerCheckerId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "makercheckers",
+                    "{{makerCheckerId}}"
+                  ],
+                  "query": [
+                    {
+                      "key": "command",
+                      "value": "approve"
+                    }
+                  ]
+                },
+                "description": "?command=approve. The checker is the signed-in user and must not be the maker \u2192 403 SAME_USER. Already decided \u2192 400 NOT_PENDING; other command \u2192 400 UNKNOWN_COMMAND; decided by someone else at the same moment \u2192 409 CONCURRENT_UPDATE. Records the decision; the command is not executed. (The old checkerUserId parameter is gone.) ADMIN.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": null,\n  \"meta\": null,\n  \"errors\": [\n    {\n      \"code\": \"SAME_USER\",\n      \"message\": \"A request must be approved or rejected by a different user from the one who made it\",\n      \"field\": null\n    }\n  ]\n}"
+            }
+          ]
         },
         {
           "name": "Reject task",
@@ -17256,7 +17443,7 @@
                 }
               ]
             },
-            "description": "",
+            "description": "?command=reject. The checker is the signed-in user and must not be the maker \u2192 403 SAME_USER. Already decided \u2192 400 NOT_PENDING; other command \u2192 400 UNKNOWN_COMMAND; decided by someone else at the same moment \u2192 409 CONCURRENT_UPDATE. Records the decision; the command is not executed. (The old checkerUserId parameter is gone.) ADMIN.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -17268,10 +17455,62 @@
               ]
             }
           },
-          "response": []
+          "response": [
+            {
+              "name": "403 \u2014 the maker tried to decide",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/makercheckers/{{makerCheckerId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "makercheckers",
+                    "{{makerCheckerId}}"
+                  ],
+                  "query": [
+                    {
+                      "key": "command",
+                      "value": "reject"
+                    }
+                  ]
+                },
+                "description": "?command=reject. The checker is the signed-in user and must not be the maker \u2192 403 SAME_USER. Already decided \u2192 400 NOT_PENDING; other command \u2192 400 UNKNOWN_COMMAND; decided by someone else at the same moment \u2192 409 CONCURRENT_UPDATE. Records the decision; the command is not executed. (The old checkerUserId parameter is gone.) ADMIN.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": null,\n  \"meta\": null,\n  \"errors\": [\n    {\n      \"code\": \"SAME_USER\",\n      \"message\": \"A request must be approved or rejected by a different user from the one who made it\",\n      \"field\": null\n    }\n  ]\n}"
+            }
+          ]
         },
         {
-          "name": "Delete maker-checker task",
+          "name": "Withdraw maker-checker entry",
           "request": {
             "method": "DELETE",
             "header": [
@@ -17292,7 +17531,7 @@
                 "{{makerCheckerId}}"
               ]
             },
-            "description": "",
+            "description": "Withdraw a PENDING entry \u2014 by its maker or an ADMIN (403 NOT_MAKER otherwise). ADMIN, TELLER.",
             "auth": {
               "type": "bearer",
               "bearer": [

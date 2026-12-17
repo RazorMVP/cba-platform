@@ -126,7 +126,6 @@ class AuditPersonalDataIT extends AbstractIntegrationTest {
                 "emailRecipients", email + ",other" + tag + "@mail.example", "reportName", "ActiveLoans",
                 "outputType", "CSV", "emailSubject", "Report", "emailMessage", mailMessage, "active", true));
         post("/api/v1/makercheckers", Map.of("actionName", "CREATE", "entityName", "CLIENT",
-                "madeByUserId", UUID.randomUUID().toString(),
                 "commandAsJson", "{\"firstName\":\"" + first + "\",\"nationalId\":\"" + nationalId + "\"}"));
 
         // Consents carry the customer entity (decrypted names) — the #323 finding. Revoke one, expire another.

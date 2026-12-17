@@ -123,16 +123,20 @@ export interface CreateHookRequest {
 // ── Maker-Checker ─────────────────────────────────────────────────────────────
 export type MakerCheckerStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 
+/** Mirrors the backend `MakerCheckerResponse`. `madeBy` / `checkedBy` are the signed-in users who
+ *  made and decided the request (cont. 101); older entries read `unverified:<id>`. */
 export interface MakerCheckerEntry {
   id: string;
-  entityType: string;
   actionName: string;
-  madeByUsername: string;
-  madeOnDate: string;
-  checkedByUsername: string | null;
-  checkedOnDate: string | null;
+  entityName: string;
+  entityId: string | null;
+  commandAsJson: string;
   status: MakerCheckerStatus;
-  resourceId: string | null;
+  madeBy: string;
+  madeOnDate: string;
+  checkedBy: string | null;
+  checkedOnDate: string | null;
+  processingResult: string | null;
 }
 
 // ── Tenants ───────────────────────────────────────────────────────────────────
@@ -540,9 +544,9 @@ export class AdminService {
   }
 
   // ── Maker-Checker ──────────────────────────────────────────────────────────
-  listMakerChecker(status?: MakerCheckerStatus): Observable<MakerCheckerEntry[]> {
-    const params = status ? { status } : undefined;
-    return this.api.get<MakerCheckerEntry[]>('/makercheckers', params);
+  /** Newest first. The backend returns a Spring page; `status` omitted = every status. */
+  listMakerChecker(status?: MakerCheckerStatus, page = 0, size = 100): Observable<PageResponse<MakerCheckerEntry>> {
+    return this.api.getPage<MakerCheckerEntry>('/makercheckers', page, size, status ? { status } : undefined);
   }
 
   approveMakerChecker(id: string): Observable<MakerCheckerEntry> {

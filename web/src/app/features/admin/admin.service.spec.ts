@@ -36,6 +36,10 @@ describe('AdminService', () => {
   });
 
   it('maker-checker + SMS + standing-instruction commands route correctly', () => {
+    service.listMakerChecker('APPROVED').subscribe();
+    expect(api.getPage).toHaveBeenCalledWith('/makercheckers', 0, 100, { status: 'APPROVED' });
+    service.listMakerChecker().subscribe();
+    expect(api.getPage).toHaveBeenLastCalledWith('/makercheckers', 0, 100, undefined);
     service.approveMakerChecker('mc1').subscribe();
     expect(api.command).toHaveBeenCalledWith('/makercheckers/mc1', 'approve');
     service.activateSmsCampaign('sc1').subscribe();

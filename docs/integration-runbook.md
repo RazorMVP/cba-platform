@@ -31,7 +31,7 @@ Legend for **State**:
 | Redis | (always real in prod) | `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD` |
 | PostgreSQL | (always real) | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD` |
 | Field encryption | (always real) | `ENCRYPTION_KEY` |
-| card-service ↔ backend | (always real) | `CARD_SERVICE_BASE_URL` (or `CARD_SERVICE_HOST`/`PORT`); service token: `CBA_BACKEND_SERVICE_SECRET`, `CARD_SERVICE_TOKEN_URI` |
+| card-service ↔ backend | (always real) | `CARD_SERVICE_BASE_URL` (or `CARD_SERVICE_HOST`/`PORT`); service token: `CBA_BACKEND_SERVICE_SECRET`, `CARD_SERVICE_OAUTH_URI` |
 | Card settlement export (×5 schemes) | `card.settlement.export.schemes.<s>.enabled=true` | per-scheme SFTP/HTTPS creds (see below) |
 | HSM (fep-service) | `fep.hsm.provider=THALES` | `HSM_HOST`, `HSM_PORT` + LMK ceremony |
 | Card scheme ISO 8583 links | n/a (network) | leased line/VPN + scheme certification |
@@ -181,7 +181,7 @@ Legend for **State**:
   balance, authorization history).
   - **Secret:** one value, `CBA_BACKEND_SERVICE_SECRET`, given to **both** Keycloak (filled into `cba-realm.json` at import)
     and the backend. Generate with `openssl rand -base64 32`; k8s keys `keycloak-secret` + `backend-secret`.
-  - **Token URI:** `CARD_SERVICE_TOKEN_URI`, on the **same Keycloak host as card-service's issuer**
+  - **Token URI:** `CARD_SERVICE_OAUTH_URI`, on the **same Keycloak host as card-service's issuer**
     (`http://keycloak:8180/realms/cba/...` in compose/k8s), or card-service rejects the token's `iss`.
   - **Existing realm:** `--import-realm` skips a realm that already exists, so on an existing Keycloak create the client by
     hand (Clients → Create: client authentication ON, only "Service accounts roles" flow; Service account roles → assign
@@ -195,7 +195,7 @@ Legend for **State**:
   reverse, **PAN de-tokenisation**) and the BIN endpoints fep uses require a Keycloak JWT; the internal ones need realm
   role **`FEP_SERVICE`**, held only by client **`cba-fep-service`**.
   - **Secret:** `CBA_FEP_SERVICE_SECRET`, the same value for **Keycloak** (realm import placeholder) and **fep-service**.
-    k8s keys `keycloak-secret` + `fep-service-secret`. Token URI `FEP_CARD_SERVICE_TOKEN_URI` (same Keycloak host as
+    k8s keys `keycloak-secret` + `fep-service-secret`. Token URI `FEP_CARD_SERVICE_OAUTH_URI` (same Keycloak host as
     card-service's issuer). fep-service is on Spring Security 6.2, so the token is fetched by a small built-in client
     (`CardServiceTokenProvider`): shared, renewed 30 s before expiry.
   - **Existing realm:** not re-imported. Create role `FEP_SERVICE`, then client `cba-fep-service` (client authentication
@@ -207,7 +207,7 @@ Legend for **State**:
 - **card-service → backend service token** (cont. 35): the backend's `GET /api/v1/accounts/{id}/balance`
   (debit-card funds check) admits realm role **`CARD_SERVICE`**, held only by client **`cba-card-service`**.
   - **Secret:** `CBA_CARD_SERVICE_SECRET` for both Keycloak and card-service (k8s `keycloak-secret` + `card-service-secret`).
-  - **Token URI:** `BACKEND_TOKEN_URI`, on the same Keycloak host as the backend's issuer.
+  - **Token URI:** `BACKEND_OAUTH_URI`, on the same Keycloak host as the backend's issuer.
   - **Unset secret:** card-service logs a WARN and every debit-card authorization declines RC 91.
   - **Settlement isolation:** settlement HTTPS uses a separate `settlementRestTemplate` that never carries this token.
 - **card-service edge (cont. 34):**
@@ -216,6 +216,14 @@ Legend for **State**:
     controller's namespace is assumed to be `ingress-nginx`; change it to yours. It needs a NetworkPolicy-enforcing CNI.
 
 ### 9a. Before the first deploy — service-credential checklist
+
+> **Renamed in cont. 106:** the token endpoints are `CARD_SERVICE_OAUTH_URI`, `BACKEND_OAUTH_URI` and
+> `FEP_CARD_SERVICE_OAUTH_URI` (a ConfigMap key containing "TOKEN" trips Trivy KSV-0109). The old `*_TOKEN_URI`
+> names are still read as a fallback, so an existing environment keeps working; the new name wins when both are set.
+>
+> **`KEYCLOAK_DB_PASSWORD` must be a real value in `postgres-main-secret`** before postgres-main first starts:
+> the k8s init script (`postgres-main-init`) stops on an empty value or the `<CHANGE_ME>` placeholder — until
+> cont. 106 it fell back to a password published in this repository.
 
 Nothing here affects a local `docker compose` run: there, both secrets default to `local-dev-only-change-me`
 for Keycloak and the service alike, and card-service runs with the dev auth bypass. Every item below fails

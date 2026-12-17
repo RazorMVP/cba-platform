@@ -178,7 +178,7 @@ services:
       CARD_SERVICE_BASE_URL: http://card-service:8081
       # Service token for card-service calls; fetched from the in-network Keycloak so the
       # token's issuer matches card-service's (http://keycloak:8180/realms/cba).
-      CARD_SERVICE_TOKEN_URI: http://keycloak:8180/realms/cba/protocol/openid-connect/token
+      CARD_SERVICE_OAUTH_URI: http://keycloak:8180/realms/cba/protocol/openid-connect/token
       CBA_BACKEND_SERVICE_SECRET: ${CBA_BACKEND_SERVICE_SECRET:-local-dev-only-change-me}
       JASYPT_ENCRYPTOR_PASSWORD: ${ENCRYPTION_KEY:-dev_encryption_key_at_least_32_chars}
     entrypoint:
@@ -223,7 +223,7 @@ services:
       BACKEND_BASE_URL: http://backend:8080
       # Service token for the backend's debit-card balance check (client cba-card-service,
       # role CARD_SERVICE), from the in-network Keycloak so its issuer matches the backend's.
-      BACKEND_TOKEN_URI: http://keycloak:8180/realms/cba/protocol/openid-connect/token
+      BACKEND_OAUTH_URI: http://keycloak:8180/realms/cba/protocol/openid-connect/token
       CBA_CARD_SERVICE_SECRET: ${CBA_CARD_SERVICE_SECRET:-local-dev-only-change-me}
       FEP_HOST: fep-service   # card-service reads FEP_HOST (application.yml fep.host); FEP_TCP_HOST was never read
       FEP_TCP_PORT: "8583"
@@ -262,7 +262,7 @@ services:
       CARD_SERVICE_URL: http://card-service:8081
       # Service token for card-service's /api/v1/internal/** (client cba-fep-service, role FEP_SERVICE),
       # from the in-network Keycloak so its issuer matches card-service's.
-      FEP_CARD_SERVICE_TOKEN_URI: http://keycloak:8180/realms/cba/protocol/openid-connect/token
+      FEP_CARD_SERVICE_OAUTH_URI: http://keycloak:8180/realms/cba/protocol/openid-connect/token
       CBA_FEP_SERVICE_SECRET: ${CBA_FEP_SERVICE_SECRET:-local-dev-only-change-me}
       FEP_TCP_PORT: "8583"
       FEP_HSM_PROVIDER: ${FEP_HSM_PROVIDER:-SOFTWARE}

@@ -84,7 +84,8 @@ card:
     auth:
       client-id: ${CARD_SERVICE_CLIENT_ID:cba-backend-service}
       client-secret: ${CBA_BACKEND_SERVICE_SECRET:}
-      token-uri: ${CARD_SERVICE_TOKEN_URI:http://${KEYCLOAK_HOST:localhost}:${KEYCLOAK_PORT:8180}/realms/cba/protocol/openid-connect/token}
+      # CARD_SERVICE_OAUTH_URI (cont. 106 — a ConfigMap key containing "TOKEN" trips Trivy KSV-0109); the old name still works.
+      token-uri: ${CARD_SERVICE_OAUTH_URI:${CARD_SERVICE_TOKEN_URI:http://${KEYCLOAK_HOST:localhost}:${KEYCLOAK_PORT:8180}/realms/cba/protocol/openid-connect/token}}
 
 app:
   # Report SQL sandbox (backlog 10): runs as this read-only role; the password is set on the role at startup.

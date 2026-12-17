@@ -6,12 +6,19 @@ metadata:
 data:
   init-main.sh: |
     #!/bin/bash
-    set -e
-    KEYCLOAK_PASS="${KEYCLOAK_DB_PASSWORD:-keycloak_dev_password}"
-    psql -v ON_ERROR_STOP=1 \
+    set -euo pipefail
+    # No fallback value (cont. 106): a missing secret key, or the <CHANGE_ME> placeholder from
+    # secrets/platform-secrets.yaml, stops the init instead of creating keycloak_user with a value
+    # published in this repository.
+    if [ -z "${KEYCLOAK_DB_PASSWORD-}" ] || [ "${KEYCLOAK_DB_PASSWORD}" = "<CHANGE_ME>" ]; then
+      echo "KEYCLOAK_DB_PASSWORD is not set (postgres-main-secret), or is still the <CHANGE_ME> placeholder" >&2
+      exit 1
+    fi
+    # The value goes in as a psql variable, quoted by psql (%L) - pasting it into the SQL broke on a quote.
+    psql -v ON_ERROR_STOP=1 -v kc_pw="${KEYCLOAK_DB_PASSWORD}" \
          --username "$POSTGRES_USER" \
-         --dbname   "$POSTGRES_DB" <<-EOSQL
-      CREATE USER keycloak_user WITH PASSWORD '${KEYCLOAK_PASS}';
+         --dbname   "$POSTGRES_DB" <<-'EOSQL'
+      SELECT format('CREATE USER keycloak_user PASSWORD %L', :'kc_pw') \gexec
       CREATE DATABASE keycloak_db
           ENCODING    'UTF8'
           LC_COLLATE  'en_US.utf8'

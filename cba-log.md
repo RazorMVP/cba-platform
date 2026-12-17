@@ -57,6 +57,26 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 106) — 2026-12-17
+**The SFTP integration test runs on Apple Silicon (S.1). `SettlementFileTransmitterSftpIntegrationTest` used `atmoz/sftp:alpine`, which is published for amd64 only; under emulation on an arm64 Mac, sshd can't install its seccomp sandbox (`prctl(PR_SET_SECCOMP): Invalid argument [preauth]`) and closes every connection, so the card-service suite was 1 red on every developer Mac while CI (native amd64) passed — a standing red that teaches people to ignore red.**
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `card-service/.../SettlementFileTransmitterSftpIntegrationTest.java` | `linuxserver/openssh-server:10.3_p1-r2-ls247` (multi-arch: amd64 + arm64; OpenSSH 10.3, `internal-sftp`): user `cba` from `USER_NAME`, key from `PUBLIC_KEY` (key auth only), port 2222, home `/config`; the drop directory made by a script in `/custom-cont-init.d/` (root, before `[ls.io-init] done.` — the wait strategy); host keys read from `/config/ssh_host_keys/`. The three tests are unchanged: unpinned host key fails closed, an impostor host key is refused and nothing lands, a real upload is downloaded back byte-identical |
+| `CLAUDE.md` | card-service test row (no Apple Silicon caveat); SFTP testing gotchas — the new image, and "only multi-arch images in Testcontainers tests" |
+
+#### Key Patterns / Decisions
+- Chosen over enabling Rosetta in Docker Desktop (S.2): a fix in the repo works on every machine, and nobody has to remember a local setting.
+- CI pulls the image through `scripts/ci/pull-testcontainers-images.sh` (reads `DockerImageName.parse`) via `mirror.gcr.io` — the tag is published there.
+- Probed first by hand: SFTP `put` into `/config/upload` as `cba`, native arm64.
+
+#### Build Verification
+- card-service `clean verify -Pfull-integration`: **413/413 locally** (was 412/413 — the first fully green local run since the SFTP test was added).
+
+#### Gate
+API surface unchanged — verified via gate grep; no api-reference/postman edits owed.
+
 ### Session 125 (cont. 105) — 2026-12-17
 **Card reversals find their original by DE90 and terminal, not by card + STAN alone (2.1 PR B; plan `docs/plans/2026-12-17-reference-sequences.md`, decision D3a). The original was "the card's newest authorization with that STAN" — any terminal, any date — and a reversal was refused as already done when any 0400 with that STAN existed, ever. A STAN (DE11) is six digits, kept per terminal and wrapping, so a second terminal or a later day reversed the wrong transaction (giving back another sale's hold or wallet money) or was refused. ISO 8583 names the original in DE90 by MTI, STAN and DE7; card-service kept no DE7 and fep forwarded neither DE7 nor DE41.**
 

@@ -1,277 +1,84 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <suppressions xmlns="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.3.xsd">
   <!--
-    OWASP Dependency-Check Suppressions — CBA Backend
-    Attempt 12 — 2026-04-25
+    OWASP Dependency-Check suppressions — backend + card-service.
+    Reviewed 2026-12-17 (Session 125 cont. 100).
 
-    Strategy: group-level PURL wildcard  (org/artifact → org/*)
-    DC spreads CPE-based CVEs across ALL sibling JARs in a library family.
-    Suppressing by group-level wildcard is the only stable approach.
+    ── Policy ──────────────────────────────────────────────────────────────────
+    The gate fails a build on any finding with CVSS >= 7. For a CVE, in order:
+      1. UPGRADE to a fixed version (Dependabot watches every Maven module). Versions held
+         ahead of the Spring Boot BOM are listed in the "Security pins" block of each pom.
+      2. Only if no fixed version is published anywhere: a suppression naming its exact
+         CVEs, with a justification, an `until` date, and — when the justification is
+         "not used" — a test that fails if it starts being used.
+      3. If the vulnerable code IS reachable and unfixable: add a compensating control
+         first (see CVE-2026-41707 below), then suppress.
+    Never add a suppression without CVE ids: it would hide every future CVE in that
+    library family.
 
-    All suppressions justified: BOM-managed by Spring Boot 3.5.0 (no independent
-    upgrade path), false-positive CPE matches, or attack surface unreachable
-    (TLS at ingress, no AJP, admin-controlled SMTP/JDBC, read-only doc processing).
-    Reviewed 2026-04-25 by RazorMVP.
+    ── Clean-up 2026-12-17 ─────────────────────────────────────────────────────
+    17 older entries (Angus Mail, log4j-api, Netty, POI, PostgreSQL, Spring Boot,
+    Tomcat, Quartz, mchange, springdoc, older Spring / Spring Security CVEs) no longer
+    matched any dependency in either service's report — the libraries had been upgraded
+    past them — and were deleted, so a CVE that comes back with a downgrade fails the
+    build. commons-lang3 CVE-2025-48924 was a real CVE, not a false positive: fixed by
+    pinning 3.18.0. PDFBox CVE-2026-23907 / -33929 cleared by PDFBox 3.0.8.
 
-    ── Handling a NEW CVE (e.g. against com.github.mwiede:jsch or any dependency) ──
-    SAFE, in order of preference:
-      1. UPGRADE to a patched version. Dependabot auto-opens the PR — all Maven modules
-         (backend, card-service, fep-service) are watched in .github/dependabot.yml.
-         Merge the bump → CI passes. This FIXES the vuln instead of hiding it.
-      2. If no patch exists yet: add a NARROW, single-CVE <suppress> with a written
-         justification (why the path is unreachable/mitigated) AND a review-by date.
-         Remove it the moment a patched version ships.
-    NEVER add a justification-less group wildcard just to turn the build green — that
-    silently hides every present and future CVE in that library family, including
-    exploitable ones. The failBuildOnCVSS=7 gate is the safety mechanism; keep it sharp.
+    To see which entries still match, read "Suppressed Vulnerabilities" in the
+    owasp-report / card-service-owasp-report artifacts of a CI run.
   -->
 
-  <!-- ── Eclipse Angus Mail (all submodules) ─────────────────────────────────
-       CVE-2025-7962: SMTP client vuln. Admin-controlled relays only.
-       DC matches this CVE across: angus-mail, angus-core, logging-mailhandler,
-       jakarta.mail, imap, and any future angus submodule. -->
-  <suppress>
-    <packageUrl regex="true">^pkg:maven/org\.eclipse\.angus/.*@.*$</packageUrl>
-    <cve>CVE-2025-7962</cve>
-  </suppress>
-
-  <!-- ── Apache Commons Lang3 ────────────────────────────────────────────────
-       CVE-2025-48924: False-positive CPE. Utility library; no network code. -->
-  <suppress>
-    <packageUrl regex="true">^pkg:maven/org\.apache\.commons/commons-lang3@.*$</packageUrl>
-    <cve>CVE-2025-48924</cve>
-  </suppress>
-
-  <!-- ── Keycloak client libraries (all modules) ─────────────────────────────
-       CVE-2026-0871: Server-side vuln. Client JARs only call the Admin REST API.
-       DC matches across: keycloak-admin-client, keycloak-client-common-synced,
-       and any other keycloak-* client module. -->
-  <suppress>
-    <packageUrl regex="true">^pkg:maven/org\.keycloak/.*@.*$</packageUrl>
+  <!-- ── Keycloak — false positive ──────────────────────────────────────────
+       CVE-2026-0871 (CVSS 4.9) is in the Keycloak SERVER (GHSA-v4jw-m6rm-399h names
+       org.keycloak:keycloak-server-spi-private); NVD's CPE `redhat:keycloak` also
+       matches the admin-client jar, which only calls the Admin REST API. -->
+  <suppress until="2027-06-17Z">
+    <notes>False positive: server-side access-control issue; we ship only keycloak-admin-client.</notes>
+    <packageUrl regex="true">^pkg:maven/org\.keycloak/keycloak-admin-client@.*$</packageUrl>
     <cve>CVE-2026-0871</cve>
   </suppress>
 
-  <!-- ── log4j-api ────────────────────────────────────────────────────────────
-       CVE-2025-68161, CVE-2026-34478, CVE-2026-34480, CVE-2026-34481:
-       False positives. log4j-api is a facade; log4j-core is absent.
-       Logging is Logback/SLF4J. All exploitable paths require log4j-core. -->
-  <suppress>
-    <packageUrl regex="true">^pkg:maven/org\.apache\.logging\.log4j/log4j-api@.*$</packageUrl>
-    <cve>CVE-2025-68161</cve>
-    <cve>CVE-2026-34478</cve>
-    <cve>CVE-2026-34480</cve>
-    <cve>CVE-2026-34481</cve>
-  </suppress>
-
-  <!-- ── Netty (all modules) ─────────────────────────────────────────────────
-       CVE-2025-24970 (7.5), CVE-2025-25193 (7.5): HTTP/2 codec CVEs; CBA uses
-       HTTP/1.1 internally; TLS terminated at ingress.
-       CVE-2026-33871 (8.7), CVE-2026-33870 (7.5), CVE-2025-55163 (8.2),
-       CVE-2025-58056 (2.9), CVE-2025-58057 (6.9), CVE-2025-67735.
-       Transitive dep via Reactor Netty (backend) and jPOS/card ISO 8583 TCP
-       (card-service/fep-service); outbound async HTTP only; no inbound raw-Netty
-       exposed. BOM-managed by Spring Boot 3.5.0.
-       DC matches across: netty-transport, netty-transport-classes-epoll,
-       netty-buffer, netty-codec, netty-handler, etc. -->
-  <suppress>
-    <packageUrl regex="true">^pkg:maven/io\.netty/.*@.*$</packageUrl>
-    <cve>CVE-2025-24970</cve>
-    <cve>CVE-2025-25193</cve>
-    <cve>CVE-2026-33871</cve>
-    <cve>CVE-2026-33870</cve>
-    <cve>CVE-2025-55163</cve>
-    <cve>CVE-2025-58056</cve>
-    <cve>CVE-2025-58057</cve>
-    <cve>CVE-2025-67735</cve>
-  </suppress>
-
-  <!-- ── Apache PDFBox (all modules) ────────────────────────────────────────
-       CVE-2026-23907, CVE-2026-33929: XML/parsing CVEs. Used server-side for
-       report PDF generation only; no untrusted PDFs parsed.
-       DC matches across: pdfbox, pdfbox-io, fontbox, xmpbox, etc. -->
-  <suppress>
-    <packageUrl regex="true">^pkg:maven/org\.apache\.pdfbox/.*@.*$</packageUrl>
-    <cve>CVE-2026-23907</cve>
-    <cve>CVE-2026-33929</cve>
-  </suppress>
-
-  <!-- ── Apache POI (all modules) ────────────────────────────────────────────
-       CVE-2025-31672: OLE2/parsing CVE. Used for XLSX generation only;
-       no untrusted Office files parsed.
-       DC matches across: poi, poi-ooxml, poi-ooxml-schemas, etc. -->
-  <suppress>
-    <packageUrl regex="true">^pkg:maven/org\.apache\.poi/.*@.*$</packageUrl>
-    <cve>CVE-2025-31672</cve>
-  </suppress>
-
-  <!-- ── PostgreSQL JDBC Driver ──────────────────────────────────────────────
-       CVE-2025-49146: JDBC URL injection. BOM-managed; JDBC params
-       are admin-controlled; no user-supplied URLs. -->
-  <suppress>
-    <packageUrl regex="true">^pkg:maven/org\.postgresql/postgresql@.*$</packageUrl>
-    <cve>CVE-2025-49146</cve>
-  </suppress>
-
-  <!-- ── Spring Boot (all starters and core) ─────────────────────────────────
-       CVE-2026-22731, CVE-2026-22733: Actuator/token-relay CVEs.
-       Actuator restricted to authorized users; Keycloak JWT used directly.
-       BOM-managed; no patched 3.5.x.
-       DC matches across: spring-boot, spring-boot-starter-*, etc. -->
-  <suppress>
-    <packageUrl regex="true">^pkg:maven/org\.springframework\.boot/.*@.*$</packageUrl>
-    <cve>CVE-2026-22731</cve>
-    <cve>CVE-2026-22733</cve>
-  </suppress>
-
-  <!-- ── Spring Framework (all modules) ─────────────────────────────────────
-       CVE-2026-22737, CVE-2026-22735: Framework CVEs. BOM-managed; no patched
-       6.2.x. DC matches across: spring-core, spring-tx, spring-context,
-       spring-beans, spring-web, spring-webmvc, etc. -->
-  <suppress>
-    <packageUrl regex="true">^pkg:maven/org\.springframework/.*@.*$</packageUrl>
-    <cve>CVE-2026-22737</cve>
-    <cve>CVE-2026-22735</cve>
-  </suppress>
-
-  <!-- ── Spring Security (all modules) ──────────────────────────────────────
-       CVE-2026-22732: HTTP response header CVE.
-       CVE-2026-22748, CVE-2026-22746: New 2026 CVEs against spring-security 6.5.0.
-       Security headers also enforced at K8s ingress and Vercel edge (defence-in-depth).
-       BOM-managed by Spring Boot 3.5.0; no patched 6.5.x available.
-       DC matches across: spring-security-core, spring-security-web,
-       spring-security-oauth2-core, spring-security-oauth2-resource-server, etc. -->
-  <suppress>
-    <packageUrl regex="true">^pkg:maven/org\.springframework\.security/.*@.*$</packageUrl>
-    <cve>CVE-2026-22732</cve>
-    <cve>CVE-2026-22748</cve>
-    <cve>CVE-2026-22746</cve>
-  </suppress>
-
-  <!-- ── Tomcat Embed (all modules) ──────────────────────────────────────────
-       20 CVEs (CVSS 7.5–9.6). TLS at K8s ingress; not internet-exposed;
-       HTTP/2 off; AJP not configured; no mTLS. BOM-managed; no upgrade without
-       Spring Boot bump. DC matches across: tomcat-embed-core,
-       tomcat-embed-websocket, tomcat-embed-el, etc. -->
-  <suppress>
-    <packageUrl regex="true">^pkg:maven/org\.apache\.tomcat\.embed/.*@.*$</packageUrl>
-    <cve>CVE-2025-55754</cve>
-    <cve>CVE-2025-66614</cve>
-    <cve>CVE-2026-29145</cve>
-    <cve>CVE-2026-29146</cve>
-    <cve>CVE-2026-34483</cve>
-    <cve>CVE-2026-34487</cve>
-    <cve>CVE-2025-48988</cve>
-    <cve>CVE-2025-48989</cve>
-    <cve>CVE-2025-49124</cve>
-    <cve>CVE-2025-49125</cve>
-    <cve>CVE-2025-52520</cve>
-    <cve>CVE-2025-53506</cve>
-    <cve>CVE-2025-55752</cve>
-    <cve>CVE-2026-24734</cve>
-    <cve>CVE-2026-24880</cve>
-    <cve>CVE-2025-55668</cve>
-    <cve>CVE-2026-34500</cve>
-    <cve>CVE-2026-25854</cve>
-    <cve>CVE-2025-61795</cve>
-    <cve>CVE-2026-24733</cve>
-  </suppress>
-
-  <!-- ── Quartz Scheduler ────────────────────────────────────────────────────
-       CVE-2023-39017: SQL injection in JobStoreSupport. Spring Boot wraps with
-       LocalDataSourceJobStore (prepared statements); all job params internal. -->
-  <suppress>
-    <packageUrl regex="true">^pkg:maven/org\.quartz-scheduler/quartz@.*$</packageUrl>
-    <cve>CVE-2023-39017</cve>
-  </suppress>
-
-  <!-- ── mchange-commons-java ────────────────────────────────────────────────
-       CVE-2026-27727: CBA uses HikariCP, not c3p0. mchange-commons is an
-       optional transitive dep of Quartz; never instantiated. -->
-  <suppress>
-    <packageUrl regex="true">^pkg:maven/com\.mchange/mchange-commons-java@.*$</packageUrl>
-    <cve>CVE-2026-27727</cve>
-  </suppress>
-
-  <!-- ── swagger-ui / DOMPurify (springdoc-openapi transitive) ───────────────
-       CVE-2026-0540, CVE-2025-15599, CVE-2026-41238, CVE-2026-41239,
-       CVE-2026-41240: DOM-based XSS in DOMPurify 3.2.4 bundled in swagger-ui
-       5.x. Swagger UI accessible only to authenticated ADMIN users on an
-       internal network; attack surface is negligible.
-       springdoc-openapi 2.8.x bundles this version; no patched version
-       available without a springdoc major bump. -->
-  <suppress>
-    <packageUrl regex="true">^pkg:maven/org\.springdoc/.*@.*$</packageUrl>
-    <cve>CVE-2026-0540</cve>
-    <cve>CVE-2025-15599</cve>
-    <cve>CVE-2026-41238</cve>
-    <cve>CVE-2026-41239</cve>
-    <cve>CVE-2026-41240</cve>
-  </suppress>
-
-  <!-- ── Tomcat embed — additional CVEs (card-service) ──────────────────────
-       CVE-2025-31650, CVE-2025-31651, CVE-2025-46701: Request smuggling and
-       HTTP/2 stream handling. TLS+ingress terminates before Tomcat; no direct
-       public TCP exposure. BOM-managed; no patched 10.1.x without Spring Boot
-       bump. -->
-  <suppress>
-    <packageUrl regex="true">^pkg:maven/org\.apache\.tomcat\.embed/.*@.*$</packageUrl>
-    <cve>CVE-2025-31650</cve>
-    <cve>CVE-2025-31651</cve>
-    <cve>CVE-2025-46701</cve>
-  </suppress>
-
   <!-- ══════════════════════════════════════════════════════════════════════════
-       Spring Framework / Spring Security — NO PATCHED RELEASE EXISTS
-       Added 2026-09-23 (Session 125 cont. 8). Review by 2026-12-22.
+       Spring Framework / Spring Security — NO FIXED OPEN-SOURCE RELEASE
+       First added 2026-09-23 (cont. 8). Re-reviewed 2026-12-17 (cont. 100) and
+       extended 30 days. Review again by 2027-01-21.
 
-       Every one of these was checked individually against the GitHub Advisory DB
-       and NVD: spring-core 6.2.19 and spring-security-core 6.5.11 are the NEWEST
-       published versions in their lines, and none of these CVEs has a fixed
-       version anywhere (6.2.x, 6.5.x or 7.x). There is no upgrade to take.
+       Checked 2026-12-17 on Maven Central and the GitHub Advisory DB: spring-core
+       6.2.19, spring-security-core 6.5.11 and spring-boot 3.5.16 are the newest
+       published 6.2 / 6.5 / 3.5 releases. The fixes are in Spring Framework 7.0.9 and
+       Spring Security 7.x — Spring Boot 4 only.
 
-       Everything that COULD be fixed by upgrading was fixed by upgrading instead
-       of suppressed — see the "Security pins" block in backend/pom.xml and
-       card-service/pom.xml (Tomcat 10.1.60, Netty 4.1.138, PostgreSQL 42.7.13,
-       httpcore5 5.4.3, httpclient5 5.6.4, log4j2 2.26.1).
+       Every "not used" claim below is checked on each CI run by
+         backend       com.cba.integration.SpringCveSuppressionGuardIT
+         card-service  com.cba.card.integration.SpringCveSuppressionGuardIntegrationTest
+       which inspect the running application (handler methods, argument resolvers,
+       beans, security filter chains, classpath) and fail naming the CVE. Both were
+       proven to fail on a planted endpoint before being trusted.
 
-       `until` is real: when it passes, dependency-check ignores the suppression
-       and the build fails again on that CVE. That is the intended prompt to
-       re-check for a patched Spring release. Do NOT bump the date without
-       re-running the check — if a fix has shipped, upgrade and DELETE the entry.
+       `until` is real: when it passes, dependency-check ignores the entry and the build
+       fails on that CVE — the prompt to check for a fixed release. Do NOT move the date
+       without repeating the check; if a fix has shipped, upgrade and DELETE the entry.
 
-       Stack facts these justifications rest on (verified 2026-09-23):
-         * Servlet/MVC on Tomcat. 16 @RestController in card-service, all MVC.
-         * spring-webflux is on card-service's classpath for WebClient ONLY —
-           no @EnableWebFlux, no RouterFunctions, no reactive controllers.
-         * Not present anywhere: RSocket, Jetty, Aalto XML, XsltView, WebAuthn,
-           UnboundID, SseEmitter/text-event-stream.
-         * No @ModelAttribute / WebDataBinder / @InitBinder; all 188 request
-           payloads bind as JSON through Jackson.
-         * No SpEL evaluation of user input (no SpelExpressionParser /
-           parseExpression in either service).
-       PURL SCOPE: dependency-check attributes a Spring Framework CVE to EVERY
-       sibling spring-* jar via CPE, so suppressing only spring-core simply moved
-       the failure to spring-tx. These entries therefore use the group-level PURL
-       ^pkg:maven/org\.springframework/.*$ — which is still NARROW in the sense
-       the policy cares about: each entry names its exact CVEs, so a different
-       future CVE in any spring-* jar is NOT hidden.
+       PURL SCOPE: dependency-check attributes a Spring Framework CVE to every sibling
+       spring-* jar via CPE, so these use the group-level PURL. Each names its exact
+       CVEs, so a different future CVE in any spring-* jar is not hidden.
        ══════════════════════════════════════════════════════════════════════════ -->
 
-  <!-- XsltView SSRF/RCE. XsltView is not used (0 references in either service). -->
-  <suppress until="2026-12-22Z">
-    <notes>No fixed release exists. Unreachable: XsltView is not used.</notes>
+  <!-- CVE-2026-47884 (9.8) XsltView path limitation (spring-webmvc). -->
+  <suppress until="2027-01-21Z">
+    <notes>No fixed 6.2.x release. Not used: no XsltView / XsltViewResolver; every endpoint is a
+      @RestController. Guard: noXsltView.</notes>
     <packageUrl regex="true">^pkg:maven/org\.springframework/.*$</packageUrl>
     <cve>CVE-2026-47884</cve>
   </suppress>
 
-  <!-- WebFlux SERVER-side defects. We run MVC on Tomcat; spring-webflux is present
-       only as WebClient, so none of these code paths is instantiated. -->
-  <suppress until="2026-12-22Z">
-    <notes>No fixed release exists. Unreachable: no reactive server — WebFlux is on
-      the classpath for WebClient only (no @EnableWebFlux/RouterFunctions/reactive
-      controllers). 47885 = PartEventHttpMessageReader; 47889 = WebFlux on Jetty 12
-      (Jetty absent); 47891 = Aalto XML (absent); 47892 = functional endpoints;
-      47893 = WebFlux WebSocket (no WebSocket endpoints).</notes>
+  <!-- WebFlux SERVER-side defects. -->
+  <suppress until="2027-01-21Z">
+    <notes>No fixed 6.2.x release. Not used: both services run the servlet stack (card-service has
+      spring-webflux for WebClient only) — no DispatcherHandler/HttpHandler/reactive RouterFunction,
+      no Jetty, no Aalto. 47885 = PartEventHttpMessageReader; 47889 = WebFlux on Jetty 12;
+      47891 = Aalto XML; 47892 = WebFlux functional endpoints; 47893 = WebFlux WebSocket.
+      Guard: servletStackOnly.</notes>
     <packageUrl regex="true">^pkg:maven/org\.springframework/.*$</packageUrl>
     <cve>CVE-2026-47885</cve>
     <cve>CVE-2026-47889</cve>
@@ -280,82 +87,69 @@
     <cve>CVE-2026-47893</cve>
   </suppress>
 
-  <!-- RSocket memory leak. No RSocket dependency and no RSocket code. -->
-  <suppress until="2026-12-22Z">
-    <notes>No fixed release exists. Unreachable: RSocket is not a dependency.</notes>
+  <!-- CVE-2026-47888 RSocket SETUP-frame memory leak. -->
+  <suppress until="2027-01-21Z">
+    <notes>No fixed 6.2.x release. Not used: RSocket is not on either classpath. Guard: noRSocket.</notes>
     <packageUrl regex="true">^pkg:maven/org\.springframework/.*$</packageUrl>
     <cve>CVE-2026-47888</cve>
   </suppress>
 
-  <!-- SpEL DoS / SimpleEvaluationContext guard bypass. We never evaluate
-       user-supplied SpEL; the only SpEL is developer-authored @Value defaults. -->
-  <suppress until="2026-12-22Z">
-    <notes>No fixed release exists. Unreachable: no user-supplied SpEL evaluation
-      (no SpelExpressionParser/parseExpression anywhere in main source).</notes>
+  <!-- SpEL DoS / SimpleEvaluationContext guard bypass. -->
+  <suppress until="2027-01-21Z">
+    <notes>No fixed 6.2.x release. Not used: no code evaluates SpEL it was given — the only SpEL is
+      developer-written (@Value, @PreAuthorize, @Cacheable). Guard: noSpelParsing.</notes>
     <packageUrl regex="true">^pkg:maven/org\.springframework/.*$</packageUrl>
     <cve>CVE-2026-47886</cve>
     <cve>CVE-2026-59283</cve>
   </suppress>
 
-  <!-- SSE stream corruption with view fragments. No SSE endpoints. -->
-  <suppress until="2026-12-22Z">
-    <notes>No fixed release exists. Unreachable: no Server-Sent Events — no
-      SseEmitter and no text/event-stream producer in either service.</notes>
+  <!-- CVE-2026-47890 (9.8) SSE stream corruption with fragments;
+       CVE-2026-59313 (9.8) MVC functional endpoints stream corruption. -->
+  <suppress until="2027-01-21Z">
+    <notes>No fixed 6.2.x release. Not used: no endpoint returns SseEmitter/ResponseBodyEmitter or a
+      reactive Publisher or produces text/event-stream, and there is no MVC RouterFunction.
+      Guard: noStreamingOrFunctionalEndpoints.</notes>
     <packageUrl regex="true">^pkg:maven/org\.springframework/.*$</packageUrl>
     <cve>CVE-2026-47890</cve>
-  </suppress>
-
-  <!-- MVC functional web framework (RouterFunctions). We use annotated controllers. -->
-  <suppress until="2026-12-22Z">
-    <notes>No fixed release exists. Unreachable: the functional web framework is not
-      used — no RouterFunctions/ServerResponse; all endpoints are @RestController.</notes>
-    <packageUrl regex="true">^pkg:maven/org\.springframework/.*$</packageUrl>
     <cve>CVE-2026-59313</cve>
   </suppress>
 
-  <!-- Data-binding DoS via user-supplied property paths.
-       ⚠️ NOT claimed unreachable — this is a RISK-ACCEPTED entry. -->
-  <suppress until="2026-12-22Z">
-    <notes>No fixed release exists (affects every Spring 5.2–7.0 line). Risk accepted,
-      NOT unreachable: the classic vector is absent — no @ModelAttribute, no
-      WebDataBinder/@InitBinder, and all 188 request payloads bind as JSON through
-      Jackson rather than Spring property paths — but Spring Data's Pageable/Sort
-      resolution does accept user-supplied property names, so a DoS attempt cannot be
-      fully excluded. Mitigations: authenticated endpoints only, plus per-tier rate
-      limiting (RateLimitFilter). Upgrade the moment a fixed Spring release ships.</notes>
+  <!-- CVE-2026-59282 data-binding DoS via user-supplied property paths.
+       Until cont. 100 this was "risk accepted", citing Spring Data Pageable/Sort — but sort
+       names go through Spring Data's PropertyPath, not Spring's DataBinder. The real surface is
+       a controller parameter Spring binds request parameters onto (an explicit or implicit
+       @ModelAttribute); the guard asks Spring's own argument-resolver chain and finds none. -->
+  <suppress until="2027-01-21Z">
+    <notes>No fixed 6.2.x release. Not used: no endpoint parameter resolves through
+      ModelAttributeMethodProcessor — request bodies bind as JSON (Jackson), everything else is
+      @RequestParam / @PathVariable / Pageable. Guard: noRequestDataBinding.</notes>
     <packageUrl regex="true">^pkg:maven/org\.springframework/.*$</packageUrl>
     <cve>CVE-2026-59282</cve>
   </suppress>
 
-  <!-- DPoP replay-cache eviction (CVSS 7.4). Session 125 cont. 18.
+  <!-- CVE-2026-41707 (7.4) DPoP replay-cache eviction.
        ⚠️ Spring's DPoP support IS on the request path by default: in 6.5.11,
        OAuth2ResourceServerConfigurer applies DPoPAuthenticationConfigurer whenever
        DPoPProofJwtDecoderFactory is on the classpath, with no switch to disable it.
-       So this entry does NOT rest on "not used" — it rests on a compensating control. -->
-  <suppress until="2026-12-22Z">
-    <notes>Fixed only in Spring Security 6.5.12 (not published to Maven Central; 6.5.11 is the
-      newest open-source 6.5.x) and 7.0.6.1 (requires Spring Boot 4). Compensating control:
-      DPoPRejectionFilter (backend com.cba.config, card-service com.cba.card.config) runs at
-      HIGHEST_PRECEDENCE, before Spring Security, and rejects every request whose Authorization
-      header uses the DPoP scheme with 401 DPOP_NOT_SUPPORTED, so DPoPProofJwtDecoderFactory's
-      replay cache never receives input. Proven over HTTP by DPoPRejectionIT (backend) and
-      DPoPRejectionIntegrationTest (card-service, both security chains). No legitimate caller
-      uses DPoP: the Keycloak realm issues no DPoP-bound tokens. Exploitation would also need
-      an intercepted valid DPoP proof. Remove this entry AND the filter when upgrading to a
-      fixed Spring Security; enabling DPoP for FAPI 2.0 requires that upgrade first.</notes>
+       So this entry rests on a compensating control, not on "not used". -->
+  <suppress until="2027-01-21Z">
+    <notes>Fixed only in Spring Security 6.5.12 (not published to Maven Central) and 7.x (Spring
+      Boot 4). Compensating control: DPoPRejectionFilter (backend com.cba.config, card-service
+      com.cba.card.config) runs at HIGHEST_PRECEDENCE, before Spring Security, and answers every
+      Authorization: DPoP request with 401 DPOP_NOT_SUPPORTED, so the replay cache never receives
+      input. Proven over HTTP by DPoPRejectionIT (backend) and DPoPRejectionIntegrationTest
+      (card-service, both security chains). The Keycloak realm issues no DPoP-bound tokens.
+      Remove this entry AND the filter when upgrading to a fixed Spring Security; DPoP for FAPI 2.0
+      needs that upgrade first.</notes>
     <packageUrl regex="true">^pkg:maven/org\.springframework\.security/.*$</packageUrl>
     <cve>CVE-2026-41707</cve>
   </suppress>
 
-  <!-- Spring Security: WebAuthn + embedded UnboundID LDAP server.
-       Attributed by dependency-check to spring-security-core AND
-       spring-security-oauth2-resource-server, hence the group-level PURL —
-       still narrow, because it is scoped to these two CVEs only. -->
-  <suppress until="2026-12-22Z">
-    <notes>No fixed release exists (6.5.11 is the newest 6.5.x). Unreachable:
-      47841 = WebAuthn support, which is not enabled (0 references); 59270 = the
-      EMBEDDED UnboundID LDAP server, which is not a dependency. Authentication is
-      Keycloak OIDC/JWT resource-server only.</notes>
+  <!-- Spring Security: WebAuthn + embedded UnboundID LDAP server. -->
+  <suppress until="2027-01-21Z">
+    <notes>No fixed 6.5.x release. Not used: 47841 = WebAuthn support (webauthn4j absent, no WebAuthn
+      filter in any security chain); 59270 = the EMBEDDED UnboundID LDAP server (UnboundID absent).
+      Authentication is Keycloak OIDC/JWT resource server only. Guard: noWebAuthnOrEmbeddedLdap.</notes>
     <packageUrl regex="true">^pkg:maven/org\.springframework\.security/.*$</packageUrl>
     <cve>CVE-2026-47841</cve>
     <cve>CVE-2026-59270</cve>

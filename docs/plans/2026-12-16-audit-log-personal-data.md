@@ -1,6 +1,6 @@
 # Audit log: record facts, never entities (no personal data)
 
-> Status: approved 2026-12-17 (D1a, D2a); built, in review. User: "merge 323, 1.1 2.1 3.1" — 1.1 = this PR, straight after #323 (finding from #323: `ConsentService.createConsent` wrote the customer's decrypted names into `audit_log`).
+> Status: merged 2026-12-17 (#324, `5ec8c55`; D1a, D2a). Follow-up decisions: R.1 (reasons), M.1 (maker-checker). User: "merge 323, 1.1 2.1 3.1" — 1.1 = this PR, straight after #323 (finding from #323: `ConsentService.createConsent` wrote the customer's decrypted names into `audit_log`).
 > After approval, copy to `docs/plans/2026-12-16-audit-log-personal-data.md` and commit it with the PR.
 
 ## Context

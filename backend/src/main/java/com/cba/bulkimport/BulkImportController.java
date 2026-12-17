@@ -1,5 +1,6 @@
 package com.cba.bulkimport;
 
+import java.io.IOException;
 import com.cba.common.response.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -27,7 +28,7 @@ public class BulkImportController {
     @PostMapping(value = "/customers", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ApiResponse<BulkImportResult> importCustomers(
             @RequestPart("file") MultipartFile file,
-            Authentication auth) throws Exception {
+            Authentication auth) throws IOException {
         return ApiResponse.ok(svc.importCustomers(file, auth));
     }
 
@@ -36,7 +37,7 @@ public class BulkImportController {
     @PostMapping(value = "/loans", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ApiResponse<BulkImportResult> importLoans(
             @RequestPart("file") MultipartFile file,
-            Authentication auth) throws Exception {
+            Authentication auth) throws IOException {
         return ApiResponse.ok(svc.importLoans(file, auth));
     }
 

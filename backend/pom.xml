@@ -45,14 +45,14 @@
         <jackson-bom.version>2.21.7</jackson-bom.version>
         <commons-lang3.version>3.18.0</commons-lang3.version>
         <!-- Lombok 1.18.38 required for Java 25 support -->
-        <lombok.version>1.18.38</lombok.version>
+        <lombok.version>1.18.48</lombok.version>
         <mapstruct.version>1.6.3</mapstruct.version>
         <jasypt.version>3.0.5</jasypt.version>
-        <springdoc.version>2.8.6</springdoc.version>
+        <springdoc.version>2.10.2</springdoc.version>
         <testcontainers.version>1.21.4</testcontainers.version>
         <!-- 0.8.14+ instruments Java 25 class files (0.8.12 failed locally on Java 25). -->
-        <jacoco.version>0.8.15</jacoco.version>
-        <spotbugs.version>4.8.6.6</spotbugs.version>
+        <jacoco.version>0.8.16</jacoco.version>
+        <spotbugs.version>4.10.5.0</spotbugs.version>
         <keycloak.version>26.0.5</keycloak.version>
     </properties>
 
@@ -251,12 +251,12 @@
         <dependency>
             <groupId>com.google.zxing</groupId>
             <artifactId>core</artifactId>
-            <version>3.5.3</version>
+            <version>3.5.4</version>
         </dependency>
         <dependency>
             <groupId>com.google.zxing</groupId>
             <artifactId>javase</artifactId>
-            <version>3.5.3</version>
+            <version>3.5.4</version>
         </dependency>
 
     </dependencies>

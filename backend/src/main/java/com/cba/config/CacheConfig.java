@@ -4,6 +4,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.Cache;
 import org.springframework.cache.annotation.CachingConfigurer;
 import org.springframework.cache.interceptor.CacheErrorHandler;
+import org.springframework.cache.interceptor.SimpleCacheErrorHandler;
 import org.springframework.context.annotation.Configuration;
 
 /**
@@ -28,7 +29,8 @@ public class CacheConfig implements CachingConfigurer {
         return new MissOnFailure();
     }
 
-    static final class MissOnFailure implements CacheErrorHandler {
+    /** Evict and clear keep Spring's default (rethrow): a stale entry must never be served silently. */
+    static final class MissOnFailure extends SimpleCacheErrorHandler {
 
         @Override
         public void handleCacheGetError(RuntimeException e, Cache cache, Object key) {
@@ -38,16 +40,6 @@ public class CacheConfig implements CachingConfigurer {
         @Override
         public void handleCachePutError(RuntimeException e, Cache cache, Object key, Object value) {
             log.warn("Cache '{}' unavailable on write — result not cached: {}", cache.getName(), e.toString());
-        }
-
-        @Override
-        public void handleCacheEvictError(RuntimeException e, Cache cache, Object key) {
-            throw e;
-        }
-
-        @Override
-        public void handleCacheClearError(RuntimeException e, Cache cache) {
-            throw e;
         }
     }
 }

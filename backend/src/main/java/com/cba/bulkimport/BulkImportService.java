@@ -13,6 +13,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.io.InputStreamReader;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -32,7 +33,7 @@ public class BulkImportService {
 
     // ── Customer import ───────────────────────────────────────────────────────
 
-    public BulkImportResult importCustomers(MultipartFile file, Authentication auth) throws Exception {
+    public BulkImportResult importCustomers(MultipartFile file, Authentication auth) throws IOException {
         BulkImportJob job = new BulkImportJob();
         job.setEntityType("CUSTOMERS");
         job.setFileName(file.getOriginalFilename());
@@ -95,7 +96,7 @@ public class BulkImportService {
 
     // ── Loan import ───────────────────────────────────────────────────────────
 
-    public BulkImportResult importLoans(MultipartFile file, Authentication auth) throws Exception {
+    public BulkImportResult importLoans(MultipartFile file, Authentication auth) throws IOException {
         BulkImportJob job = new BulkImportJob();
         job.setEntityType("LOANS");
         job.setFileName(file.getOriginalFilename());

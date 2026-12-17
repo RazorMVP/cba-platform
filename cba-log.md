@@ -84,6 +84,23 @@ _None — all Phase 1 backend modules are now complete._
 #### Gate
 Endpoint surface changed: `@RequestParam page` on `GET /open-banking/v3.1/aisp/accounts/{id}/transactions` — api-reference (module text + matrix), Postman (`page` param, example `Links`, descriptions) and the OpenAPI snapshot updated.
 
+### Session 125 (cont. 114) — 2026-12-17
+**Dependabot triage T.1, PR 4: docs-site + partner-docs — React and react-dom 19.2.5 → 19.3.1, `@types/react` 19.3.4, and Node 22 everywhere: partner-docs still built on Node 20 (CI and Dockerfile), end-of-life since April 2026. Replaces #163, #164, #169, #176 (Node 25 PRs #77/#78 closed: not an LTS).**
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `docs-site/package.json`, `partner-docs/package.json` + lockfiles | `react`/`react-dom` `^19.3.1`, `@types/react` `^19.3.0`, `engines.node` `>=22.12` (the ESM-only `css-what` override's floor) |
+| `partner-docs/Dockerfile`, `.github/workflows/partner-docs-ci.yml` | `node:22-alpine`, `NODE_VERSION: '22'` |
+| `CLAUDE.md` | partner-docs React / Node / last-commit rows |
+
+#### Build Verification
+- Lockfiles: only `react`, `react-dom`, `@types/react`, `scheduler` changed — nothing added or removed. `npm audit` 0 in both.
+- Built on main and on this branch: CSS byte-identical; HTML identical once the hashed JS bundle names are normalised (20/20 docs-site, 17/17 partner-docs pages).
+
+#### Gate
+API surface unchanged — verified via gate grep; no api-reference/postman edits owed.
+
 ### Session 125 (cont. 113) — 2026-12-17
 **Dependabot triage T.1, PR 3: partner-portal — React 19.3.1, `@types/react` 19.3.4, TanStack Query 5.108.8, lucide-react 1.94, Tailwind + `@tailwindcss/vite` 4.3.5, `@vitejs/plugin-react` 6.3.1, typescript-eslint 8.76, globals 17.15, `@eslint/js` 9.39.5, `eslint-plugin-react-refresh` 0.5.8, `@testing-library/react` 16.3.3; runtime image `nginx:1.27-alpine` → `1.31-alpine`. Replaces #171, #178, #337–#340, #342, #344, #346, #352. Closed as stale: #98 (nginx 1.29, superseded), #105 and #107 (September lockfile groups — npm audit is 0 in all three npm apps and main has moved past their versions).**
 

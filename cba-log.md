@@ -63,7 +63,7 @@ _None — all Phase 1 backend modules are now complete._
 #### New/Updated Files
 | File | Change |
 |------|--------|
-| `.github/dependabot.yml` | `pub` entry for `/mobile` removed (comment keeps its settings) |
+| `.github/dependabot.yml` | `pub` entry for `/mobile` removed (comment keeps its settings); Keycloak major-version ignore fixed — it named `quay.io/keycloak/keycloak`, but Dependabot calls the image `keycloak/keycloak`, so it matched nothing and #336 proposed 23.0 → 26.8 |
 | `CLAUDE.md` | Dependabot list: pub has no entry until `mobile/` has a pubspec |
 | `docs/plans/README.md`, `docs/plans/2026-12-17-k8s-pod-hardening.md` | H.1 merge commits; status merged |
 

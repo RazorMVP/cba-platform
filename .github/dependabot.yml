@@ -171,7 +171,7 @@ updates:
       interval: weekly
     ignore:
       # a Keycloak major changes realm import and admin API behaviour: upgrade by hand, with the realm re-tested
-      - dependency-name: 'quay.io/keycloak/keycloak'
+      - dependency-name: 'keycloak/keycloak'   # Dependabot's name drops the registry (quay.io)
         update-types: ['version-update:semver-major']
 
   - package-ecosystem: docker

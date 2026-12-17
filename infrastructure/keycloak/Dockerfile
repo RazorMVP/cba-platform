@@ -6,7 +6,7 @@
 # the database and health endpoints in, so `--optimized` starts with no build step — which also
 # means nothing is written under /opt/keycloak at start, as a read-only root filesystem requires.
 # Compose keeps the stock image with `start-dev`.
-FROM quay.io/keycloak/keycloak:23.0
+FROM quay.io/keycloak/keycloak:26.8
 
 # Build-time options go to the build only: set again at run time they are just reported as ignored.
 RUN /opt/keycloak/bin/kc.sh build --db=postgres --health-enabled=true

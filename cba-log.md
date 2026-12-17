@@ -84,7 +84,7 @@ _None — all Phase 1 backend modules are now complete._
 
 #### Build Verification
 - Backend `clean verify -Pfull-integration` (SpotBugs skipped locally — Java 25; CI runs it): **1213/1213** (14 new: `DecisionReasonServiceTest` 6, `GlobalExceptionHandlerClientErrorTest` 4, `GlobalExceptionHandlerUnreadableBodyTest` 3, `DecisionReasonIT` 1; five service tests gained assertions), JaCoCo "All coverage checks have been met".
-- Web: **1318/1318** (+11), production build OK, `tokens:check` + colour ratchet OK (none added), lint unchanged (10 pre-existing errors + the git-ignored `.remember/tmp` file locally). Visual suite (Docker amd64), audit-log screens v1 + v2: screenshots identical; a11y needed only the scope-hash rename — **28/28** after the rename (the first run flagged only those 4 renamed selectors).
+- Web: **1318/1318** (+11); **1322/1322** after rebasing on #326, production build OK, `tokens:check` + colour ratchet OK (none added), lint unchanged (10 pre-existing errors + the git-ignored `.remember/tmp` file locally). Visual suite (Docker amd64), audit-log screens v1 + v2: screenshots identical; a11y needed only the scope-hash rename — **28/28** after the rename (the first run flagged only those 4 renamed selectors).
 
 #### Gate
 Gate grep: 3 new endpoints (`GET /api/v1/decision-reasons/{id}`, `GET /api/v1/decision-reasons?entityType=&entityId=`, `POST /api/v1/decision-reasons/{id}/redact`) — all in api-reference (section + matrix) and Postman; audit `newValues` shape (`reasonId`) and the 4xx error codes documented.

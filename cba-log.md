@@ -57,6 +57,25 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 113) — 2026-12-17
+**Dependabot triage T.1, PR 3: partner-portal — React 19.3.1, `@types/react` 19.3.4, TanStack Query 5.108.8, lucide-react 1.94, Tailwind + `@tailwindcss/vite` 4.3.5, `@vitejs/plugin-react` 6.3.1, typescript-eslint 8.76, globals 17.15, `@eslint/js` 9.39.5, `eslint-plugin-react-refresh` 0.5.8, `@testing-library/react` 16.3.3; runtime image `nginx:1.27-alpine` → `1.31-alpine`. Replaces #171, #178, #337–#340, #342, #344, #346, #352. Closed as stale: #98 (nginx 1.29, superseded), #105 and #107 (September lockfile groups — npm audit is 0 in all three npm apps and main has moved past their versions).**
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `partner-portal/package.json`, `package-lock.json` | floors raised to the versions above; lockfile by a plain `npm install --package-lock-only` (no Vitest `edgesOut` crash this time) |
+| `partner-portal/Dockerfile` | `nginx:1.31-alpine` (current mainline) |
+| `CLAUDE.md` | partner-portal React / Tailwind / TanStack / React Router / last-commit rows |
+
+#### Key Patterns / Decisions
+- Lockfile diff against main checked package by package: vite's nested `lightningcss` 1.33 binaries left because Tailwind 4.3.5 moved to the same 1.33 — one top-level copy, every platform (incl. `linux-x64-gnu`); `@emnapi/*` + `tslib` moved under `@tailwindcss/oxide-wasm32-wasi`. Nothing lost.
+
+#### Build Verification
+- `npm ci` (proves the lockfile), `npm audit` 0, lint 13 warnings / 0 errors (main: the same 13), **81/81** tests, `vite build` OK.
+
+#### Gate
+API surface unchanged — verified via gate grep; no api-reference/postman edits owed.
+
 ### Session 125 (cont. 111) — 2026-12-17
 **Dependabot triage T.1, PR 1: card-service + fep-service dependency bumps together (they share every version). Lombok 1.18.38 → 1.18.48, BouncyCastle 1.86 → 1.87, Maven wrapper 3.3.2 → 3.3.4 (both); JSch 0.2.23 → 0.2.26 and springdoc 2.8.6 → 2.10.2 (card-service). Replaces Dependabot #55, #84, #86, #91, #92, #248, #249, #354. Obsolete PRs closed: #64 (PrimeNG, removed in cont. 50), #69 (PDFBox 3.0.8 already on main), #77/#78 (Node 25, not an LTS).**
 

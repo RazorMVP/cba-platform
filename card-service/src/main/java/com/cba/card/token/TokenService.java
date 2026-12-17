@@ -1,7 +1,6 @@
 package com.cba.card.token;
 
 import com.cba.card.card.Luhn;
-import com.cba.card.common.CardSequences;
 import com.cba.card.card.CardSecrets;
 import com.cba.card.card.CardService;
 import com.cba.card.common.CbaException;
@@ -31,7 +30,6 @@ public class TokenService {
     private String tokenBinPrefix;
 
     private final TokenVaultRepository tokenVaultRepository;
-    private final CardSequences        cardSequences;
     private final CardService          cardService;
     private final CardSecrets          cardSecrets;
 
@@ -94,29 +92,25 @@ public class TokenService {
         tokenVaultRepository.save(token);
     }
 
+    /** Account digits of DPANs; a field so a test can make them repeat (never a seeded RNG in production). */
+    java.util.random.RandomGenerator numberRandom = new java.security.SecureRandom();
+
     /**
-     * DPAN, 16 digits: token BIN prefix + the next token number + a digit that makes the whole number pass the
-     * Luhn check + the card's last four (kept for display). The token number comes from a sequence (2.1) — the
-     * eight random digits it replaces could repeat (UNIQUE dpan_hash) and failed the Luhn check terminals make.
-     * A number whose DPAN already exists (issued before the sequence) is skipped.
+     * DPAN, 16 digits: token BIN prefix + random account digits (SecureRandom) + a digit that makes the whole
+     * number pass the Luhn check + the card's last four (kept for display) (2.1: it failed the Luhn check
+     * terminals make, and a repeat on UNIQUE dpan_hash was a 500 — now a DPAN already in the vault is drawn
+     * again). Random, not a sequence: sequential tokens could be enumerated (commit security review).
      */
     private String generateDpan(String originalSuffix) {
         String last4 = originalSuffix != null && originalSuffix.length() == 4 ? originalSuffix : "0000";
-        int width = 16 - tokenBinPrefix.length() - 1 - last4.length();
-        for (int attempt = 0; attempt < MAX_NUMBER_ATTEMPTS; attempt++) {
-            String account = String.valueOf(cardSequences.next(CardSequences.Kind.TOKEN_NUMBER));
-            if (account.length() > width) {
-                throw CbaException.conflict("TOKEN_NUMBER_RANGE_EXHAUSTED",
-                        "No token numbers left under token BIN " + tokenBinPrefix);
-            }
-            String digits = tokenBinPrefix + "0".repeat(width - account.length()) + account + "0" + last4;
-            String dpan = Luhn.completeAt(digits, 16 - 1 - last4.length());
+        for (int attempt = 0; attempt < 100; attempt++) {
+            String withoutLast4 = Luhn.randomCardNumber(tokenBinPrefix, 16 - last4.length(), numberRandom);
+            // The check position moves in front of the last four; completeAt recomputes it for the whole number.
+            String dpan = Luhn.completeAt(withoutLast4 + last4, withoutLast4.length() - 1);
             if (tokenVaultRepository.findByDpanHash(cardService.hashPan(dpan)).isEmpty()) return dpan;
         }
         throw CbaException.conflict("TOKEN_NUMBER_RANGE_EXHAUSTED", "No free token number found");
     }
-
-    private static final int MAX_NUMBER_ATTEMPTS = 1_000;
 
     public record TokenResponse(String dpan, String expiryDate, String tokenRef) {}
 }

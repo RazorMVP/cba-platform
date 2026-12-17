@@ -1,6 +1,5 @@
 package com.cba.card.card;
 
-import com.cba.card.common.CardSequences;
 import com.cba.card.bin.BinService;
 import com.cba.card.common.CbaException;
 import com.cba.card.limits.CardLimit;
@@ -31,7 +30,6 @@ import java.util.UUID;
 public class CardService {
 
     private final CardRepository            cardRepository;
-    private final CardSequences             cardSequences;
     private final CardProductRepository     cardProductRepository;
     private final PhysicalCardOrderRepository physicalCardOrderRepository;
     private final CardLimitRepository       cardLimitRepository;
@@ -323,23 +321,21 @@ public class CardService {
 
     // ── PAN Hashing ───────────────────────────────────────────────────────────
 
+    /** Account digits of BaaS card numbers; a field so a test can make them repeat (never a seeded RNG in production). */
+    java.util.random.RandomGenerator numberRandom = new java.security.SecureRandom();
+
     /**
-     * A BaaS card number, 16 digits: the product's BIN, the next card number from a sequence, the Luhn check
-     * digit (2.1). It was the BIN + eight random digits: numbers repeated (UNIQUE pan_hash) and carried no check
-     * digit, so terminals and networks refuse them. A number already issued before the sequence is skipped.
+     * A BaaS card number, 16 digits: the product's BIN, random account digits from a SecureRandom, the Luhn check
+     * digit (2.1). It had no check digit, so terminals and networks refuse it, and a collision was a 500; now a
+     * number whose pan_hash already exists is drawn again. Random, not a sequence (commit security review):
+     * sequential numbers let whoever holds one card enumerate its neighbours — a BIN attack's first step.
      */
     String nextCardNumber(String bin) {
         if (bin == null || bin.isEmpty() || bin.length() > 12 || !bin.chars().allMatch(Character::isDigit)) {
             throw CbaException.badRequest("INVALID_PRODUCT_BIN", "Card product BIN must be 1–12 digits");
         }
-        for (int attempt = 0; attempt < 1_000; attempt++) {
-            long account = cardSequences.next(CardSequences.Kind.CARD_NUMBER);
-            String pan;
-            try {
-                pan = Luhn.cardNumber(bin, account, 16);
-            } catch (IllegalArgumentException full) {
-                throw CbaException.conflict("CARD_NUMBER_RANGE_EXHAUSTED", "No card numbers left under BIN " + bin);
-            }
+        for (int attempt = 0; attempt < 100; attempt++) {
+            String pan = Luhn.randomCardNumber(bin, 16, numberRandom);
             if (!cardRepository.existsByPanHash(hashPan(pan))) return pan;
         }
         throw CbaException.conflict("CARD_NUMBER_RANGE_EXHAUSTED", "No free card number found under BIN " + bin);

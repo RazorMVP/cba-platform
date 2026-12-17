@@ -1,6 +1,6 @@
 # 2.1 — References from database sequences, not the clock or memory
 
-> **Status (2026-12-17):** approved (D1a, D2a, D3a, D4a). PR A (references; branch `fix/reference-sequences`) implemented; PR B (card reversal matching by DE90) follows. Deviations: the bulk-import scenario did **not** fail on main (each row takes more than a millisecond), concurrent transfers did (duplicate `PAY-`); the IT runs 6 threads (Hikari's default pool is 10); V74's `setval` is checked by "never a demo number" instead of a seeded row; DPANs take their account digits from a sequence too (`token_number_seq`), not random digits.
+> **Status (2026-12-17):** approved (D1a, D2a, D3a, D4a). PR A (references; branch `fix/reference-sequences`) implemented; PR B (card reversal matching by DE90) follows. Deviations: the bulk-import scenario did **not** fail on main (each row takes more than a millisecond), concurrent transfers did (duplicate `PAY-`); the IT runs 6 threads (Hikari's default pool is 10); V74's `setval` is checked by "never a demo number" instead of a seeded row; **D4a changed after the commit security review: card numbers and DPANs keep SecureRandom account digits (a sequence would let card numbers be enumerated), with the Luhn check digit and a redraw on a hash clash — no `card_number_seq` / `token_number_seq`.** CodeQL: the sequence name is bound, not concatenated.
 
 > User: "2.1" (agreed order after #328/#327: "2.1 database sequences for references").
 > After approval, copy to `docs/plans/2026-12-17-reference-sequences.md` and commit it with the PR.

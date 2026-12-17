@@ -40,6 +40,20 @@ class LuhnTest {
     }
 
     @Test
+    @DisplayName("randomCardNumber: prefix kept, Luhn-valid, and not sequential (consecutive draws spread out)")
+    void randomCardNumber() {
+        java.security.SecureRandom random = new java.security.SecureRandom();
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (int i = 0; i < 200; i++) {
+            String pan = Luhn.randomCardNumber("45000000", 16, random);
+            assertThat(pan).hasSize(16).startsWith("45000000");
+            assertThat(Luhn.isValid(pan)).isTrue();
+            seen.add(pan);
+        }
+        assertThat(seen).hasSizeGreaterThan(195);   // 200 draws from 10^7: a repeat is possible, many are not
+    }
+
+    @Test
     @DisplayName("completeAt makes any position the check: a valid number for every index, last digits kept")
     void completeAtEveryIndex() {
         Random random = new Random(7);

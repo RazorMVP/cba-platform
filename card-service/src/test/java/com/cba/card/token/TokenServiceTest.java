@@ -38,13 +38,11 @@ class TokenServiceTest {
     @Mock TokenVaultRepository tokenVaultRepository;
     @Mock CardService cardService; // concrete class
     @Spy CardSecrets cardSecrets = SECRETS; // real encryption (backlog 2 PR B)
-    @Mock(strictness = Mock.Strictness.LENIENT) com.cba.card.common.CardSequences cardSequences;
     @InjectMocks TokenService service;
 
     @BeforeEach
     void setUp() {
         ReflectionTestUtils.setField(service, "tokenBinPrefix", "9999");
-        when(cardSequences.next(com.cba.card.common.CardSequences.Kind.TOKEN_NUMBER)).thenReturn(42L, 43L);
     }
 
     private static Card card() {
@@ -67,8 +65,7 @@ class TokenServiceTest {
         TokenService.TokenResponse res = service.tokenize(cardId, UUID.randomUUID());
 
         assertThat(res.dpan()).hasSize(16).startsWith("9999").endsWith("1111");
-        // Token number from the sequence, one digit set so the DPAN passes the Luhn check (2.1).
-        assertThat(res.dpan()).startsWith("99990000042");
+        // Random account digits, one digit set so the DPAN passes the Luhn check (2.1).
         assertThat(com.cba.card.card.Luhn.isValid(res.dpan())).isTrue();
         assertThat(res.tokenRef()).isNotBlank();
         assertThat(res.expiryDate()).isEqualTo("2612");
@@ -89,11 +86,15 @@ class TokenServiceTest {
         when(tokenVaultRepository.findByDpanHash(any())).thenReturn(java.util.Optional.of(new TokenVault()),
                 java.util.Optional.empty());
         when(tokenVaultRepository.save(any(TokenVault.class))).thenAnswer(i -> i.getArgument(0));
+        // The same seed twice: without the redraw, the DPAN would be the first draw of each Random.
+        service.numberRandom = new java.util.Random(5);
+        String first = service.tokenize(cardId, UUID.randomUUID()).dpan();     // findByDpanHash: present → redrawn
+        service.numberRandom = new java.util.Random(5);
+        org.mockito.Mockito.when(tokenVaultRepository.findByDpanHash(any())).thenReturn(java.util.Optional.empty());
+        String firstDraw = service.tokenize(cardId, UUID.randomUUID()).dpan();  // no clash: the first draw
 
-        TokenService.TokenResponse res = service.tokenize(cardId, UUID.randomUUID());
-
-        assertThat(res.dpan()).startsWith("99990000043").endsWith("1111");
-        assertThat(com.cba.card.card.Luhn.isValid(res.dpan())).isTrue();
+        assertThat(first).isNotEqualTo(firstDraw).startsWith("9999").endsWith("1111");
+        assertThat(com.cba.card.card.Luhn.isValid(first)).isTrue();
     }
 
     @Test

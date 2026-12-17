@@ -24,8 +24,8 @@ public class ReferenceNumbers {
     private final JdbcTemplate jdbc;
 
     public String next(ReferenceKind kind) {
-        // The sequence name comes from the enum, never from input.
-        Long n = jdbc.queryForObject("SELECT nextval('" + kind.sequence() + "')", Long.class);
+        // Bound, never concatenated (the name only ever comes from the enum, but SQL is never built from strings).
+        Long n = jdbc.queryForObject("SELECT nextval(CAST(? AS regclass))", Long.class, kind.sequence());
         if (n == null) throw new IllegalStateException("sequence " + kind.sequence() + " returned no value");
         return kind.format(n);
     }

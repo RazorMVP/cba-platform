@@ -40,6 +40,20 @@ public final class Luhn {
     }
 
     /**
+     * A card number of {@code length} digits: {@code prefix}, random account digits drawn from {@code random}
+     * (a {@link java.security.SecureRandom} outside tests), then the check digit. Random, not sequential: a
+     * sequential number tells whoever holds one card the numbers of the cards issued next to it — the
+     * enumeration step of a BIN attack.
+     */
+    public static String randomCardNumber(String prefix, int length, java.util.random.RandomGenerator random) {
+        int width = length - prefix.length() - 1;
+        if (width < 1 || width > 18) throw new IllegalArgumentException("no room for account digits");
+        long bound = 1;
+        for (int i = 0; i < width; i++) bound *= 10;
+        return cardNumber(prefix, random.nextLong(bound), length);
+    }
+
+    /**
      * {@code digits} with the digit at {@code index} replaced so the whole number passes the check —
      * for numbers whose last digits are fixed (a DPAN keeps its card's last four). One digit always
      * fits: doubling, with 9 taken off above 9, maps 0–9 onto 0–9.

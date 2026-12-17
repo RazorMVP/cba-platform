@@ -20,11 +20,11 @@ import java.util.concurrent.Future;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * BaaS card numbers and DPANs come from database sequences and carry a Luhn check digit (2.1,
- * cont. 104). They were the BIN + eight random digits with no check digit — repeating on UNIQUE
- * pan_hash after ~12,000 cards and refused by any terminal that checks Luhn.
+ * BaaS card numbers and DPANs carry a Luhn check digit and are redrawn on a clash (2.1, cont. 104).
+ * They had no check digit — refused by any terminal that checks Luhn — and a repeat on UNIQUE pan_hash
+ * was a 500. The account digits stay random (SecureRandom): sequential numbers could be enumerated.
  */
-@DisplayName("Card numbers — BIN + sequence + Luhn, never repeated, also under concurrency")
+@DisplayName("Card numbers — BIN + random digits + Luhn, never repeated, also under concurrency")
 class CardNumbersIntegrationTest extends AbstractCardIntegrationTest {
 
     @Autowired CardService cardService;

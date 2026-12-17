@@ -25,6 +25,7 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -221,5 +222,24 @@ class AccountInfoControllerTest {
         assertThatThrownBy(() -> controller.getTransactions(cardId, null, null, 0, null, CONSENT))
                 .hasFieldOrPropertyWithValue("errorCode", "ACCOUNT_NOT_FOUND");
         verify(cardServiceClient, never()).getCardAuthorizations(any());
+    }
+
+    @Test
+    @DisplayName("transactions links: a page past the end (even Integer.MAX_VALUE) gets no Next and a Prev to the last page")
+    void transactionLinks_pageBeyondEnd_noOverflow() {
+        UUID id = UUID.randomUUID();
+        @SuppressWarnings("unchecked")
+        Map<String, Object> links = (Map<String, Object>) AccountInfoController
+                .wrapTransactions(id, List.of(), 3, Integer.MAX_VALUE, null, null).get("Links");
+
+        assertThat(links).doesNotContainKey("Next");
+        assertThat(links.get("Prev")).isEqualTo("/open-banking/v3.1/aisp/accounts/" + id + "/transactions?page=2");
+        assertThat(links.get("Last")).isEqualTo("/open-banking/v3.1/aisp/accounts/" + id + "/transactions?page=2");
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> middle = (Map<String, Object>) AccountInfoController
+                .wrapTransactions(id, List.of(), 3, 1, null, null).get("Links");
+        assertThat(middle.get("Next")).isEqualTo("/open-banking/v3.1/aisp/accounts/" + id + "/transactions?page=2");
+        assertThat(middle.get("Prev")).isEqualTo("/open-banking/v3.1/aisp/accounts/" + id + "/transactions?page=0");
     }
 }

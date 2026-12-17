@@ -76,9 +76,10 @@ _None — all Phase 1 backend modules are now complete._
 - **UK Open Banking v3.1 paging** (Read/Write API Specification, "Pagination"): the ASPSP chooses the page size and returns `Links.Next`/`Prev`/`First`/`Last` plus `Meta.TotalPages`; a TPP follows the links. 100 a page; newest first because a TPP reading a statement wants the latest booking first.
 - **Accounts are not paged**: a customer's accounts are few in practice and a TPP needs them all to act on the consent, so the list is complete; the 100-cap made it silently incomplete.
 - **Card authorizations stay one page**: card-service returns a card's history as one list (no paging there).
+- **`?page=` is attacker-controlled** (CodeQL `java/tainted-arithmetic`, high, on the first push): `page + 1 < pages` overflows at `Integer.MAX_VALUE` and would have produced a `Next` link to a negative page. The guard is `page < pages - 1` (`pages` ≥ 1), and `page + 1` runs only past it; `AccountInfoControllerTest` checks `page = Integer.MAX_VALUE` (no `Next`, `Prev` = last page). `PageRequest` multiplies in `long`, so a huge page is just an empty page.
 
 #### Build Verification
-- `OpenBankingConsentIT` 8/8, `AccountInfoControllerTest` 11/11, `ConsentServiceTest` 42/42 (`-Pfull-integration`, real PostgreSQL); the two new ITs fail against main's controller (2 failures).
+- `OpenBankingConsentIT` 8/8, `AccountInfoControllerTest` 12/12, `ConsentServiceTest` 42/42 (`-Pfull-integration`, real PostgreSQL); the two new ITs fail against main's controller (2 failures).
 
 #### Gate
 Endpoint surface changed: `@RequestParam page` on `GET /open-banking/v3.1/aisp/accounts/{id}/transactions` — api-reference (module text + matrix), Postman (`page` param, example `Links`, descriptions) and the OpenAPI snapshot updated.

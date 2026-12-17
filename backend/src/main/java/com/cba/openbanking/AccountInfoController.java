@@ -308,7 +308,7 @@ public class AccountInfoController {
         if (page > 0) {
             links.put("Prev", base + "?page=" + Math.min(page - 1, pages - 1) + range);
         }
-        if (page + 1 < pages) {
+        if (page < pages - 1) {   // never page + 1 first: page comes from the request and could be Integer.MAX_VALUE
             links.put("Next", base + "?page=" + (page + 1) + range);
         }
         return Map.of(

@@ -41,6 +41,7 @@ class CardServiceTest {
     @Mock WebhookService webhookService;
     @Mock BinService binService;
 
+    @Mock com.cba.card.common.CardSequences cardSequences;
     @InjectMocks CardService service;
 
     @BeforeEach
@@ -248,5 +249,38 @@ class CardServiceTest {
         when(cardRepository.save(any(Card.class))).thenAnswer(i -> i.getArgument(0));
 
         assertThat(service.updateControls(c.getId(), null, null, null, false).isInternationalEnabled()).isFalse();
+    }
+
+    // ── BaaS card numbers (2.1): BIN + sequence + Luhn check digit ───────────────────────────────
+
+    @Test
+    @DisplayName("a BaaS card number is the BIN, the next sequence number and a Luhn check digit")
+    void cardNumberFromSequence() {
+        when(cardSequences.next(com.cba.card.common.CardSequences.Kind.CARD_NUMBER)).thenReturn(42L);
+
+        String pan = service.nextCardNumber("45000000");
+
+        assertThat(pan).hasSize(16).startsWith("450000000000042");
+        assertThat(Luhn.isValid(pan)).isTrue();
+    }
+
+    @Test
+    @DisplayName("a number already issued (before the sequence) is skipped")
+    void cardNumberSkipsTaken() {
+        when(cardSequences.next(com.cba.card.common.CardSequences.Kind.CARD_NUMBER)).thenReturn(42L, 43L);
+        when(cardRepository.existsByPanHash(any())).thenReturn(true, false);
+
+        assertThat(service.nextCardNumber("45000000")).startsWith("450000000000043");
+    }
+
+    @Test
+    @DisplayName("a BIN that isn't digits → 400 INVALID_PRODUCT_BIN; no numbers left under the BIN → 409")
+    void cardNumberRefusals() {
+        assertThatThrownBy(() -> service.nextCardNumber("45A0"))
+                .hasFieldOrPropertyWithValue("code", "INVALID_PRODUCT_BIN");
+
+        when(cardSequences.next(com.cba.card.common.CardSequences.Kind.CARD_NUMBER)).thenReturn(10_000_000L);
+        assertThatThrownBy(() -> service.nextCardNumber("45000000"))
+                .hasFieldOrPropertyWithValue("code", "CARD_NUMBER_RANGE_EXHAUSTED");
     }
 }

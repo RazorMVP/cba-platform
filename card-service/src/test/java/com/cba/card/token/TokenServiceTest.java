@@ -38,11 +38,13 @@ class TokenServiceTest {
     @Mock TokenVaultRepository tokenVaultRepository;
     @Mock CardService cardService; // concrete class
     @Spy CardSecrets cardSecrets = SECRETS; // real encryption (backlog 2 PR B)
+    @Mock(strictness = Mock.Strictness.LENIENT) com.cba.card.common.CardSequences cardSequences;
     @InjectMocks TokenService service;
 
     @BeforeEach
     void setUp() {
         ReflectionTestUtils.setField(service, "tokenBinPrefix", "9999");
+        when(cardSequences.next(com.cba.card.common.CardSequences.Kind.TOKEN_NUMBER)).thenReturn(42L, 43L);
     }
 
     private static Card card() {
@@ -65,6 +67,9 @@ class TokenServiceTest {
         TokenService.TokenResponse res = service.tokenize(cardId, UUID.randomUUID());
 
         assertThat(res.dpan()).hasSize(16).startsWith("9999").endsWith("1111");
+        // Token number from the sequence, one digit set so the DPAN passes the Luhn check (2.1).
+        assertThat(res.dpan()).startsWith("99990000042");
+        assertThat(com.cba.card.card.Luhn.isValid(res.dpan())).isTrue();
         assertThat(res.tokenRef()).isNotBlank();
         assertThat(res.expiryDate()).isEqualTo("2612");
 
@@ -73,6 +78,22 @@ class TokenServiceTest {
         verify(tokenVaultRepository).save(saved.capture());
         assertThat(saved.getValue().getDpanEncrypted()).startsWith("ENC1:").doesNotContain(res.dpan());
         assertThat(SECRETS.decrypt(saved.getValue().getDpanEncrypted())).isEqualTo(res.dpan());
+    }
+
+    @Test
+    @DisplayName("a DPAN already in the vault (issued before the sequence) is skipped")
+    void tokenizeSkipsATakenDpan() {
+        UUID cardId = UUID.randomUUID();
+        when(cardService.findById(cardId)).thenReturn(card());
+        when(cardService.hashPan(any())).thenAnswer(i -> "h-" + i.getArgument(0));
+        when(tokenVaultRepository.findByDpanHash(any())).thenReturn(java.util.Optional.of(new TokenVault()),
+                java.util.Optional.empty());
+        when(tokenVaultRepository.save(any(TokenVault.class))).thenAnswer(i -> i.getArgument(0));
+
+        TokenService.TokenResponse res = service.tokenize(cardId, UUID.randomUUID());
+
+        assertThat(res.dpan()).startsWith("99990000043").endsWith("1111");
+        assertThat(com.cba.card.card.Luhn.isValid(res.dpan())).isTrue();
     }
 
     @Test

@@ -1,5 +1,7 @@
 package com.cba.teller;
 
+import com.cba.common.reference.ReferenceKind;
+import com.cba.common.reference.ReferenceNumbers;
 import com.cba.account.*;
 import com.cba.audit.AuditLogService;
 import com.cba.audit.AuditValues;
@@ -37,6 +39,8 @@ class TellerServiceTest {
     @Mock com.cba.account.AccountGlPosting accountGlPosting;
     @Mock AuditLogService auditLogService;
 
+    /** Answers kind.format(42), e.g. CUST-000042 (2.1: references come from database sequences). */
+    @Mock(strictness = Mock.Strictness.LENIENT) ReferenceNumbers referenceNumbers;
     @InjectMocks TellerService tellerService;
 
     private UUID tellerId;
@@ -48,6 +52,8 @@ class TellerServiceTest {
 
     @BeforeEach
     void setUp() {
+        org.mockito.Mockito.when(referenceNumbers.next(org.mockito.ArgumentMatchers.any(ReferenceKind.class)))
+                .thenAnswer(i -> i.<ReferenceKind>getArgument(0).format(42));
         tellerId  = UUID.randomUUID();
         cashierId = UUID.randomUUID();
         sessionId = UUID.randomUUID();

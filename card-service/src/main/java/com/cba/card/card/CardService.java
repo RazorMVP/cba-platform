@@ -1,5 +1,6 @@
 package com.cba.card.card;
 
+import com.cba.card.common.CardSequences;
 import com.cba.card.bin.BinService;
 import com.cba.card.common.CbaException;
 import com.cba.card.limits.CardLimit;
@@ -17,7 +18,6 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
-import java.security.SecureRandom;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.util.HexFormat;
@@ -31,6 +31,7 @@ import java.util.UUID;
 public class CardService {
 
     private final CardRepository            cardRepository;
+    private final CardSequences             cardSequences;
     private final CardProductRepository     cardProductRepository;
     private final PhysicalCardOrderRepository physicalCardOrderRepository;
     private final CardLimitRepository       cardLimitRepository;
@@ -47,7 +48,6 @@ public class CardService {
     @Lazy @Autowired
     private WebhookService webhookService;
 
-    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     // ── Issue Card ────────────────────────────────────────────────────────────
 
@@ -61,8 +61,7 @@ public class CardService {
         CardProduct product = cardProductRepository.findById(productId)
                 .orElseThrow(() -> CbaException.notFound("CARD_PRODUCT_NOT_FOUND",
                         "Card product not found: " + productId));
-        String pan    = product.getBinRangeStart() + String.format("%08d",
-                SECURE_RANDOM.nextInt(100_000_000));
+        String pan    = nextCardNumber(product.getBinRangeStart());
         String expiry = YearMonth.now().plusYears(4).format(DateTimeFormatter.ofPattern("yyMM"));
         Card saved    = issueCard(productId, customerId, linkedEntityId, virtual, pan, expiry, defaultCurrency);
         try {
@@ -323,6 +322,28 @@ public class CardService {
     }
 
     // ── PAN Hashing ───────────────────────────────────────────────────────────
+
+    /**
+     * A BaaS card number, 16 digits: the product's BIN, the next card number from a sequence, the Luhn check
+     * digit (2.1). It was the BIN + eight random digits: numbers repeated (UNIQUE pan_hash) and carried no check
+     * digit, so terminals and networks refuse them. A number already issued before the sequence is skipped.
+     */
+    String nextCardNumber(String bin) {
+        if (bin == null || bin.isEmpty() || bin.length() > 12 || !bin.chars().allMatch(Character::isDigit)) {
+            throw CbaException.badRequest("INVALID_PRODUCT_BIN", "Card product BIN must be 1–12 digits");
+        }
+        for (int attempt = 0; attempt < 1_000; attempt++) {
+            long account = cardSequences.next(CardSequences.Kind.CARD_NUMBER);
+            String pan;
+            try {
+                pan = Luhn.cardNumber(bin, account, 16);
+            } catch (IllegalArgumentException full) {
+                throw CbaException.conflict("CARD_NUMBER_RANGE_EXHAUSTED", "No card numbers left under BIN " + bin);
+            }
+            if (!cardRepository.existsByPanHash(hashPan(pan))) return pan;
+        }
+        throw CbaException.conflict("CARD_NUMBER_RANGE_EXHAUSTED", "No free card number found under BIN " + bin);
+    }
 
     public String hashPan(String pan) {
         try {

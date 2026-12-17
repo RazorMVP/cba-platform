@@ -31,6 +31,7 @@ class BureauServiceTest {
     @Mock PhysicalCardOrderRepository physicalOrderRepository;
     @Mock CdpGenerator cdpGenerator;
 
+    @Mock com.cba.card.common.CardSequences sequences;
     @InjectMocks BureauService service;
 
     private static BureauJob job(BureauJobStatus status) {
@@ -84,5 +85,15 @@ class BureauServiceTest {
         UUID id = UUID.randomUUID();
         when(jobRepository.findById(id)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> service.findById(id)).isInstanceOf(CbaException.class);
+    }
+
+    @Test
+    @DisplayName("the batch reference takes its number from the database sequence (2.1), not an in-memory counter")
+    void batchRefFromSequence() {
+        org.mockito.Mockito.when(sequences.next(com.cba.card.common.CardSequences.Kind.BUREAU_BATCH)).thenReturn(7L, 8L);
+        String today = java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE);
+
+        org.assertj.core.api.Assertions.assertThat(service.generateBatchRef()).isEqualTo("CBA-" + today + "-000007");
+        org.assertj.core.api.Assertions.assertThat(service.generateBatchRef()).isEqualTo("CBA-" + today + "-000008");
     }
 }

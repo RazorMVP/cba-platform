@@ -1,5 +1,6 @@
 package com.cba.card.bureau;
 
+import com.cba.card.common.CardSequences;
 import com.cba.card.card.Card;
 import com.cba.card.card.CardRepository;
 import com.cba.card.card.CardStatus;
@@ -17,7 +18,6 @@ import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Card personalization bureau service.
@@ -42,6 +42,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 public class BureauService {
 
     private final BureauJobRepository       jobRepository;
+    private final CardSequences             sequences;
     private final BureauJobItemRepository   itemRepository;
     private final CardRepository            cardRepository;
     private final PhysicalCardOrderRepository physicalOrderRepository;
@@ -49,8 +50,6 @@ public class BureauService {
 
     @Value("${card.bureau.name:CBA_BUREAU}")
     private String bureauName;
-
-    private static final AtomicInteger SEQ = new AtomicInteger(1);
 
     // ── Job creation ──────────────────────────────────────────────────────────
 
@@ -303,8 +302,9 @@ public class BureauService {
 
     // ── Internal helpers ──────────────────────────────────────────────────────
 
-    private String generateBatchRef() {
+    /** "CBA-&lt;date&gt;-NNNNNN" from a database sequence (2.1) — the in-memory counter restarted at 1 on every start. */
+    String generateBatchRef() {
         String date = LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE);
-        return "CBA-" + date + "-" + String.format("%06d", SEQ.getAndIncrement());
+        return "CBA-" + date + "-" + String.format("%06d", sequences.next(CardSequences.Kind.BUREAU_BATCH));
     }
 }

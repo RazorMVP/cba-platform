@@ -1,5 +1,7 @@
 package com.cba.loan;
 
+import com.cba.common.reference.ReferenceKind;
+import com.cba.common.reference.ReferenceNumbers;
 import com.cba.account.Account;
 import com.cba.account.AccountRepository;
 import com.cba.audit.AuditLogService;
@@ -46,6 +48,7 @@ import java.util.UUID;
 public class LoanService {
 
     private final LoanRepository loanRepository;
+    private final ReferenceNumbers referenceNumbers;
     private final CustomerRepository customerRepository;
     private final LoanProductRepository loanProductRepository;
     private final AccountRepository accountRepository;
@@ -82,7 +85,7 @@ public class LoanService {
             .orElseThrow(() -> CbaException.notFound("Account", request.linkedAccountId()));
 
         Loan loan = new Loan();
-        loan.setLoanAccountNumber(generateLoanNumber());
+        loan.setLoanAccountNumber(referenceNumbers.next(ReferenceKind.LOAN));
         loan.setCustomer(customer);
         loan.setProduct(product);
         loan.setLinkedAccount(linkedAccount);
@@ -786,10 +789,6 @@ public class LoanService {
             throw CbaException.badRequest("LOAN_TERM_OUT_OF_RANGE",
                 "Term must be between " + product.getMinTermMonths() + " and " + product.getMaxTermMonths() + " months");
         }
-    }
-
-    private String generateLoanNumber() {
-        return "001-LN-" + String.format("%07d", System.currentTimeMillis() % 10_000_000);
     }
 
     private Loan findById(UUID id) {

@@ -1,5 +1,7 @@
 package com.cba.payment;
 
+import com.cba.common.reference.ReferenceKind;
+import com.cba.common.reference.ReferenceNumbers;
 import com.cba.account.Account;
 import com.cba.account.AccountHoldRepository;
 import com.cba.account.AccountRepository;
@@ -42,6 +44,7 @@ import java.util.Locale;
 public class PaymentService {
 
     private final PaymentRepository             paymentRepository;
+    private final ReferenceNumbers referenceNumbers;
     private final AccountRepository             accountRepository;
     private final AccountHoldRepository         accountHoldRepository;
     private final TransactionRepository         transactionRepository;
@@ -112,7 +115,7 @@ public class PaymentService {
 
         // Create payment record
         Payment payment = new Payment();
-        payment.setReferenceNumber("PAY-" + System.currentTimeMillis());
+        payment.setReferenceNumber(referenceNumbers.next(ReferenceKind.PAYMENT));
         payment.setPaymentType(PaymentType.INTERNAL_TRANSFER);
         payment.setSourceAccount(source);
         payment.setDestinationAccount(destination);
@@ -396,7 +399,7 @@ public class PaymentService {
                     "The source account is in " + source.getCurrencyCode() + "; external payments are made in the account's currency");
         }
 
-        String ref = "EXT-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(Locale.ROOT);
+        String ref = referenceNumbers.next(ReferenceKind.EXTERNAL_PAYMENT);
         String network = req.network().toUpperCase(Locale.ROOT);
         String chargeType = req.chargeType() != null ? req.chargeType().toUpperCase(Locale.ROOT) : "SHA";
 

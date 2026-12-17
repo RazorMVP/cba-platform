@@ -57,6 +57,35 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 104) — 2026-12-17
+**References from database sequences, not the clock or memory (2.1 PR A; plan `docs/plans/2026-12-17-reference-sequences.md`, D1a D2a D4a — D3a card reversal matching is PR B). Customer numbers, loan numbers, payment / external payment / transaction / hold / teller cash references and fraud case numbers were `"X-" + System.currentTimeMillis()`, `millis % 10^7`, a static `AtomicInteger` or a few random hex characters, on UNIQUE columns: two writes in the same millisecond or a restart gave a duplicate and a 500. card-service had the same: bureau batch refs from a static counter, BaaS card numbers = BIN + 8 random digits with no Luhn check digit, the simulator's STAN in memory.**
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `common/reference/ReferenceNumbers.java`, `ReferenceKind.java` (new) | `next(kind)` = `nextval` of the kind's sequence, formatted with today's prefix and the demo data's width (`CUST-%06d`, `001-LN-%07d`, `PAY-%06d`, `EXT-%08d`, `TXN-%08d`, `HLD-/CHD-/CDB-/CRV-%08d` on one sequence, `CASH-%08d`, `CASE-%06d`); grows past the width |
+| `V74__reference_sequences.sql` (new) | 8 sequences, each `setval` past the highest number already in its format (≤ 12 digits: demo rows, old 7-digit loan numbers, old `CASE-001000`+; the old 13-digit millisecond numbers can't collide) |
+| `CustomerService`, `LoanService`, `PaymentService`, `AccountService`, `TellerService`, `FraudAlertService` | references from `ReferenceNumbers`; `generateLoanNumber`, `generateReference`, the static case counter removed |
+| card-service `common/CardSequences.java`, `card/Luhn.java`, `V25__card_sequences.sql` (new) | `bureau_batch_seq`, `card_number_seq`, `token_number_seq`, `terminal_stan_seq` (1–999999 CYCLE); Luhn `isValid` / `checkDigit` / `cardNumber` / `completeAt` |
+| card-service `BureauService`, `CardService`, `TokenService`, `terminal/*` | batch ref from the sequence; BaaS PAN = BIN + sequence + check digit (`nextCardNumber`, skips a number whose `pan_hash` exists; `400 INVALID_PRODUCT_BIN`, `409 CARD_NUMBER_RANGE_EXHAUSTED`); DPAN = token prefix + sequence + Luhn digit + last four (skips a taken `dpan_hash`; `409 TOKEN_NUMBER_RANGE_EXHAUSTED`); simulator STAN from the sequence, RRN = year digit + day of year + hour + STAN |
+| Tests | NEW `ReferenceNumbersIT` (3), `ReferenceKindTest` (4), `CardNumbersIntegrationTest` (1), `LuhnTest` (4); `CardServiceTest` +3, `TokenServiceTest` +1, `BureauServiceTest` +1; backend unit tests get a lenient `ReferenceNumbers` mock (`CustomerServiceTest`, `PaymentServiceTest` assert the kind) |
+| `docs/api-reference.html`, Postman, `docs/card-api-reference.html` (+ docs-site copies) | "Reference numbers" convention (formats, **gaps**, never reconcile by counting); `EXT-` example; card issue / tokenize: how numbers are made, the 3 new errors; bureau `batchRef` example corrected to the real format |
+| `CLAUDE.md`, plans | schema convention rule; version rows (card-service counts were cont. 70's); plan copied + index rows (R.1 row: #328 `2be7884`) |
+
+#### Key Patterns / Decisions
+- **Proven before the fix:** `ReferenceNumbersIT` on main — 6 threads of transfers → `duplicate key … payments_reference_number_key`; a fraud case after rows `CASE-001000…001100` exist → `duplicate key … fraud_cases_case_number_key`. **Not reproduced:** 200 bulk-imported customers + 50 loans passed on main (each row takes more than a millisecond); kept as a regression test, not claimed as a found failure.
+- **D1a — sequences, gaps accepted:** `nextval` is outside the transaction, takes no lock, and is shared by pods; a gap-free counter would serialise every payment on one row. Documented for integrators: never reconcile by counting references.
+- **Existing card numbers are encrypted**, so V25 can't start past them; issuing checks the hash and skips a taken number.
+- **Not changed on purpose:** derived references (`REV-`, `RET-`, `DISB-`, `FXREV-`, `RRR-`), `INT-…-<account>`, account numbers (locked counter row, works), consent IDs (random: must stay unguessable), settlement `batchRef` (one OPEN batch per date).
+- **IT sizing:** 20 threads exhausted Hikari's default pool of 10 (the after-commit listeners need connections) → 6 threads.
+
+#### Build Verification
+- Backend `clean verify -Pfull-integration` (SpotBugs skipped locally — Java 25): **1242/1242**, JaCoCo met.
+- card-service: unit **340**; `-Pfull-integration` **406/407** locally — the one is `SettlementFileTransmitterSftpIntegrationTest`, which fails the same way on unchanged main on Apple Silicon (amd64-only `atmoz/sftp` under QEMU: `prctl(PR_SET_SECCOMP): Invalid argument [preauth]` closes every connection); CI is native amd64 and ran 397/397 on main.
+
+#### Gate
+Gate grep: no endpoint or parameter change. Response changes documented: reference formats (api-reference convention), 3 new card-service error codes (card-api-reference). Postman: `EXT-` example only (no request changed).
+
 ### Session 125 (cont. 103) — 2026-12-17
 **fep-service gets the OWASP gate (decision F.1 of "merge 325 326, F.1"). fep-service — the TCP server on 8583 that carries card authorizations — had no CVE check at all and was on Spring Boot 3.2.5 with a Netty pin from that era holding Netty below the BOM. Now: Spring Boot 3.5.16 with the backend's security pins, jPOS's unused vulnerable jars excluded, the shared Spring suppressions held up by a guard test, and an OWASP job (blocking at CVSS 7) in the `FEP Service CI gate`, which becomes a required check.**
 

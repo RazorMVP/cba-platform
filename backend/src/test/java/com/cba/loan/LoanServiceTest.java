@@ -1,5 +1,7 @@
 package com.cba.loan;
 
+import com.cba.common.reference.ReferenceKind;
+import com.cba.common.reference.ReferenceNumbers;
 import com.cba.account.Account;
 import com.cba.account.AccountRepository;
 import com.cba.account.AccountStatus;
@@ -68,6 +70,8 @@ class LoanServiceTest {
     @Mock LoanImpairmentService loanImpairmentService;
     @Mock GlobalConfigurationRepository globalConfigRepository;
 
+    /** Answers kind.format(42), e.g. CUST-000042 (2.1: references come from database sequences). */
+    @Mock(strictness = Mock.Strictness.LENIENT) ReferenceNumbers referenceNumbers;
     @InjectMocks LoanService loanService;
 
     private UUID customerId;
@@ -81,6 +85,8 @@ class LoanServiceTest {
 
     @BeforeEach
     void setUp() {
+        org.mockito.Mockito.when(referenceNumbers.next(org.mockito.ArgumentMatchers.any(ReferenceKind.class)))
+                .thenAnswer(i -> i.<ReferenceKind>getArgument(0).format(42));
         customerId = UUID.randomUUID();
         productId = UUID.randomUUID();
         accountId = UUID.randomUUID();

@@ -5,7 +5,6 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.BitSet;
 import java.util.HexFormat;
-import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Minimal ISO 8583-1987 message builder for the terminal simulator.
@@ -29,8 +28,6 @@ public class Iso8583Builder {
     // DE usage: 2,3,4,7,11,12,13,14,18,22,37,39,41,42,43,49
     // These all fit in the primary bitmap (DEs 1-64).
 
-    private static final AtomicInteger STAN_COUNTER = new AtomicInteger(100000);
-
     private final StringBuilder body = new StringBuilder();
     private final BitSet bitmap = new BitSet(64);
     private final String mti;
@@ -40,16 +37,6 @@ public class Iso8583Builder {
 
     public Iso8583Builder(String mti) {
         this.mti = mti; // e.g. "0100"
-    }
-
-    /** Returns a 6-digit STAN, auto-incrementing and wrapping at 999999. */
-    public static String nextStan() {
-        int n = STAN_COUNTER.incrementAndGet();
-        if (n > 999999) {
-            STAN_COUNTER.compareAndSet(n, 100000);
-            n = 100000;
-        }
-        return String.format("%06d", n);
     }
 
     /** Sets a field value and marks its bit in the bitmap. */
@@ -145,10 +132,14 @@ public class Iso8583Builder {
         return LocalDateTime.now().format(DateTimeFormatter.ofPattern("MMdd"));
     }
 
-    /** Generates a 12-character RRN. */
-    public static String generateRrn() {
-        return String.format("%012d",
-                System.currentTimeMillis() % 1_000_000_000_000L);
+    /**
+     * A 12-character RRN (DE37): last digit of the year, day of the year, hour, then the 6-digit STAN — the
+     * usual acquirer layout. The STAN comes from a database sequence (2.1), so two transactions in the same
+     * hour never share an RRN; it was the clock in milliseconds, which repeated within a millisecond.
+     */
+    public static String rrn(String stan, LocalDateTime at) {
+        if (stan == null || !stan.matches("\\d{6}")) throw new IllegalArgumentException("STAN must be 6 digits");
+        return String.format("%d%03d%02d", at.getYear() % 10, at.getDayOfYear(), at.getHour()) + stan;
     }
 
     /** Wraps value as LLVAR (2-digit ASCII length + value). */

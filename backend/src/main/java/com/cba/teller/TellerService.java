@@ -1,5 +1,7 @@
 package com.cba.teller;
 
+import com.cba.common.reference.ReferenceKind;
+import com.cba.common.reference.ReferenceNumbers;
 import com.cba.account.Account;
 import com.cba.account.AccountGlPosting;
 import com.cba.account.AccountRepository;
@@ -25,6 +27,7 @@ import java.util.UUID;
 public class TellerService {
 
     private final TellerRepository tellerRepository;
+    private final ReferenceNumbers referenceNumbers;
     private final CashierRepository cashierRepository;
     private final TellerSessionRepository sessionRepository;
     private final CashTransactionRepository cashTransactionRepository;
@@ -244,7 +247,7 @@ public class TellerService {
         tx.setAmount(request.amount());
         tx.setCurrencyCode(currency);
         tx.setDescription(request.description());
-        tx.setReferenceNumber("CASH-" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase(Locale.ROOT));
+        tx.setReferenceNumber(referenceNumbers.next(ReferenceKind.TELLER_CASH));
 
         CashTransaction saved = cashTransactionRepository.save(tx);
         auditLogService.log("CashTransaction", saved.getId().toString(), "RECORD", null, auditOf(saved));
@@ -279,7 +282,7 @@ public class TellerService {
         tx.setAmount(amount);
         tx.setCurrencyCode(session.getCurrencyCode());
         tx.setDescription(description);
-        tx.setReferenceNumber("CASH-" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase(Locale.ROOT));
+        tx.setReferenceNumber(referenceNumbers.next(ReferenceKind.TELLER_CASH));
         CashTransaction saved = cashTransactionRepository.save(tx);
         auditLogService.log("CashTransaction", saved.getId().toString(), "RECORD", null,
                 AuditValues.of("loanId", loanId, "type", type, "amount", amount));

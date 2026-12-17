@@ -1,5 +1,7 @@
 package com.cba.account;
 
+import com.cba.common.reference.ReferenceKind;
+import com.cba.common.reference.ReferenceNumbers;
 import com.cba.account.algorithm.AccountNumberAlgorithmService;
 import com.cba.account.dto.*;
 import com.cba.audit.AuditLogService;
@@ -53,6 +55,8 @@ class AccountServiceTest {
     @Mock GlobalConfigurationRepository globalConfigRepository;
     @Mock AccountGlPosting accountGlPosting;
 
+    /** Answers kind.format(42), e.g. CUST-000042 (2.1: references come from database sequences). */
+    @Mock(strictness = Mock.Strictness.LENIENT) ReferenceNumbers referenceNumbers;
     @InjectMocks AccountService accountService;
 
     private UUID customerId;
@@ -64,6 +68,8 @@ class AccountServiceTest {
 
     @BeforeEach
     void setUp() {
+        org.mockito.Mockito.when(referenceNumbers.next(org.mockito.ArgumentMatchers.any(ReferenceKind.class)))
+                .thenAnswer(i -> i.<ReferenceKind>getArgument(0).format(42));
         customerId = UUID.randomUUID();
         productId  = UUID.randomUUID();
         accountId  = UUID.randomUUID();

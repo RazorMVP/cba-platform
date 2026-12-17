@@ -12,6 +12,7 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.*;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -51,6 +53,10 @@ public class AccountInfoController {
     private final ConsentService        consentService;
 
     static final String CONSENT_HEADER = "x-consent-id";
+    static final int TRANSACTIONS_PAGE_SIZE = 100;
+    /** Bounds used when the TPP gives no booking-date range (both inclusive). */
+    private static final Instant EARLIEST = Instant.EPOCH;
+    private static final Instant LATEST = Instant.parse("9999-12-31T23:59:59Z");
 
     // ── GET /accounts ─────────────────────────────────────────────────────────
 
@@ -66,7 +72,7 @@ public class AccountInfoController {
 
         // 1. Bank accounts (monolith)
         List<Account> accounts = reader.may(ConsentScope.ACCOUNTS_READ)
-                ? accountRepository.findByCustomerId(customerId, PageRequest.of(0, 100)).getContent()
+                ? accountRepository.findByCustomerIdOrderByAccountNumberAsc(customerId)
                 : List.of();
         List<Map<String, Object>> accountData = new ArrayList<>(accounts.stream()
                 .map(a -> Map.<String, Object>of(
@@ -155,9 +161,17 @@ public class AccountInfoController {
                     OffsetDateTime fromBookingDateTime,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
                     OffsetDateTime toBookingDateTime,
+            @RequestParam(defaultValue = "0") int page,
             @RequestHeader(value = "x-fapi-interaction-id", required = false) String interactionId,
             @RequestHeader(value = CONSENT_HEADER, required = false) String consentId) {
 
+        if (page < 0) {
+            throw CbaException.badRequest("INVALID_PARAMETER", "page must be 0 or more");
+        }
+        if (fromBookingDateTime != null && toBookingDateTime != null
+                && fromBookingDateTime.isAfter(toBookingDateTime)) {
+            throw CbaException.badRequest("INVALID_PARAMETER", "fromBookingDateTime is after toBookingDateTime");
+        }
         Reader reader = reader(consentId, ConsentScope.TRANSACTIONS_READ, ConsentScope.CARD_TRANSACTIONS_READ);
         UUID customerId = reader.customerId();
 
@@ -167,7 +181,12 @@ public class AccountInfoController {
             Account account = bankAccount.get();
             enforceOwnership(account.getCustomer().getId(), customerId, accountId);
             reader.require(ConsentScope.TRANSACTIONS_READ);
-            var transactions = transactionRepository.findByAccountId(accountId, PageRequest.of(0, 100));
+            // Newest first, TRANSACTIONS_PAGE_SIZE a page, within the booking-date range when one is given.
+            var transactions = transactionRepository.findByAccountIdAndTransactionDateBetween(accountId,
+                    fromBookingDateTime == null ? EARLIEST : fromBookingDateTime.toInstant(),
+                    toBookingDateTime == null ? LATEST : toBookingDateTime.toInstant(),
+                    PageRequest.of(page, TRANSACTIONS_PAGE_SIZE,
+                            Sort.by(Sort.Order.desc("transactionDate"), Sort.Order.desc("id"))));
             List<Map<String, Object>> txData = transactions.getContent().stream()
                     .map(t -> Map.<String, Object>of(
                             "TransactionId",          t.getId().toString(),
@@ -179,7 +198,8 @@ public class AccountInfoController {
                                                              "Currency", t.getCurrencyCode()),
                             "TransactionInformation", t.getDescription() != null ? t.getDescription() : ""
                     )).toList();
-            return ResponseEntity.ok(wrapTransactions(accountId, txData));
+            return ResponseEntity.ok(wrapTransactions(accountId, txData,
+                    transactions.getTotalPages(), page, fromBookingDateTime, toBookingDateTime));
         }
 
         // Fall back to card authorization history
@@ -191,7 +211,8 @@ public class AccountInfoController {
                     .getCardAuthorizations(accountId).stream()
                     .map(auth -> CardAccountAdapter.toObTransaction(accountId.toString(), auth))
                     .toList();
-            return ResponseEntity.ok(wrapTransactions(accountId, txData));
+            // card-service returns the card's history in one list: one page, no date filter.
+            return ResponseEntity.ok(wrapTransactions(accountId, txData, 1, 0, null, null));
         }
 
         throw CbaException.notFound("Account", accountId);
@@ -270,10 +291,33 @@ public class AccountInfoController {
                 "Links", Map.of("Self", "/open-banking/v3.1/aisp/accounts/" + accountId + "/balances"));
     }
 
-    private Map<String, Object> wrapTransactions(UUID accountId, List<Map<String, Object>> txData) {
+    /**
+     * UK Open Banking v3.1 paging: Meta.TotalPages, and Links Self/First/Last plus Prev/Next where they exist.
+     * Every link keeps the booking-date range the TPP asked for.
+     */
+    static Map<String, Object> wrapTransactions(UUID accountId, List<Map<String, Object>> txData, int totalPages,
+                                                int page, OffsetDateTime from, OffsetDateTime to) {
+        int pages = Math.max(totalPages, 1);
+        String base = "/open-banking/v3.1/aisp/accounts/" + accountId + "/transactions";
+        String range = (from == null ? "" : "&fromBookingDateTime=" + encode(from))
+                + (to == null ? "" : "&toBookingDateTime=" + encode(to));
+        Map<String, Object> links = new LinkedHashMap<>();
+        links.put("Self", base + "?page=" + page + range);
+        links.put("First", base + "?page=0" + range);
+        links.put("Last", base + "?page=" + (pages - 1) + range);
+        if (page > 0) {
+            links.put("Prev", base + "?page=" + Math.min(page - 1, pages - 1) + range);
+        }
+        if (page < pages - 1) {   // never page + 1 first: page comes from the request and could be Integer.MAX_VALUE
+            links.put("Next", base + "?page=" + (page + 1) + range);
+        }
         return Map.of(
                 "Data",  Map.of("Transaction", txData),
-                "Meta",  Map.of("TotalPages", 1),
-                "Links", Map.of("Self", "/open-banking/v3.1/aisp/accounts/" + accountId + "/transactions"));
+                "Meta",  Map.of("TotalPages", pages),
+                "Links", links);
+    }
+
+    private static String encode(OffsetDateTime t) {
+        return java.net.URLEncoder.encode(t.toString(), java.nio.charset.StandardCharsets.UTF_8);
     }
 }

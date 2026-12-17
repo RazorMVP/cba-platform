@@ -15,8 +15,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -27,6 +25,7 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -91,11 +90,11 @@ class AccountInfoControllerTest {
     void customer_resolvedByKeycloakId() {
         loginCustomer();
         when(customerAccess.callerCustomerId()).thenReturn(Optional.of(CUSTOMER_ID));
-        when(accountRepository.findByCustomerId(eq(CUSTOMER_ID), any(Pageable.class))).thenReturn(Page.empty());
+        when(accountRepository.findByCustomerIdOrderByAccountNumberAsc(CUSTOMER_ID)).thenReturn(List.of());
 
         controller.getAccounts(null, null);
 
-        verify(accountRepository).findByCustomerId(eq(CUSTOMER_ID), any(Pageable.class));
+        verify(accountRepository).findByCustomerIdOrderByAccountNumberAsc(CUSTOMER_ID);
         verify(cardServiceClient).getCardsForCustomer(CUSTOMER_ID);
         verifyNoInteractions(consentService);
     }
@@ -117,12 +116,12 @@ class AccountInfoControllerTest {
     void tpp_readsConsentCustomer() {
         loginTpp();
         consentWith("accounts_read", "card_read");
-        when(accountRepository.findByCustomerId(eq(CUSTOMER_ID), any(Pageable.class))).thenReturn(Page.empty());
+        when(accountRepository.findByCustomerIdOrderByAccountNumberAsc(CUSTOMER_ID)).thenReturn(List.of());
 
         controller.getAccounts(null, CONSENT);
 
         verify(consentService).requireUsableConsent(CONSENT, ConsentScope.ACCOUNTS_READ, ConsentScope.CARD_READ);
-        verify(accountRepository).findByCustomerId(eq(CUSTOMER_ID), any(Pageable.class));
+        verify(accountRepository).findByCustomerIdOrderByAccountNumberAsc(CUSTOMER_ID);
         verify(cardServiceClient).getCardsForCustomer(CUSTOMER_ID);
         verifyNoInteractions(customerAccess);
     }
@@ -155,11 +154,11 @@ class AccountInfoControllerTest {
     void tpp_bankScopeOnly_noCards() {
         loginTpp();
         consentWith("accounts_read");
-        when(accountRepository.findByCustomerId(eq(CUSTOMER_ID), any(Pageable.class))).thenReturn(Page.empty());
+        when(accountRepository.findByCustomerIdOrderByAccountNumberAsc(CUSTOMER_ID)).thenReturn(List.of());
 
         controller.getAccounts(null, CONSENT);
 
-        verify(accountRepository).findByCustomerId(eq(CUSTOMER_ID), any(Pageable.class));
+        verify(accountRepository).findByCustomerIdOrderByAccountNumberAsc(CUSTOMER_ID);
         verifyNoInteractions(cardServiceClient);
     }
 
@@ -220,8 +219,27 @@ class AccountInfoControllerTest {
         when(cardServiceClient.getCard(cardId)).thenReturn(Optional.of(new CardServiceClient.CardDto(
                 cardId, "DEBIT", "ACTIVE", "411111", "1111", "2812", UUID.randomUUID(), null, "Debit")));
 
-        assertThatThrownBy(() -> controller.getTransactions(cardId, null, null, null, CONSENT))
+        assertThatThrownBy(() -> controller.getTransactions(cardId, null, null, 0, null, CONSENT))
                 .hasFieldOrPropertyWithValue("errorCode", "ACCOUNT_NOT_FOUND");
         verify(cardServiceClient, never()).getCardAuthorizations(any());
+    }
+
+    @Test
+    @DisplayName("transactions links: a page past the end (even Integer.MAX_VALUE) gets no Next and a Prev to the last page")
+    void transactionLinks_pageBeyondEnd_noOverflow() {
+        UUID id = UUID.randomUUID();
+        @SuppressWarnings("unchecked")
+        Map<String, Object> links = (Map<String, Object>) AccountInfoController
+                .wrapTransactions(id, List.of(), 3, Integer.MAX_VALUE, null, null).get("Links");
+
+        assertThat(links).doesNotContainKey("Next");
+        assertThat(links.get("Prev")).isEqualTo("/open-banking/v3.1/aisp/accounts/" + id + "/transactions?page=2");
+        assertThat(links.get("Last")).isEqualTo("/open-banking/v3.1/aisp/accounts/" + id + "/transactions?page=2");
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> middle = (Map<String, Object>) AccountInfoController
+                .wrapTransactions(id, List.of(), 3, 1, null, null).get("Links");
+        assertThat(middle.get("Next")).isEqualTo("/open-banking/v3.1/aisp/accounts/" + id + "/transactions?page=2");
+        assertThat(middle.get("Prev")).isEqualTo("/open-banking/v3.1/aisp/accounts/" + id + "/transactions?page=0");
     }
 }

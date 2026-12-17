@@ -14,7 +14,6 @@ import com.cba.partner.PartnerWebhookDeliveryService;
 import com.cba.payment.Payment;
 import com.cba.payment.PaymentRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -133,7 +132,7 @@ public class ConsentService {
         UUID customerId = consent.getCustomer().getId();
         List<Map<String, Object>> accounts = new ArrayList<>();
         if (bank) {
-            accountRepository.findByCustomerId(customerId, PageRequest.of(0, 100)).forEach(a -> {
+            accountRepository.findByCustomerIdOrderByAccountNumberAsc(customerId).forEach(a -> {
                 Map<String, Object> m = new LinkedHashMap<>();
                 m.put("accountId", a.getId().toString());
                 m.put("type", a.getAccountType() == null ? null : a.getAccountType().name());

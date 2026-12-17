@@ -6750,7 +6750,7 @@
                 "accounts"
               ]
             },
-            "description": "Bank accounts (scope `accounts_read`) and cards (scope `card_read`) of the consent's customer. A TPP must name its consent in **`x-consent-id`** (missing \u2192 `400 CONSENT_ID_REQUIRED`). The consent must be the caller's own (`404`), AUTHORISED (`403 CONSENT_NOT_AUTHORISED` / `CONSENT_REVOKED` / `CONSENT_EXPIRED`) and grant at least one of the two scopes (`403 CONSENT_SCOPE_MISSING`). A CUSTOMER token reads its own accounts and needs no header."
+            "description": "Bank accounts (scope `accounts_read`) and cards (scope `card_read`) of the consent's customer. A TPP must name its consent in **`x-consent-id`** (missing \u2192 `400 CONSENT_ID_REQUIRED`). The consent must be the caller's own (`404`), AUTHORISED (`403 CONSENT_NOT_AUTHORISED` / `CONSENT_REVOKED` / `CONSENT_EXPIRED`) and grant at least one of the two scopes (`403 CONSENT_SCOPE_MISSING`). A CUSTOMER token reads its own accounts and needs no header. Every account of the customer is listed, in account-number order, and `Meta.TotalCount` is the real count (until cont. 120 the list stopped at 100, in no fixed order)."
           },
           "response": [
             {
@@ -6977,10 +6977,16 @@
                   "key": "toBookingDateTime",
                   "value": "2026-12-31T23:59:59Z",
                   "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "0",
+                  "disabled": true,
+                  "description": "0-based page of 100 transactions, newest first"
                 }
               ]
             },
-            "description": "Transactions of one account (scope `transactions_read`) or a card's authorizations (scope `card_transactions_read`) of the consent's customer. TPP: `x-consent-id` required. Same refusals as balances."
+            "description": "Transactions of one account (scope `transactions_read`) or a card's authorizations (scope `card_transactions_read`) of the consent's customer. TPP: `x-consent-id` required. Same refusals as balances. Bank transactions come **newest first, 100 a page**: `?page=` (0-based; below 0 \u2192 `400 INVALID_PARAMETER`), `Meta.TotalPages` is real, and `Links` has `Self`, `First`, `Last` and, where they exist, `Prev` / `Next` \u2014 every link keeps `fromBookingDateTime` / `toBookingDateTime`, which are applied (both inclusive; from after to \u2192 `400 INVALID_PARAMETER`). A card's authorizations are one page. Until cont. 120 the range was ignored and the endpoint returned 100 transactions in no order."
           },
           "response": [
             {
@@ -6993,7 +6999,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"Data\": {\n    \"Transaction\": [\n      {\n        \"TransactionId\": \"7a2e0000-0000-0000-0000-000000000001\",\n        \"AccountId\": \"{{accountId}}\",\n        \"CreditDebitIndicator\": \"Credit\",\n        \"Status\": \"Booked\",\n        \"BookingDateTime\": \"2026-11-02T09:15:00Z\",\n        \"Amount\": {\n          \"Amount\": \"500.0000\",\n          \"Currency\": \"USD\"\n        },\n        \"TransactionInformation\": \"Salary\"\n      }\n    ]\n  },\n  \"Meta\": {\n    \"TotalPages\": 1\n  },\n  \"Links\": {\n    \"Self\": \"/open-banking/v3.1/aisp/accounts/{{accountId}}/transactions\"\n  }\n}"
+              "body": "{\n  \"Data\": {\n    \"Transaction\": [\n      {\n        \"TransactionId\": \"7a2e0000-0000-0000-0000-000000000001\",\n        \"AccountId\": \"{{accountId}}\",\n        \"CreditDebitIndicator\": \"Credit\",\n        \"Status\": \"Booked\",\n        \"BookingDateTime\": \"2026-11-02T09:15:00Z\",\n        \"Amount\": {\n          \"Amount\": \"500.0000\",\n          \"Currency\": \"USD\"\n        },\n        \"TransactionInformation\": \"Salary\"\n      }\n    ]\n  },\n  \"Meta\": {\n    \"TotalPages\": 2\n  },\n  \"Links\": {\n    \"Self\": \"/open-banking/v3.1/aisp/accounts/{{accountId}}/transactions?page=0\",\n    \"First\": \"/open-banking/v3.1/aisp/accounts/{{accountId}}/transactions?page=0\",\n    \"Last\": \"/open-banking/v3.1/aisp/accounts/{{accountId}}/transactions?page=1\",\n    \"Next\": \"/open-banking/v3.1/aisp/accounts/{{accountId}}/transactions?page=1\"\n  }\n}"
             },
             {
               "name": "404 \u2014 not the consent customer's account",

@@ -19,6 +19,9 @@ public interface AccountRepository extends JpaRepository<Account, UUID> {
 
     Page<Account> findByCustomerId(UUID customerId, Pageable pageable);
 
+    /** Every account of a customer, in account-number order — for Open Banking, which lists them all (no paging). */
+    java.util.List<Account> findByCustomerIdOrderByAccountNumberAsc(UUID customerId);
+
     Page<Account> findByStatus(AccountStatus status, Pageable pageable);
 
     Page<Account> findByCustomerIdAndStatus(UUID customerId, AccountStatus status, Pageable pageable);

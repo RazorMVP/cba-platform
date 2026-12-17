@@ -84,6 +84,28 @@ _None — all Phase 1 backend modules are now complete._
 #### Gate
 Endpoint surface changed: `@RequestParam page` on `GET /open-banking/v3.1/aisp/accounts/{id}/transactions` — api-reference (module text + matrix), Postman (`page` param, example `Links`, descriptions) and the OpenAPI snapshot updated.
 
+### Session 125 (cont. 118) — 2026-12-17
+**Dependabot triage T.1: web — zone.js 0.16.3 → 0.16.4, keycloak-js 26.2.5, tslib 2.9.1, typescript-eslint 8.72.1 → 8.76.0, eslint 10.17.0, prettier 3.10.3; image `nginxinc/nginx-unprivileged` 1.27 → 1.31-alpine. Replaces #217, #232, #335, #341, #347, #349, #350. Playwright 1.66 (#343) deliberately left out — see below.**
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `web/package.json`, `package-lock.json` | floors raised to the versions above; lockfile by a plain `npm install --package-lock-only` — no package removed vs main, all 25 Rollup binaries kept, one transitive added (`eslint-scope` under eslint 10.17); npm writes the file back identically |
+| `web/Dockerfile` | `nginxinc/nginx-unprivileged:1.31-alpine` |
+| `CLAUDE.md` | TypeScript (typescript-eslint), zone.js, last-commit rows |
+
+#### Key Patterns / Decisions
+- **Dependabot's 5 failing web PRs** (lint, tests, audit, Docker all red together) were their lockfiles, not the versions: the same versions resolved cleanly in one combined update.
+- **Playwright 1.66 needs its own change.** Tried in this PR first: 16 screenshots differ by 1–2 % (the 1.66 Docker image's fallback monospace font renders the account-number column narrower; journal-entries grows 10 px) and the new Chromium defeats axe 4.14's icon-ligature check on 2 screens (38 `.material-icons` "color-contrast" findings — icons render identically; axe stops recognising them as icons). Accepting that means 16 reviewed baselines and an axe fix, not a version bump; Playwright went back to 1.64 here and the visual suite then passed 184/184.
+
+#### Build Verification
+- `npm ci`, `npm audit` **0**, lint **10 errors / 57 warnings** (pre-existing, unchanged), change-detection and design-token checks OK, **1322/1322** unit tests (125 files), production build OK.
+- **Visual suite (Linux amd64 Docker): 184/184** — v1 + v2 screenshots pixel-identical, no new WCAG violations; every data screen reaches its resolved state = the zone.js browser check.
+- Web image (nginx 1.31.7): healthy read-only as UID 101; assets carry all 6 security headers; `/card-svc/api/v1/internal/…` → 404.
+
+#### Gate
+API surface unchanged — verified via gate grep; no api-reference/postman edits owed.
+
 ### Session 125 (cont. 115) — 2026-12-17
 **Dependabot triage T.1, PR 5: GitHub Actions — `actions/checkout` v4 → v7 (50 uses), `actions/github-script` v7 → v9 (2), `docker/setup-buildx-action` v3.12.0 → v4.4.1 (5, SHA-pinned `f87e599…`). All three move to Node 24 (GitHub is retiring Node 20 actions). Replaces #57, #61, #348. Also: the mobile workflow skips until the Flutter app exists (it had failed on every run).**
 

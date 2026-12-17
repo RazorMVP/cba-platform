@@ -65,6 +65,7 @@ _None — all Phase 1 backend modules are now complete._
 |------|--------|
 | `fep-service/Dockerfile`, `.dockerignore` (new) | card-service's pattern: Maven build → `eclipse-temurin:21-jre-alpine`, UID/GID 10001, `EXPOSE 8082 8583` |
 | `web/Dockerfile`, `.dockerignore`, `docker/nginx.conf`, `docker/security-headers.conf` (new) | production build (`NG_APP_AUTH_BYPASS=false`, `ARG KEYCLOAK_URL`, CSP `connect-src` origin rendered at build — nothing written under `/etc/nginx` at start) → `nginx-unprivileged:1.27-alpine` on 8080; `vercel.json`'s headers; SPA fallback; `/api/` → backend; **`/card-svc/` allow-list** (`/card-svc/api/v1/`, `/card-svc/card-api/v1/`; `/card-svc/api/v1/internal*` and the rest 404) |
+| `infrastructure/keycloak/Dockerfile` | `HEALTHCHECK` (bash `/dev/tcp`, `/health/ready`, `KC_HTTP_PORT`) — Trivy DS-0026 on this PR |
 | `docs-site/`, `partner-docs/`, `partner-portal/` nginx configs + new `security-headers.conf` + Dockerfiles | headers in one snippet, included in the server block and every location with its own `add_header` |
 | `.github/workflows/fep-service-ci.yml`, `web-ci.yml` | `docker` job (in each gate's `needs`): checkout `persist-credentials: false` → build `load: true` → Trivy (SHA-pinned) → SARIF (main/develop) → login + push only on main/develop push; every action SHA-pinned |
 | `.github/workflows/security-scan.yml` | `snyk/actions/maven|node@master` → `@9adf32b… # v1.0.0` (master is ahead only in `.circleci`/`CODEOWNERS`) |
@@ -77,9 +78,11 @@ _None — all Phase 1 backend modules are now complete._
 - **The proxy must not be wider than the ingress.** card-service's ingress blackholes `/api/v1/internal` and `/actuator`; a `location /card-svc/ { proxy_pass …/; }` re-exposed both through the back office. `^~` prefix locations win over regex ones and nginx matches on the decoded, normalised URI, so `%69nternal` and `..` tricks land on the 404.
 - **Security review on the WIP commit (2 findings, both fixed):** `trivy-action@master` and unpinned `docker/*` actions ran in jobs holding `packages: write` — same fix as PR A (#332): SHA pins, scan before login, no persisted checkout credential.
 - The web image is the deployment-agnostic copy (skill gate item 5); Vercel stays its production target and builds its own.
+- **Trivy code scanning on the PR (1 HIGH, 2 LOW, fixed):** DS-0002 — `web/Dockerfile` had no `USER` (the base image runs as 101, but a scan can't see it): `USER 101:101`; DS-0026 — no `HEALTHCHECK` in web (`wget` on 8080) or Keycloak (bash `/dev/tcp` → `/health/ready` on `${KC_HTTP_PORT:-8080}`; the image has no curl/wget). Proven: both containers `healthy` (Keycloak with `KC_HTTP_PORT=8180`, web read-only); Trivy flags the old web Dockerfile (DS-0002, DS-0026) and nothing in the new ones. The PR check's "2 configurations not found" note is structural: backend/card-service image jobs upload SARIF only from pushes to main.
+- web's nginx resolves `backend` and `card-service` **at start** (as partner-portal's does): a lone container exits with `host not found in upstream`; compose's `depends_on` and the k8s Services provide the names.
 
 #### Build Verification
-- Images built locally: backend 10001:10001, card-service 10001:10001, **fep-service 10001:10001**, **web 101**.
+- Images built locally: backend 10001:10001, card-service 10001:10001, **fep-service 10001:10001**, **web 101:101** (explicit `USER`); web and Keycloak HEALTHCHECKs report `healthy`.
 - **kind (PR A's run, with these images):** fep-service UP, FEP echo `00`; web serves every `vercel.json` header on HTML **and** assets, the bundle built with `authBypass: false` (`generate-env.js`, production), `/api/v1/…` and `/card-svc/api/v1/…` 200 with a token (401 without); `/card-svc/api/v1/internal/…`, `%69nternal`, `/card-svc/actuator/health`, `/card-svc/v3/api-docs`, `/card-svc/3ds/…` → 404.
 - `docker compose config -q` OK; actionlint clean on every workflow; no `uses: …@master|@main` left.
 

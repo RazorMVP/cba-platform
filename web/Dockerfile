@@ -26,3 +26,7 @@ COPY --from=builder /app/dist/cba-web/browser /usr/share/nginx/html
 COPY --from=builder /tmp/security-headers.conf /etc/nginx/snippets/security-headers.conf
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
 EXPOSE 8080
+# The base image already runs as nginx (101); said explicitly so scanners and runAsNonRoot can see it.
+USER 101:101
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD wget -qO /dev/null http://127.0.0.1:8080/ || exit 1

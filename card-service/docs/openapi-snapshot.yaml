@@ -2873,6 +2873,8 @@ components:
           type: number
         billingCurrencyCode:
           type: string
+        terminalId:
+          type: string
     ReverseResponse:
       type: object
       properties:
@@ -2934,6 +2936,8 @@ components:
         billingCurrencyCode:
           type: string
         billingConversionRate:
+          type: string
+        transmissionDateTime:
           type: string
     CardAuthResponse:
       type: object
@@ -3754,6 +3758,11 @@ components:
           type: string
         terminalId:
           type: string
+        transmissionDateTime:
+          type: string
+        reversalOf:
+          type: string
+          format: uuid
         merchantId:
           type: string
         merchantName:

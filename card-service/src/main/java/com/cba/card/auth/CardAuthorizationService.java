@@ -33,6 +33,7 @@ import org.springframework.web.client.RestTemplate;
 
 import java.math.BigDecimal;
 import java.security.SecureRandom;
+import java.time.OffsetDateTime;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -56,6 +57,10 @@ public class CardAuthorizationService {
 
     private static final String BALANCE_INQUIRY_CODE = "310000";
     private static final SecureRandom RANDOM = new SecureRandom();
+
+    /** How far back a reversal without DE90's DE7 looks for its original — an authorization's lifetime (2.1 PR B). */
+    @org.springframework.beans.factory.annotation.Value("${card.settlement.auth-expiry-days:7}")
+    private int reversalWindowDays = 7;
 
     private final CardService               cardService;
     private final FraudEngine               fraudEngine;
@@ -367,7 +372,8 @@ public class CardAuthorizationService {
      * Reversal handler for MTI 0400/0420 — called by fep-service at
      * {@code POST /api/v1/internal/reverse}.
      *
-     * <p>Locates the original authorization by (card, STAN), gives back what an approved original
+     * <p>Locates the original authorization by DE90 (its STAN and DE7), else by STAN at the reversal's terminal
+     * within {@code card.settlement.auth-expiry-days} (2.1 PR B — it was card + STAN alone), gives back what an approved original
      * took — the backend hold is released (a completed debit — 0200, or a purchase already cleared —
      * is refunded by the same call) or the prepaid wallet restored — marks its settlement item
      * REVERSED, records a {@code 0400} entry and fires {@code AUTHORIZATION.REVERSED},
@@ -390,6 +396,13 @@ public class CardAuthorizationService {
     @Transactional
     public String reverse(String pan, BigDecimal amount, String stan, String originalDataElements,
                           BigDecimal billingAmount, String billingCurrencyCode) {
+        return reverse(pan, amount, stan, originalDataElements, billingAmount, billingCurrencyCode, null);
+    }
+
+    /** As above, with the reversal's terminal (DE41) — narrows the original's lookup when DE90 is absent. */
+    @Transactional
+    public String reverse(String pan, BigDecimal amount, String stan, String originalDataElements,
+                          BigDecimal billingAmount, String billingCurrencyCode, String terminalId) {
         try {
             Card card;
             try {
@@ -399,23 +412,28 @@ public class CardAuthorizationService {
                 return "25"; // unable to locate account
             }
 
-            // Idempotency — a reversal for this (card, STAN) is already recorded.
-            if (authLogRepository.existsByCardIdAndStanAndMti(card.getId(), stan, "0400")) {
-                log.info("Reversal already processed for card={} STAN={} — idempotent no-op",
-                        card.getId(), stan);
-                return "00";
-            }
-
-            // Locate the original authorization/advice: DE90 names its STAN (a reversal has its own DE11 —
-            // the second partial reversal of a purchase has a STAN of its own); without DE90, the same STAN.
-            Optional<AuthorizationLog> originalOpt =
-                    authLogRepository.findFirstByCardIdAndStanAndMtiNotOrderByCreatedAtDesc(
-                            card.getId(), originalStan(stan, originalDataElements), "0400");
+            // Locate the original authorization/advice (2.1 PR B). DE90 names its STAN (a reversal has its own
+            // DE11 — the second partial reversal of a purchase has a STAN of its own) and its DE7: with both, the
+            // match is exact. Otherwise: that STAN at this terminal, recent — a STAN is six digits per terminal
+            // and wraps, so card + STAN alone (as before) could name another terminal's or another day's
+            // transaction.
+            OffsetDateTime since = OffsetDateTime.now().minusDays(reversalWindowDays);
+            Optional<AuthorizationLog> originalOpt = authLogRepository.findOriginal(card.getId(),
+                    originalStan(stan, originalDataElements), originalTransmission(originalDataElements),
+                    blankToNull(terminalId), since);
             if (originalOpt.isEmpty()) {
                 log.warn("Reversal: no original found for card={} STAN={}", card.getId(), stan);
                 return "25"; // unable to locate original
             }
             AuthorizationLog original = originalOpt.get();
+
+            // Idempotency — this reversal (its STAN, this original) is already recorded. Keyed on the original,
+            // not the 0400's DE7: a repeat (0401) carries a new DE7.
+            if (authLogRepository.reversalRecorded(card.getId(), stan, original.getId(), since)) {
+                log.info("Reversal already processed for card={} STAN={} — idempotent no-op",
+                        card.getId(), stan);
+                return "00";
+            }
 
             // Lock the original for the whole reversal and read what earlier reversals already gave back
             // (backlog 15d): reversals with STANs of their own can all name this original through DE90, so the
@@ -423,7 +441,7 @@ public class CardAuthorizationService {
             // that waited on the lock sees the 0400 its first attempt committed.
             BigDecimal reversedBefore = authLogRepository.lockReversedAmount(original.getId());
             if (reversedBefore == null) reversedBefore = BigDecimal.ZERO;
-            if (authLogRepository.existsByCardIdAndStanAndMti(card.getId(), stan, "0400")) {
+            if (authLogRepository.reversalRecorded(card.getId(), stan, original.getId(), since)) {
                 log.info("Reversal already processed for card={} STAN={} — idempotent no-op", card.getId(), stan);
                 return "00";
             }
@@ -552,8 +570,10 @@ public class CardAuthorizationService {
             // Record the reversal (0400). The reserved funds were given back above.
             AuthorizationLog reversal = buildAuthLog(card, stan, "0400", amount,
                     original.getCurrencyCode(), "00", null,
-                    original.getTerminalId(), original.getMerchantId(), original.getMerchantName(),
+                    terminalId != null && !terminalId.isBlank() ? terminalId : original.getTerminalId(),
+                    original.getMerchantId(), original.getMerchantName(),
                     false, original.getScheme());
+            reversal.setReversalOf(original.getId());   // the idempotency key, with the 0400's STAN (2.1 PR B)
             reversal.setProcessingCode(original.getProcessingCode());
             reversal.setRrn(original.getRrn());
             if (original.getBillingAmount() != null || billingAmount != null) {
@@ -712,6 +732,27 @@ public class CardAuthorizationService {
         } catch (java.security.NoSuchAlgorithmException e) {
             throw new IllegalStateException("SHA-256 unavailable", e);
         }
+    }
+
+    /**
+     * The original's DE7 transmission date and time a reversal names: DE90 positions 11–20 (original MTI ‖ STAN ‖
+     * DE7 ‖ …) when they are ten digits, else null (2.1 PR B).
+     */
+    static String originalTransmission(String originalDataElements) {
+        if (originalDataElements == null || originalDataElements.length() < 20) return null;
+        String d = originalDataElements.substring(10, 20);
+        return d.chars().allMatch(Character::isDigit) ? d : null;
+    }
+
+    /** DE7 as stored: ten digits (MMDDhhmmss), else none. */
+    static String storedTransmission(String de7) {
+        if (de7 == null) return null;
+        String d = de7.trim();
+        return d.length() == 10 && d.chars().allMatch(Character::isDigit) ? d : null;
+    }
+
+    private static String blankToNull(String s) {
+        return s == null || s.isBlank() ? null : s.trim();
     }
 
     /**
@@ -912,6 +953,7 @@ public class CardAuthorizationService {
                 req.isFinancial(), req.scheme());
         entry.setProcessingCode(req.processingCode());
         entry.setRrn(req.rrn());
+        entry.setTransmissionDateTime(storedTransmission(req.transmissionDateTime()));
         entry.setMcc(req.mcc());
         entry.setEntryMode(req.posEntryMode());
         entry.setFraudScore(fraudScore);

@@ -77,6 +77,18 @@ public class AuthorizationLog {
     @Column(name = "terminal_id", length = 8)
     private String terminalId;
 
+    /**
+     * DE7 transmission date and time (MMDDhhmmss) of this message, as the acquirer sent it (V26). A reversal's
+     * DE90 names its original by STAN and this value, so the original is found exactly even after the
+     * terminal's 6-digit STAN has wrapped. Null on rows from before V26 and on advices.
+     */
+    @Column(name = "transmission_datetime", length = 10)
+    private String transmissionDateTime;
+
+    /** On a 0400: the authorization it reversed (V26). The reversal's idempotency key is (this, STAN). */
+    @Column(name = "reversal_of")
+    private java.util.UUID reversalOf;
+
     @Column(name = "merchant_id", length = 15)
     private String merchantId;
 

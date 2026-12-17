@@ -47,7 +47,8 @@ public class ReversalHandler {
                 stan,
                 originalDe90,
                 request.getString(IsoField.AMOUNT_BILLING),     // DE6/DE51 when the scheme sends them (backlog 17)
-                request.getString(IsoField.CURRENCY_BILLING));
+                request.getString(IsoField.CURRENCY_BILLING),
+                request.getString(IsoField.TERMINAL_ID));       // DE41 — the original is found at this terminal
 
         ISOMsg response = (ISOMsg) request.clone();
         response.unset(IsoField.ICC_DATA);   // never echo the request's ICC data
@@ -68,7 +69,8 @@ public class ReversalHandler {
                 stan,
                 request.getString(IsoField.ORIGINAL_DATA_ELEMENTS),
                 request.getString(IsoField.AMOUNT_BILLING),
-                request.getString(IsoField.CURRENCY_BILLING));
+                request.getString(IsoField.CURRENCY_BILLING),
+                request.getString(IsoField.TERMINAL_ID));
 
         ISOMsg response = (ISOMsg) request.clone();
         response.unset(IsoField.ICC_DATA);   // never echo the request's ICC data

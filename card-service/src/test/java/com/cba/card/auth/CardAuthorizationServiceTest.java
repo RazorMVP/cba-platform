@@ -515,8 +515,8 @@ class CardAuthorizationServiceTest {
     void reverse_recordsAndFires() {
         Card card = prepaidCard();
         when(cardService.findByPanHash(PAN)).thenReturn(card);
-        when(authLogRepository.existsByCardIdAndStanAndMti(card.getId(), REV_STAN, "0400")).thenReturn(false);
-        when(authLogRepository.findFirstByCardIdAndStanAndMtiNotOrderByCreatedAtDesc(card.getId(), REV_STAN, "0400"))
+        when(authLogRepository.reversalRecorded(eq(card.getId()), eq(REV_STAN), any(), any())).thenReturn(false);
+        when(authLogRepository.findOriginal(eq(card.getId()), eq(REV_STAN), any(), any(), any()))
                 .thenReturn(Optional.of(originalAuth(card.getId())));
 
         String rc = service.reverse(PAN, new BigDecimal("100.00"), REV_STAN, "0200000123...");
@@ -532,7 +532,9 @@ class CardAuthorizationServiceTest {
     void reverse_idempotent() {
         Card card = prepaidCard();
         when(cardService.findByPanHash(PAN)).thenReturn(card);
-        when(authLogRepository.existsByCardIdAndStanAndMti(card.getId(), REV_STAN, "0400")).thenReturn(true);
+        when(authLogRepository.findOriginal(eq(card.getId()), eq(REV_STAN), any(), any(), any()))
+                .thenReturn(Optional.of(originalAuth(card.getId())));
+        when(authLogRepository.reversalRecorded(eq(card.getId()), eq(REV_STAN), any(), any())).thenReturn(true);
 
         String rc = service.reverse(PAN, new BigDecimal("100.00"), REV_STAN, "x");
 
@@ -546,8 +548,7 @@ class CardAuthorizationServiceTest {
     void reverse_noOriginal_returns25() {
         Card card = prepaidCard();
         when(cardService.findByPanHash(PAN)).thenReturn(card);
-        when(authLogRepository.existsByCardIdAndStanAndMti(card.getId(), REV_STAN, "0400")).thenReturn(false);
-        when(authLogRepository.findFirstByCardIdAndStanAndMtiNotOrderByCreatedAtDesc(card.getId(), REV_STAN, "0400"))
+        when(authLogRepository.findOriginal(eq(card.getId()), eq(REV_STAN), any(), any(), any()))
                 .thenReturn(Optional.empty());
 
         assertThat(service.reverse(PAN, new BigDecimal("100.00"), REV_STAN, "x")).isEqualTo("25");
@@ -570,10 +571,10 @@ class CardAuthorizationServiceTest {
     void reverse_releasesHold() {
         Card card = debitCard(UUID.randomUUID());
         when(cardService.findByPanHash(PAN)).thenReturn(card);
-        when(authLogRepository.existsByCardIdAndStanAndMti(card.getId(), REV_STAN, "0400")).thenReturn(false);
+        when(authLogRepository.reversalRecorded(eq(card.getId()), eq(REV_STAN), any(), any())).thenReturn(false);
         AuthorizationLog original = originalAuth(card.getId());
         original.setHoldReference("CARD-x-000123-R1");
-        when(authLogRepository.findFirstByCardIdAndStanAndMtiNotOrderByCreatedAtDesc(card.getId(), REV_STAN, "0400"))
+        when(authLogRepository.findOriginal(eq(card.getId()), eq(REV_STAN), any(), any(), any()))
                 .thenReturn(Optional.of(original));
         when(restClientConfig.getBackendBaseUrl()).thenReturn("http://localhost:8080");
 
@@ -587,10 +588,10 @@ class CardAuthorizationServiceTest {
     void reverse_releaseFails_96_notRecorded() {
         Card card = debitCard(UUID.randomUUID());
         when(cardService.findByPanHash(PAN)).thenReturn(card);
-        when(authLogRepository.existsByCardIdAndStanAndMti(card.getId(), REV_STAN, "0400")).thenReturn(false);
+        when(authLogRepository.reversalRecorded(eq(card.getId()), eq(REV_STAN), any(), any())).thenReturn(false);
         AuthorizationLog original = originalAuth(card.getId());
         original.setHoldReference("CARD-x-000123-R1");
-        when(authLogRepository.findFirstByCardIdAndStanAndMtiNotOrderByCreatedAtDesc(card.getId(), REV_STAN, "0400"))
+        when(authLogRepository.findOriginal(eq(card.getId()), eq(REV_STAN), any(), any(), any()))
                 .thenReturn(Optional.of(original));
         when(restClientConfig.getBackendBaseUrl()).thenReturn("http://localhost:8080");
         when(backendRestTemplate.exchange(contains("/release"), eq(HttpMethod.POST), any(),
@@ -607,11 +608,11 @@ class CardAuthorizationServiceTest {
     void reverse_restoresWallet() {
         Card card = prepaidCard();
         when(cardService.findByPanHash(PAN)).thenReturn(card);
-        when(authLogRepository.existsByCardIdAndStanAndMti(card.getId(), REV_STAN, "0400")).thenReturn(false);
+        when(authLogRepository.reversalRecorded(eq(card.getId()), eq(REV_STAN), any(), any())).thenReturn(false);
         AuthorizationLog original = originalAuth(card.getId());
         original.setWalletDebit(new BigDecimal("30.00"));
         original.setAmount(new BigDecimal("3000"));   // DE4 minor units: 30.00 USD
-        when(authLogRepository.findFirstByCardIdAndStanAndMtiNotOrderByCreatedAtDesc(card.getId(), REV_STAN, "0400"))
+        when(authLogRepository.findOriginal(eq(card.getId()), eq(REV_STAN), any(), any(), any()))
                 .thenReturn(Optional.of(original));
         PrepaidWallet w = wallet("20.00");
         when(walletRepository.findByCardIdForUpdate(card.getId())).thenReturn(Optional.of(w));
@@ -659,7 +660,7 @@ class CardAuthorizationServiceTest {
     void reverse_retryAfterLock_noop() {
         Card card = prepaidCard();
         AuthorizationLog original = prepaidOriginal(card);
-        when(authLogRepository.existsByCardIdAndStanAndMti(card.getId(), REV_STAN, "0400")).thenReturn(false, true);
+        when(authLogRepository.reversalRecorded(eq(card.getId()), eq(REV_STAN), any(), any())).thenReturn(false, true);
 
         assertThat(service.reverse(PAN, new BigDecimal("1000"), REV_STAN, "x")).isEqualTo("00");
         verify(authLogRepository).lockReversedAmount(original.getId());
@@ -669,11 +670,13 @@ class CardAuthorizationServiceTest {
 
     private AuthorizationLog prepaidOriginal(Card card) {
         when(cardService.findByPanHash(PAN)).thenReturn(card);
-        when(authLogRepository.existsByCardIdAndStanAndMti(card.getId(), REV_STAN, "0400")).thenReturn(false);
+        // Lenient: a test may stub the guard again (e.g. false, then true after the lock).
+        org.mockito.Mockito.lenient()
+                .when(authLogRepository.reversalRecorded(eq(card.getId()), eq(REV_STAN), any(), any())).thenReturn(false);
         AuthorizationLog original = originalAuth(card.getId());
         original.setWalletDebit(new BigDecimal("30.00"));
         original.setAmount(new BigDecimal("3000"));
-        when(authLogRepository.findFirstByCardIdAndStanAndMtiNotOrderByCreatedAtDesc(card.getId(), REV_STAN, "0400"))
+        when(authLogRepository.findOriginal(eq(card.getId()), eq(REV_STAN), any(), any(), any()))
                 .thenReturn(Optional.of(original));
         return original;
     }
@@ -739,11 +742,11 @@ class CardAuthorizationServiceTest {
     void reverse_declinedOriginal_noGiveBack() {
         Card card = debitCard(UUID.randomUUID());
         when(cardService.findByPanHash(PAN)).thenReturn(card);
-        when(authLogRepository.existsByCardIdAndStanAndMti(card.getId(), REV_STAN, "0400")).thenReturn(false);
+        when(authLogRepository.reversalRecorded(eq(card.getId()), eq(REV_STAN), any(), any())).thenReturn(false);
         AuthorizationLog original = originalAuth(card.getId());
         original.setResponseCode("51");
         original.setHoldReference("CARD-should-not-release");
-        when(authLogRepository.findFirstByCardIdAndStanAndMtiNotOrderByCreatedAtDesc(card.getId(), REV_STAN, "0400"))
+        when(authLogRepository.findOriginal(eq(card.getId()), eq(REV_STAN), any(), any(), any()))
                 .thenReturn(Optional.of(original));
 
         service.reverse(PAN, new BigDecimal("100.00"), REV_STAN, "x");
@@ -984,11 +987,11 @@ class CardAuthorizationServiceTest {
     void reverse_partialSendsAmount() {
         Card card = debitCard(UUID.randomUUID());
         when(cardService.findByPanHash(PAN)).thenReturn(card);
-        when(authLogRepository.existsByCardIdAndStanAndMti(card.getId(), REV_STAN, "0400")).thenReturn(false);
+        when(authLogRepository.reversalRecorded(eq(card.getId()), eq(REV_STAN), any(), any())).thenReturn(false);
         AuthorizationLog original = originalAuth(card.getId());
         original.setAmount(new BigDecimal("20000"));   // 200.00 USD in minor units
         original.setHoldReference("CARD-partial");
-        when(authLogRepository.findFirstByCardIdAndStanAndMtiNotOrderByCreatedAtDesc(card.getId(), REV_STAN, "0400"))
+        when(authLogRepository.findOriginal(eq(card.getId()), eq(REV_STAN), any(), any(), any()))
                 .thenReturn(Optional.of(original));
         when(restClientConfig.getBackendBaseUrl()).thenReturn("http://localhost:8080");
 
@@ -1010,10 +1013,10 @@ class CardAuthorizationServiceTest {
     void reverse_invalidAmount_13() {
         Card card = prepaidCard();
         when(cardService.findByPanHash(PAN)).thenReturn(card);
-        when(authLogRepository.existsByCardIdAndStanAndMti(card.getId(), REV_STAN, "0400")).thenReturn(false);
+        when(authLogRepository.reversalRecorded(eq(card.getId()), eq(REV_STAN), any(), any())).thenReturn(false);
         AuthorizationLog original = originalAuth(card.getId());
         original.setWalletDebit(new BigDecimal("30.00"));
-        when(authLogRepository.findFirstByCardIdAndStanAndMtiNotOrderByCreatedAtDesc(card.getId(), REV_STAN, "0400"))
+        when(authLogRepository.findOriginal(eq(card.getId()), eq(REV_STAN), any(), any(), any()))
                 .thenReturn(Optional.of(original));
 
         assertThat(service.reverse(PAN, new BigDecimal("-3000"), REV_STAN, "x")).isEqualTo("13");
@@ -1028,12 +1031,12 @@ class CardAuthorizationServiceTest {
     void reverse_partialUncleared_keepsHold() {
         Card card = debitCard(UUID.randomUUID());
         when(cardService.findByPanHash(PAN)).thenReturn(card);
-        when(authLogRepository.existsByCardIdAndStanAndMti(card.getId(), REV_STAN, "0400")).thenReturn(false);
+        when(authLogRepository.reversalRecorded(eq(card.getId()), eq(REV_STAN), any(), any())).thenReturn(false);
         AuthorizationLog original = originalAuth(card.getId());
         original.setId(UUID.randomUUID());
         original.setAmount(new BigDecimal("20000"));
         original.setHoldReference("CARD-uncleared");
-        when(authLogRepository.findFirstByCardIdAndStanAndMtiNotOrderByCreatedAtDesc(card.getId(), REV_STAN, "0400"))
+        when(authLogRepository.findOriginal(eq(card.getId()), eq(REV_STAN), any(), any(), any()))
                 .thenReturn(Optional.of(original));
         when(settlementService.reducePendingItem(original.getId(), new BigDecimal("5000")))
                 .thenReturn(com.cba.card.settlement.SettlementService.PendingReduction.REDUCED);
@@ -1048,12 +1051,12 @@ class CardAuthorizationServiceTest {
     void reverse_partialWhileClearing_96() {
         Card card = debitCard(UUID.randomUUID());
         when(cardService.findByPanHash(PAN)).thenReturn(card);
-        when(authLogRepository.existsByCardIdAndStanAndMti(card.getId(), REV_STAN, "0400")).thenReturn(false);
+        when(authLogRepository.reversalRecorded(eq(card.getId()), eq(REV_STAN), any(), any())).thenReturn(false);
         AuthorizationLog original = originalAuth(card.getId());
         original.setId(UUID.randomUUID());
         original.setAmount(new BigDecimal("20000"));
         original.setHoldReference("CARD-clearing");
-        when(authLogRepository.findFirstByCardIdAndStanAndMtiNotOrderByCreatedAtDesc(card.getId(), REV_STAN, "0400"))
+        when(authLogRepository.findOriginal(eq(card.getId()), eq(REV_STAN), any(), any(), any()))
                 .thenReturn(Optional.of(original));
         when(settlementService.reducePendingItem(original.getId(), new BigDecimal("5000")))
                 .thenReturn(com.cba.card.settlement.SettlementService.PendingReduction.IN_CLEARING);
@@ -1068,12 +1071,12 @@ class CardAuthorizationServiceTest {
     void reverse_fullWhileClearing_96() {
         Card card = debitCard(UUID.randomUUID());
         when(cardService.findByPanHash(PAN)).thenReturn(card);
-        when(authLogRepository.existsByCardIdAndStanAndMti(card.getId(), REV_STAN, "0400")).thenReturn(false);
+        when(authLogRepository.reversalRecorded(eq(card.getId()), eq(REV_STAN), any(), any())).thenReturn(false);
         AuthorizationLog original = originalAuth(card.getId());
         original.setId(UUID.randomUUID());
         original.setAmount(new BigDecimal("20000"));
         original.setHoldReference("CARD-clearing-full");
-        when(authLogRepository.findFirstByCardIdAndStanAndMtiNotOrderByCreatedAtDesc(card.getId(), REV_STAN, "0400"))
+        when(authLogRepository.findOriginal(eq(card.getId()), eq(REV_STAN), any(), any(), any()))
                 .thenReturn(Optional.of(original));
         when(settlementService.markReversed(original.getId()))
                 .thenReturn(com.cba.card.settlement.SettlementService.ItemReversal.IN_CLEARING);
@@ -1089,12 +1092,12 @@ class CardAuthorizationServiceTest {
     void partialReversalOfCleared_recordsRefundFigures() {
         Card card = debitCard(UUID.randomUUID());
         when(cardService.findByPanHash(PAN)).thenReturn(card);
-        when(authLogRepository.existsByCardIdAndStanAndMti(card.getId(), REV_STAN, "0400")).thenReturn(false);
+        when(authLogRepository.reversalRecorded(eq(card.getId()), eq(REV_STAN), any(), any())).thenReturn(false);
         AuthorizationLog original = originalAuth(card.getId());
         original.setId(UUID.randomUUID());
         original.setAmount(new BigDecimal("10000"));
         original.setHoldReference("CARD-cleared");
-        when(authLogRepository.findFirstByCardIdAndStanAndMtiNotOrderByCreatedAtDesc(card.getId(), REV_STAN, "0400"))
+        when(authLogRepository.findOriginal(eq(card.getId()), eq(REV_STAN), any(), any(), any()))
                 .thenReturn(Optional.of(original));
         when(settlementService.reducePendingItem(original.getId(), new BigDecimal("4000")))
                 .thenReturn(com.cba.card.settlement.SettlementService.PendingReduction.NOT_PENDING);
@@ -1120,13 +1123,13 @@ class CardAuthorizationServiceTest {
     void secondPartialReversal_recordsFromRefundBlock() {
         Card card = debitCard(UUID.randomUUID());
         when(cardService.findByPanHash(PAN)).thenReturn(card);
-        when(authLogRepository.existsByCardIdAndStanAndMti(card.getId(), "000777", "0400")).thenReturn(false);
+        when(authLogRepository.reversalRecorded(eq(card.getId()), eq("000777"), any(), any())).thenReturn(false);
         AuthorizationLog original = originalAuth(card.getId());
         original.setId(UUID.randomUUID());
         original.setAmount(new BigDecimal("10000"));
         original.setHoldReference("CARD-twice");
         // DE90: original MTI 0100 + original STAN (REV_STAN) + date …
-        when(authLogRepository.findFirstByCardIdAndStanAndMtiNotOrderByCreatedAtDesc(card.getId(), REV_STAN, "0400"))
+        when(authLogRepository.findOriginal(eq(card.getId()), eq(REV_STAN), any(), any(), any()))
                 .thenReturn(Optional.of(original));
         when(settlementService.reducePendingItem(original.getId(), new BigDecimal("3000")))
                 .thenReturn(com.cba.card.settlement.SettlementService.PendingReduction.NOT_PENDING);
@@ -1175,12 +1178,12 @@ class CardAuthorizationServiceTest {
     void reverse_pendingExceeds_13() {
         Card card = debitCard(UUID.randomUUID());
         when(cardService.findByPanHash(PAN)).thenReturn(card);
-        when(authLogRepository.existsByCardIdAndStanAndMti(card.getId(), REV_STAN, "0400")).thenReturn(false);
+        when(authLogRepository.reversalRecorded(eq(card.getId()), eq(REV_STAN), any(), any())).thenReturn(false);
         AuthorizationLog original = originalAuth(card.getId());
         original.setId(UUID.randomUUID());
         original.setAmount(new BigDecimal("10000"));
         original.setHoldReference("CARD-pending");
-        when(authLogRepository.findFirstByCardIdAndStanAndMtiNotOrderByCreatedAtDesc(card.getId(), REV_STAN, "0400"))
+        when(authLogRepository.findOriginal(eq(card.getId()), eq(REV_STAN), any(), any(), any()))
                 .thenReturn(Optional.of(original));
         when(settlementService.reducePendingItem(original.getId(), new BigDecimal("5000")))
                 .thenReturn(com.cba.card.settlement.SettlementService.PendingReduction.EXCEEDS);
@@ -1205,11 +1208,11 @@ class CardAuthorizationServiceTest {
     void reverse_refundRefused_13() {
         Card card = debitCard(UUID.randomUUID());
         when(cardService.findByPanHash(PAN)).thenReturn(card);
-        when(authLogRepository.existsByCardIdAndStanAndMti(card.getId(), REV_STAN, "0400")).thenReturn(false);
+        when(authLogRepository.reversalRecorded(eq(card.getId()), eq(REV_STAN), any(), any())).thenReturn(false);
         AuthorizationLog original = originalAuth(card.getId());
         original.setHoldReference("CARD-refused");
         original.setAmount(new BigDecimal("10000"));   // the reversal is for all of it
-        when(authLogRepository.findFirstByCardIdAndStanAndMtiNotOrderByCreatedAtDesc(card.getId(), REV_STAN, "0400"))
+        when(authLogRepository.findOriginal(eq(card.getId()), eq(REV_STAN), any(), any(), any()))
                 .thenReturn(Optional.of(original));
         when(restClientConfig.getBackendBaseUrl()).thenReturn("http://localhost:8080");
         doReturn(ResponseEntity.ok(new CardAuthorizationService.Envelope<>(new CardAuthorizationService.BackendHold(
@@ -1228,11 +1231,11 @@ class CardAuthorizationServiceTest {
     void reverse_refusedWithoutReason_13() {
         Card card = debitCard(UUID.randomUUID());
         when(cardService.findByPanHash(PAN)).thenReturn(card);
-        when(authLogRepository.existsByCardIdAndStanAndMti(card.getId(), REV_STAN, "0400")).thenReturn(false);
+        when(authLogRepository.reversalRecorded(eq(card.getId()), eq(REV_STAN), any(), any())).thenReturn(false);
         AuthorizationLog original = originalAuth(card.getId());
         original.setHoldReference("CARD-noreason");
         original.setAmount(new BigDecimal("10000"));   // the reversal is for all of it
-        when(authLogRepository.findFirstByCardIdAndStanAndMtiNotOrderByCreatedAtDesc(card.getId(), REV_STAN, "0400"))
+        when(authLogRepository.findOriginal(eq(card.getId()), eq(REV_STAN), any(), any(), any()))
                 .thenReturn(Optional.of(original));
         when(restClientConfig.getBackendBaseUrl()).thenReturn("http://localhost:8080");
         doReturn(ResponseEntity.ok(new CardAuthorizationService.Envelope<>(new CardAuthorizationService.BackendHold(
@@ -1287,10 +1290,10 @@ class CardAuthorizationServiceTest {
     void reverse_marksItemReversed() {
         Card card = prepaidCard();
         when(cardService.findByPanHash(PAN)).thenReturn(card);
-        when(authLogRepository.existsByCardIdAndStanAndMti(card.getId(), REV_STAN, "0400")).thenReturn(false);
+        when(authLogRepository.reversalRecorded(eq(card.getId()), eq(REV_STAN), any(), any())).thenReturn(false);
         AuthorizationLog original = originalAuth(card.getId());
         original.setId(UUID.randomUUID());
-        when(authLogRepository.findFirstByCardIdAndStanAndMtiNotOrderByCreatedAtDesc(card.getId(), REV_STAN, "0400"))
+        when(authLogRepository.findOriginal(eq(card.getId()), eq(REV_STAN), any(), any(), any()))
                 .thenReturn(Optional.of(original));
 
         assertThat(service.reverse(PAN, new BigDecimal("100.00"), REV_STAN, "x")).isEqualTo("00");
@@ -1472,8 +1475,8 @@ class CardAuthorizationServiceTest {
         original.setBillingAmount(new BigDecimal("11500"));   // 115.00 USD
         original.setBillingCurrencyCode("840");
         original.setHoldReference("CARD-billed");
-        when(authLogRepository.existsByCardIdAndStanAndMti(card.getId(), REV_STAN, "0400")).thenReturn(false);
-        when(authLogRepository.findFirstByCardIdAndStanAndMtiNotOrderByCreatedAtDesc(card.getId(), REV_STAN, "0400"))
+        when(authLogRepository.reversalRecorded(eq(card.getId()), eq(REV_STAN), any(), any())).thenReturn(false);
+        when(authLogRepository.findOriginal(eq(card.getId()), eq(REV_STAN), any(), any(), any()))
                 .thenReturn(Optional.of(original));
         when(restClientConfig.getBackendBaseUrl()).thenReturn("http://localhost:8080");
         return original;

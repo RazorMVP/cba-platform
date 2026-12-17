@@ -69,6 +69,7 @@ public class CardServiceClient {
             body.put("isFinancial",     request.isFinancial());
             body.put("schemeData",      request.schemeData());
             body.put("acquiringCountry", request.acquiringCountry());   // DE19 — card-service's international control
+            body.put("transmissionDateTime", request.transmissionDateTime());   // DE7 — a reversal's DE90 names it
             // DE6 / DE51 / DE10 — card-service moves the card's money in the billing amount when sent (backlog 17)
             body.put("billingAmount",         request.billingAmount());
             body.put("billingCurrencyCode",   request.billingCurrencyCode());
@@ -122,6 +123,15 @@ public class CardServiceClient {
     /** As above, with the reversal's DE6/DE51 when the scheme sends them (backlog 17); null = not sent. */
     public String reverse(String pan, String amount, String stan, String originalDataElements,
                           String billingAmount, String billingCurrencyCode) {
+        return reverse(pan, amount, stan, originalDataElements, billingAmount, billingCurrencyCode, null);
+    }
+
+    /**
+     * As above, with the reversal's terminal (DE41): without DE90 card-service finds the original by STAN at
+     * this terminal — a STAN is six digits per terminal and wraps (2.1 PR B).
+     */
+    public String reverse(String pan, String amount, String stan, String originalDataElements,
+                          String billingAmount, String billingCurrencyCode, String terminalId) {
         try {
             Map<String, Object> body = new HashMap<>();
             body.put("pan",                  pan != null ? pan : "");
@@ -132,6 +142,7 @@ public class CardServiceClient {
                 body.put("billingAmount",       billingAmount);
                 body.put("billingCurrencyCode", billingCurrencyCode);
             }
+            if (terminalId != null && !terminalId.isBlank()) body.put("terminalId", terminalId);
             @SuppressWarnings("unchecked")
             Map<String, Object> response = restTemplate.postForObject(
                     cardServiceBaseUrl + "/api/v1/internal/reverse",

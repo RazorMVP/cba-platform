@@ -57,6 +57,37 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 107) — 2026-12-17
+**Every Kubernetes pod hardened, and the manifests booted for the first time (H.1 PR A; plan `docs/plans/2026-12-17-k8s-pod-hardening.md`, D1a D2a D3a D4a). Trivy's config scan reported 24 HIGH findings — no `securityContext` on any of the 8 workloads (root, writable root filesystem). Now every pod is non-root with a fixed UID, a read-only root filesystem, no privilege escalation, no capabilities, RuntimeDefault seccomp, and the namespace enforces Pod Security "restricted". Booting the real manifests in a local kind cluster — the first time they ever ran — found nine Kubernetes-only defects that meant the backend, card-service and Keycloak could never have started there; all fixed.**
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `infrastructure/k8s/namespace.yaml` | `pod-security.kubernetes.io/enforce: restricted` (+ `enforce-version`, `audit`, `warn`) |
+| `infrastructure/k8s/*/…-deployment.yaml`, `postgres/*-statefulset.yaml` (8) | `automountServiceAccountToken: false`, **`enableServiceLinks: false`**, pod `securityContext` (`runAsNonRoot`, `runAsUser`/`runAsGroup`/`fsGroup`, `seccompProfile: RuntimeDefault`), container `securityContext` (`allowPrivilegeEscalation: false`, `readOnlyRootFilesystem: true`, `drop: ["ALL"]`), `emptyDir`s for the write paths (`/tmp`; postgres `/var/run/postgresql`; redis `/data`; Keycloak `/opt/keycloak/data`); image tags `:main` with the comment above the line; web on 8080 |
+| `backend/Dockerfile`, `card-service/Dockerfile` | fixed UID/GID **10001** (`adduser -u 10001`), `USER 10001:10001` — `runAsNonRoot` refuses a user *name* it can't verify |
+| `infrastructure/keycloak/Dockerfile` (new), `.github/workflows/keycloak-image.yml` (new) | `kc.sh build --db=postgres --health-enabled=true` on `keycloak:23.0` → `cba-keycloak` (PRs build + scan; main/develop push); Deployment uses it, `KC_DB` env removed |
+| `configmaps/backend-config.yaml`, `secrets/platform-secrets.yaml`, `backend/backend-deployment.yaml` | `APP_IMAGE_STORAGE: DATABASE`; `ENCRYPTION_KEY`; SMTP: `MAIL_HOST` (placeholder) / `MAIL_PORT` 587 + `MAIL_USERNAME` / `MAIL_PASSWORD` (was `SPRING_MAIL_HOST: mailhog`) |
+| `configmaps/card-service-config.yaml` | `REDIS_HOST` / `REDIS_PORT`; `FEP_HOST: fep-service-tcp` |
+| `card-service/card-service-networkpolicy.yaml` | admits `app: web` (the back office's `/card-svc/` proxy) |
+| `*/…-ingress.yaml` (3) | `spec.ingressClassName: nginx` (deprecated annotation removed) |
+| `CLAUDE.md`, `docs/integration-runbook.md` §9a, `docs/deferred-backlog.md` item 8, `docs/plans/` | the hardening rule block and the nine defects; client-images note; go-live keys; bootstrap needs `cba-keycloak`; plan + index (2.1 marked merged: `ad6199d` · `c60fc9b`) |
+
+#### Key Patterns / Decisions
+- **The nine defects (all found by booting, none by reading):** (1) **`enableServiceLinks`** — Kubernetes injected `REDIS_PORT=tcp://10.96.x.x:6379` for the `redis` Service and card-service read it as a number (`NumberFormatException`); (2) card-service had no `REDIS_HOST` (Redis on localhost — health DOWN, rate limiting broken); (3) **`FEP_HOST`** named a Service that doesn't exist (`fep-service-tcp` is the TCP one — my cont. 106 fix was right for compose only); (4) backend had no **`ENCRYPTION_KEY`** (`Could not resolve placeholder 'ENCRYPTION_KEY'`); (5) SMTP → MailHog, not deployed (health DOWN; the prod profile would have logged in as the literal `${MAIL_USERNAME}`); (6) **Keycloak `--optimized` on the stock image**: "build time non-cli properties … kc.db … will be ignored", H2 driver, Postgres URL rejected; (7) customer images on one pod's filesystem; (8) `:latest` tags CI never pushes; (9) deprecated ingress-class annotation.
+- **Deploy-job check is end-anchored** (`grep -q "image: ${IMAGE}$"`): a trailing comment on an image line would make every deploy refuse — comments go above. Simulated: both services still rewrite and pass.
+- **Accepted, not changed:** Trivy LOW "UID ≤ 10000" / "root GID" come from the third-party images (postgres 70, redis 999, nginx 101, Keycloak 1000:0 — Keycloak's files are group-root); MEDIUM KSV-01010 flags key words like `PORT`/`STORAGE` (no secret); KSV-0125 (trusted registries) is a cluster policy. Postgres's entrypoint `chmod … /var/run/postgresql || :` fails harmlessly as non-root (tolerated by the script).
+- Throwaway kind secrets must be generated once — Postgres keeps the passwords it was initialised with (regenerating broke the DB logins until the test namespace was recreated).
+- **Commit security review (2 findings, both fixed):** (1, HIGH, fixed in PR B where the proxy lives) web's nginx forwarded every `/card-svc/…` path, bypassing card-service's ingress blackhole for `/api/v1/internal` and `/actuator` → allow-list `/card-svc/api/v1/` + `/card-svc/card-api/v1/`, `return 404` for `/card-svc/api/v1/internal*` and anything else under `/card-svc/` (proven in kind: internal, `%69nternal`, actuator, api-docs, 3DS → 404; products/cards → 200). (2, MEDIUM) `aquasecurity/trivy-action@master` ran in jobs holding `packages: write` → pinned to `ed142fd… # v0.36.0` repo-wide (backend-ci, card-service-ci, security-scan ×3, keycloak-image), and every image job now scans **before** logging in (build `load: true` → scan → upload → login → push from cache) with `checkout` `persist-credentials: false`; `docker/*` + `upload-sarif` SHA-pinned in those jobs. actionlint clean. `:main` in manifests: backlog 8 now says pin `sha-<7>`/digest at bootstrap.
+
+#### Build Verification
+- **kind (Kubernetes v1.36.1), restricted namespace:** no PodSecurity warnings at admission; **12/12 pods Ready** in ~105 s (each of backend / card-service / Keycloak restarted once while Postgres was starting — start order, not hardening); no read-only/permission error in any log except the two tolerated ones above.
+- **Smoke:** fep-service UP; card-service UP (Redis included); backend UP but mail (expected until SMTP is set); Keycloak `/health/ready` UP, realm `cba` imported; `keycloak_user` created by the cont. 106 fail-closed init; **FEP echo via the simulator → `00` Approved** (card-service → `fep-service-tcp:8583`, STAN `000001` from the 2.1 sequence); **customer image uploaded through backend pod A, read through pod B** (JPEG, 4,726 bytes).
+- **Trivy 0.69.3** config on `infrastructure/k8s`: HIGH/CRITICAL **24 → 0**. actionlint clean on `keycloak-image.yml`.
+
+#### Gate
+API surface unchanged — verified via gate grep; no api-reference/postman edits owed.
+
 ### Session 125 (cont. 106) — 2026-12-17
 **K.3 — Trivy KSV-0109 ("ConfigMap with secrets") cleared without suppressing anything, plus two real defects found on the way. And S.1 — the SFTP integration test runs on Apple Silicon.** K.3: the rule flags any ConfigMap *key* containing `token`/`pass`/`secret`/`pwd`; Trivy has no inline ignore for plain Kubernetes YAML, so the three OAuth token-endpoint keys were renamed `*_OAUTH_URI` (old names still read). S.1:  `SettlementFileTransmitterSftpIntegrationTest` used `atmoz/sftp:alpine`, which is published for amd64 only; under emulation on an arm64 Mac, sshd can't install its seccomp sandbox (`prctl(PR_SET_SECCOMP): Invalid argument [preauth]`) and closes every connection, so the card-service suite was 1 red on every developer Mac while CI (native amd64) passed — a standing red that teaches people to ignore red.**
 

@@ -13,14 +13,16 @@ FROM eclipse-temurin:21-jre-alpine
 
 WORKDIR /app
 
-RUN addgroup -S cba && adduser -S cba -G cba
+# Fixed numeric UID/GID 10001: Kubernetes' runAsNonRoot can only verify a numeric user,
+# and the k8s manifest sets runAsUser/runAsGroup/fsGroup 10001 to match.
+RUN addgroup -S -g 10001 cba && adduser -S -u 10001 -G cba cba
 
 COPY --from=builder /app/target/*.jar app.jar
 
 HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
     CMD wget -qO- http://localhost:8081/actuator/health || exit 1
 
-USER cba
+USER 10001:10001
 EXPOSE 8081
 
 ENTRYPOINT ["java", \

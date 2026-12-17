@@ -16,10 +16,28 @@ spec:
       labels:
         app: card-service
     spec:
+      # H.1 (cont. 107): non-root with a fixed UID, read-only root filesystem, no privilege escalation, all
+      # capabilities dropped, RuntimeDefault seccomp — the namespace enforces Pod Security "restricted".
+      # Anything the process writes goes to a volume declared below; add one for any new write path.
+      automountServiceAccountToken: false   # nothing here calls the Kubernetes API
+      enableServiceLinks: false   # no Docker-link env vars: Service "redis" injected REDIS_PORT=tcp://…, which card-service read as its port
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
       terminationGracePeriodSeconds: 60
       containers:
         - name: card-service
-          image: ghcr.io/razormvp/cba-platform/cba-card-service:latest
+          # bootstrap tag (CI pushes sha-<7> + main, never latest); the deploy job pins sha-<7>. No trailing comment: its check is anchored to the end of the line
+          image: ghcr.io/razormvp/cba-platform/cba-card-service:main
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           ports:
             - name: http
               containerPort: 8081
@@ -42,6 +60,9 @@ spec:
                 secretKeyRef:
                   name: card-service-secret
                   key: CBA_CARD_SERVICE_SECRET
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
           resources:
             requests:
               memory: "512Mi"
@@ -69,3 +90,7 @@ spec:
             preStop:
               exec:
                 command: ["sh", "-c", "sleep 5"]
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi

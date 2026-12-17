@@ -16,13 +16,35 @@ spec:
       labels:
         app: redis
     spec:
+      # H.1 (cont. 107): non-root with a fixed UID, read-only root filesystem, no privilege escalation, all
+      # capabilities dropped, RuntimeDefault seccomp — the namespace enforces Pod Security "restricted".
+      # Anything the process writes goes to a volume declared below; add one for any new write path.
+      automountServiceAccountToken: false   # nothing here calls the Kubernetes API
+      enableServiceLinks: false   # no Docker-link env vars: Service "redis" injected REDIS_PORT=tcp://…, which card-service read as its port
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: redis
           image: redis:7-alpine
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           args: ["redis-server", "--save", "60", "1", "--loglevel", "warning"]
           ports:
             - name: redis
               containerPort: 6379
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
           resources:
             requests:
               memory: "64Mi"
@@ -42,3 +64,10 @@ spec:
             initialDelaySeconds: 15
             periodSeconds: 30
             timeoutSeconds: 5
+      volumes:
+        - name: data
+          emptyDir:
+            sizeLimit: 512Mi
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi

@@ -283,17 +283,18 @@ services:
 
   web:
     image: ghcr.io/${GITHUB_ORG:-razormvp}/cba-platform/cba-web:${VERSION:-latest}
+    # web/Dockerfile (cont. 107): nginx-unprivileged on 8080 serving the production build, proxying /api/ to
+    # backend and /card-svc/ to card-service (same origin, as on Vercel). The Keycloak URL is baked in at build
+    # time: CI's image signs in at the production URL; `docker compose build web` makes one for this stack.
+    build:
+      context: ../web
+      args:
+        KEYCLOAK_URL: http://localhost:8180
     container_name: cba-web
     profiles: [app]
     restart: unless-stopped
-    # nginx serves the pre-built Angular SPA; env vars injected at runtime
-    # via /usr/share/nginx/html/assets/env.js (see web/nginx.conf)
-    environment:
-      API_URL: http://localhost:8080
-      CARD_API_URL: http://localhost:8081
-      KEYCLOAK_URL: http://localhost:8180
     ports:
-      - "4200:80"
+      - "4200:8080"
     depends_on:
       backend:
         condition: service_healthy

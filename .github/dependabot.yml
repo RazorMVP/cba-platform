@@ -149,6 +149,36 @@ updates:
       - dependency-name: 'eclipse-temurin'
         update-types: ['version-update:semver-major']
 
+  # fep-service, web and Keycloak got Dockerfiles in H.1 (cont. 107–108): base images watched like the others.
+  - package-ecosystem: docker
+    directory: /fep-service
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: 'eclipse-temurin'
+        update-types: ['version-update:semver-major']
+      - dependency-name: 'maven'
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: docker
+    directory: /web
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: 'node'
+        update-types: ['version-update:semver-major']
+      - dependency-name: 'nginxinc/nginx-unprivileged'
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: docker
+    directory: /infrastructure/keycloak
+    schedule:
+      interval: weekly
+    ignore:
+      # a Keycloak major changes realm import and admin API behaviour: upgrade by hand, with the realm re-tested
+      - dependency-name: 'quay.io/keycloak/keycloak'
+        update-types: ['version-update:semver-major']
+
   - package-ecosystem: docker
     directory: /docs-site
     schedule:

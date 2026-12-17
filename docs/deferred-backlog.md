@@ -389,7 +389,7 @@ The first real deploy is still the test of those two steps.
 > injected `REDIS_PORT`, `FEP_HOST` naming a Service that doesn't exist, SMTP pointing at MailHog, file-system
 > image storage, `:latest` tags, …), all fixed (CLAUDE.md → Kubernetes Deployment Flow). The bootstrap in step 2
 > now also needs the `cba-keycloak` image (built by `keycloak-image.yml` on main) and real values for
-> `ENCRYPTION_KEY`, `MAIL_*` and `MAIL_HOST`. Images for fep-service and web: H.1 PR B.
+> `ENCRYPTION_KEY`, `MAIL_*` and `MAIL_HOST`. Images for fep-service and web: built and pushed by their CI since cont. 108 (H.1 PR B).
 > **Pin images at bootstrap:** the manifests say `:main` (a moving tag) so a first `kubectl apply` finds an image; for
 > Keycloak, fep-service and web — which have no deploy job yet — rewrite each `image:` to its `sha-<7>` tag or
 > `@sha256:` digest before applying, as the backend/card-service deploy jobs do (commit security review, cont. 107).

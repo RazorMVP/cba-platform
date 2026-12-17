@@ -13,3 +13,7 @@ RUN /opt/keycloak/bin/kc.sh build --db=postgres --health-enabled=true
 
 # uid 1000 (keycloak), gid 0 — as the stock image; the manifest sets runAsUser 1000.
 USER 1000
+# No curl/wget in the Keycloak image: bash's /dev/tcp asks /health/ready (enabled by the build above) on the
+# configured HTTP port (KC_HTTP_PORT — 8180 in Kubernetes — else Keycloak's default 8080).
+HEALTHCHECK --interval=30s --timeout=10s --start-period=90s --retries=3 \
+  CMD ["bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/${KC_HTTP_PORT:-8080} && printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3"]

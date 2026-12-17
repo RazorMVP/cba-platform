@@ -1,5 +1,7 @@
 package com.cba.account;
 
+import com.cba.common.reference.ReferenceKind;
+import com.cba.common.reference.ReferenceNumbers;
 import com.cba.account.algorithm.AccountNumberAlgorithmService;
 import com.cba.account.dto.CardFunds;
 import com.cba.account.dto.CardHoldRequest;
@@ -43,6 +45,7 @@ import java.util.UUID;
 public class AccountService {
 
     private final AccountRepository accountRepository;
+    private final ReferenceNumbers referenceNumbers;
     private final TransactionRepository transactionRepository;
     private final CustomerRepository customerRepository;
     private final DepositProductRepository depositProductRepository;
@@ -229,7 +232,7 @@ public class AccountService {
         account.credit(amount);
         accountRepository.save(account);
 
-        String reference = generateReference();
+        String reference = referenceNumbers.next(ReferenceKind.TRANSACTION);
         Transaction tx = Transaction.of(account, TransactionType.DEPOSIT, amount,
             account.getBalance(), description, reference, createdBy);
         // DR Cash at Teller / CR savings control (or overdraft portfolio). Same transaction:
@@ -249,7 +252,7 @@ public class AccountService {
         account.debit(amount, effectiveAvailable);
         accountRepository.save(account);
 
-        String reference = generateReference();
+        String reference = referenceNumbers.next(ReferenceKind.TRANSACTION);
         Transaction tx = Transaction.of(account, TransactionType.WITHDRAWAL, amount,
             account.getBalance(), description, reference, createdBy);
         accountGlPosting.postCashMovement(account, before, LocalDate.now(),
@@ -392,7 +395,7 @@ public class AccountService {
         hold.setAmount(request.amount());
         hold.setReason("Card authorization " + request.reference());
         hold.setExternalReference(request.reference());
-        hold.setReferenceNumber("CHD-" + System.currentTimeMillis());
+        hold.setReferenceNumber(referenceNumbers.next(ReferenceKind.CARD_HOLD));
         hold.setExpiryDate(LocalDate.now().plusDays(cardHoldExpiryDays));
         hold.setCreatedBy(createdBy);
         AccountHold saved = accountHoldRepository.saveAndFlush(hold);
@@ -500,7 +503,7 @@ public class AccountService {
         hold.setAmount(request.amount());
         hold.setReason("Card debit " + request.reference());
         hold.setExternalReference(request.reference());
-        hold.setReferenceNumber("CDB-" + System.currentTimeMillis());
+        hold.setReferenceNumber(referenceNumbers.next(ReferenceKind.CARD_DEBIT));
         hold.setStatus(AccountHoldStatus.CAPTURED);
         hold.setCapturedAmount(request.amount());
         hold.setCapturedAt(Instant.now());
@@ -630,7 +633,7 @@ public class AccountService {
                 tombstone.setAmount(request.amount());
                 tombstone.setReason("Reversed before it was recorded " + reference);
                 tombstone.setExternalReference(reference);
-                tombstone.setReferenceNumber("CRV-" + System.currentTimeMillis());
+                tombstone.setReferenceNumber(referenceNumbers.next(ReferenceKind.CARD_RELEASE_TOMBSTONE));
                 tombstone.setStatus(AccountHoldStatus.RELEASED);
                 tombstone.setReleasedAt(Instant.now());
                 tombstone.setReleasedBy(releasedBy);
@@ -771,7 +774,7 @@ public class AccountService {
         hold.setAmount(request.amount());
         hold.setReason(request.reason());
         hold.setExpiryDate(request.expiryDate());
-        hold.setReferenceNumber("HLD-" + System.currentTimeMillis());
+        hold.setReferenceNumber(referenceNumbers.next(ReferenceKind.HOLD));
         hold.setCreatedBy(createdBy);
 
         AccountHold saved = accountHoldRepository.save(hold);
@@ -966,10 +969,6 @@ public class AccountService {
         return account.getBalance()
             .multiply(rate)
             .divide(BigDecimal.valueOf(100L * 365), 4, RoundingMode.HALF_UP);
-    }
-
-    private String generateReference() {
-        return "TXN-" + System.currentTimeMillis();
     }
 
     private Account findById(UUID id) {

@@ -27,11 +27,13 @@ import static org.mockito.Mockito.when;
 class TerminalSimulatorServiceTest {
 
     @Mock FepIso8583Client fepClient;
+    @Mock(strictness = Mock.Strictness.LENIENT) com.cba.card.common.CardSequences sequences;
     @InjectMocks TerminalSimulatorService service;
 
     @BeforeEach
     void setUp() {
         ReflectionTestUtils.setField(service, "defaultSimulatorCurrency", "840");
+        org.mockito.Mockito.when(sequences.next(com.cba.card.common.CardSequences.Kind.TERMINAL_STAN)).thenReturn(123L);
     }
 
     private static SimulateRequest req() {
@@ -74,6 +76,9 @@ class TerminalSimulatorServiceTest {
         assertThat(resp.authCode()).isEqualTo("AUTH99");
         assertThat(resp.responseMti()).isEqualTo("0110");
         assertThat(resp.requestMti()).isEqualTo("0100");
+        // STAN from the database sequence; RRN = year digit + day of year + hour + STAN (2.1).
+        assertThat(resp.stan()).isEqualTo("000123");
+        assertThat(resp.rrn()).hasSize(12).endsWith("000123");
     }
 
     private static SimulateRequest billed(String billingAmount, String billingCurrency, String rate) {

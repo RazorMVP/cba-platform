@@ -1,5 +1,7 @@
 package com.cba.customer;
 
+import com.cba.common.reference.ReferenceKind;
+import com.cba.common.reference.ReferenceNumbers;
 import com.cba.audit.AuditLogService;
 import com.cba.common.exception.CbaException;
 import com.cba.common.persistence.LikePattern;
@@ -20,6 +22,7 @@ import java.util.UUID;
 public class CustomerService {
 
     private final CustomerRepository customerRepository;
+    private final ReferenceNumbers referenceNumbers;
     private final CustomerMapper customerMapper;
     private final AuditLogService auditLogService;
     private final CustomerNameIndex nameIndex;
@@ -29,7 +32,7 @@ public class CustomerService {
     @Transactional
     public CustomerResponse createCustomer(CreateCustomerRequest request) {
         Customer customer = customerMapper.toEntity(request);
-        customer.setExternalId("CUST-" + System.currentTimeMillis());
+        customer.setExternalId(referenceNumbers.next(ReferenceKind.CUSTOMER));
         customer.setKycStatus(KycStatus.PENDING_KYC);
 
         Customer saved = customerRepository.save(customer);

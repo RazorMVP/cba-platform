@@ -1,5 +1,7 @@
 package com.cba.customer;
 
+import com.cba.common.reference.ReferenceKind;
+import com.cba.common.reference.ReferenceNumbers;
 import com.cba.audit.AuditLogService;
 import com.cba.common.exception.CbaException;
 import com.cba.customer.dto.*;
@@ -35,6 +37,8 @@ class CustomerServiceTest {
     @Spy  CustomerMapper customerMapper = new CustomerMapperImpl();
     @Spy  CustomerNameIndex nameIndex = new CustomerNameIndex("customer-service-test-name-index-key-0123", false);
 
+    /** Answers kind.format(42), e.g. CUST-000042 (2.1: references come from database sequences). */
+    @Mock(strictness = Mock.Strictness.LENIENT) ReferenceNumbers referenceNumbers;
     @InjectMocks CustomerService customerService;
 
     private UUID customerId;
@@ -43,6 +47,8 @@ class CustomerServiceTest {
 
     @BeforeEach
     void setUp() {
+        org.mockito.Mockito.when(referenceNumbers.next(org.mockito.ArgumentMatchers.any(ReferenceKind.class)))
+                .thenAnswer(i -> i.<ReferenceKind>getArgument(0).format(42));
         customerId = UUID.randomUUID();
 
         pendingCustomer = new Customer();
@@ -78,6 +84,9 @@ class CustomerServiceTest {
 
             assertThat(response.kycStatus()).isEqualTo(KycStatus.PENDING_KYC);
             verify(auditLogService).log(eq("CUSTOMER"), any(), eq("CREATED"), isNull(), any(String.class));
+            // The customer number comes from the database sequence, not the clock (2.1).
+            verify(customerRepository).save(org.mockito.ArgumentMatchers.<Customer>argThat(
+                    c -> "CUST-000042".equals(c.getExternalId())));
         }
     }
 

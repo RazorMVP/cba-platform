@@ -249,4 +249,42 @@ class CardServiceTest {
 
         assertThat(service.updateControls(c.getId(), null, null, null, false).isInternationalEnabled()).isFalse();
     }
+
+    // ── BaaS card numbers (2.1): BIN + random digits + Luhn check digit ───────────────────────────
+
+    @Test
+    @DisplayName("a BaaS card number is the BIN, random account digits and a Luhn check digit")
+    void cardNumberIsLuhnValid() {
+        for (int i = 0; i < 50; i++) {
+            String pan = service.nextCardNumber("45000000");
+            assertThat(pan).hasSize(16).startsWith("45000000");
+            assertThat(Luhn.isValid(pan)).isTrue();
+        }
+    }
+
+    @Test
+    @DisplayName("a number already issued is drawn again")
+    void cardNumberRedrawsTaken() {
+        // The same seed twice: the first draw of each Random is the same number.
+        service.numberRandom = new java.util.Random(11);
+        String taken = service.nextCardNumber("45000000");
+        service.numberRandom = new java.util.Random(11);
+        when(cardRepository.existsByPanHash(service.hashPan(taken))).thenReturn(true);
+
+        String pan = service.nextCardNumber("45000000");
+
+        assertThat(pan).isNotEqualTo(taken).startsWith("45000000");
+        assertThat(Luhn.isValid(pan)).isTrue();
+    }
+
+    @Test
+    @DisplayName("a BIN that isn't digits → 400 INVALID_PRODUCT_BIN; nothing free after 100 draws → 409")
+    void cardNumberRefusals() {
+        assertThatThrownBy(() -> service.nextCardNumber("45A0"))
+                .hasFieldOrPropertyWithValue("code", "INVALID_PRODUCT_BIN");
+
+        when(cardRepository.existsByPanHash(any())).thenReturn(true);
+        assertThatThrownBy(() -> service.nextCardNumber("45000000"))
+                .hasFieldOrPropertyWithValue("code", "CARD_NUMBER_RANGE_EXHAUSTED");
+    }
 }

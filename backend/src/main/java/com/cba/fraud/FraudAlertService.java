@@ -1,5 +1,7 @@
 package com.cba.fraud;
 
+import com.cba.common.reference.ReferenceKind;
+import com.cba.common.reference.ReferenceNumbers;
 import com.cba.common.exception.CbaException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -9,16 +11,14 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicInteger;
 
 @Service
 @RequiredArgsConstructor
 public class FraudAlertService {
 
     private final FraudAlertRepository alertRepository;
+    private final ReferenceNumbers referenceNumbers;
     private final FraudCaseRepository  caseRepository;
-
-    private static final AtomicInteger caseSeq = new AtomicInteger(1000);
 
     @Transactional(readOnly = true)
     public Page<FraudAlert> listAlerts(String status, String severity, UUID customerId, Pageable pageable) {
@@ -54,7 +54,7 @@ public class FraudAlertService {
     @Transactional
     public FraudCase createCase(String title, UUID customerId, String riskLevel, String assignedTo) {
         FraudCase fraudCase = new FraudCase();
-        fraudCase.setCaseNumber("CASE-" + String.format("%06d", caseSeq.getAndIncrement()));
+        fraudCase.setCaseNumber(referenceNumbers.next(ReferenceKind.FRAUD_CASE));
         fraudCase.setTitle(title);
         fraudCase.setCustomerId(customerId);
         fraudCase.setStatus("OPEN");

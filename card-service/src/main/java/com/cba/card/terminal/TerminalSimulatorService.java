@@ -1,5 +1,6 @@
 package com.cba.card.terminal;
 
+import com.cba.card.common.CardSequences;
 import com.cba.card.common.CbaException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -29,6 +30,7 @@ import java.util.HexFormat;
 public class TerminalSimulatorService {
 
     private final FepIso8583Client fepClient;
+    private final CardSequences    sequences;
 
     /**
      * Default ISO 4217 numeric currency code used when a simulation request omits the
@@ -68,8 +70,8 @@ public class TerminalSimulatorService {
     // ── Message Builders ──────────────────────────────────────────────────────
 
     private SimulateResponse sendAuthorization(SimulateRequest req, String processingCode) {
-        String stan  = Iso8583Builder.nextStan();
-        String rrn   = Iso8583Builder.generateRrn();
+        String stan  = nextStan();
+        String rrn   = Iso8583Builder.rrn(stan, java.time.LocalDateTime.now());
         String mode  = mapEntryMode(req.entryMode());
         String pan   = req.cardNumber() != null ? req.cardNumber() : "";
         String expiry = req.expiryDate() != null ? req.expiryDate() : "9912";
@@ -104,8 +106,8 @@ public class TerminalSimulatorService {
     }
 
     private SimulateResponse sendFinancial(SimulateRequest req, String processingCode) {
-        String stan   = Iso8583Builder.nextStan();
-        String rrn    = Iso8583Builder.generateRrn();
+        String stan   = nextStan();
+        String rrn    = Iso8583Builder.rrn(stan, java.time.LocalDateTime.now());
         String mode   = mapEntryMode(req.entryMode());
         String pan    = req.cardNumber() != null ? req.cardNumber() : "";
         String expiry  = req.expiryDate() != null ? req.expiryDate() : "9912";
@@ -138,8 +140,8 @@ public class TerminalSimulatorService {
     }
 
     private SimulateResponse sendReversal(SimulateRequest req) {
-        String stan = Iso8583Builder.nextStan();
-        String rrn  = Iso8583Builder.generateRrn();
+        String stan = nextStan();
+        String rrn  = Iso8583Builder.rrn(stan, java.time.LocalDateTime.now());
 
         // DE90 Original Data Elements: original MTI (4) + STAN (6) + Date (4) + zeros
         String originalStan = req.originalStan() != null ? req.originalStan() : "000000";
@@ -162,8 +164,8 @@ public class TerminalSimulatorService {
     }
 
     private SimulateResponse sendNetworkManagement(SimulateRequest req) {
-        String stan        = Iso8583Builder.nextStan();
-        String rrn         = Iso8583Builder.generateRrn();
+        String stan        = nextStan();
+        String rrn         = Iso8583Builder.rrn(stan, java.time.LocalDateTime.now());
         String networkCode = req.networkCode() != null ? req.networkCode() : "0301"; // echo default
 
         Iso8583Builder builder = new Iso8583Builder("0800")
@@ -378,5 +380,10 @@ public class TerminalSimulatorService {
     private static String merchantName(SimulateRequest req) {
         String name = req.merchantName() != null ? req.merchantName() : "TEST MERCHANT          NAIROBI     KE";
         return String.format("%-40s", name).substring(0, 40);
+    }
+
+    /** The next STAN (DE11), six digits, from a database sequence that wraps at 999999 (2.1). */
+    private String nextStan() {
+        return String.format("%06d", sequences.next(CardSequences.Kind.TERMINAL_STAN));
     }
 }

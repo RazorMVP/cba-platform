@@ -65,6 +65,8 @@ class TokenServiceTest {
         TokenService.TokenResponse res = service.tokenize(cardId, UUID.randomUUID());
 
         assertThat(res.dpan()).hasSize(16).startsWith("9999").endsWith("1111");
+        // Random account digits, one digit set so the DPAN passes the Luhn check (2.1).
+        assertThat(com.cba.card.card.Luhn.isValid(res.dpan())).isTrue();
         assertThat(res.tokenRef()).isNotBlank();
         assertThat(res.expiryDate()).isEqualTo("2612");
 
@@ -73,6 +75,26 @@ class TokenServiceTest {
         verify(tokenVaultRepository).save(saved.capture());
         assertThat(saved.getValue().getDpanEncrypted()).startsWith("ENC1:").doesNotContain(res.dpan());
         assertThat(SECRETS.decrypt(saved.getValue().getDpanEncrypted())).isEqualTo(res.dpan());
+    }
+
+    @Test
+    @DisplayName("a DPAN already in the vault (issued before the sequence) is skipped")
+    void tokenizeSkipsATakenDpan() {
+        UUID cardId = UUID.randomUUID();
+        when(cardService.findById(cardId)).thenReturn(card());
+        when(cardService.hashPan(any())).thenAnswer(i -> "h-" + i.getArgument(0));
+        when(tokenVaultRepository.findByDpanHash(any())).thenReturn(java.util.Optional.of(new TokenVault()),
+                java.util.Optional.empty());
+        when(tokenVaultRepository.save(any(TokenVault.class))).thenAnswer(i -> i.getArgument(0));
+        // The same seed twice: without the redraw, the DPAN would be the first draw of each Random.
+        service.numberRandom = new java.util.Random(5);
+        String first = service.tokenize(cardId, UUID.randomUUID()).dpan();     // findByDpanHash: present → redrawn
+        service.numberRandom = new java.util.Random(5);
+        org.mockito.Mockito.when(tokenVaultRepository.findByDpanHash(any())).thenReturn(java.util.Optional.empty());
+        String firstDraw = service.tokenize(cardId, UUID.randomUUID()).dpan();  // no clash: the first draw
+
+        assertThat(first).isNotEqualTo(firstDraw).startsWith("9999").endsWith("1111");
+        assertThat(com.cba.card.card.Luhn.isValid(first)).isTrue();
     }
 
     @Test

@@ -37,6 +37,7 @@ Every change that goes through plan mode has its approved plan kept here, one fi
 | 2026-12-16 | [Restyle phase 3 — screens by risk: skin every screen, convert the non-money ones to the phase 2 building blocks](2026-12-16-restyle-phase-3-screens.md) | 3.0 #314 · 3a-1 #317 · 3a-2 #318 · 3a-3a #320 | `7e8460b` · `311709e` · `3a40b2e` · `0dcbe68` |
 | 2026-12-16 | [Customer name search through a blind index (HMAC tokens, separate key, global search too)](2026-12-16-customer-name-blind-index.md) | #323 | `987df0e` |
 | 2026-12-17 | [Audit log: record facts, never entities (no personal data or secrets)](2026-12-16-audit-log-personal-data.md) | #324 | `5ec8c55` |
-| 2026-12-17 | [Decision reasons out of the audit log — erasable records (R.1)](2026-12-17-decision-reasons.md) | — | — |
+| 2026-12-17 | [Decision reasons out of the audit log — erasable records (R.1)](2026-12-17-decision-reasons.md) | #328 | `2be7884` |
+| 2026-12-17 | [References from database sequences, not the clock or memory (2.1)](2026-12-17-reference-sequences.md) | — | — |
 
 **Not here:** work done without an approved plan, including the overdue fix (#150, `f3f22fe`) and everything before 2026-10-13. Plans from those sessions weren't kept. `cba-log.md` is the record for them.

@@ -4477,7 +4477,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"data\": {\n    \"id\": \"6f0d8f0e-2c1a-4f7e-9a51-1c2b3d4e5f60\",\n    \"referenceNumber\": \"EXT-4F2A91C0\",\n    \"paymentType\": \"EXTERNAL_PAYMENT\",\n    \"sourceAccountId\": \"{{account_id}}\",\n    \"amount\": 1500.0,\n    \"currencyCode\": \"USD\",\n    \"status\": \"PROCESSING\",\n    \"externalNetwork\": \"SWIFT\",\n    \"beneficiaryName\": \"John Doe\",\n    \"externalReference\": \"INV-2026-042\",\n    \"chargeType\": \"SHA\",\n    \"networkReference\": \"eb6305c9-1f7f-49de-aed0-16487c27b42d\",\n    \"submitOutcome\": \"ACCEPTED\",\n    \"settledAt\": null,\n    \"outcomeSource\": null,\n    \"failureReason\": null\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
+              "body": "{\n  \"data\": {\n    \"id\": \"6f0d8f0e-2c1a-4f7e-9a51-1c2b3d4e5f60\",\n    \"referenceNumber\": \"EXT-00001234\",\n    \"paymentType\": \"EXTERNAL_PAYMENT\",\n    \"sourceAccountId\": \"{{account_id}}\",\n    \"amount\": 1500.0,\n    \"currencyCode\": \"USD\",\n    \"status\": \"PROCESSING\",\n    \"externalNetwork\": \"SWIFT\",\n    \"beneficiaryName\": \"John Doe\",\n    \"externalReference\": \"INV-2026-042\",\n    \"chargeType\": \"SHA\",\n    \"networkReference\": \"eb6305c9-1f7f-49de-aed0-16487c27b42d\",\n    \"submitOutcome\": \"ACCEPTED\",\n    \"settledAt\": null,\n    \"outcomeSource\": null,\n    \"failureReason\": null\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
             }
           ]
         },
@@ -4570,7 +4570,7 @@
             "description": "Called by the external payments gateway, not by staff. No Authorization header: the body is signed with EXTERNAL_PAYMENT_CALLBACK_SECRET (X-Gateway-Timestamp epoch seconds within 5 minutes; X-Gateway-Signature: sha256=hex(HMAC-SHA256(secret, timestamp + '.' + rawBody))). status SETTLED \u2192 DR 2400 / CR nostro, payment COMPLETED; RETURNED \u2192 source credited, DR 2400 / CR deposit, RETURNED; REJECTED \u2192 same postings, FAILED. Same outcome again \u2192 REPEAT. Errors: 401 INVALID_SIGNATURE, 503 CALLBACK_NOT_CONFIGURED, 400 INVALID_CALLBACK, 404, 409 PAYMENT_NOT_PROCESSING / REFERENCE_MISMATCH. The pre-request script signs it from the environment variable external_payment_callback_secret.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"reference\": \"EXT-4F2A91C0\",\n  \"networkReference\": \"eb6305c9-1f7f-49de-aed0-16487c27b42d\",\n  \"status\": \"SETTLED\"\n}",
+              "raw": "{\n  \"reference\": \"EXT-00001234\",\n  \"networkReference\": \"eb6305c9-1f7f-49de-aed0-16487c27b42d\",\n  \"status\": \"SETTLED\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -4590,7 +4590,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"data\": {\n    \"result\": \"APPLIED\",\n    \"paymentId\": \"6f0d8f0e-2c1a-4f7e-9a51-1c2b3d4e5f60\",\n    \"reference\": \"EXT-4F2A91C0\",\n    \"status\": \"COMPLETED\"\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
+              "body": "{\n  \"data\": {\n    \"result\": \"APPLIED\",\n    \"paymentId\": \"6f0d8f0e-2c1a-4f7e-9a51-1c2b3d4e5f60\",\n    \"reference\": \"EXT-00001234\",\n    \"status\": \"COMPLETED\"\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
             },
             {
               "name": "401 \u2014 bad signature",

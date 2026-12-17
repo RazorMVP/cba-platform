@@ -17,7 +17,6 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
-import java.security.SecureRandom;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.util.HexFormat;
@@ -47,7 +46,6 @@ public class CardService {
     @Lazy @Autowired
     private WebhookService webhookService;
 
-    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     // ── Issue Card ────────────────────────────────────────────────────────────
 
@@ -61,8 +59,7 @@ public class CardService {
         CardProduct product = cardProductRepository.findById(productId)
                 .orElseThrow(() -> CbaException.notFound("CARD_PRODUCT_NOT_FOUND",
                         "Card product not found: " + productId));
-        String pan    = product.getBinRangeStart() + String.format("%08d",
-                SECURE_RANDOM.nextInt(100_000_000));
+        String pan    = nextCardNumber(product.getBinRangeStart());
         String expiry = YearMonth.now().plusYears(4).format(DateTimeFormatter.ofPattern("yyMM"));
         Card saved    = issueCard(productId, customerId, linkedEntityId, virtual, pan, expiry, defaultCurrency);
         try {
@@ -323,6 +320,26 @@ public class CardService {
     }
 
     // ── PAN Hashing ───────────────────────────────────────────────────────────
+
+    /** Account digits of BaaS card numbers; a field so a test can make them repeat (never a seeded RNG in production). */
+    java.util.random.RandomGenerator numberRandom = new java.security.SecureRandom();
+
+    /**
+     * A BaaS card number, 16 digits: the product's BIN, random account digits from a SecureRandom, the Luhn check
+     * digit (2.1). It had no check digit, so terminals and networks refuse it, and a collision was a 500; now a
+     * number whose pan_hash already exists is drawn again. Random, not a sequence (commit security review):
+     * sequential numbers let whoever holds one card enumerate its neighbours — a BIN attack's first step.
+     */
+    String nextCardNumber(String bin) {
+        if (bin == null || bin.isEmpty() || bin.length() > 12 || !bin.chars().allMatch(Character::isDigit)) {
+            throw CbaException.badRequest("INVALID_PRODUCT_BIN", "Card product BIN must be 1–12 digits");
+        }
+        for (int attempt = 0; attempt < 100; attempt++) {
+            String pan = Luhn.randomCardNumber(bin, 16, numberRandom);
+            if (!cardRepository.existsByPanHash(hashPan(pan))) return pan;
+        }
+        throw CbaException.conflict("CARD_NUMBER_RANGE_EXHAUSTED", "No free card number found under BIN " + bin);
+    }
 
     public String hashPan(String pan) {
         try {

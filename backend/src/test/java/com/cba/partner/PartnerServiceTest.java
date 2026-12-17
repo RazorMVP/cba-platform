@@ -36,6 +36,7 @@ class PartnerServiceTest {
     @Mock com.cba.openbanking.ConsentRepository consentRepo;
     @Mock com.cba.openbanking.ConsentService consentService;
     @Mock com.cba.audit.AuditLogService auditLogService;
+    @Mock com.cba.audit.DecisionReasonService decisionReasons;
 
     @InjectMocks PartnerService service;
 

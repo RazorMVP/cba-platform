@@ -7941,7 +7941,7 @@
     },
     {
       "name": "10 \u00b7 Audit Log",
-      "description": "## Audit Log Module\n\nAn immutable, append-only log of every state-changing operation in the platform.\n\n### Key Rules\n- **Never updated or deleted** \u2014 audit records are permanent\n- **REQUIRES_NEW transaction** \u2014 audit is persisted even if the main transaction rolls back\n- **Minimum retention**: 10 years (compliance requirement)\n- **PII masked** in log entries \u2014 account numbers shown as `****1234`\n\n### Fields\n| Field | Description |\n|-------|-------------|\n| entityType | e.g., Customer, Account, Loan |\n| entityId | UUID of the affected record |\n| action | e.g., CREATE, UPDATE, APPROVE, DISBURSE |\n| changedBy | User/system that triggered the change |\n| oldValues | JSONB snapshot before change |\n| newValues | JSONB snapshot after change |\n| changedAt | Timestamp (TIMESTAMPTZ) |\n| ipAddress | Request origin IP |",
+      "description": "## Audit Log Module\n\nAn immutable, append-only log of every state-changing operation in the platform.\n\n### Key Rules\n- **Never updated or deleted** \u2014 audit records are permanent\n- **REQUIRES_NEW transaction** \u2014 audit is persisted even if the main transaction rolls back\n- **Minimum retention**: 10 years (compliance requirement)\n- **PII masked** in log entries \u2014 account numbers shown as `****1234`\n\n### Fields\n| Field | Description |\n|-------|-------------|\n| entityType | e.g., Customer, Account, Loan |\n| entityId | UUID of the affected record |\n| action | e.g., CREATE, UPDATE, APPROVE, DISBURSE |\n| changedBy | User/system that triggered the change |\n| oldValues | JSONB snapshot before change |\n| newValues | JSONB snapshot after change |\n| changedAt | Timestamp (TIMESTAMPTZ) |\n| ipAddress | Request origin IP |\n\n### Decision reasons (cont. 102)\nReasons staff type for decisions (loan reject / write-off / waiver / foreclosure, external payment outcome, partner suspension, consent revoke, account hold) are **not** written to the audit log: an entry records `reasonId`, and the text lives on an erasable record under `/api/v1/decision-reasons` (ADMIN).",
       "item": [
         {
           "name": "List Audit Logs",
@@ -8075,6 +8075,208 @@
             {
               "lang": "Ruby (Net::HTTP)",
               "source": "require 'net/http'\nrequire 'json'\n\nuri = URI('{{base_url}}/api/v1/audit/{{auditId}}')\nhttp = Net::HTTP.new(uri.host, uri.port)\nreq = Net::HTTP::Get.new(uri)\nreq['Authorization'] = 'Bearer {{access_token}}'\nreq['Content-Type'] = 'application/json'\nreq['X-Tenant-ID'] = '{{tenant_id}}'\nputs http.request(req).body"
+            }
+          ]
+        },
+        {
+          "name": "Get Decision Reason",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Tenant-ID",
+                "value": "{{tenant_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/decision-reasons/{{reason_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "decision-reasons",
+                "{{reason_id}}"
+              ]
+            },
+            "description": "ADMIN. The reason a staff member gave for a decision, by the `reasonId` its audit entry records (cont. 102). Redacted \u2192 `reason: null`, `redacted: true` with who/when/basis. 404 `NOT_FOUND` for an unknown id."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": \"6f1c2a90-0000-4000-8000-000000000001\",\n    \"entityType\": \"Loan\",\n    \"entityId\": \"3b7e\\u2026\",\n    \"action\": \"REJECTED\",\n    \"reason\": \"Duplicate application\",\n    \"givenBy\": \"teller1\",\n    \"givenAt\": \"2026-12-17T09:00:00Z\",\n    \"redacted\": false,\n    \"redactedAt\": null,\n    \"redactedBy\": null,\n    \"redactionBasis\": null,\n    \"redactionReference\": null\n  },\n  \"errors\": []\n}"
+            }
+          ],
+          "x-code-samples": [
+            {
+              "lang": "cURL",
+              "source": "curl -X GET '{{base_url}}/api/v1/decision-reasons/{{reason_id}}' \\\n  -H 'Authorization: Bearer {{access_token}}' \\\n  -H 'Content-Type: application/json' \\\n  -H 'X-Tenant-ID: {{tenant_id}}'"
+            },
+            {
+              "lang": "JavaScript (fetch)",
+              "source": "fetch('{{base_url}}/api/v1/decision-reasons/{{reason_id}}', {\n  method: 'GET',\n  headers: {\n    'Authorization': 'Bearer {{access_token}}',\n    'Content-Type': 'application/json',\n    'X-Tenant-ID': '{{tenant_id}}'\n  }\n}).then(r => r.json()).then(console.log);"
+            },
+            {
+              "lang": "Python (requests)",
+              "source": "import requests\n\nresponse = requests.get(\n    '{{base_url}}/api/v1/decision-reasons/{{reason_id}}',\n    headers={\n        'Authorization': 'Bearer {{access_token}}',\n        'X-Tenant-ID': '{{tenant_id}}'\n    }\n)\nprint(response.json())"
+            }
+          ]
+        },
+        {
+          "name": "Decision Reasons for an Entity",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Tenant-ID",
+                "value": "{{tenant_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/decision-reasons?entityType=Loan&entityId={{loan_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "decision-reasons"
+              ],
+              "query": [
+                {
+                  "key": "entityType",
+                  "value": "Loan"
+                },
+                {
+                  "key": "entityId",
+                  "value": "{{loan_id}}"
+                }
+              ]
+            },
+            "description": "ADMIN. Every reason given for decisions on one record, newest first (not paged). Both parameters required: a missing one \u2192 `400 MISSING_PARAMETER`."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": [\n    {\n      \"id\": \"6f1c2a90-0000-4000-8000-000000000001\",\n      \"entityType\": \"Loan\",\n      \"entityId\": \"3b7e\\u2026\",\n      \"action\": \"REJECTED\",\n      \"reason\": \"Duplicate application\",\n      \"givenBy\": \"teller1\",\n      \"givenAt\": \"2026-12-17T09:00:00Z\",\n      \"redacted\": false,\n      \"redactedAt\": null,\n      \"redactedBy\": null,\n      \"redactionBasis\": null,\n      \"redactionReference\": null\n    }\n  ],\n  \"errors\": []\n}"
+            }
+          ],
+          "x-code-samples": [
+            {
+              "lang": "cURL",
+              "source": "curl -X GET '{{base_url}}/api/v1/decision-reasons?entityType=Loan&entityId={{loan_id}}' \\\n  -H 'Authorization: Bearer {{access_token}}' \\\n  -H 'Content-Type: application/json' \\\n  -H 'X-Tenant-ID: {{tenant_id}}'"
+            },
+            {
+              "lang": "JavaScript (fetch)",
+              "source": "fetch('{{base_url}}/api/v1/decision-reasons?entityType=Loan&entityId={{loan_id}}', {\n  method: 'GET',\n  headers: {\n    'Authorization': 'Bearer {{access_token}}',\n    'Content-Type': 'application/json',\n    'X-Tenant-ID': '{{tenant_id}}'\n  }\n}).then(r => r.json()).then(console.log);"
+            },
+            {
+              "lang": "Python (requests)",
+              "source": "import requests\n\nresponse = requests.get(\n    '{{base_url}}/api/v1/decision-reasons?entityType=Loan&entityId={{loan_id}}',\n    headers={\n        'Authorization': 'Bearer {{access_token}}',\n        'X-Tenant-ID': '{{tenant_id}}'\n    }\n)\nprint(response.json())"
+            }
+          ]
+        },
+        {
+          "name": "Redact Decision Reason",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Tenant-ID",
+                "value": "{{tenant_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/decision-reasons/{{reason_id}}/redact",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "decision-reasons",
+                "{{reason_id}}",
+                "redact"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"basis\": \"DATA_SUBJECT_REQUEST\",\n  \"reference\": \"DSR-2026-014\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "ADMIN. Removes the reason's text for good, and the decision record's own copy when it still holds the same text (loan write-off reason, payment failure reason, partner suspension reason, hold reason). `basis`: `DATA_SUBJECT_REQUEST` | `DPO_INSTRUCTION` | `RECORDED_IN_ERROR` (missing \u2192 `400 REDACTION_BASIS_REQUIRED`, other value \u2192 `400 INVALID_FIELD`). `reference` optional: a ticket number, `[A-Za-z0-9._/#-]{1,64}` (`400 INVALID_REFERENCE`). Already redacted \u2192 `409 ALREADY_REDACTED`. Audited as `DecisionReason/REDACT`, never with the text."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": \"6f1c2a90-0000-4000-8000-000000000001\",\n    \"entityType\": \"Loan\",\n    \"entityId\": \"3b7e\\u2026\",\n    \"action\": \"REJECTED\",\n    \"reason\": null,\n    \"givenBy\": \"teller1\",\n    \"givenAt\": \"2026-12-17T09:00:00Z\",\n    \"redacted\": true,\n    \"redactedAt\": \"2026-12-17T10:00:00Z\",\n    \"redactedBy\": \"admin\",\n    \"redactionBasis\": \"DATA_SUBJECT_REQUEST\",\n    \"redactionReference\": \"DSR-2026-014\"\n  },\n  \"errors\": []\n}"
+            },
+            {
+              "name": "409 Already redacted",
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": [\n    {\n      \"code\": \"ALREADY_REDACTED\",\n      \"message\": \"This reason has already been redacted\",\n      \"field\": null\n    }\n  ]\n}"
+            }
+          ],
+          "x-code-samples": [
+            {
+              "lang": "cURL",
+              "source": "curl -X POST '{{base_url}}/api/v1/decision-reasons/{{reason_id}}/redact' \\\n  -H 'Authorization: Bearer {{access_token}}' \\\n  -H 'Content-Type: application/json' \\\n  -H 'X-Tenant-ID: {{tenant_id}}' \\\n  -d '{\"basis\": \"DATA_SUBJECT_REQUEST\", \"reference\": \"DSR-2026-014\"}'"
+            },
+            {
+              "lang": "JavaScript (fetch)",
+              "source": "fetch('{{base_url}}/api/v1/decision-reasons/{{reason_id}}/redact', {\n  method: 'POST',\n  headers: {\n    'Authorization': 'Bearer {{access_token}}',\n    'Content-Type': 'application/json',\n    'X-Tenant-ID': '{{tenant_id}}'\n  },\n  body: JSON.stringify({\"basis\": \"DATA_SUBJECT_REQUEST\", \"reference\": \"DSR-2026-014\"})\n}).then(r => r.json()).then(console.log);"
+            },
+            {
+              "lang": "Python (requests)",
+              "source": "import requests\n\nresponse = requests.post(\n    '{{base_url}}/api/v1/decision-reasons/{{reason_id}}/redact',\n    headers={\n        'Authorization': 'Bearer {{access_token}}',\n        'X-Tenant-ID': '{{tenant_id}}'\n    },\n    json={\"basis\": \"DATA_SUBJECT_REQUEST\", \"reference\": \"DSR-2026-014\"}\n)\nprint(response.json())"
             }
           ]
         }

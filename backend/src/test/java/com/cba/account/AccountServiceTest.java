@@ -47,6 +47,7 @@ class AccountServiceTest {
     @Mock AccountHoldRepository accountHoldRepository;
     @Mock AccountNumberAlgorithmService accountNumberAlgorithmService;
     @Mock AuditLogService auditLogService;
+    @Mock com.cba.audit.DecisionReasonService decisionReasons;
     @Mock ApplicationEventPublisher eventPublisher;
     @Mock TenantService tenantService;
     @Mock GlobalConfigurationRepository globalConfigRepository;
@@ -556,9 +557,17 @@ class AccountServiceTest {
             when(accountHoldRepository.sumActiveHoldsByAccount(accountId)).thenReturn(BigDecimal.ZERO);
             when(accountHoldRepository.save(any())).thenReturn(savedHold);
 
+            UUID reasonId = UUID.randomUUID();
+            when(decisionReasons.record("ACCOUNT_HOLD", savedHold.getId().toString(), "HOLD_PLACED", "Fraud review"))
+                    .thenReturn(reasonId);
+
             AccountHoldResponse resp = accountService.placeHold(accountId, req, "ops");
             assertThat(resp.amount()).isEqualByComparingTo("100.00");
-            verify(auditLogService).log(eq("ACCOUNT_HOLD"), any(), eq("HOLD_PLACED"), isNull(), any(String.class));
+            // The reason is kept apart (erasable); the audit entry points at it and never holds the text.
+            verify(auditLogService).log(eq("ACCOUNT_HOLD"), any(), eq("HOLD_PLACED"),
+                    org.mockito.ArgumentMatchers.<com.cba.audit.AuditValues>isNull(),
+                    argThat((com.cba.audit.AuditValues v) -> reasonId.toString().equals(v.get("reasonId"))
+                            && !v.toString().contains("Fraud review")));
         }
 
         @Test

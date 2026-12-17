@@ -40,6 +40,7 @@ public class PartnerService {
     private final PartnerWebhookDeliveryService webhookDelivery;
     private final ConsentService consentService;
     private final AuditLogService auditLogService;
+    private final com.cba.audit.DecisionReasonService decisionReasons;
 
     // ── Registration ─────────────────────────────────────────────────────────
 
@@ -223,8 +224,9 @@ public class PartnerService {
         org.setSuspensionReason(reason.trim());
         org.setStatus(PartnerStatus.SUSPENDED);
         PartnerOrganization saved = orgRepo.save(org);
+        java.util.UUID reasonId = decisionReasons.record("PartnerOrganization", orgId.toString(), "SUSPEND", reason.trim());
         auditLogService.log("PartnerOrganization", orgId.toString(), "SUSPEND",
-                AuditValues.text(before.name()), AuditValues.of("status", "SUSPENDED", "reason", reason.trim()));
+                AuditValues.text(before.name()), AuditValues.of("status", "SUSPENDED", "reasonId", reasonId));
         return saved;
     }
 

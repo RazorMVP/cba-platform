@@ -50,6 +50,7 @@ public class AccountService {
     private final CardHoldRefundRepository cardHoldRefundRepository;
     private final AccountNumberAlgorithmService accountNumberAlgorithmService;
     private final AuditLogService auditLogService;
+    private final com.cba.audit.DecisionReasonService decisionReasons;
     private final ApplicationEventPublisher eventPublisher;
     private final TenantService tenantService;
     private final GlobalConfigurationRepository globalConfigRepository;
@@ -774,10 +775,12 @@ public class AccountService {
         hold.setCreatedBy(createdBy);
 
         AccountHold saved = accountHoldRepository.save(hold);
-        auditLogService.log("ACCOUNT_HOLD", saved.getId().toString(), "HOLD_PLACED", null,
-            "amount=" + request.amount() + " reason=" + request.reason());
+        // The reason can describe a person: it goes to decision_reasons (erasable), not to the audit or app log.
+        auditLogService.log("ACCOUNT_HOLD", saved.getId().toString(), "HOLD_PLACED", null, AuditValues.of(
+            "accountId", accountId, "amount", request.amount(), "expiryDate", request.expiryDate(),
+            "reasonId", decisionReasons.record("ACCOUNT_HOLD", saved.getId().toString(), "HOLD_PLACED", request.reason())));
 
-        log.info("Hold placed on account {}: {} ({})", account.getAccountNumber(), request.amount(), request.reason());
+        log.info("Hold placed on account {}: {}", account.getAccountNumber(), request.amount());
         return toHoldResponse(saved);
     }
 
@@ -803,7 +806,7 @@ public class AccountService {
         auditLogService.log("ACCOUNT_HOLD", holdId.toString(), "HOLD_RELEASED",
             AccountHoldStatus.ACTIVE.name(), AccountHoldStatus.RELEASED.name());
 
-        log.info("Hold released on account {}: {} ({})", account.getAccountNumber(), hold.getAmount(), hold.getReason());
+        log.info("Hold released on account {}: {}", account.getAccountNumber(), hold.getAmount());
         return toHoldResponse(saved);
     }
 

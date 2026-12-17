@@ -671,6 +671,17 @@ components:
         meta:
           $ref: "#/components/schemas/PageMeta"
       type: "object"
+    ApiResponseDecisionReasonResponse:
+      properties:
+        data:
+          $ref: "#/components/schemas/DecisionReasonResponse"
+        errors:
+          items:
+            $ref: "#/components/schemas/ApiError"
+          type: "array"
+        meta:
+          $ref: "#/components/schemas/PageMeta"
+      type: "object"
     ApiResponseDepositAnalyticsResponse:
       properties:
         data:
@@ -1133,6 +1144,19 @@ components:
         data:
           items:
             $ref: "#/components/schemas/CreditBureauProductMapping"
+          type: "array"
+        errors:
+          items:
+            $ref: "#/components/schemas/ApiError"
+          type: "array"
+        meta:
+          $ref: "#/components/schemas/PageMeta"
+      type: "object"
+    ApiResponseListDecisionReasonResponse:
+      properties:
+        data:
+          items:
+            $ref: "#/components/schemas/DecisionReasonResponse"
           type: "array"
         errors:
           items:
@@ -4989,6 +5013,40 @@ components:
           type: "boolean"
         unique:
           type: "boolean"
+      type: "object"
+    DecisionReasonResponse:
+      properties:
+        action:
+          type: "string"
+        entityId:
+          type: "string"
+        entityType:
+          type: "string"
+        givenAt:
+          format: "date-time"
+          type: "string"
+        givenBy:
+          type: "string"
+        id:
+          format: "uuid"
+          type: "string"
+        reason:
+          type: "string"
+        redacted:
+          type: "boolean"
+        redactedAt:
+          format: "date-time"
+          type: "string"
+        redactedBy:
+          type: "string"
+        redactionBasis:
+          enum:
+          - "DATA_SUBJECT_REQUEST"
+          - "DPO_INSTRUCTION"
+          - "RECORDED_IN_ERROR"
+          type: "string"
+        redactionReference:
+          type: "string"
       type: "object"
     DecodeAndPayRequest:
       properties:
@@ -10513,6 +10571,17 @@ components:
           format: "int64"
           type: "integer"
       type: "object"
+    RedactRequest:
+      properties:
+        basis:
+          enum:
+          - "DATA_SUBJECT_REQUEST"
+          - "DPO_INSTRUCTION"
+          - "RECORDED_IN_ERROR"
+          type: "string"
+        reference:
+          type: "string"
+      type: "object"
     Refund:
       properties:
         amount:
@@ -13496,7 +13565,7 @@ paths:
       - "Audit Log"
   /api/v1/audits/{id}:
     get:
-      operationId: "get_30"
+      operationId: "get_31"
       parameters:
       - in: "path"
         name: "id"
@@ -14583,7 +14652,7 @@ paths:
       tags:
       - "Codes & Code Values"
     get:
-      operationId: "get_29"
+      operationId: "get_30"
       parameters:
       - in: "path"
         name: "id"
@@ -15350,7 +15419,7 @@ paths:
       tags:
       - "DataTables"
     get:
-      operationId: "get_28"
+      operationId: "get_29"
       parameters:
       - in: "path"
         name: "id"
@@ -15368,6 +15437,82 @@ paths:
       summary: "Get a data table by ID"
       tags:
       - "DataTables"
+  /api/v1/decision-reasons:
+    get:
+      description: "Newest first."
+      operationId: "forEntity"
+      parameters:
+      - in: "query"
+        name: "entityType"
+        required: true
+        schema:
+          type: "string"
+      - in: "query"
+        name: "entityId"
+        required: true
+        schema:
+          type: "string"
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseListDecisionReasonResponse"
+          description: "OK"
+      summary: "Reasons given for decisions on one record"
+      tags:
+      - "Decision Reasons"
+  /api/v1/decision-reasons/{id}:
+    get:
+      description: "By the reasonId an audit entry records. A redacted reason has\
+        \ reason = null and redacted = true."
+      operationId: "get_28"
+      parameters:
+      - in: "path"
+        name: "id"
+        required: true
+        schema:
+          format: "uuid"
+          type: "string"
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseDecisionReasonResponse"
+          description: "OK"
+      summary: "Get a decision reason"
+      tags:
+      - "Decision Reasons"
+  /api/v1/decision-reasons/{id}/redact:
+    post:
+      description: "Removes the text (and its copy on the decision's own record, if\
+        \ unchanged). basis: DATA_SUBJECT_REQUEST | DPO_INSTRUCTION | RECORDED_IN_ERROR;\
+        \ reference: a ticket number. Already redacted → 409 ALREADY_REDACTED."
+      operationId: "redact"
+      parameters:
+      - in: "path"
+        name: "id"
+        required: true
+        schema:
+          format: "uuid"
+          type: "string"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RedactRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseDecisionReasonResponse"
+          description: "OK"
+      summary: "Redact a decision reason"
+      tags:
+      - "Decision Reasons"
   /api/v1/deposit-products:
     get:
       operationId: "getDepositProducts"
@@ -23823,6 +23968,9 @@ tags:
   name: "Share Products"
 - description: "Loan origination, approval, disbursement, and repayment"
   name: "Loans"
+- description: "Reasons staff gave for decisions, kept out of the append-only audit\
+    \ log so they can be redacted"
+  name: "Decision Reasons"
 - description: "Dynamic schema extension tables — register custom columns against\
     \ any core entity type"
   name: "DataTables"

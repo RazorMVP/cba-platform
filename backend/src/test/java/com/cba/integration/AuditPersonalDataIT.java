@@ -149,7 +149,7 @@ class AuditPersonalDataIT extends AbstractIntegrationTest {
 
         List<String> forbidden = List.of(first, last, email, phone, nationalId, beneficiaryName, beneficiaryAccount,
                 beneficiaryAccount2, street, city, postcode, documentKey, noteText, hookSecret, hookUrlToken,
-                mailMessage, tag + "@");
+                mailMessage, tag + "@", "customer asked at branch");
         for (Map<String, Object> row : rows) {
             String values = (row.get("old_values") + " " + row.get("new_values")).toLowerCase(Locale.ROOT);
             for (String value : forbidden) {
@@ -169,7 +169,10 @@ class AuditPersonalDataIT extends AbstractIntegrationTest {
                 WHERE entity_type = 'OpenBankingConsent' AND action = 'REVOKE' AND entity_id = ?""",
                 String.class, revoked.getConsentId());
         assertThat(json.readTree(revokeEntry).get("customerId").asText()).isEqualTo(customerId);
-        assertThat(json.readTree(revokeEntry).get("reason").asText()).isEqualTo("customer asked at branch");
+        // The revoke reason is kept apart (erasable, cont. 102); the entry only points at it.
+        String reasonId = json.readTree(revokeEntry).get("reasonId").asText();
+        assertThat(jdbc.queryForObject("SELECT reason FROM decision_reasons WHERE id = ?::uuid", String.class, reasonId))
+                .isEqualTo("customer asked at branch");
     }
 
     private OpenBankingConsent consent(com.cba.customer.Customer customer, String suffix, Instant expiry) {

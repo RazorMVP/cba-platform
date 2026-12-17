@@ -110,6 +110,36 @@
       <dd class="mono muted">{{ selected.id }}</dd>
     </dl>
 
+    @if (reasonState !== 'none') {
+      <section class="reason-section" aria-labelledby="reason-heading">
+        <div class="reason-header">
+          <h3 id="reason-heading" class="reason-title">
+            <span class="material-icons" aria-hidden="true">notes</span> Reason
+          </h3>
+          @if (reasonState === 'loaded' && reason && !reason.redacted) {
+            <button class="btn-ghost btn-sm" (click)="openRedact()">
+              <span class="material-icons" aria-hidden="true">visibility_off</span> Redact
+            </button>
+          }
+        </div>
+        @switch (reasonState) {
+          @case ('loading') { <p class="reason-note">Loading…</p> }
+          @case ('error') { <p class="reason-note reason-error" role="alert">{{ reasonError }}</p> }
+          @case ('loaded') {
+            @if (reason && reason.redacted) {
+              <p class="reason-note reason-redacted">
+                Redacted on {{ reason.redactedAt | date:'dd MMM yyyy, HH:mm' }} by {{ reason.redactedBy }}
+                ({{ basisLabel(reason.redactionBasis) }}{{ reason.redactionReference ? ', ' + reason.redactionReference : '' }})
+              </p>
+            } @else if (reason) {
+              <p class="reason-text">{{ reason.reason }}</p>
+              <p class="reason-note">Given by {{ reason.givenBy }} on {{ reason.givenAt | date:'dd MMM yyyy, HH:mm' }}</p>
+            }
+          }
+        }
+      </section>
+    }
+
     @if (selected.newValues) {
       <div class="json-section">
         <div class="json-label">
@@ -128,4 +158,36 @@
       </div>
     }
   </app-sheet>
+}
+
+<!-- ══ REDACT DIALOG (above the sheet) ══ -->
+@if (redactOpen && reason) {
+  <app-dialog heading="Redact reason" icon="visibility_off" tone="danger" size="sm" role="alertdialog" (dismiss)="closeRedact()">
+    <p class="redact-intro">
+      The reason's text is removed for good, here and wherever it was copied. Who gave it, when, and this
+      redaction stay on record.
+    </p>
+    <mat-form-field class="redact-field">
+      <mat-label>Basis</mat-label>
+      <mat-select [(ngModel)]="redactBasis" required>
+        @for (b of redactionBases; track b.value) {
+          <mat-option [value]="b.value">{{ b.label }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+    <mat-form-field class="redact-field">
+      <mat-label>Reference (optional)</mat-label>
+      <input matInput [(ngModel)]="redactReference" maxlength="64" autocomplete="off" placeholder="e.g. DSR-2026-014" />
+      @if (referenceInvalid) {
+        <mat-hint class="reference-hint">Letters, digits and . _ / # - only, up to 64 characters</mat-hint>
+      }
+    </mat-form-field>
+    @if (redactError) { <div class="modal__error" role="alert">{{ redactError }}</div> }
+    <ng-container dialogFooter>
+      <button class="btn-secondary" (click)="closeRedact()" [disabled]="redactWorking">Cancel</button>
+      <button class="btn-danger" (click)="submitRedact()" [disabled]="redactWorking || !redactBasis || referenceInvalid">
+        @if (redactWorking) { <span class="spinner spinner--dark"></span> } Redact
+      </button>
+    </ng-container>
+  </app-dialog>
 }

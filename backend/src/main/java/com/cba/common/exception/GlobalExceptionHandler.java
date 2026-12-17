@@ -103,8 +103,53 @@ public class GlobalExceptionHandler {
             .body(ApiResponse.error("CONCURRENT_UPDATE", "This record was changed by someone else at the same time; reload and try again"));
     }
 
+    /**
+     * A request body that isn't readable JSON, or a field of the wrong type (an unknown enum value,
+     * text for a number). Until cont. 102 this fell through to the generic handler: a 500 on every
+     * endpoint. The value itself isn't echoed (it may be personal data); the field is named.
+     */
+    @ExceptionHandler(org.springframework.http.converter.HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiResponse<Void>> handleUnreadableBody(
+            org.springframework.http.converter.HttpMessageNotReadableException ex) {
+        if (ex.getCause() instanceof com.fasterxml.jackson.databind.exc.MismatchedInputException mie
+                && !mie.getPath().isEmpty()) {
+            String field = mie.getPath().stream()
+                .map(r -> r.getFieldName() != null ? r.getFieldName() : "[" + r.getIndex() + "]")
+                .collect(Collectors.joining(".")).replace(".[", "[");
+            Class<?> type = mie.getTargetType();
+            String message = "Invalid value for field '" + field + "'";
+            if (type != null && type.isEnum()) {
+                message += "; allowed: " + Arrays.stream(type.getEnumConstants())
+                    .map(Object::toString).collect(Collectors.joining(", "));
+            }
+            return ResponseEntity.badRequest().body(ApiResponse.errors(List.of(
+                new ApiResponse.ApiError("INVALID_FIELD", message, field))));
+        }
+        return ResponseEntity.badRequest()
+            .body(ApiResponse.error("MALFORMED_REQUEST", "The request body is not valid JSON"));
+    }
+
+    /** A required query parameter left out: 400 naming it (until cont. 102 a 500). */
+    @ExceptionHandler(org.springframework.web.bind.MissingServletRequestParameterException.class)
+    public ResponseEntity<ApiResponse<Void>> handleMissingParameter(
+            org.springframework.web.bind.MissingServletRequestParameterException ex) {
+        return ResponseEntity.badRequest().body(ApiResponse.errors(List.of(new ApiResponse.ApiError(
+            "MISSING_PARAMETER", "Required parameter '" + ex.getParameterName() + "' is missing",
+            ex.getParameterName()))));
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Void>> handleGeneric(Exception ex) {
+        // Spring MVC's own client errors (unknown path 404, unsupported content type 415, missing
+        // header or part 400, …) carry their status. Answer with it instead of a 500; the code is the
+        // status name and the message the standard phrase, so nothing from the request is echoed.
+        if (ex instanceof org.springframework.web.ErrorResponse er && er.getStatusCode().is4xxClientError()) {
+            HttpStatus status = HttpStatus.resolve(er.getStatusCode().value());
+            String code = status != null ? status.name() : "CLIENT_ERROR";
+            String message = status != null ? status.getReasonPhrase() : "Client error";
+            log.warn("Client error [{}]: {}", code, ex.getClass().getSimpleName());
+            return ResponseEntity.status(er.getStatusCode()).body(ApiResponse.error(code, message));
+        }
         log.error("Unhandled exception", ex);
         return ResponseEntity
             .internalServerError()

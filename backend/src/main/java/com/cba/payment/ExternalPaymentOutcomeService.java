@@ -42,6 +42,7 @@ public class ExternalPaymentOutcomeService {
     private final AccountService accountService;
     private final AccountGlPosting accountGlPosting;
     private final AuditLogService auditLogService;
+    private final com.cba.audit.DecisionReasonService decisionReasons;
     private final PaymentService paymentService;
     private final org.springframework.data.domain.AuditorAware<String> auditorAware;
 
@@ -122,9 +123,11 @@ public class ExternalPaymentOutcomeService {
         payment.setOutcomeSource(source);
         Payment saved = paymentRepository.save(payment);
 
-        auditLogService.log("PAYMENT", saved.getId().toString(), "EXTERNAL_PAYMENT_" + outcome.name(),
+        String action = "EXTERNAL_PAYMENT_" + outcome.name();
+        java.util.UUID reasonId = decisionReasons.record("PAYMENT", saved.getId().toString(), action, reason);
+        auditLogService.log("PAYMENT", saved.getId().toString(), action,
                 AuditValues.text(before.name()), AuditValues.of("status", target.name(), "source", source, "by", actor,
-                        "reason", reason == null ? "" : reason));
+                        "reasonId", reasonId));
         log.info("External payment {} {} ({})", ref, outcome, source);
         return new Result(paymentService.toResponse(saved), false);
     }

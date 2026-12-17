@@ -123,6 +123,7 @@ details.endpoint[open] .endpoint-body{display:block}
     <a href="#open-banking">Open Banking (FAPI 2.0)</a>
     <a href="#exchange-rates">Exchange Rates</a>
     <a href="#audit">Audit Log</a>
+    <a href="#decision-reasons">Decision Reasons</a>
     <a href="#groups">Groups &amp; Centers</a>
     <a href="#cob">CoB Scheduler</a>
     <div class="section-head">Roadmap</div>
@@ -357,6 +358,7 @@ client_id=cba-web&amp;grant_type=password&amp;username=admin@cba.com&amp;passwor
 GET /api/v1/accounts?customerId=&lt;uuid&gt;&amp;accountType=SAVINGS
 GET /api/v1/customers?kycStatus=PENDING_KYC&amp;search=CUST-0001</pre>
 <p>A filter value of the wrong type (an unknown enum value, a malformed UUID) is <code>400 INVALID_PARAMETER</code> with the parameter in <code>errors[0].field</code> and, for an enum, the allowed values in the message; the rejected value is not echoed. Until cont. 96 it was a <code>500</code>.</p>
+<p>The same goes for a request <strong>body</strong>: a field of the wrong type (an unknown enum value, text for a number) is <code>400 INVALID_FIELD</code> with the field's path in <code>errors[0].field</code> (e.g. <code>basis</code>, <code>lines[2].amount</code>) and an enum's allowed values in the message; a body that isn't JSON at all is <code>400 MALFORMED_REQUEST</code>. The rejected value is never echoed (it may be personal data). A required query parameter left out is <code>400 MISSING_PARAMETER</code> naming it. Spring's other client errors keep their status, with the status name as the code: an unknown path is <code>404 NOT_FOUND</code>, a body that isn't <code>application/json</code> <code>415 UNSUPPORTED_MEDIA_TYPE</code>. Until cont. 102 all of these were a <code>500</code> on every endpoint.</p>
 </section>
 
 <!-- REQUEST CONVENTIONS ─────────────────────────────────────────────────── -->
@@ -2116,7 +2118,7 @@ difference = actual_cash - closing_balance</pre>
   </summary>
   <div class="endpoint-body">
     <pre>{ "reason": "customer asked at branch" }</pre>
-    <p>Reason required (audited). The TPP gets <code>CONSENT.REVOKED</code>. <code>409 CONSENT_ALREADY_REVOKED</code> / <code>409 CONSENT_CONSUMED</code>. Authorising stays the customer's own step. The partner-portal revoke (<code>DELETE /api/v1/partners/{orgId}/consents/{id}</code>) and the TPP/customer <code>DELETE /open-banking/v3.1/consents/{id}</code> now take the same path, so every revocation is audited and notified.</p>
+    <p>Reason required; it is kept as a <a href="#decision-reasons">decision reason</a> and the audit entry records its <code>reasonId</code>. The TPP gets <code>CONSENT.REVOKED</code>. <code>409 CONSENT_ALREADY_REVOKED</code> / <code>409 CONSENT_CONSUMED</code>. Authorising stays the customer's own step. The partner-portal revoke (<code>DELETE /api/v1/partners/{orgId}/consents/{id}</code>) and the TPP/customer <code>DELETE /open-banking/v3.1/consents/{id}</code> now take the same path, so every revocation is audited and notified.</p>
   </div>
 </details>
 
@@ -2191,6 +2193,8 @@ difference = actual_cash - closing_balance</pre>
 
 <div class="callout warning">Audit entries never hold personal data or secrets: the log is append-only and kept ten years, so nothing written there could be removed. <code>oldValues</code> / <code>newValues</code> are a status name or an object of facts — ids, codes, statuses, amounts, dates. For personal fields (names, account and document numbers, addresses, contact details, note text, recipients) and secrets (webhook keys and URLs), an entry lists <em>which</em> fields were set or changed in <code>changed</code>, never their values.</div>
 
+<div class="callout info"><strong>Reasons typed by staff are not in the audit log either</strong> (cont. 102). A reason can name or describe a person, so it is kept on its own erasable record (<a href="#decision-reasons">Decision Reasons</a>) and the audit entry records <code>reasonId</code> — the record's id, or <code>null</code> when no reason was given. This covers loan reject / write-off / interest waiver / foreclosure (<code>Loan</code>), an external payment's outcome (<code>PAYMENT</code>, <code>EXTERNAL_PAYMENT_SETTLED|RETURNED|FAILED</code>), partner suspension, consent revocation and account holds (<code>ACCOUNT_HOLD</code>, whose entry is now <code>{ accountId, amount, expiryDate, reasonId }</code> instead of a text string). Audit entries written before cont. 102 still hold the text; they are not edited (append-only).</div>
+
 <details class="endpoint">
   <summary class="endpoint-header">
     <span class="method GET">GET</span>
@@ -2202,6 +2206,46 @@ difference = actual_cash - closing_balance</pre>
     <pre>{ "data": [{ "entityType": "Loan", "entityId": "...", "action": "APPROVE", "changedBy": "admin@cba.com", "changedAt": "2026-04-07T09:00:00Z", "oldValues": "SUBMITTED", "newValues": "APPROVED" },
   { "entityType": "Beneficiary", "entityId": "...", "action": "UPDATE", "changedBy": "teller1", "changedAt": "2026-12-17T10:12:00Z", "oldValues": null,
     "newValues": { "customerId": "...", "bankNumber": "058", "transferLimit": 1000.00, "active": true, "changed": ["accountNumber"] } }] }</pre>
+  </div>
+</details>
+
+<h3 id="decision-reasons">Decision Reasons <span style="font-size:.75rem;font-weight:400;color:#065f46;background:#d1fae5;padding:.15em .5em;border-radius:4px;margin-left:.5rem">Live · cont. 102</span></h3>
+<p>The reason a staff member gives for a decision, kept apart from the audit log so it can be erased (NDPA 2023 s.24(1)(c), s.34). One row per decision: entity type, entity id and action as in the audit entry, the text, who gave it and when. A reason is never deleted: <strong>redaction</strong> removes its text — and the copy the screens show, where one exists (<code>loans.write_off_reason</code>, <code>payments.failure_reason</code>, <code>partner_organizations.suspension_reason</code>, <code>account_holds.reason</code>), but only while that copy still holds the same text — and records who redacted it, when and on what basis. ADMIN only.</p>
+
+<details class="endpoint">
+  <summary class="endpoint-header">
+    <span class="method GET">GET</span>
+    <span class="endpoint-path">/api/v1/decision-reasons/{id}</span>
+    <span class="endpoint-summary">Get a reason (the audit entry's <code>reasonId</code>)</span>
+  </summary>
+  <div class="endpoint-body">
+    <pre>{ "data": { "id": "6f1c…", "entityType": "Loan", "entityId": "…", "action": "REJECTED",
+  "reason": "Duplicate application", "givenBy": "teller1", "givenAt": "2026-12-17T09:00:00Z",
+  "redacted": false, "redactedAt": null, "redactedBy": null, "redactionBasis": null, "redactionReference": null }, "errors": [] }</pre>
+    <p>Unknown id → <code>404 NOT_FOUND</code>. Non-admin → <code>403 ACCESS_DENIED</code>.</p>
+  </div>
+</details>
+
+<details class="endpoint">
+  <summary class="endpoint-header">
+    <span class="method GET">GET</span>
+    <span class="endpoint-path">/api/v1/decision-reasons?entityType=&amp;entityId=</span>
+    <span class="endpoint-summary">Reasons for one entity, newest first</span>
+  </summary>
+  <div class="endpoint-body">
+    <p>Both parameters required (missing → <code>400 MISSING_PARAMETER</code>). Returns a list (not paged) — a waiver or suspension can be repeated, so an entity can have several.</p>
+  </div>
+</details>
+
+<details class="endpoint">
+  <summary class="endpoint-header">
+    <span class="method POST">POST</span>
+    <span class="endpoint-path">/api/v1/decision-reasons/{id}/redact</span>
+    <span class="endpoint-summary">Remove a reason's text for good</span>
+  </summary>
+  <div class="endpoint-body">
+    <pre>{ "basis": "DATA_SUBJECT_REQUEST", "reference": "DSR-2026-014" }</pre>
+    <p><code>basis</code> required: <code>DATA_SUBJECT_REQUEST</code> | <code>DPO_INSTRUCTION</code> | <code>RECORDED_IN_ERROR</code> (missing → <code>400 REDACTION_BASIS_REQUIRED</code>; another value → <code>400 INVALID_FIELD</code>). <code>reference</code> optional, a ticket number: letters, digits and <code>. _ / # -</code>, at most 64 (<code>400 INVALID_REFERENCE</code> — free text would become a second copy of personal data). Returns the record with <code>reason: null</code>, <code>redacted: true</code> and the redaction fields. Already redacted → <code>409 ALREADY_REDACTED</code>. Audited as <code>DecisionReason / REDACT</code> with entity, action, basis, reference and whether a copy was cleared — never the text.</p>
   </div>
 </details>
 </section>
@@ -2743,6 +2787,9 @@ Content-Type: application/json
 <tr><td>GET</td><td>/api/v1/audits</td><td>List audit entries (paginated)</td><td>ADMIN</td></tr>
 <tr><td>GET</td><td>/api/v1/audits/{id}</td><td>Get audit entry by ID</td><td>ADMIN</td></tr>
 <tr><td>GET</td><td>/api/v1/audits/search?entityType=&amp;entityId=&amp;changedBy=&amp;from=&amp;to=</td><td>Search audit log</td><td>ADMIN</td></tr>
+<tr><td>GET</td><td>/api/v1/decision-reasons/{id}</td><td>Get the reason an entry's <code>reasonId</code> points at (<a href="#decision-reasons">Decision Reasons</a>)</td><td>ADMIN</td></tr>
+<tr><td>GET</td><td>/api/v1/decision-reasons?entityType=&amp;entityId=</td><td>Reasons for one entity</td><td>ADMIN</td></tr>
+<tr><td>POST</td><td>/api/v1/decision-reasons/{id}/redact</td><td>Redact a reason's text</td><td>ADMIN</td></tr>
 </table>
 </section>
 
@@ -3786,6 +3833,9 @@ V59 seeds placeholders: stage 1 0–30 days 2%, stage 2 31–90 20%, stage 3 91+
 <tr><td>GET</td><td>/api/v1/audits</td><td>List audit log</td><td>ADMIN</td></tr>
 <tr><td>GET</td><td>/api/v1/audits/{id}</td><td>Get audit entry</td><td>ADMIN</td></tr>
 <tr><td>GET</td><td>/api/v1/audits/search</td><td>Search audit log</td><td>ADMIN</td></tr>
+<tr><td>GET</td><td>/api/v1/decision-reasons/{id}</td><td>Get a decision reason</td><td>ADMIN</td></tr>
+<tr><td>GET</td><td>/api/v1/decision-reasons</td><td>Decision reasons for one entity</td><td>ADMIN</td></tr>
+<tr><td>POST</td><td>/api/v1/decision-reasons/{id}/redact</td><td>Redact a decision reason</td><td>ADMIN</td></tr>
 <!-- Batch API -->
 <tr><td>POST</td><td>/api/v1/batches</td><td>Batch API</td><td>ADMIN, TELLER</td></tr>
 <!-- SMS Campaigns -->

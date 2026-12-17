@@ -1,6 +1,7 @@
 package com.cba.accounting;
 
 import com.cba.audit.AuditLogService;
+import com.cba.audit.AuditValues;
 import com.cba.common.exception.CbaException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -43,7 +44,7 @@ public class AccountingRuleService {
         AccountingRule r = new AccountingRule();
         applyRequest(r, req);
         AccountingRule saved = ruleRepository.save(r);
-        auditLogService.log("AccountingRule", saved.getId().toString(), "CREATE", null, saved);
+        auditLogService.log("AccountingRule", saved.getId().toString(), "CREATE", null, auditOf(saved));
         return saved;
     }
 
@@ -52,14 +53,14 @@ public class AccountingRuleService {
         AccountingRule r = getRule(id);
         applyRequest(r, req);
         AccountingRule saved = ruleRepository.save(r);
-        auditLogService.log("AccountingRule", id.toString(), "UPDATE", null, saved);
+        auditLogService.log("AccountingRule", id.toString(), "UPDATE", null, auditOf(saved));
         return saved;
     }
 
     @Transactional
     public void deleteRule(UUID id) {
         ruleRepository.delete(getRule(id));
-        auditLogService.log("AccountingRule", id.toString(), "DELETE", null, null);
+        auditLogService.log("AccountingRule", id.toString(), "DELETE");
     }
 
     private void applyRequest(AccountingRule r, CreateRuleRequest req) {
@@ -70,5 +71,19 @@ public class AccountingRuleService {
         r.setAllowMultipleDebits(req.allowMultipleDebits());
         r.setAllowMultipleCredits(req.allowMultipleCredits());
         r.setActive(req.active());
+    }
+
+    // ── Audit values: facts only, never the entity (audit_log is append-only) ──
+
+    private static AuditValues auditOf(AccountingRule e) {
+        return AuditValues.builder()
+                .put("name", e.getName())
+                .put("description", e.getDescription())
+                .put("debitAccountId", e.getDebitAccountId())
+                .put("creditAccountId", e.getCreditAccountId())
+                .put("allowMultipleDebits", e.isAllowMultipleDebits())
+                .put("allowMultipleCredits", e.isAllowMultipleCredits())
+                .put("active", e.isActive())
+                .build();
     }
 }

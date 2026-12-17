@@ -1,6 +1,6 @@
 # Customer name search through a blind index
 
-> Status: approved 2026-12-16 (D1a, D2a, D3a — the recommended options, as named in the design text); built, in review (see "As built" at the end). User: "go blind-index" (decision 2.1 of 2026-12-16: customer-number search shipped in 3a-3a #320; a blind-index name search is owed straight after).
+> Status: approved 2026-12-16 (D1a, D2a, D3a — the recommended options, as named in the design text); merged #323 (`987df0e`) (see "As built" at the end). User: "go blind-index" (decision 2.1 of 2026-12-16: customer-number search shipped in 3a-3a #320; a blind-index name search is owed straight after).
 > After approval, copy to `docs/plans/2026-12-16-customer-name-blind-index.md` and commit it with the PR.
 
 ## Context

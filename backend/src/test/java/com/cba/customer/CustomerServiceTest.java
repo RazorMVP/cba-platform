@@ -77,7 +77,7 @@ class CustomerServiceTest {
             CustomerResponse response = customerService.createCustomer(req);
 
             assertThat(response.kycStatus()).isEqualTo(KycStatus.PENDING_KYC);
-            verify(auditLogService).log(eq("CUSTOMER"), any(), eq("CREATED"), isNull(), any());
+            verify(auditLogService).log(eq("CUSTOMER"), any(), eq("CREATED"), isNull(), any(String.class));
         }
     }
 

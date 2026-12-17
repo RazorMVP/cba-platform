@@ -1,6 +1,7 @@
 package com.cba.loan;
 
 import com.cba.audit.AuditLogService;
+import com.cba.audit.AuditValues;
 import com.cba.common.exception.CbaException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -85,7 +86,7 @@ public class LoanExtensionService {
         g.setCity(req.city());
         g.setCountry(req.country());
         Guarantor saved = guarantorRepository.save(g);
-        auditLogService.log("Guarantor", saved.getId().toString(), "CREATE", null, saved);
+        auditLogService.log("Guarantor", saved.getId().toString(), "CREATE", null, auditOf(saved));
         return saved;
     }
 
@@ -94,7 +95,7 @@ public class LoanExtensionService {
         Guarantor g = guarantorRepository.findById(guarantorId)
             .orElseThrow(() -> CbaException.notFound("Guarantor", guarantorId));
         guarantorRepository.delete(g);
-        auditLogService.log("Guarantor", guarantorId.toString(), "DELETE", null, null);
+        auditLogService.log("Guarantor", guarantorId.toString(), "DELETE");
     }
 
     // ── Collaterals ───────────────────────────────────────────────────
@@ -115,7 +116,7 @@ public class LoanExtensionService {
         c.setDescription(req.description());
         c.setCurrencyCode(req.currencyCode() != null ? req.currencyCode() : "USD");
         Collateral saved = collateralRepository.save(c);
-        auditLogService.log("Collateral", saved.getId().toString(), "CREATE", null, saved);
+        auditLogService.log("Collateral", saved.getId().toString(), "CREATE", null, auditOf(saved));
         return saved;
     }
 
@@ -124,7 +125,7 @@ public class LoanExtensionService {
         Collateral c = collateralRepository.findById(collateralId)
             .orElseThrow(() -> CbaException.notFound("Collateral", collateralId));
         collateralRepository.delete(c);
-        auditLogService.log("Collateral", collateralId.toString(), "DELETE", null, null);
+        auditLogService.log("Collateral", collateralId.toString(), "DELETE");
     }
 
     // ── Loan Reschedule ───────────────────────────────────────────────
@@ -150,7 +151,7 @@ public class LoanExtensionService {
         r.setComment(req.comment());
         r.setRequestedOnDate(LocalDate.now());
         LoanRescheduleRequest saved = rescheduleRepository.save(r);
-        auditLogService.log("LoanReschedule", saved.getId().toString(), "CREATE", null, saved);
+        auditLogService.log("LoanReschedule", saved.getId().toString(), "CREATE", null, auditOf(saved));
         return saved;
     }
 
@@ -199,7 +200,7 @@ public class LoanExtensionService {
         r.setPreview(req.preview());
         r.setRequestedOnDate(LocalDate.now());
         LoanReagingRequest saved = reagingRepository.save(r);
-        auditLogService.log("LoanReaging", saved.getId().toString(), "CREATE", null, saved);
+        auditLogService.log("LoanReaging", saved.getId().toString(), "CREATE", null, auditOf(saved));
         return saved;
     }
 
@@ -234,7 +235,7 @@ public class LoanExtensionService {
         r.setComment(req.comment());
         r.setRequestedOnDate(LocalDate.now());
         LoanReamortizationRequest saved = reamortizationRepository.save(r);
-        auditLogService.log("LoanReamortization", saved.getId().toString(), "CREATE", null, saved);
+        auditLogService.log("LoanReamortization", saved.getId().toString(), "CREATE", null, auditOf(saved));
         return saved;
     }
 
@@ -282,8 +283,75 @@ public class LoanExtensionService {
     }
 
     private void logDecision(String entity, UUID id, Loan loan, String action, String status) {
-        auditLogService.log(entity, id.toString(), action, "PENDING",
-            Map.of("status", status, "loanId", loan.getId().toString(),
+        auditLogService.log(entity, id.toString(), action, AuditValues.text("PENDING"),
+            AuditValues.of("status", status, "loanId", loan.getId().toString(),
                 "note", "Decision recorded; the repayment schedule is unchanged"));
+    }
+
+    // ── Audit values: facts only, never the entity (audit_log is append-only) ──
+
+    private static AuditValues auditOf(Collateral e) {
+        return AuditValues.builder()
+                .put("loanId", e.getLoan() == null ? null : e.getLoan().getId())
+                .put("collateralTypeCodeValueId", e.getCollateralTypeCodeValueId())
+                .put("value", e.getValue())
+                .put("currencyCode", e.getCurrencyCode())
+                .build();
+    }
+
+    private static AuditValues auditOf(Guarantor e) {
+        return AuditValues.builder()
+                .put("loanId", e.getLoan() == null ? null : e.getLoan().getId())
+                .put("guarantorType", e.getGuarantorType())
+                .put("customerId", e.getCustomerId())
+                .put("country", e.getCountry())
+                .put("active", e.isActive())
+                .put("changed", AuditValues.changedFields("firstName", null, e.getFirstName(), "lastName", null, e.getLastName(), "email", null, e.getEmail(), "mobileNumber", null, e.getMobileNumber(), "addressLine1", null, e.getAddressLine1(), "addressLine2", null, e.getAddressLine2(), "city", null, e.getCity()))
+                .build();
+    }
+
+    private static AuditValues auditOf(LoanReagingRequest e) {
+        return AuditValues.builder()
+                .put("loanId", e.getLoan() == null ? null : e.getLoan().getId())
+                .put("frequencyNumber", e.getFrequencyNumber())
+                .put("frequencyType", e.getFrequencyType())
+                .put("startDate", e.getStartDate())
+                .put("numberOfInstallments", e.getNumberOfInstallments())
+                .put("preview", e.isPreview())
+                .put("status", e.getStatus())
+                .put("requestedOnDate", e.getRequestedOnDate())
+                .put("approvedOnDate", e.getApprovedOnDate())
+                .build();
+    }
+
+    private static AuditValues auditOf(LoanReamortizationRequest e) {
+        return AuditValues.builder()
+                .put("loanId", e.getLoan() == null ? null : e.getLoan().getId())
+                .put("status", e.getStatus())
+                .put("requestedOnDate", e.getRequestedOnDate())
+                .put("approvedOnDate", e.getApprovedOnDate())
+                // Free text, kept on the request row (erasable) — the log records only that it was given.
+                .put("changed", AuditValues.changedFields("comment", null, e.getComment()))
+                .build();
+    }
+
+    private static AuditValues auditOf(LoanRescheduleRequest e) {
+        return AuditValues.builder()
+                .put("loanId", e.getLoan() == null ? null : e.getLoan().getId())
+                .put("rescheduleFromInstallment", e.getRescheduleFromInstallment())
+                .put("newInterestRate", e.getNewInterestRate())
+                .put("adjustRepaymentDate", e.getAdjustRepaymentDate())
+                .put("graceOnPrincipal", e.getGraceOnPrincipal())
+                .put("graceOnInterest", e.getGraceOnInterest())
+                .put("extraTerms", e.getExtraTerms())
+                .put("recalculateInterest", e.isRecalculateInterest())
+                // Free text, kept on the request row (erasable) — the log records only that it was given.
+                .put("changed", AuditValues.changedFields("comment", null, e.getComment()))
+                .put("status", e.getStatus())
+                .put("requestedOnDate", e.getRequestedOnDate())
+                .put("approvedOnDate", e.getApprovedOnDate())
+                .put("submittedByUserId", e.getSubmittedByUserId())
+                .put("approvedByUserId", e.getApprovedByUserId())
+                .build();
     }
 }

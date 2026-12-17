@@ -7,6 +7,7 @@ import com.cba.account.AccountType;
 import com.cba.account.Transaction;
 import com.cba.account.TransactionRepository;
 import com.cba.audit.AuditLogService;
+import com.cba.audit.AuditValues;
 import com.cba.charge.LoanCharge;
 import com.cba.charge.LoanChargeRepository;
 import com.cba.common.exception.CbaException;
@@ -152,7 +153,7 @@ class LoanServiceTest {
 
             LoanResponse resp = loanService.applyForLoan(req);
             assertThat(resp).isNotNull();
-            verify(auditLogService).log(eq("LOAN"), any(), eq("APPLIED"), isNull(), any());
+            verify(auditLogService).log(eq("LOAN"), any(), eq("APPLIED"), isNull(), any(AuditValues.class));
         }
 
         @Test
@@ -227,7 +228,7 @@ class LoanServiceTest {
 
             LoanResponse resp = loanService.approveLoan(loanId, "manager1");
             assertThat(resp).isNotNull();
-            verify(auditLogService).log(eq("LOAN"), any(), eq("APPROVED"), any(), any());
+            verify(auditLogService).log(eq("LOAN"), any(), eq("APPROVED"), any(), any(String.class));
         }
 
         @Test
@@ -554,7 +555,7 @@ class LoanServiceTest {
             assertThat(activeLoan.getWriteOffSnapshot()).containsEntry("principal", new BigDecimal("1000.00"))
                     .containsEntry("lossAllowance", new BigDecimal("400.00"));
             // The audit records the real previous status, not a hard-coded ACTIVE.
-            verify(auditLogService).log(eq("LOAN"), eq(loanId.toString()), eq("WRITE_OFF"), eq("IN_ARREARS"), any());
+            verify(auditLogService).log(eq("LOAN"), eq(loanId.toString()), eq("WRITE_OFF"), eq(com.cba.audit.AuditValues.text("IN_ARREARS")), any(com.cba.audit.AuditValues.class));
         }
 
         @Test
@@ -935,14 +936,13 @@ class LoanServiceTest {
 
             loanService.waiveInterest(loanId, request(WaiveInterestRequest.Scope.ACCRUED));
 
-            var captor = org.mockito.ArgumentCaptor.forClass(Object.class);
-            verify(auditLogService).log(eq("LOAN"), eq(loanId.toString()), eq("WAIVE_INTEREST"), isNull(), captor.capture());
-            @SuppressWarnings("unchecked")
-            java.util.Map<String, Object> audit = (java.util.Map<String, Object>) captor.getValue();
-            assertThat(audit)
-                    .containsEntry("scope", "ACCRUED")
-                    .containsEntry("approvalReference", "CC/2026/07")
-                    .containsEntry("accruedWaived", new BigDecimal("120.00"));
+            var captor = org.mockito.ArgumentCaptor.forClass(com.cba.audit.AuditValues.class);
+            verify(auditLogService).log(eq("LOAN"), eq(loanId.toString()), eq("WAIVE_INTEREST"),
+                    org.mockito.ArgumentMatchers.<com.cba.audit.AuditValues>isNull(), captor.capture());
+            com.cba.audit.AuditValues audit = captor.getValue();
+            assertThat(audit.get("scope")).isEqualTo("ACCRUED");
+            assertThat(audit.get("approvalReference")).isEqualTo("CC/2026/07");
+            assertThat(audit.get("accruedWaived")).isEqualTo(new BigDecimal("120.00"));
         }
 
         @Test

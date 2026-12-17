@@ -1,6 +1,7 @@
 package com.cba.social;
 
 import com.cba.audit.AuditLogService;
+import com.cba.audit.AuditValues;
 import com.cba.common.exception.CbaException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -54,7 +55,7 @@ public class StandingInstructionService {
         StandingInstruction si = new StandingInstruction();
         applyRequest(si, req);
         StandingInstruction saved = repository.save(si);
-        auditLogService.log("StandingInstruction", saved.getId().toString(), "CREATE", null, saved);
+        auditLogService.log("StandingInstruction", saved.getId().toString(), "CREATE", null, auditOf(saved));
         return saved;
     }
 
@@ -63,7 +64,7 @@ public class StandingInstructionService {
         StandingInstruction si = getInstruction(id);
         applyRequest(si, req);
         StandingInstruction saved = repository.save(si);
-        auditLogService.log("StandingInstruction", id.toString(), "UPDATE", null, saved);
+        auditLogService.log("StandingInstruction", id.toString(), "UPDATE", null, auditOf(saved));
         return saved;
     }
 
@@ -72,7 +73,7 @@ public class StandingInstructionService {
         StandingInstruction si = getInstruction(id);
         si.setStatus(StandingInstruction.Status.DISABLED);
         StandingInstruction saved = repository.save(si);
-        auditLogService.log("StandingInstruction", id.toString(), "DISABLE", null, saved);
+        auditLogService.log("StandingInstruction", id.toString(), "DISABLE", null, auditOf(saved));
         return saved;
     }
 
@@ -81,7 +82,7 @@ public class StandingInstructionService {
         StandingInstruction si = getInstruction(id);
         si.setStatus(StandingInstruction.Status.ACTIVE);
         StandingInstruction saved = repository.save(si);
-        auditLogService.log("StandingInstruction", id.toString(), "ENABLE", null, saved);
+        auditLogService.log("StandingInstruction", id.toString(), "ENABLE", null, auditOf(saved));
         return saved;
     }
 
@@ -90,7 +91,7 @@ public class StandingInstructionService {
         StandingInstruction si = getInstruction(id);
         si.setStatus(StandingInstruction.Status.DELETED);
         repository.save(si);
-        auditLogService.log("StandingInstruction", id.toString(), "DELETE", null, null);
+        auditLogService.log("StandingInstruction", id.toString(), "DELETE");
     }
 
     private void applyRequest(StandingInstruction si, CreateInstructionRequest req) {
@@ -110,5 +111,34 @@ public class StandingInstructionService {
         si.setRecurrenceFrequency(req.recurrenceFrequency() > 0 ? req.recurrenceFrequency() : 1);
         si.setRecurrenceInterval(req.recurrenceInterval() > 0 ? req.recurrenceInterval() : 1);
         si.setNextRunForDate(req.nextRunForDate());
+    }
+
+    // ── Audit values: facts only, never the entity (audit_log is append-only) ──
+
+    private static AuditValues auditOf(StandingInstruction e) {
+        return AuditValues.builder()
+                .put("name", e.getName())
+                .put("clientId", e.getClientId())
+                .put("fromAccountId", e.getFromAccountId())
+                .put("fromAccountType", e.getFromAccountType())
+                .put("toClientId", e.getToClientId())
+                .put("toAccountId", e.getToAccountId())
+                .put("toAccountType", e.getToAccountType())
+                .put("instructionType", e.getInstructionType())
+                .put("priority", e.getPriority())
+                .put("status", e.getStatus())
+                .put("amount", e.getAmount())
+                .put("validityFromDate", e.getValidityFromDate())
+                .put("validityTillDate", e.getValidityTillDate())
+                .put("recurrenceType", e.getRecurrenceType())
+                .put("recurrenceFrequency", e.getRecurrenceFrequency())
+                .put("recurrenceInterval", e.getRecurrenceInterval())
+                .put("recurrenceOnDay", e.getRecurrenceOnDay())
+                .put("recurrenceOnNthDay", e.getRecurrenceOnNthDay())
+                .put("recurrenceOnDayOfMonth", e.getRecurrenceOnDayOfMonth())
+                .put("nextRunForDate", e.getNextRunForDate())
+                .put("lastRunHistory", e.getLastRunHistory())
+                .put("transferType", e.getTransferType())
+                .build();
     }
 }

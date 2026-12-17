@@ -84,7 +84,7 @@ public class GroupService {
         group.setStatus(Group.Status.ACTIVE);
         group.setActivationDate(LocalDate.now());
         Group saved = groupRepository.save(group);
-        auditLogService.log("GROUP", id.toString(), "ACTIVATED", null, null);
+        auditLogService.log("GROUP", id.toString(), "ACTIVATED");
         return GroupResponse.from(saved);
     }
 
@@ -188,7 +188,7 @@ public class GroupService {
         Group group = findGroupOrThrow(groupId);
         group.setStaff(null);
         Group saved = groupRepository.save(group);
-        auditLogService.log("GROUP", groupId.toString(), "STAFF_UNASSIGNED", null, null);
+        auditLogService.log("GROUP", groupId.toString(), "STAFF_UNASSIGNED");
         return GroupResponse.from(saved);
     }
 

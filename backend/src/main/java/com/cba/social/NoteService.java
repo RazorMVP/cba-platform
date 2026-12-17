@@ -1,6 +1,7 @@
 package com.cba.social;
 
 import com.cba.audit.AuditLogService;
+import com.cba.audit.AuditValues;
 import com.cba.common.exception.CbaException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -37,7 +38,7 @@ public class NoteService {
         note.setNote(req.note());
         note.setCreatedByUserId(createdByUserId);
         Note saved = noteRepository.save(note);
-        auditLogService.log("Note", saved.getId().toString(), "CREATE", null, saved);
+        auditLogService.log("Note", saved.getId().toString(), "CREATE", null, auditOf(saved));
         return saved;
     }
 
@@ -46,7 +47,7 @@ public class NoteService {
         Note note = getNote(id);
         note.setNote(req.note());
         Note saved = noteRepository.save(note);
-        auditLogService.log("Note", id.toString(), "UPDATE", null, saved);
+        auditLogService.log("Note", id.toString(), "UPDATE", null, auditOf(saved));
         return saved;
     }
 
@@ -54,6 +55,12 @@ public class NoteService {
     public void deleteNote(UUID id) {
         Note note = getNote(id);
         noteRepository.delete(note);
-        auditLogService.log("Note", id.toString(), "DELETE", null, null);
+        auditLogService.log("Note", id.toString(), "DELETE");
+    }
+
+    /** A note's text is free text about a person: the entry records what it is attached to and its length. */
+    private static AuditValues auditOf(Note n) {
+        return AuditValues.of("entityType", n.getEntityType(), "entityId", n.getEntityId(),
+                "length", n.getNote() == null ? 0 : n.getNote().length());
     }
 }

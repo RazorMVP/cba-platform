@@ -1,6 +1,7 @@
 package com.cba.customer;
 
 import com.cba.audit.AuditLogService;
+import com.cba.audit.AuditValues;
 import com.cba.common.exception.CbaException;
 import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
@@ -49,7 +50,11 @@ public class ClientExtensionService {
         ci.setDescription(req.description());
         ci.setExpiryDate(req.expiryDate());
         ClientIdentifier saved = identifierRepository.save(ci);
-        auditLogService.log("ClientIdentifier", saved.getId().toString(), "CREATE", null, saved);
+        auditLogService.log("ClientIdentifier", saved.getId().toString(), "CREATE", null,
+                AuditValues.of("customerId", customerId, "documentTypeCodeValueId", saved.getDocumentTypeCodeValueId(),
+                        "expiryDate", saved.getExpiryDate(), "active", saved.isActive(),
+                        "changed", AuditValues.changedFields("documentKey", null, saved.getDocumentKey(),
+                                "description", null, saved.getDescription())));
         return saved;
     }
 
@@ -58,7 +63,7 @@ public class ClientExtensionService {
         ClientIdentifier ci = identifierRepository.findById(identifierId)
             .orElseThrow(() -> CbaException.notFound("ClientIdentifier", identifierId));
         identifierRepository.delete(ci);
-        auditLogService.log("ClientIdentifier", identifierId.toString(), "DELETE", null, null);
+        auditLogService.log("ClientIdentifier", identifierId.toString(), "DELETE");
     }
 
     // ── Addresses ─────────────────────────────────────────────────────
@@ -82,7 +87,13 @@ public class ClientExtensionService {
         addr.setPostalCode(req.postalCode());
         addr.setCountryCode(req.countryCode());
         ClientAddress saved = addressRepository.save(addr);
-        auditLogService.log("ClientAddress", saved.getId().toString(), "CREATE", null, saved);
+        auditLogService.log("ClientAddress", saved.getId().toString(), "CREATE", null,
+                AuditValues.of("customerId", customerId, "addressType", saved.getAddressType(),
+                        "countryCode", saved.getCountryCode(), "active", saved.isActive(),
+                        "changed", AuditValues.changedFields("addressLine1", null, saved.getAddressLine1(),
+                                "addressLine2", null, saved.getAddressLine2(), "addressLine3", null, saved.getAddressLine3(),
+                                "city", null, saved.getCity(), "stateProvince", null, saved.getStateProvince(),
+                                "postalCode", null, saved.getPostalCode())));
         return saved;
     }
 
@@ -91,7 +102,7 @@ public class ClientExtensionService {
         ClientAddress addr = addressRepository.findById(addressId)
             .orElseThrow(() -> CbaException.notFound("ClientAddress", addressId));
         addressRepository.delete(addr);
-        auditLogService.log("ClientAddress", addressId.toString(), "DELETE", null, null);
+        auditLogService.log("ClientAddress", addressId.toString(), "DELETE");
     }
 
     // ── Helper ────────────────────────────────────────────────────────

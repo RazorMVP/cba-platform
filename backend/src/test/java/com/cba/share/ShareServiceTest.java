@@ -1,6 +1,7 @@
 package com.cba.share;
 
 import com.cba.audit.AuditLogService;
+import com.cba.audit.AuditValues;
 import com.cba.common.exception.CbaException;
 import com.cba.customer.Customer;
 import jakarta.persistence.EntityManager;
@@ -109,7 +110,7 @@ class ShareServiceTest {
             );
             ShareProduct result = shareService.createProduct(req);
             assertThat(result.getShortName()).isEqualTo("EMPL");
-            verify(auditLogService).log(eq("ShareProduct"), any(), eq("CREATE"), isNull(), any());
+            verify(auditLogService).log(eq("ShareProduct"), any(), eq("CREATE"), isNull(), any(AuditValues.class));
         }
 
         @Test

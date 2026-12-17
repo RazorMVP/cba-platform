@@ -1,6 +1,7 @@
 package com.cba.report;
 
 import com.cba.audit.AuditLogService;
+import com.cba.audit.AuditValues;
 import com.cba.common.exception.CbaException;
 import com.cba.report.dto.ReportRequest;
 import com.cba.report.dto.ReportResponse;
@@ -121,7 +122,7 @@ public class ReportService {
 
         Report saved = reportRepository.save(report);
         auditLogService.log("REPORT", saved.getId().toString(), "CREATED", null,
-                Map.of("name", saved.getReportName(), "enabled", false));
+                AuditValues.of("name", saved.getReportName(), "enabled", false));
         return ReportResponse.from(saved);
     }
 
@@ -138,7 +139,7 @@ public class ReportService {
         report.setEnabled(true);
         Report saved = reportRepository.save(report);
         auditLogService.log("REPORT", saved.getId().toString(), "ENABLED", null,
-                Map.of("name", saved.getReportName(), "enabledBy", actor == null ? "" : actor));
+                AuditValues.of("name", saved.getReportName(), "enabledBy", actor == null ? "" : actor));
         return ReportResponse.from(saved);
     }
 
@@ -149,7 +150,7 @@ public class ReportService {
             throw CbaException.badRequest("CORE_REPORT", "Core system reports cannot be deleted");
         }
         reportRepository.delete(report);
-        auditLogService.log("REPORT", id.toString(), "DELETED", null, Map.of("name", report.getReportName()));
+        auditLogService.log("REPORT", id.toString(), "DELETED", null, AuditValues.of("name", report.getReportName()));
     }
 
     // ── Report execution ──────────────────────────────────────────────────────

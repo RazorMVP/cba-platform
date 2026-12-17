@@ -129,7 +129,7 @@ public class ExchangeRateService {
             .orElseThrow(() -> CbaException.notFound("ExchangeRate", fromCurrency + "/" + toCurrency));
         rate.setActive(false);
         exchangeRateRepository.save(rate);
-        auditLogService.log("EXCHANGE_RATE", fromCurrency + "/" + toCurrency, "DEACTIVATED", null, null);
+        auditLogService.log("EXCHANGE_RATE", fromCurrency + "/" + toCurrency, "DEACTIVATED");
     }
 
     ExchangeRateResponse toResponse(ExchangeRate e) {

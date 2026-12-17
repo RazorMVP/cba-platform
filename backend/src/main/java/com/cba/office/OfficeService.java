@@ -115,7 +115,7 @@ public class OfficeService {
         staff.setMobileNo(request.mobileNo());
         staff.setLoanOfficer(request.loanOfficer());
         Staff saved = staffRepository.save(staff);
-        auditLogService.log("STAFF", id.toString(), "UPDATED", null, null);
+        auditLogService.log("STAFF", id.toString(), "UPDATED");
         return StaffResponse.from(saved);
     }
 
@@ -124,7 +124,7 @@ public class OfficeService {
         Staff staff = findStaffOrThrow(id);
         staff.setActive(false);
         staffRepository.save(staff);
-        auditLogService.log("STAFF", id.toString(), "DEACTIVATED", null, null);
+        auditLogService.log("STAFF", id.toString(), "DEACTIVATED");
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────

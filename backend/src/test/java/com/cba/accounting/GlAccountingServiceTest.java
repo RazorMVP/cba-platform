@@ -181,7 +181,7 @@ class GlAccountingServiceTest {
 
             List<JournalEntry> result = glAccountingService.postManualEntries(req);
             assertThat(result).hasSize(2);
-            verify(auditLogService).log(eq("JOURNAL_ENTRY"), any(), eq("MANUAL_POSTED"), isNull(), any());
+            verify(auditLogService).log(eq("JOURNAL_ENTRY"), any(), eq("MANUAL_POSTED"), isNull(), any(String.class));
         }
 
         @Test

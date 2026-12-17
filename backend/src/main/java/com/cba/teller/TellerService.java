@@ -6,6 +6,7 @@ import com.cba.account.AccountRepository;
 import com.cba.account.AccountService;
 import com.cba.account.AccountStatus;
 import com.cba.audit.AuditLogService;
+import com.cba.audit.AuditValues;
 import com.cba.common.exception.CbaException;
 import com.cba.teller.dto.*;
 import lombok.RequiredArgsConstructor;
@@ -49,7 +50,7 @@ public class TellerService {
         Teller teller = new Teller();
         applyTellerFields(teller, request);
         Teller saved = tellerRepository.save(teller);
-        auditLogService.log("Teller", saved.getId().toString(), "CREATE", null, saved);
+        auditLogService.log("Teller", saved.getId().toString(), "CREATE", null, auditOf(saved));
         return TellerResponse.from(saved);
     }
 
@@ -58,7 +59,7 @@ public class TellerService {
         Teller teller = findTellerById(id);
         applyTellerFields(teller, request);
         Teller saved = tellerRepository.save(teller);
-        auditLogService.log("Teller", id.toString(), "UPDATE", null, saved);
+        auditLogService.log("Teller", id.toString(), "UPDATE", null, auditOf(saved));
         return TellerResponse.from(saved);
     }
 
@@ -67,7 +68,7 @@ public class TellerService {
         Teller teller = findTellerById(id);
         teller.setStatus(TellerStatus.ACTIVE);
         Teller saved = tellerRepository.save(teller);
-        auditLogService.log("Teller", id.toString(), "ACTIVATE", null, saved);
+        auditLogService.log("Teller", id.toString(), "ACTIVATE", null, auditOf(saved));
         return TellerResponse.from(saved);
     }
 
@@ -77,7 +78,7 @@ public class TellerService {
         teller.setStatus(TellerStatus.CLOSED);
         teller.setEndDate(LocalDate.now());
         Teller saved = tellerRepository.save(teller);
-        auditLogService.log("Teller", id.toString(), "CLOSE", null, saved);
+        auditLogService.log("Teller", id.toString(), "CLOSE", null, auditOf(saved));
         return TellerResponse.from(saved);
     }
 
@@ -109,7 +110,7 @@ public class TellerService {
         cashier.setEndTime(request.endTime());
 
         Cashier saved = cashierRepository.save(cashier);
-        auditLogService.log("Cashier", saved.getId().toString(), "ASSIGN", null, saved);
+        auditLogService.log("Cashier", saved.getId().toString(), "ASSIGN", null, auditOf(saved));
         return CashierResponse.from(saved);
     }
 
@@ -145,7 +146,7 @@ public class TellerService {
 
         TellerSession saved = sessionRepository.save(session);
         auditLogService.log("TellerSession", saved.getId().toString(), "OPEN",
-                null, java.util.Map.of("openingBalance", request.openingBalance()));
+                null, AuditValues.of("openingBalance", request.openingBalance()));
         return SessionResponse.from(saved);
     }
 
@@ -177,7 +178,7 @@ public class TellerService {
                     + " at session close", sessionId);
         }
         auditLogService.log("TellerSession", sessionId.toString(), "CLOSE",
-                null, java.util.Map.of("closingBalance", expectedClosing, "difference", session.getDifference()));
+                null, AuditValues.of("closingBalance", expectedClosing, "difference", session.getDifference()));
         return SessionResponse.from(saved);
     }
 
@@ -246,7 +247,7 @@ public class TellerService {
         tx.setReferenceNumber("CASH-" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase(Locale.ROOT));
 
         CashTransaction saved = cashTransactionRepository.save(tx);
-        auditLogService.log("CashTransaction", saved.getId().toString(), "RECORD", null, saved);
+        auditLogService.log("CashTransaction", saved.getId().toString(), "RECORD", null, auditOf(saved));
         return CashTransactionResponse.from(saved);
     }
 
@@ -281,7 +282,7 @@ public class TellerService {
         tx.setReferenceNumber("CASH-" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase(Locale.ROOT));
         CashTransaction saved = cashTransactionRepository.save(tx);
         auditLogService.log("CashTransaction", saved.getId().toString(), "RECORD", null,
-                java.util.Map.of("loanId", loanId, "type", type, "amount", amount));
+                AuditValues.of("loanId", loanId, "type", type, "amount", amount));
         return saved.getReferenceNumber();
     }
 
@@ -318,4 +319,46 @@ public class TellerService {
         teller.setEndDate(request.endDate());
     }
 
+    // ── Audit values: facts only, never the entity (audit_log is append-only) ──
+
+    private static AuditValues auditOf(CashTransaction e) {
+        return AuditValues.builder()
+                .put("sessionId", e.getSession() == null ? null : e.getSession().getId())
+                .put("tellerId", e.getTeller() == null ? null : e.getTeller().getId())
+                .put("cashierId", e.getCashier() == null ? null : e.getCashier().getId())
+                .put("accountId", e.getAccount() == null ? null : e.getAccount().getId())
+                .put("loanId", e.getLoanId())
+                .put("transactionType", e.getTransactionType())
+                .put("amount", e.getAmount())
+                .put("currencyCode", e.getCurrencyCode())
+                .put("referenceNumber", e.getReferenceNumber())
+                .put("transactionDate", e.getTransactionDate())
+                .build();
+    }
+
+    private static AuditValues auditOf(Cashier e) {
+        return AuditValues.builder()
+                .put("tellerId", e.getTeller() == null ? null : e.getTeller().getId())
+                .put("staffId", e.getStaffId())
+                .put("description", e.getDescription())
+                .put("startDate", e.getStartDate())
+                .put("endDate", e.getEndDate())
+                .put("fullDay", e.isFullDay())
+                .put("startTime", e.getStartTime())
+                .put("endTime", e.getEndTime())
+                .put("active", e.isActive())
+                .build();
+    }
+
+    private static AuditValues auditOf(Teller e) {
+        return AuditValues.builder()
+                .put("name", e.getName())
+                .put("description", e.getDescription())
+                .put("branchCode", e.getBranchCode())
+                .put("officeId", e.getOfficeId())
+                .put("status", e.getStatus())
+                .put("startDate", e.getStartDate())
+                .put("endDate", e.getEndDate())
+                .build();
+    }
 }

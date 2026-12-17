@@ -1,6 +1,7 @@
 package com.cba.system;
 
 import com.cba.audit.AuditLogService;
+import com.cba.audit.AuditValues;
 import com.cba.common.exception.CbaException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -45,7 +46,7 @@ public class CreditBureauService {
         CreditBureauIntegration cb = new CreditBureauIntegration();
         applyIntegration(cb, req);
         CreditBureauIntegration saved = integrationRepo.save(cb);
-        auditLogService.log("CreditBureauIntegration", saved.getId().toString(), "CREATE", null, saved);
+        auditLogService.log("CreditBureauIntegration", saved.getId().toString(), "CREATE", null, auditOf(saved));
         return saved;
     }
 
@@ -54,7 +55,7 @@ public class CreditBureauService {
         CreditBureauIntegration cb = getIntegration(id);
         applyIntegration(cb, req);
         CreditBureauIntegration saved = integrationRepo.save(cb);
-        auditLogService.log("CreditBureauIntegration", id.toString(), "UPDATE", null, saved);
+        auditLogService.log("CreditBureauIntegration", id.toString(), "UPDATE", null, auditOf(saved));
         return saved;
     }
 
@@ -63,7 +64,7 @@ public class CreditBureauService {
         CreditBureauIntegration cb = getIntegration(id);
         cb.setActive(true);
         CreditBureauIntegration saved = integrationRepo.save(cb);
-        auditLogService.log("CreditBureauIntegration", id.toString(), "ACTIVATE", null, saved);
+        auditLogService.log("CreditBureauIntegration", id.toString(), "ACTIVATE", null, auditOf(saved));
         return saved;
     }
 
@@ -72,14 +73,14 @@ public class CreditBureauService {
         CreditBureauIntegration cb = getIntegration(id);
         cb.setActive(false);
         CreditBureauIntegration saved = integrationRepo.save(cb);
-        auditLogService.log("CreditBureauIntegration", id.toString(), "DEACTIVATE", null, saved);
+        auditLogService.log("CreditBureauIntegration", id.toString(), "DEACTIVATE", null, auditOf(saved));
         return saved;
     }
 
     @Transactional
     public void deleteIntegration(UUID id) {
         integrationRepo.delete(getIntegration(id));
-        auditLogService.log("CreditBureauIntegration", id.toString(), "DELETE", null, null);
+        auditLogService.log("CreditBureauIntegration", id.toString(), "DELETE");
     }
 
     // ── Mappings ──────────────────────────────────────────────────────
@@ -97,7 +98,7 @@ public class CreditBureauService {
         m.setLoanProductId(req.loanProductId());
         m.setCreditCheckMandatory(req.creditCheckMandatory());
         CreditBureauProductMapping saved = mappingRepo.save(m);
-        auditLogService.log("CreditBureauProductMapping", saved.getId().toString(), "CREATE", null, saved);
+        auditLogService.log("CreditBureauProductMapping", saved.getId().toString(), "CREATE", null, auditOf(saved));
         return saved;
     }
 
@@ -106,7 +107,7 @@ public class CreditBureauService {
         CreditBureauProductMapping m = mappingRepo.findById(id)
             .orElseThrow(() -> CbaException.notFound("CreditBureauProductMapping", id));
         mappingRepo.delete(m);
-        auditLogService.log("CreditBureauProductMapping", id.toString(), "DELETE", null, null);
+        auditLogService.log("CreditBureauProductMapping", id.toString(), "DELETE");
     }
 
     private void applyIntegration(CreditBureauIntegration cb, CreateIntegrationRequest req) {
@@ -114,5 +115,26 @@ public class CreditBureauService {
         cb.setImplClass(req.implClass());
         cb.setCreditBureauId(req.creditBureauId());
         cb.setCountry(req.country());
+    }
+
+    // ── Audit values: facts only, never the entity (audit_log is append-only) ──
+
+    private static AuditValues auditOf(CreditBureauIntegration e) {
+        return AuditValues.builder()
+                .put("name", e.getName())
+                .put("implClass", e.getImplClass())
+                .put("creditBureauId", e.getCreditBureauId())
+                .put("country", e.getCountry())
+                .put("active", e.isActive())
+                .build();
+    }
+
+    private static AuditValues auditOf(CreditBureauProductMapping e) {
+        return AuditValues.builder()
+                .put("loanProductId", e.getLoanProductId())
+                .put("creditBureauId", e.getCreditBureau() == null ? null : e.getCreditBureau().getId())
+                .put("creditCheckMandatory", e.isCreditCheckMandatory())
+                .put("active", e.isActive())
+                .build();
     }
 }

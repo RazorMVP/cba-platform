@@ -3,6 +3,7 @@ package com.cba.account;
 import com.cba.account.algorithm.AccountNumberAlgorithmService;
 import com.cba.account.dto.*;
 import com.cba.audit.AuditLogService;
+import com.cba.audit.AuditValues;
 import com.cba.common.exception.CbaException;
 import com.cba.customer.Customer;
 import com.cba.customer.CustomerRepository;
@@ -141,7 +142,7 @@ class AccountServiceTest {
 
             assertThat(resp).isNotNull();
             assertThat(resp.accountNumber()).isEqualTo("001-SAV-0001234");
-            verify(auditLogService).log(eq("ACCOUNT"), any(), eq("OPENED"), isNull(), any());
+            verify(auditLogService).log(eq("ACCOUNT"), any(), eq("OPENED"), isNull(), any(AuditValues.class));
             verify(eventPublisher).publishEvent(any());
         }
 
@@ -220,7 +221,7 @@ class AccountServiceTest {
             AccountResponse resp = accountService.approveAccount(accountId);
 
             assertThat(resp.status()).isEqualTo(AccountStatus.APPROVED);
-            verify(auditLogService).log(eq("ACCOUNT"), any(), eq("APPROVED"), any(), any());
+            verify(auditLogService).log(eq("ACCOUNT"), any(), eq("APPROVED"), any(), any(String.class));
         }
 
         @Test
@@ -292,7 +293,7 @@ class AccountServiceTest {
             AccountResponse resp = accountService.rejectAccount(accountId);
 
             assertThat(resp.status()).isEqualTo(AccountStatus.REJECTED);
-            verify(auditLogService).log(eq("ACCOUNT"), any(), eq("REJECTED"), any(), any());
+            verify(auditLogService).log(eq("ACCOUNT"), any(), eq("REJECTED"), any(), any(String.class));
         }
 
         @Test
@@ -557,7 +558,7 @@ class AccountServiceTest {
 
             AccountHoldResponse resp = accountService.placeHold(accountId, req, "ops");
             assertThat(resp.amount()).isEqualByComparingTo("100.00");
-            verify(auditLogService).log(eq("ACCOUNT_HOLD"), any(), eq("HOLD_PLACED"), isNull(), any());
+            verify(auditLogService).log(eq("ACCOUNT_HOLD"), any(), eq("HOLD_PLACED"), isNull(), any(String.class));
         }
 
         @Test
@@ -688,7 +689,7 @@ class AccountServiceTest {
 
             AccountResponse resp = accountService.postInterest(accountId);
             assertThat(resp).isNotNull();
-            verify(auditLogService).log(eq("ACCOUNT"), any(), eq("POST_INTEREST"), any(), any());
+            verify(auditLogService).log(eq("ACCOUNT"), any(), eq("POST_INTEREST"), any(), any(String.class));
             // Interest is an expense of the bank: DR interest expense / CR customer deposits.
             verify(accountGlPosting).postInterestCredit(eq(activeAccount),
                 argThat(before -> before.compareTo(new BigDecimal("1000.00")) == 0), any(), any(), any());

@@ -3,6 +3,7 @@ package com.cba.openbanking;
 import com.cba.account.Account;
 import com.cba.account.AccountRepository;
 import com.cba.audit.AuditLogService;
+import com.cba.audit.AuditValues;
 import com.cba.common.exception.CbaException;
 import com.cba.openbanking.dto.DomesticPaymentRequest;
 import com.cba.payment.PaymentService;
@@ -91,7 +92,7 @@ public class PaymentInitiationService {
         consent.setConsumedAt(Instant.now());
         consentRepository.save(consent);
         auditLogService.log("OpenBankingConsent", consentId, "CONSUME", null,
-                Map.of("status", "CONSUMED", "paymentId", payment.id().toString()));
+                AuditValues.of("status", "CONSUMED", "paymentId", payment.id().toString()));
         return new Initiated(payment, usable, false);
     }
 

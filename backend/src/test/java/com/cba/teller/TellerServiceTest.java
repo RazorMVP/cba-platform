@@ -2,6 +2,7 @@ package com.cba.teller;
 
 import com.cba.account.*;
 import com.cba.audit.AuditLogService;
+import com.cba.audit.AuditValues;
 import com.cba.common.exception.CbaException;
 import com.cba.teller.dto.*;
 import org.junit.jupiter.api.BeforeEach;
@@ -119,7 +120,7 @@ class TellerServiceTest {
 
             var resp = tellerService.createTeller(req);
             assertThat(resp).isNotNull();
-            verify(auditLogService).log(eq("Teller"), any(), eq("CREATE"), isNull(), any());
+            verify(auditLogService).log(eq("Teller"), any(), eq("CREATE"), isNull(), any(AuditValues.class));
         }
     }
 
@@ -136,7 +137,7 @@ class TellerServiceTest {
 
             tellerService.activateTeller(tellerId);
             assertThat(teller.getStatus()).isEqualTo(TellerStatus.ACTIVE);
-            verify(auditLogService).log(eq("Teller"), any(), eq("ACTIVATE"), isNull(), any());
+            verify(auditLogService).log(eq("Teller"), any(), eq("ACTIVATE"), isNull(), any(AuditValues.class));
         }
 
         @Test
@@ -228,7 +229,7 @@ class TellerServiceTest {
 
             var resp = tellerService.openSession(tellerId, cashierId, req);
             assertThat(resp).isNotNull();
-            verify(auditLogService).log(eq("TellerSession"), any(), eq("OPEN"), isNull(), any());
+            verify(auditLogService).log(eq("TellerSession"), any(), eq("OPEN"), isNull(), any(AuditValues.class));
         }
 
         @Test

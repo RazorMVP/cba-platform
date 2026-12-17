@@ -1,6 +1,7 @@
 package com.cba.user;
 
 import com.cba.audit.AuditLogService;
+import com.cba.audit.AuditValues;
 import com.cba.common.exception.CbaException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -44,7 +45,7 @@ public class TwoFactorService {
         TwoFactorToken saved = tokenRepository.save(t);
         // Never the code itself: an audit row must not hold a live one-time password.
         auditLogService.log("TwoFactorToken", saved.getId().toString(), "GENERATE", null,
-            java.util.Map.of("userId", user.getId(), "deliveryMethod", saved.getDeliveryMethod().name()));
+            AuditValues.of("userId", user.getId(), "deliveryMethod", saved.getDeliveryMethod().name()));
         return saved;
     }
 
@@ -67,7 +68,7 @@ public class TwoFactorService {
         t.setVerified(true);
         TwoFactorToken saved = tokenRepository.save(t);
         auditLogService.log("TwoFactorToken", saved.getId().toString(), "VERIFY", null,
-            java.util.Map.of("userId", saved.issuedToUserId(), "verified", true));
+            AuditValues.of("userId", saved.issuedToUserId(), "verified", true));
         return saved;
     }
 

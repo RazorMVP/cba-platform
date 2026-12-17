@@ -1,6 +1,7 @@
 package com.cba.social;
 
 import com.cba.audit.AuditLogService;
+import com.cba.audit.AuditValues;
 import com.cba.common.exception.CbaException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -53,13 +54,17 @@ public class HookService {
         hook.setEvents(req.events());
         hook.setActive(req.active());
         Hook saved = hookRepository.save(hook);
-        auditLogService.log("Hook", saved.getId().toString(), "CREATE", null, saved);
+        auditLogService.log("Hook", saved.getId().toString(), "CREATE", null,
+                auditOf(saved, AuditValues.changedFields("payloadUrl", null, saved.getPayloadUrl(),
+                        "secretKey", null, saved.getSecretKey())));
         return saved;
     }
 
     @Transactional
     public Hook updateHook(UUID id, CreateHookRequest req) {
         Hook hook = getHook(id);
+        String oldPayloadUrl = hook.getPayloadUrl();
+        String oldSecretKey = hook.getSecretKey();
         hook.setName(req.name());
         hook.setHookType(req.hookType());
         hook.setPayloadUrl(req.payloadUrl());
@@ -68,14 +73,16 @@ public class HookService {
         hook.setEvents(req.events());
         hook.setActive(req.active());
         Hook saved = hookRepository.save(hook);
-        auditLogService.log("Hook", id.toString(), "UPDATE", null, saved);
+        auditLogService.log("Hook", id.toString(), "UPDATE", null,
+                auditOf(saved, AuditValues.changedFields("payloadUrl", oldPayloadUrl, saved.getPayloadUrl(),
+                        "secretKey", oldSecretKey, saved.getSecretKey())));
         return saved;
     }
 
     @Transactional
     public void deleteHook(UUID id) {
         hookRepository.delete(getHook(id));
-        auditLogService.log("Hook", id.toString(), "DELETE", null, null);
+        auditLogService.log("Hook", id.toString(), "DELETE");
     }
 
     // ── Holidays ──────────────────────────────────────────────────────
@@ -98,7 +105,7 @@ public class HookService {
             h.setRepaymentSchedulingType(req.repaymentSchedulingType());
         h.setRescheduledRepaymentDate(req.rescheduledRepaymentDate());
         Holiday saved = holidayRepository.save(h);
-        auditLogService.log("Holiday", saved.getId().toString(), "CREATE", null, saved);
+        auditLogService.log("Holiday", saved.getId().toString(), "CREATE", null, auditOf(saved));
         return saved;
     }
 
@@ -107,13 +114,25 @@ public class HookService {
         Holiday h = getHoliday(id);
         h.setStatus(Holiday.Status.ACTIVE);
         Holiday saved = holidayRepository.save(h);
-        auditLogService.log("Holiday", id.toString(), "ACTIVATE", null, saved);
+        auditLogService.log("Holiday", id.toString(), "ACTIVATE", null, auditOf(saved));
         return saved;
     }
 
     @Transactional
     public void deleteHoliday(UUID id) {
         holidayRepository.delete(getHoliday(id));
-        auditLogService.log("Holiday", id.toString(), "DELETE", null, null);
+        auditLogService.log("Holiday", id.toString(), "DELETE");
+    }
+
+    /** The secret and the URL (which can carry a token) are never recorded — only whether they changed. */
+    private static AuditValues auditOf(Hook h, java.util.List<String> changed) {
+        return AuditValues.of("name", h.getName(), "hookType", h.getHookType(), "contentType", h.getContentType(),
+                "events", h.getEvents(), "active", h.isActive(), "changed", changed);
+    }
+
+    private static AuditValues auditOf(Holiday h) {
+        return AuditValues.of("name", h.getName(), "fromDate", h.getFromDate(), "toDate", h.getToDate(),
+                "repaymentSchedulingType", h.getRepaymentSchedulingType(),
+                "rescheduledRepaymentDate", h.getRescheduledRepaymentDate(), "status", h.getStatus());
     }
 }

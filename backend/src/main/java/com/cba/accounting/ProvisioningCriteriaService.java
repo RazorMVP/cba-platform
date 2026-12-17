@@ -1,6 +1,7 @@
 package com.cba.accounting;
 
 import com.cba.audit.AuditLogService;
+import com.cba.audit.AuditValues;
 import com.cba.common.exception.CbaException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -50,7 +51,7 @@ public class ProvisioningCriteriaService {
         ProvisioningCriteria pc = new ProvisioningCriteria();
         applyRequest(pc, req);
         ProvisioningCriteria saved = criteriaRepository.save(pc);
-        auditLogService.log("ProvisioningCriteria", saved.getId().toString(), "CREATE", null, saved);
+        auditLogService.log("ProvisioningCriteria", saved.getId().toString(), "CREATE", null, auditOf(saved));
         return saved;
     }
 
@@ -60,14 +61,14 @@ public class ProvisioningCriteriaService {
         pc.getDefinitions().clear();
         applyRequest(pc, req);
         ProvisioningCriteria saved = criteriaRepository.save(pc);
-        auditLogService.log("ProvisioningCriteria", id.toString(), "UPDATE", null, saved);
+        auditLogService.log("ProvisioningCriteria", id.toString(), "UPDATE", null, auditOf(saved));
         return saved;
     }
 
     @Transactional
     public void deleteCriteria(UUID id) {
         criteriaRepository.delete(getCriteria(id));
-        auditLogService.log("ProvisioningCriteria", id.toString(), "DELETE", null, null);
+        auditLogService.log("ProvisioningCriteria", id.toString(), "DELETE");
     }
 
     private void applyRequest(ProvisioningCriteria pc, CreateCriteriaRequest req) {
@@ -87,5 +88,15 @@ public class ProvisioningCriteriaService {
                 pc.getDefinitions().add(def);
             }
         }
+    }
+
+    // ── Audit values: facts only, never the entity (audit_log is append-only) ──
+
+    private static AuditValues auditOf(ProvisioningCriteria e) {
+        return AuditValues.builder()
+                .put("criteriaName", e.getCriteriaName())
+                .put("active", e.isActive())
+                .put("definitions", e.getDefinitions() == null ? null : e.getDefinitions().stream().map(d -> AuditValues.of("categoryName", d.getCategoryName(), "minAge", d.getMinAge(), "maxAge", d.getMaxAge(), "provisionPercentage", d.getProvisionPercentage(), "liabilityAccountId", d.getLiabilityAccountId(), "expenseAccountId", d.getExpenseAccountId())).toList())
+                .build();
     }
 }

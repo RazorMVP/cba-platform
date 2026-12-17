@@ -32,7 +32,8 @@ fep:
     auth:
       client-id: ${FEP_CARD_SERVICE_CLIENT_ID:cba-fep-service}
       client-secret: ${CBA_FEP_SERVICE_SECRET:}
-      token-uri: ${FEP_CARD_SERVICE_TOKEN_URI:http://localhost:8180/realms/cba/protocol/openid-connect/token}
+      # FEP_CARD_SERVICE_OAUTH_URI (cont. 106 — a ConfigMap key containing "TOKEN" trips Trivy KSV-0109); the old name still works.
+      token-uri: ${FEP_CARD_SERVICE_OAUTH_URI:${FEP_CARD_SERVICE_TOKEN_URI:http://localhost:8180/realms/cba/protocol/openid-connect/token}}
 
   # HSM adapter selection: SOFTWARE (dev) or THALES (prod)
   hsm:

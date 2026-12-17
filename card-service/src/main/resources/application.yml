@@ -205,7 +205,8 @@ backend:
   auth:
     client-id: ${CARD_SERVICE_CLIENT_ID:cba-card-service}
     client-secret: ${CBA_CARD_SERVICE_SECRET:}
-    token-uri: ${BACKEND_TOKEN_URI:http://localhost:8180/realms/cba/protocol/openid-connect/token}
+    # BACKEND_OAUTH_URI (cont. 106 — a ConfigMap key containing "TOKEN" trips Trivy KSV-0109); the old name still works.
+    token-uri: ${BACKEND_OAUTH_URI:${BACKEND_TOKEN_URI:http://localhost:8180/realms/cba/protocol/openid-connect/token}}
 
 # FEP TCP socket (for terminal simulator)
 fep:

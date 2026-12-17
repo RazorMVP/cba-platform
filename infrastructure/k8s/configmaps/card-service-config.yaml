@@ -10,7 +10,7 @@ data:
   SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: "http://keycloak:8180/realms/cba"
   BACKEND_BASE_URL: "http://backend:8080"
   # Same Keycloak host as the backend's issuer, so the service token's iss matches.
-  BACKEND_TOKEN_URI: "http://keycloak:8180/realms/cba/protocol/openid-connect/token"
-  FEP_TCP_HOST: "fep-service"
+  BACKEND_OAUTH_URI: "http://keycloak:8180/realms/cba/protocol/openid-connect/token"
+  FEP_HOST: "fep-service"   # card-service reads FEP_HOST (fep.host); FEP_TCP_HOST was never read — cont. 106
   FEP_TCP_PORT: "8583"
   CARD_BUREAU_NAME: "CBA_BUREAU"

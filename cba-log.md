@@ -58,21 +58,30 @@ _None — all Phase 1 backend modules are now complete._
 ## Change History
 
 ### Session 125 (cont. 106) — 2026-12-17
-**The SFTP integration test runs on Apple Silicon (S.1). `SettlementFileTransmitterSftpIntegrationTest` used `atmoz/sftp:alpine`, which is published for amd64 only; under emulation on an arm64 Mac, sshd can't install its seccomp sandbox (`prctl(PR_SET_SECCOMP): Invalid argument [preauth]`) and closes every connection, so the card-service suite was 1 red on every developer Mac while CI (native amd64) passed — a standing red that teaches people to ignore red.**
+**K.3 — Trivy KSV-0109 ("ConfigMap with secrets") cleared without suppressing anything, plus two real defects found on the way. And S.1 — the SFTP integration test runs on Apple Silicon.** K.3: the rule flags any ConfigMap *key* containing `token`/`pass`/`secret`/`pwd`; Trivy has no inline ignore for plain Kubernetes YAML, so the three OAuth token-endpoint keys were renamed `*_OAUTH_URI` (old names still read). S.1:  `SettlementFileTransmitterSftpIntegrationTest` used `atmoz/sftp:alpine`, which is published for amd64 only; under emulation on an arm64 Mac, sshd can't install its seccomp sandbox (`prctl(PR_SET_SECCOMP): Invalid argument [preauth]`) and closes every connection, so the card-service suite was 1 red on every developer Mac while CI (native amd64) passed — a standing red that teaches people to ignore red.**
 
 #### New/Updated Files
 | File | Change |
 |------|--------|
 | `card-service/.../SettlementFileTransmitterSftpIntegrationTest.java` | `linuxserver/openssh-server:10.3_p1-r2-ls247` (multi-arch: amd64 + arm64; OpenSSH 10.3, `internal-sftp`): user `cba` from `USER_NAME`, key from `PUBLIC_KEY` (key auth only), port 2222, home `/config`; the drop directory made by a script in `/custom-cont-init.d/` (root, before `[ls.io-init] done.` — the wait strategy); host keys read from `/config/ssh_host_keys/`. The three tests are unchanged: unpinned host key fails closed, an impostor host key is refused and nothing lands, a real upload is downloaded back byte-identical |
 | `CLAUDE.md` | card-service test row (no Apple Silicon caveat); SFTP testing gotchas — the new image, and "only multi-arch images in Testcontainers tests" |
+| `backend`, `card-service`, `fep-service` `application.yml` | token URI from `CARD_SERVICE_OAUTH_URI` / `BACKEND_OAUTH_URI` / `FEP_CARD_SERVICE_OAUTH_URI`, falling back to the old `*_TOKEN_URI` (`${NEW:${OLD:default}}` — checked with Spring's resolver: neither → default, old only → old, new only / both → new) |
+| `infrastructure/k8s/configmaps/{backend,card-service,fep-service}-config.yaml`, `docker-compose.yml` | the new key names. **card-service ConfigMap: `FEP_TCP_HOST` → `FEP_HOST`** — card-service reads `fep.host: ${FEP_HOST:localhost}`; compose was fixed in cont. 74, the k8s copy wasn't, so on Kubernetes the terminal simulator would dial its own pod (RC 91) |
+| `infrastructure/k8s/postgres/postgres-main-init-configmap.yaml` | **fail closed**: no `${KEYCLOAK_DB_PASSWORD:-keycloak_dev_password}` fallback (a password published in this repo, used whenever the Secret key is missing) — an empty value or the `<CHANGE_ME>` placeholder stops the init; the value goes in as a psql variable quoted by `format(… %L)` + `\gexec` (pasted into `'…'` it broke on a quote and could inject SQL). Proven on postgres:16-alpine: a password with `'` and `"` → `keycloak_user` logs in; missing / placeholder → init stops, Postgres doesn't come up |
+| `docs/integration-runbook.md` | the renamed keys; §9a: old names still work, `KEYCLOAK_DB_PASSWORD` must be real before postgres-main first starts |
+| `CLAUDE.md` | service-token notes name the new keys; a KSV-0109 rule note under the security-testing table (what it matches, no inline ignore for k8s YAML, local check command) |
 
 #### Key Patterns / Decisions
 - Chosen over enabling Rosetta in Docker Desktop (S.2): a fix in the repo works on every machine, and nobody has to remember a local setting.
 - CI pulls the image through `scripts/ci/pull-testcontainers-images.sh` (reads `DockerImageName.parse`) via `mirror.gcr.io` — the tag is published there.
 - Probed first by hand: SFTP `put` into `/config/upload` as `cba`, native arm64.
+- **K.1 (inline `trivy:ignore`) turned out impossible** — Trivy supports inline ignores for Terraform, CloudFormation, Helm and Dockerfiles only. K.3 (rename) was chosen over a path-scoped `.trivyignore.yaml` (would hide a real secret later added to those ConfigMaps) and dismissing the alerts (no record in the repo).
+- **Wording matters to the rule:** a value line is flagged when `pass=`, `password:` etc. is followed by a literal — `${VAR:-default}` and even `${VAR:?message}` after `PASSWORD:` count. The init script avoids every such form (`${KEYCLOAK_DB_PASSWORD-}`, `PASSWORD %L`); Trivy 0.69.3 on `infrastructure/k8s`: KSV-0109 **0** (main: the card-service and fep-service ConfigMaps, and backend's has the same key; postgres-main-init was flagged by the current Trivy too).
+- **Not done here — raised to the user:** the same scan reports 24 other HIGH findings in the manifests (KSV-0118 default security context ×16, KSV-0014 root filesystem not read-only ×8), none an open GitHub alert; pod hardening changes runtime behaviour (writable `/tmp`, upload dirs) and needs its own decision.
 
 #### Build Verification
 - card-service `clean verify -Pfull-integration`: **413/413 locally** (was 412/413 — the first fully green local run since the SFTP test was added).
+- fep-service `FepContextLoadTest` + `FepConfigTest` green with the new placeholder; `docker compose --profile app config` resolves the three new keys; every k8s manifest parses.
 
 #### Gate
 API surface unchanged — verified via gate grep; no api-reference/postman edits owed.

@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <suppressions xmlns="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.3.xsd">
   <!--
-    OWASP Dependency-Check suppressions — backend + card-service.
+    OWASP Dependency-Check suppressions — backend, card-service and fep-service
+    (fep-service gated since cont. 103, decision F.1).
     Reviewed 2026-12-17 (Session 125 cont. 100).
 
     ── Policy ──────────────────────────────────────────────────────────────────
@@ -51,8 +52,11 @@
        Every "not used" claim below is checked on each CI run by
          backend       com.cba.integration.SpringCveSuppressionGuardIT
          card-service  com.cba.card.integration.SpringCveSuppressionGuardIntegrationTest
+         fep-service   com.cba.fep.SpringCveSuppressionGuardTest (cont. 103; no Spring
+                       Security there — it asserts it stays absent, since the Spring
+                       Security entries rely on controls only backend/card-service have)
        which inspect the running application (handler methods, argument resolvers,
-       beans, security filter chains, classpath) and fail naming the CVE. Both were
+       beans, security filter chains, classpath) and fail naming the CVE. Each was
        proven to fail on a planted endpoint before being trusted.
 
        `until` is real: when it passes, dependency-check ignores the entry and the build

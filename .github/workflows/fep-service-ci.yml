@@ -72,8 +72,12 @@ jobs:
         with:
           path: ~/.m2/repository
           key: m2-fep-service-ci-test-${{ runner.os }}-${{ hashFiles('fep-service/pom.xml') }}
+          # card-service's test cache is the same Spring Boot 3.5.16 dependency set: when this pom
+          # changes (the 3.2.5 → 3.5.16 move on #327), it saves fetching the new parent and BOM
+          # from Maven Central, whose 429 (Retry-After 30 min) failed the first run.
           restore-keys: |
             m2-fep-service-ci-test-${{ runner.os }}-
+            m2-card-service-ci-test-${{ runner.os }}-
             setup-java-${{ runner.os }}-
 
       - name: Run tests

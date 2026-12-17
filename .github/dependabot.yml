@@ -18,6 +18,12 @@ updates:
     ignore:
       - dependency-name: '*'
         update-types: ['version-update:semver-major']
+      # Stay on the lines Spring Boot 3.5 is built for (cont. 116): Netty 4.1 still gets every security release
+      # (4.1.142 shipped with 4.2.22), and Maven matches the maven:3.9 build image and CI. Move both deliberately.
+      - dependency-name: 'io.netty:*'
+        versions: ['[4.2,)']
+      - dependency-name: 'org.apache.maven:apache-maven'
+        versions: ['[3.10,)']
 
   # Java (Maven) dependencies — card-service microservice
   # Ensures card-service deps (e.g. com.github.mwiede:jsch) get security-patch PRs.
@@ -39,6 +45,12 @@ updates:
     ignore:
       - dependency-name: '*'
         update-types: ['version-update:semver-major']
+      # Stay on the lines Spring Boot 3.5 is built for (cont. 116): Netty 4.1 still gets every security release
+      # (4.1.142 shipped with 4.2.22), and Maven matches the maven:3.9 build image and CI. Move both deliberately.
+      - dependency-name: 'io.netty:*'
+        versions: ['[4.2,)']
+      - dependency-name: 'org.apache.maven:apache-maven'
+        versions: ['[3.10,)']
 
   # Java (Maven) dependencies — fep-service microservice
   - package-ecosystem: maven
@@ -56,6 +68,12 @@ updates:
     ignore:
       - dependency-name: '*'
         update-types: ['version-update:semver-major']
+      # Stay on the lines Spring Boot 3.5 is built for (cont. 116): Netty 4.1 still gets every security release
+      # (4.1.142 shipped with 4.2.22), and Maven matches the maven:3.9 build image and CI. Move both deliberately.
+      - dependency-name: 'io.netty:*'
+        versions: ['[4.2,)']
+      - dependency-name: 'org.apache.maven:apache-maven'
+        versions: ['[3.10,)']
 
   # Angular (npm) dependencies
   - package-ecosystem: npm

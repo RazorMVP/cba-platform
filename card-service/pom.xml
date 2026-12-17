@@ -36,7 +36,7 @@
          commons-lang3 3.17.0 -> CVE-2025-48924 (5.3, uncontrolled recursion) fixed in 3.18.0
                     (cont. 100 — was suppressed as a "false positive"; it is real) -->
     <tomcat.version>10.1.60</tomcat.version>
-    <netty.version>4.1.138.Final</netty.version>
+    <netty.version>4.1.142.Final</netty.version>
     <postgresql.version>42.7.13</postgresql.version>
     <httpcore5.version>5.4.3</httpcore5.version>
     <httpclient5.version>5.6.4</httpclient5.version>

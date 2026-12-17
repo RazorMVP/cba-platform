@@ -94,11 +94,102 @@ jobs:
           path: ~/.m2/repository
           key: m2-fep-service-ci-test-${{ runner.os }}-${{ hashFiles('fep-service/pom.xml') }}
 
+  # ─── OWASP Dependency Check ──────────────────────────────────────────────────
+  # Added Session 125 cont. 103 (decision F.1): fep-service — a network-facing TCP
+  # server on 8583 that carries card authorizations — had no CVE gate at all. Same job
+  # as backend/card-service: blocks at CVSS 7, shares docs/owasp-suppressions.xml (its
+  # Spring "not used" claims are held up here by SpringCveSuppressionGuardTest).
+  owasp-check:
+    name: OWASP Dependency Check
+    runs-on: ubuntu-latest
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    # With the NVD mirror + daily cache a run takes a few minutes; this caps a stall.
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: temurin
+
+      # Own Maven-repository cache (dependency-check-maven runs by coordinates and is not
+      # in the pom, so no other cache holds it; Maven Central rate-limits shared runners).
+      # The NVD data has its own daily cache below, so it is left out here.
+      - name: Restore Maven repository
+        id: m2
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.m2/repository
+            !~/.m2/repository/org/owasp/dependency-check-data
+          key: owasp-m2-fep-${{ runner.os }}-dc-13.0.0-${{ hashFiles('fep-service/pom.xml') }}
+          restore-keys: |
+            owasp-m2-fep-${{ runner.os }}-dc-13.0.0-
+            owasp-m2-${{ runner.os }}-dc-13.0.0-
+            setup-java-${{ runner.os }}-
+
+      # restore/save split, not plain actions/cache: this job fails whenever it finds a
+      # CVSS >= 7 CVE, and plain actions/cache only saves on success. Same daily key as
+      # the backend and card-service jobs, so all three share one NVD download a day.
+      - name: Compute NVD cache key
+        id: nvd-key
+        run: echo "key=owasp-nvd-${{ runner.os }}-$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore NVD database cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.m2/repository/org/owasp/dependency-check-data
+          key: ${{ steps.nvd-key.outputs.key }}
+          restore-keys: owasp-nvd-${{ runner.os }}-
+
+      - name: Run OWASP Dependency Check
+        working-directory: fep-service
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+        run: |
+          mvn org.owasp:dependency-check-maven:13.0.0:check \
+            -DfailBuildOnCVSS=7 \
+            -DsuppressionFile=../docs/owasp-suppressions.xml \
+            -DnvdApiKey="$NVD_API_KEY" \
+            -DnvdDatafeedUrl=https://dependency-check.github.io/DependencyCheck_Builder/nvd_cache/ \
+            -DnvdValidForHours=24 \
+            -DnvdMaxRetryCount=5 \
+            -DnvdApiDelay=2000 \
+            -DretireJsAnalyzerEnabled=false \
+            -DossIndexAnalyzerEnabled=false \
+            --no-transfer-progress
+
+      - name: Save Maven repository
+        if: always() && github.ref == 'refs/heads/main' && steps.m2.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.m2/repository
+            !~/.m2/repository/org/owasp/dependency-check-data
+          key: owasp-m2-fep-${{ runner.os }}-dc-13.0.0-${{ hashFiles('fep-service/pom.xml') }}
+
+      - name: Save NVD database cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.m2/repository/org/owasp/dependency-check-data
+          key: ${{ steps.nvd-key.outputs.key }}
+
+      - name: Upload OWASP report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fep-service-owasp-report
+          path: fep-service/target/dependency-check-report.html
+
   # ─── Gate ────────────────────────────────────────────────────────────────────
   gate:
     name: FEP Service CI gate
     if: always()
-    needs: [changes, test]
+    needs: [changes, test, owasp-check]
     runs-on: ubuntu-latest
     steps:
       - name: Fail if any gated job failed or was cancelled

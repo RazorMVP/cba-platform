@@ -8,7 +8,7 @@
   <parent>
     <groupId>org.springframework.boot</groupId>
     <artifactId>spring-boot-starter-parent</artifactId>
-    <version>3.2.5</version>
+    <version>3.5.16</version>
     <relativePath/>
   </parent>
 
@@ -21,13 +21,25 @@
   <properties>
     <java.version>21</java.version>
     <jpos.version>2.1.9</jpos.version>
-    <netty.version>4.1.109.Final</netty.version>
     <bouncycastle.version>1.86</bouncycastle.version>
     <lombok.version>1.18.38</lombok.version>
-    <!-- Override SB 3.2.5's Mockito/Byte Buddy to versions that support Java 25
-         bytecode (class-file v69) so concrete-class mocking works on this host. -->
-    <mockito.version>5.17.0</mockito.version>
-    <byte-buddy.version>1.17.6</byte-buddy.version>
+    <!-- ── Security pins ahead of the Spring Boot BOM (Session 125 cont. 103, decision F.1) ──
+         The same pins as backend/ and card-service/, for the libraries fep-service has.
+         REMOVE each one once the Spring Boot parent catches up (check on every SB bump), so a
+         pin never holds a library BELOW the BOM — what the old netty.version 4.1.109 here did
+         (Spring Boot 3.2.5 era; it carried Netty CVEs up to the ones fixed in 4.1.136).
+           tomcat        10.1.55 -> CVE-2026-65182 (9.1) fixed in 10.1.58
+           netty         4.1.135 -> CVE-2026-56817/56745 fixed in 4.1.136
+           log4j2        2.24.3  -> CVE-2026-34479 fixed in 2.25.4
+           jackson       2.21.4  -> CVE-2026-54515 fixed in 2.21.5
+           commons-lang3 3.17.0  -> CVE-2025-48924 (5.3) fixed in 3.18.0
+         Mockito 5.17.0 / Byte Buddy 1.17.8 / Surefire 3.5.6 come from this BOM and support
+         Java 25, so the old overrides for Spring Boot 3.2.5 are gone. -->
+    <tomcat.version>10.1.60</tomcat.version>
+    <netty.version>4.1.138.Final</netty.version>
+    <log4j2.version>2.26.1</log4j2.version>
+    <jackson-bom.version>2.21.7</jackson-bom.version>
+    <commons-lang3.version>3.18.0</commons-lang3.version>
   </properties>
 
   <dependencies>
@@ -54,8 +66,38 @@
       <groupId>org.jpos</groupId>
       <artifactId>jpos</artifactId>
       <version>${jpos.version}</version>
-      <!-- Exclude jPOS's own Spring/logging to avoid conflicts -->
+      <!-- Exclude jPOS's own Spring/logging to avoid conflicts.
+           fep-service uses only org.jpos.iso (ISOMsg, GenericPackager, field classes). jPOS also
+           pulls in the jars of subsystems fep never loads, and OWASP flags them (cont. 103, F.1):
+             bcprov-lts8on / bcpg-lts8on 2.73.2 — JCE security module / PGP licence check (25 CVEs,
+               up to 9.3); fep's own crypto is bcprov-jdk18on below, same org.bouncycastle packages
+             je 18.3.12        — Berkeley DB for JESpace
+             jline 3.23.0      — Q2 command line (CVE-2026-56740/56741)
+             sshd-core/common  — Q2 SSH command line
+           Excluding them takes the vulnerable code out of the image instead of upgrading code
+           nothing runs. If fep ever needs Q2, spaces or jPOS's security module, add the jar back
+           at a fixed version. -->
       <exclusions>
+        <exclusion>
+          <groupId>org.bouncycastle</groupId>
+          <artifactId>bcprov-lts8on</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.bouncycastle</groupId>
+          <artifactId>bcpg-lts8on</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>com.sleepycat</groupId>
+          <artifactId>je</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.jline</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.apache.sshd</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
         <exclusion>
           <groupId>org.springframework</groupId>
           <artifactId>*</artifactId>
@@ -139,13 +181,10 @@
         </configuration>
       </plugin>
 
-      <!-- Spring Boot 3.2.5 pins maven-surefire-plugin:3.1.2, which fails to load
-           (missing SurefireReportParameters) on current Maven/JDK. Override to a
-           working version so JUnit 5 tests run. -->
+      <!-- Surefire version from the Spring Boot BOM (3.5.6). -->
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-surefire-plugin</artifactId>
-        <version>3.5.5</version>
         <configuration>
           <!-- Mockito on Java 25: load mockito-core as a java agent (no self-attach)
                and let Byte Buddy instrument the unrecognised class-file version. -->

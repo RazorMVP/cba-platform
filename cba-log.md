@@ -57,6 +57,29 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 103) — 2026-12-17
+**fep-service gets the OWASP gate (decision F.1 of "merge 325 326, F.1"). fep-service — the TCP server on 8583 that carries card authorizations — had no CVE check at all and was on Spring Boot 3.2.5 with a Netty pin from that era holding Netty below the BOM. Now: Spring Boot 3.5.16 with the backend's security pins, jPOS's unused vulnerable jars excluded, the shared Spring suppressions held up by a guard test, and an OWASP job (blocking at CVSS 7) in the `FEP Service CI gate`, which becomes a required check.**
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `fep-service/pom.xml` | parent 3.2.5 → **3.5.16**; `netty.version` 4.1.109 (below the BOM) → security pins tomcat 10.1.60, netty 4.1.138, log4j2 2.26.1, jackson-bom 2.21.7, commons-lang3 3.18.0; Mockito/Byte Buddy/Surefire overrides dropped (the BOM's 5.17.0 / 1.17.8 / 3.5.6 support Java 25); jPOS exclusions `bcprov-lts8on`, `bcpg-lts8on`, `je`, `org.jline:*`, `org.apache.sshd:*` |
+| `fep-service/.../SpringCveSuppressionGuardTest.java` (new) | the backend/card-service guard for fep: no data binding, no SSE/streaming/functional endpoints, servlet stack only, no XsltView, no RSocket, no SpEL parsing — and **Spring Security absent** (its suppressions rely on the DPoP filter only backend/card-service have) |
+| `.github/workflows/fep-service-ci.yml` | `owasp-check` job (plugin 13.0.0, NVD mirror, shared daily NVD cache with restore/save split, own Maven cache, report artifact `fep-service-owasp-report`); the gate needs it |
+| `docs/owasp-suppressions.xml` | header: three services; fep's guard named |
+| `CLAUDE.md` | fep-service notes (Boot 3.5.16, exclusions, guard), test count, CI table row, required checks |
+
+#### Key Patterns / Decisions
+- **First OWASP run on fep-service failed on five jars, all from jPOS 2.1.9**, none from Spring: `bcprov-lts8on` / `bcpg-lts8on` 2.73.2 (25 CVEs, up to 9.3), `je` 18.3.12, `jline` 3.23.0 (CVE-2026-56740/56741). fep uses only `org.jpos.iso`; those jars belong to jPOS's security module, PGP licence check, JESpace and Q2 CLI. **Excluded, not upgraded** — the vulnerable code leaves the image, and nothing runs it. jPOS 2.1.10 still ships the same `je`/`jline`, and jPOS 3.x is a major move (and still AGPL — see the licensing note).
+- **The guard was proven on a plant**: a temporary controller with an unannotated object parameter and an `SseEmitter` endpoint failed `noRequestDataBinding` and `noStreamingOrFunctionalEndpoints`; removed.
+- **Required check**: `FEP Service CI gate` added to the `main` ruleset after merge. It already reports on every PR (the `changes` job), so it can't block an unrelated PR by never reporting.
+
+#### Build Verification
+- fep-service `clean test`: **157/157** (150 + 7 guard) — context boot, every scheme packager, the 0800/0100 TCP round trips all pass on Boot 3.5.16 without the jPOS jars.
+- OWASP locally (plugin 13.0.0, NVD mirror): **pass** — nothing ≥ 7; remaining findings are the same five sub-7 spring-core CVEs the other services report; 12 suppressed, all covered by the guard.
+
+API surface unchanged — verified via gate grep; no api-reference/postman edits owed.
+
 ### Session 125 (cont. 102) — 2026-12-17
 **Decision reasons out of the audit log, onto erasable records (R.1 of "merge 324, R.1 M.1 S.1"; plan `docs/plans/2026-12-17-decision-reasons.md`, D1a D2a D3a). #324's commit security review found that eight decisions still wrote the reason a staff member typed into the append-only, ten-year `audit_log` — a reason can name or describe a person, so it could never be erased (NDPA 2023 s.24(1)(c), s.34). Reasons now live in `decision_reasons` and the audit entry records `reasonId`; an admin can redact a reason, which also clears the decision record's own copy while it holds the same text. Also fixed: every unreadable body, wrongly-typed body field, missing query parameter and Spring client error (unknown path, wrong content type) was a 500.**
 

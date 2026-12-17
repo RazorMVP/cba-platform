@@ -13,12 +13,34 @@ on:
       - '.github/workflows/mobile-ci.yml'
 
 jobs:
+  # ─── Is there an app yet? ─────────────────────────────────────────────────────
+  # mobile/ has no pubspec.yaml until Phase 3 starts, and every job below starts in it — so every run of this
+  # workflow failed ("error … with working directory …/mobile"). Until a pubspec exists the jobs are skipped.
+  app:
+    name: Detect Flutter app
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      present: ${{ steps.check.outputs.present }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: mobile
+      - id: check
+        run: |
+          if [ -f mobile/pubspec.yaml ]; then echo "present=true" >> "$GITHUB_OUTPUT"
+          else echo "present=false" >> "$GITHUB_OUTPUT"; echo "::notice::mobile/pubspec.yaml not found — Flutter jobs skipped until the app exists (Phase 3)"; fi
+
   # ─── Analyze + Unit Tests ─────────────────────────────────────────────────────
   test:
     name: Analyze & Test (Flutter)
     runs-on: ubuntu-latest
+    needs: app
+    if: needs.app.outputs.present == 'true'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -53,9 +75,11 @@ jobs:
   # ─── Security — Dart Pub Audit ────────────────────────────────────────────────
   security:
     name: Dart Security Audit
+    needs: app
+    if: needs.app.outputs.present == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -83,7 +107,7 @@ jobs:
     needs: [test, security]
     if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up Java (required for Android build)
         uses: actions/setup-java@v4
@@ -123,7 +147,7 @@ jobs:
     needs: [test, security]
     if: github.ref == 'refs/heads/main'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2

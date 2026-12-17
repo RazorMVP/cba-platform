@@ -6,6 +6,8 @@ import org.springframework.stereotype.Component;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.core.checksums.RequestChecksumCalculation;
+import software.amazon.awssdk.core.checksums.ResponseChecksumValidation;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.S3ClientBuilder;
@@ -41,6 +43,11 @@ public class S3StorageProvider implements StorageProvider {
         if (!endpointOverride.isBlank()) {
             builder.endpointOverride(URI.create(endpointOverride));
             builder.forcePathStyle(true);
+            // Since SDK 2.30 every upload carries a CRC checksum by default (aws-chunked encoding), which
+            // S3-compatible stores don't all accept (GCS's XML API, older MinIO). For them, checksums only
+            // where S3 requires them — the SDK's behaviour before 2.30. Real AWS keeps the stronger default.
+            builder.requestChecksumCalculation(RequestChecksumCalculation.WHEN_REQUIRED);
+            builder.responseChecksumValidation(ResponseChecksumValidation.WHEN_REQUIRED);
         }
         this.s3 = builder.build();
     }

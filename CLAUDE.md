@@ -19,7 +19,7 @@ These are the verified-working versions for all production components. Update th
 | **springdoc-openapi** | 2.10.2 | OpenAPI 3.1 at `/swagger-ui.html` and `/api-docs`. 2.10 (cont. 112) reads bean validation into the spec — `required`, `format: email`, `exclusiveMinimum` — and writes `LocalTime` as `format: time-local`; snapshots regenerated, behaviour unchanged |
 | **Lombok** | 1.18.48 | 1.18.38 was the minimum for Java 25 `TypeTag` fix; also works on Java 21 |
 | **PostgreSQL** | 16 | Via Docker; schema managed by Flyway |
-| **AWS SDK v2 S3** | 2.26.12 | Optional — for S3/MinIO/GCS image storage |
+| **AWS SDK v2 S3** | 2.60.4 | Optional — for S3/MinIO/GCS image storage. ⚠️ Since 2.30 every upload carries a CRC checksum by default, which S3-compatible stores don't all accept (GCS XML API, older MinIO): with an endpoint override `S3StorageProvider` sets `requestChecksumCalculation` / `responseChecksumValidation(WHEN_REQUIRED)` — the pre-2.30 behaviour; real AWS keeps the default. `S3StorageProviderChecksumTest` proves it (fails without the setting) (cont. 117) |
 | **thumbnailator** | 0.4.20 | Server-side image resize for `ClientImageService` — max 500×500, JPEG output |
 | **ZXing** | 3.5.4 | Server-side QR PNG generation (`core` + `javase`, kept at one version — Dependabot bumps only `javase`) — Session 105 |
 | **spring-boot-starter-data-redis** | 3.5.16 (managed) | Redis fixed-window rate limiting (Lua INCR+EXPIRE) — Session 106 |

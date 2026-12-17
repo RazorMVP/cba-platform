@@ -106,6 +106,28 @@ Endpoint surface changed: `@RequestParam page` on `GET /open-banking/v3.1/aisp/a
 #### Gate
 API surface unchanged — verified via gate grep; no api-reference/postman edits owed.
 
+### Session 125 (cont. 117) — 2026-12-17
+**Dependabot triage T.1: AWS SDK v2 S3 2.26.12 → 2.60.4 (#345) — with the one behaviour change in that range handled. Since 2.30 the SDK sends a CRC checksum (`x-amz-checksum-*` / `x-amz-trailer`) with every upload by default; some S3-compatible stores reject it (GCS's XML API, older MinIO), and `S3StorageProvider` exists to serve those through an endpoint override. With an override it now asks for checksums only where S3 requires them (`WHEN_REQUIRED`) — exactly what 2.26 did; real AWS keeps the stronger default.**
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `backend/pom.xml` | `software.amazon.awssdk:s3` 2.60.4 |
+| `customer/storage/S3StorageProvider.java` | `requestChecksumCalculation` + `responseChecksumValidation(WHEN_REQUIRED)` when `endpoint-override` is set |
+| `customer/storage/S3StorageProviderChecksumTest.java` (new) | a local HTTP server stands in for the store and records the upload: no `x-amz-checksum-*`, `x-amz-sdk-checksum-algorithm` or `x-amz-trailer`, bytes intact (it decodes `aws-chunked`, and returns the MD5 ETag the SDK checks — as S3 does) |
+| `CLAUDE.md` | AWS SDK row |
+
+#### Key Patterns / Decisions
+- Setting confirmed in the AWS SDK for Java developer guide (S3 checksums: per-client `requestChecksumCalculation` / `responseChecksumValidation`).
+- **Three-way proof:** main's provider on SDK 2.26.12 → passes (today's behaviour); main's provider on 2.60.4 → **fails** (Dependabot's PR alone would have started sending checksums to S3-compatible stores); fixed provider on 2.60.4 → passes. s3mock can't show this — it accepts checksums either way.
+- `aws-chunked` over plain HTTP is **not** the 2.30 change: both 2.26 and 2.60 sign the body in chunks (SigV4 streaming) without TLS. My first assertion against it was wrong; the fake store decodes it instead.
+
+#### Build Verification
+- `S3StorageProviderChecksumTest` + `S3StorageProviderIntegrationTest` (s3mock round trip) pass on 2.60.4.
+
+#### Gate
+API surface unchanged — verified via gate grep; no api-reference/postman edits owed.
+
 ### Session 125 (cont. 116) — 2026-12-17
 **Dependabot triage T.1, careful group: stay on the supported lines. Netty 4.1.138 → 4.1.142 in backend, card-service and fep-service instead of 4.2.22 (#292, #293): 4.1 is still released with every security fix (4.1.142 shipped the same day as 4.2.22), and Spring Boot 3.5 and Lettuce are built for 4.1. Maven wrappers 3.9.6 → 3.9.16 in all three instead of 3.10.3 (#294, #295): CI and the `maven:3.9` Docker build image run 3.9, so a 3.10 wrapper would make local builds differ from both. Dependabot ignores Netty 4.2+ and Maven 3.10+ so it offers the 4.1 / 3.9 patches.**
 

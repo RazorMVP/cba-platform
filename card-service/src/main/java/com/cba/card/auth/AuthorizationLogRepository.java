@@ -73,10 +73,57 @@ public interface AuthorizationLogRepository extends JpaRepository<AuthorizationL
     int markHoldResolved(@Param("id") UUID id, @Param("at") OffsetDateTime at,
                          @Param("by") String by, @Param("resolution") String resolution);
 
-    /** Idempotency guard for reversals — has a 0400 already been recorded for this (card, STAN)? */
-    boolean existsByCardIdAndStanAndMti(UUID cardId, String stan, String mti);
+    /**
+     * Idempotency guard for reversals (2.1 PR B): has a 0400 with this STAN already reversed this original?
+     * Keyed on the original, not the reversal's DE7 — a repeat (0401) carries a new DE7. A 0400 from before V26
+     * has no {@code reversalOf}: it counts when it is the card's, has the STAN and is recent.
+     */
+    @Query("""
+            SELECT COUNT(a) > 0 FROM AuthorizationLog a
+            WHERE a.cardId = :cardId AND a.stan = :stan AND a.mti = '0400'
+              AND (a.reversalOf = :originalId OR (a.reversalOf IS NULL AND a.createdAt >= :since))
+           """)
+    boolean reversalRecorded(@Param("cardId") UUID cardId, @Param("stan") String stan,
+                             @Param("originalId") UUID originalId, @Param("since") OffsetDateTime since);
 
-    /** The original (non-reversal) authorization for a (card, STAN), most recent first. */
-    java.util.Optional<AuthorizationLog> findFirstByCardIdAndStanAndMtiNotOrderByCreatedAtDesc(
-            UUID cardId, String stan, String mti);
+    /** Authorizations of the card with this STAN and DE7 transmission date/time — what DE90 names. */
+    @Query("""
+            SELECT a FROM AuthorizationLog a
+            WHERE a.cardId = :cardId AND a.stan = :stan AND a.mti <> '0400' AND a.transmissionDateTime = :de7
+            ORDER BY a.createdAt DESC
+           """)
+    java.util.List<AuthorizationLog> findByTransmission(@Param("cardId") UUID cardId, @Param("stan") String stan,
+                                                        @Param("de7") String de7);
+
+    /**
+     * Recent authorizations of the card with this STAN, at this terminal when both are known. With
+     * {@code legacyOnly}, only rows without a DE7 (from before V26): when DE90 names a DE7, a row with another
+     * DE7 is another transaction.
+     */
+    @Query("""
+            SELECT a FROM AuthorizationLog a
+            WHERE a.cardId = :cardId AND a.stan = :stan AND a.mti <> '0400' AND a.createdAt >= :since
+              AND (:terminalId IS NULL OR a.terminalId IS NULL OR a.terminalId = :terminalId)
+              AND (:legacyOnly = false OR a.transmissionDateTime IS NULL)
+            ORDER BY a.createdAt DESC
+           """)
+    java.util.List<AuthorizationLog> findRecentByStan(@Param("cardId") UUID cardId, @Param("stan") String stan,
+                                                      @Param("terminalId") String terminalId,
+                                                      @Param("legacyOnly") boolean legacyOnly,
+                                                      @Param("since") OffsetDateTime since);
+
+    /**
+     * The authorization a reversal reverses (2.1 PR B). By DE90's STAN and DE7 when DE90 carries them — exact,
+     * whatever other row shares the STAN; otherwise the newest of the card's authorizations with that STAN at
+     * the reversal's terminal since {@code since} (a STAN is six digits per terminal and wraps). Was: the newest
+     * row of the card with that STAN, ever, from any terminal.
+     */
+    default java.util.Optional<AuthorizationLog> findOriginal(UUID cardId, String stan, String de7,
+                                                              String terminalId, OffsetDateTime since) {
+        if (de7 != null) {
+            var exact = findByTransmission(cardId, stan, de7);
+            if (!exact.isEmpty()) return java.util.Optional.of(exact.get(0));
+        }
+        return findRecentByStan(cardId, stan, terminalId, de7 != null, since).stream().findFirst();
+    }
 }

@@ -502,6 +502,7 @@ It works alongside the <strong>fep-service</strong> (ISO 8583 TCP server on port
   "currencyCode": "840",
   "stan": "123456",
   "rrn": "123456789012",
+  "transmissionDateTime": "1217101500", // DE7 MMDDhhmmss — kept so a reversal's DE90 can name this authorization
   "terminalId": "TERM0001",
   "merchantId": "MERCH000000001",
   "mcc": "5411",
@@ -531,13 +532,18 @@ It works alongside the <strong>fep-service</strong> (ISO 8583 TCP server on port
     <span class="endpoint-summary">Reverse an authorization (FEP internal — MTI 0400/0420)</span>
   </summary>
   <div class="endpoint-body">
-    <p>Called by <strong>fep-service</strong> for reversal requests/advices. <strong>Idempotent</strong> — a duplicate reversal for the same (card, STAN) is a no-op. Record-and-notify: locates the original authorization, records a 0400 entry, and fires <code>AUTHORIZATION.REVERSED</code>. (No funds move on the card-service auth path, so financial reversal is a no-op seam.)</p>
+    <p>Called by <strong>fep-service</strong> for reversal requests/advices (0400/0420). Gives back what an approved original took (backend hold released or refunded, prepaid wallet restored, settlement item reversed), records a 0400 entry and fires <code>AUTHORIZATION.REVERSED</code>.</p>
+    <p><strong>Which original (2.1 PR B, cont. 105).</strong> When DE90 carries the original's STAN (positions 5–10) and DE7 transmission date/time (positions 11–20), the authorization with that STAN and DE7 is reversed — exactly, whatever other row shares the STAN. Otherwise: the card's newest authorization with that STAN at the reversal's <code>terminalId</code> (DE41) within the authorization lifetime (<code>card.settlement.auth-expiry-days</code>, 7 days); when DE90 names a DE7 no authorization has, only authorizations recorded before DE7 was kept qualify, else <strong>25</strong>. Until cont. 105 the original was the card's newest row with that STAN from any terminal and any date — a STAN is six digits, kept per terminal and wrapping, so a second terminal or a later day reversed the wrong transaction or was refused as already reversed.</p>
+    <p><strong>Idempotent per original</strong>: a repeat (same reversal STAN, same original — a 0401 carries a new DE7) answers 00 and records nothing. The same STAN reversing another original (another terminal, another day) is a new reversal. Authorization-history entries (<code>GET /api/v1/cards/{id}/authorizations</code>) now carry <code>transmissionDateTime</code> (DE7) and, on a 0400, <code>reversalOf</code> — the id of the authorization it reversed.</p>
     <h4>Request Body</h4>
     <pre><code>{
   "pan": "4111111111111111",
   "amount": 5000,                    // DE4, minor units
-  "stan": "123456",                  // DE11
-  "originalDataElements": "0200123456..."  // DE90
+  "stan": "123456",                  // DE11 of the reversal
+  "originalDataElements": "020012345612171015000000000000000000000000",  // DE90: MTI, STAN, DE7, acquirer, forwarding
+  "terminalId": "TERM0001",          // optional DE41 — narrows the lookup when DE90 lacks a DE7
+  "billingAmount": 1150,             // optional DE6 (backlog 17)
+  "billingCurrencyCode": "840"       // optional DE51
 }</code></pre>
     <h4>Response</h4>
     <pre><code>{ "responseCode": "00" }   // 00=accepted, 25=original/card not located, 96=error</code></pre>

@@ -79,6 +79,7 @@ public class AuthorizationHandler {
                 .currencyCode(request.getString(IsoField.CURRENCY_TRANSACTION))
                 .stan(stan)
                 .terminalId(request.getString(IsoField.TERMINAL_ID))
+                .transmissionDateTime(request.getString(IsoField.TRANSMISSION_DATETIME))   // DE7 — DE90 names it
                 .merchantId(request.getString(IsoField.CARD_ACCEPTOR_ID))
                 .merchantName(request.getString(IsoField.CARD_ACCEPTOR_NAME))
                 .mcc(request.getString(IsoField.MCC))

@@ -58,7 +58,11 @@ public record AuthorizationRequest(
         //     the card's money in DE6/DE51 when present (backlog 17). Null when not sent. ---
         String    billingAmount,
         String    billingCurrencyCode,
-        String    billingConversionRate
+        String    billingConversionRate,
+
+        // --- DE7 transmission date and time (MMDDhhmmss): a reversal's DE90 names its original by STAN and
+        //     this, so card-service keeps it (2.1 PR B). Null when not sent. ---
+        String    transmissionDateTime
 ) {
     // Compact canonical constructor — provide defaults for optional fields
     public AuthorizationRequest {

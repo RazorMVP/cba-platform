@@ -37,7 +37,8 @@ class CardServiceClientTest {
         client.authorize(AuthorizationRequest.builder()
                 .pan("4111111111111111").stan("000001").scheme(SchemeType.VISA)
                 .posEntryMode("071").acquiringCountry("566")
-                .billingAmount("000000001150").billingCurrencyCode("840").billingConversionRate("61150000").build());
+                .billingAmount("000000001150").billingCurrencyCode("840").billingConversionRate("61150000")
+                .transmissionDateTime("1217101500").build());
 
         ArgumentCaptor<HttpEntity> sent = ArgumentCaptor.forClass(HttpEntity.class);
         verify(restTemplate).postForObject(eq("http://card-service/api/v1/internal/authorize"),
@@ -45,6 +46,29 @@ class CardServiceClientTest {
         Map<String, Object> body = (Map<String, Object>) sent.getValue().getBody();
         assertThat(body).containsEntry("posEntryMode", "071").containsEntry("acquiringCountry", "566")
                 .containsEntry("billingAmount", "000000001150").containsEntry("billingCurrencyCode", "840")
-                .containsEntry("billingConversionRate", "61150000");
+                .containsEntry("billingConversionRate", "61150000")
+                .containsEntry("transmissionDateTime", "1217101500");   // DE7 — a reversal's DE90 names it
+    }
+
+    @Test
+    @DisplayName("reverse sends the 0400's terminal (DE41) when there is one, and no key when there isn't")
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    void reverseBodyCarriesTerminal() {
+        CardServiceClient client = new CardServiceClient(restTemplate);
+        ReflectionTestUtils.setField(client, "cardServiceBaseUrl", "http://card-service");
+        when(restTemplate.postForObject(eq("http://card-service/api/v1/internal/reverse"),
+                org.mockito.ArgumentMatchers.any(HttpEntity.class), eq(Map.class)))
+                .thenReturn(Map.of("responseCode", "00"));
+
+        assertThat(client.reverse("4111111111111111", "1000", "000009", "0100000001", null, null, "TERM0001"))
+                .isEqualTo("00");
+        assertThat(client.reverse("4111111111111111", "1000", "000010", "0100000001", null, null, null))
+                .isEqualTo("00");
+
+        ArgumentCaptor<HttpEntity> sent = ArgumentCaptor.forClass(HttpEntity.class);
+        verify(restTemplate, org.mockito.Mockito.times(2)).postForObject(
+                eq("http://card-service/api/v1/internal/reverse"), sent.capture(), eq(Map.class));
+        assertThat((Map<String, Object>) sent.getAllValues().get(0).getBody()).containsEntry("terminalId", "TERM0001");
+        assertThat((Map<String, Object>) sent.getAllValues().get(1).getBody()).doesNotContainKey("terminalId");
     }
 }

@@ -57,6 +57,34 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 105) — 2026-12-17
+**Card reversals find their original by DE90 and terminal, not by card + STAN alone (2.1 PR B; plan `docs/plans/2026-12-17-reference-sequences.md`, decision D3a). The original was "the card's newest authorization with that STAN" — any terminal, any date — and a reversal was refused as already done when any 0400 with that STAN existed, ever. A STAN (DE11) is six digits, kept per terminal and wrapping, so a second terminal or a later day reversed the wrong transaction (giving back another sale's hold or wallet money) or was refused. ISO 8583 names the original in DE90 by MTI, STAN and DE7; card-service kept no DE7 and fep forwarded neither DE7 nor DE41.**
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| card-service `V26__reversal_matching.sql` (new) | `authorization_log.transmission_datetime` (DE7, MMDDhhmmss), `reversal_of` (FK to the original), index `(card_id, stan, created_at DESC)`, partial index on `reversal_of` |
+| `AuthorizationLog`, `AuthorizationLogRepository` | the two columns; `findOriginal(card, stan, de7, terminal, since)`: DE90's STAN + DE7 → exact; else that STAN at the terminal (rows without a terminal match too) within the window, newest — when DE90 names a DE7 no row has, only rows from before V26 (no DE7) qualify; `reversalRecorded(card, reversalStan, originalId, since)` replaces `existsByCardIdAndStanAndMti`; `findFirstByCardIdAndStanAndMtiNotOrderByCreatedAtDesc` removed |
+| `CardAuthorizationService` | `reverse(…, terminalId)`; original found first, then the guard (before and after the row lock); the 0400 records the reversal's terminal and `reversalOf`; authorize stores DE7 (`storedTransmission`: ten digits or none); window = `card.settlement.auth-expiry-days` (7) |
+| `CardAuthRequest`, `CardAuthorizationController.ReverseRequest` | `transmissionDateTime`; `terminalId` (old constructors kept as overloads) |
+| fep-service `AuthorizationRequest`, `AuthorizationHandler`, `FinancialHandler`, `CardServiceClient`, `ReversalHandler` | DE7 on the authorize body (0100/0120/0200/0220); DE41 on the reverse body (0400 and 0420), omitted when blank |
+| Tests | NEW `ReversalMatchingIntegrationTest` (5: same STAN at two terminals; DE90 picks the exact original past a newer same-STAN row; the same STAN 8 days later with a legacy 0400 is reversed, not refused; a repeat is recorded once; DE90 naming an unknown DE7 → 25); `CardAuthorizationServiceTest` stubs moved to `findOriginal`/`reversalRecorded`; fep `ReversalHandlerTest` asserts DE41, `CardServiceClientTest` asserts DE7 on authorize and `terminalId` on reverse (present / omitted) |
+| `card-service/docs/openapi-snapshot.yaml` | `ReverseRequest.terminalId`, `CardAuthRequest.transmissionDateTime`, `AuthorizationLog.transmissionDateTime` + `reversalOf` |
+| `docs/card-api-reference.html` (+ docs-site copy), `CLAUDE.md` | internal authorize/reverse bodies, which original is reversed, idempotency per original, the two new history fields; version rows, card clearing notes, fep count |
+
+#### Key Patterns / Decisions
+- **Deviation from the plan:** the plan keyed the guard on "reversal STAN + terminal + DE7". A repeat (0401) is a retransmission with a **new** DE7, so that key would treat every repeat as a new reversal. The guard is keyed on reversal STAN + **the original it reversed** (`reversal_of`); fep therefore sends no DE7 on reverse, only DE41.
+- **Legacy rows:** 0400s written before V26 have no `reversal_of`; they still count for the guard when they are the card's, carry the STAN and are inside the window — an older one doesn't block a later sale that reuses the STAN (the IT's 8-day case).
+- **DE90 with a DE7 nobody has → 25**, not "the newest same-STAN row": once DE7 is stored, a same-STAN row with another DE7 is another sale. Only rows from before DE7 was kept remain candidates.
+- **Unchanged:** the `reversed_amount` cap and the original's row lock (cont. 63), the funds paths, refunds keyed on `reversalReference`.
+
+#### Build Verification
+- fep-service `clean test`: **158/158**.
+- card-service `clean verify -Pfull-integration`: **413 run, 412 pass** locally; the one is `SettlementFileTransmitterSftpIntegrationTest` (Apple Silicon / QEMU seccomp, same on unchanged main — cont. 104). The OpenAPI snapshot failed first, as expected for the new schema fields, and was regenerated (`-Dupdate.api.snapshot=true`).
+
+#### Gate
+Gate grep: no `@*Mapping` or parameter change — two request-body fields on FEP-internal endpoints and two response fields on authorization history; documented in card-api-reference (+ docs-site), OpenAPI snapshot updated. Postman has no FEP-internal requests.
+
 ### Session 125 (cont. 104) — 2026-12-17
 **References from database sequences, not the clock or memory (2.1 PR A; plan `docs/plans/2026-12-17-reference-sequences.md`, D1a D2a D4a — D3a card reversal matching is PR B). Customer numbers, loan numbers, payment / external payment / transaction / hold / teller cash references and fraud case numbers were `"X-" + System.currentTimeMillis()`, `millis % 10^7`, a static `AtomicInteger` or a few random hex characters, on UNIQUE columns: two writes in the same millisecond or a restart gave a duplicate and a 500. card-service had the same: bureau batch refs from a static counter, BaaS card numbers = BIN + 8 random digits with no Luhn check digit, the simulator's STAN in memory.**
 

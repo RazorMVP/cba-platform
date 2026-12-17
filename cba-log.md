@@ -57,6 +57,35 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 108) — 2026-12-17
+**fep-service and web get images, so all eight Kubernetes workloads can start (H.1 PR B; plan `docs/plans/2026-12-17-k8s-pod-hardening.md`, D1a). Their Deployments pointed at `cba-fep-service` / `cba-web`, which had never been built. Also: the nginx `add_header` trap fixed in all four nginx apps (assets — and partner-docs' HTML pages — went out without CSP/HSTS), web's card-service proxy narrowed to an allow-list (commit security review), every image job scans before it logs in to GHCR, and no workflow uses a branch-ref action any more.**
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `fep-service/Dockerfile`, `.dockerignore` (new) | card-service's pattern: Maven build → `eclipse-temurin:21-jre-alpine`, UID/GID 10001, `EXPOSE 8082 8583` |
+| `web/Dockerfile`, `.dockerignore`, `docker/nginx.conf`, `docker/security-headers.conf` (new) | production build (`NG_APP_AUTH_BYPASS=false`, `ARG KEYCLOAK_URL`, CSP `connect-src` origin rendered at build — nothing written under `/etc/nginx` at start) → `nginx-unprivileged:1.27-alpine` on 8080; `vercel.json`'s headers; SPA fallback; `/api/` → backend; **`/card-svc/` allow-list** (`/card-svc/api/v1/`, `/card-svc/card-api/v1/`; `/card-svc/api/v1/internal*` and the rest 404) |
+| `docs-site/`, `partner-docs/`, `partner-portal/` nginx configs + new `security-headers.conf` + Dockerfiles | headers in one snippet, included in the server block and every location with its own `add_header` |
+| `.github/workflows/fep-service-ci.yml`, `web-ci.yml` | `docker` job (in each gate's `needs`): checkout `persist-credentials: false` → build `load: true` → Trivy (SHA-pinned) → SARIF (main/develop) → login + push only on main/develop push; every action SHA-pinned |
+| `.github/workflows/security-scan.yml` | `snyk/actions/maven|node@master` → `@9adf32b… # v1.0.0` (master is ahead only in `.circleci`/`CODEOWNERS`) |
+| `.github/dependabot.yml` | Docker base images of `/fep-service`, `/web`, `/infrastructure/keycloak` watched (majors ignored) — none of the three was |
+| `infrastructure/docker-compose.yml` | web: `build` with `KEYCLOAK_URL: http://localhost:8180`, `4200:8080`, stale runtime env removed (its comment cited a `web/nginx.conf` that never existed) |
+| `CLAUDE.md`, `docs/deferred-backlog.md` item 8, `docs/plans/` | web / partner-portal / partner-docs version rows, CI table, image-job rule, local-stack notes, the `add_header` rule, Dependabot list; backlog 8 images; plan status |
+
+#### Key Patterns / Decisions
+- **nginx `add_header` is all-or-nothing per level.** A `location` with any `add_header` (here `Cache-Control` on assets) inherits none from the server block. Measured on `main` vs this branch, security headers on an asset: docs-site 0 → 4, partner-docs 0 → 5, partner-portal 0 → 5; partner-docs HTML pages 0 → 5.
+- **The proxy must not be wider than the ingress.** card-service's ingress blackholes `/api/v1/internal` and `/actuator`; a `location /card-svc/ { proxy_pass …/; }` re-exposed both through the back office. `^~` prefix locations win over regex ones and nginx matches on the decoded, normalised URI, so `%69nternal` and `..` tricks land on the 404.
+- **Security review on the WIP commit (2 findings, both fixed):** `trivy-action@master` and unpinned `docker/*` actions ran in jobs holding `packages: write` — same fix as PR A (#332): SHA pins, scan before login, no persisted checkout credential.
+- The web image is the deployment-agnostic copy (skill gate item 5); Vercel stays its production target and builds its own.
+
+#### Build Verification
+- Images built locally: backend 10001:10001, card-service 10001:10001, **fep-service 10001:10001**, **web 101**.
+- **kind (PR A's run, with these images):** fep-service UP, FEP echo `00`; web serves every `vercel.json` header on HTML **and** assets, the bundle built with `authBypass: false` (`generate-env.js`, production), `/api/v1/…` and `/card-svc/api/v1/…` 200 with a token (401 without); `/card-svc/api/v1/internal/…`, `%69nternal`, `/card-svc/actuator/health`, `/card-svc/v3/api-docs`, `/card-svc/3ds/…` → 404.
+- `docker compose config -q` OK; actionlint clean on every workflow; no `uses: …@master|@main` left.
+
+#### Gate
+API surface unchanged — verified via gate grep; no api-reference/postman edits owed.
+
 ### Session 125 (cont. 107) — 2026-12-17
 **Every Kubernetes pod hardened, and the manifests booted for the first time (H.1 PR A; plan `docs/plans/2026-12-17-k8s-pod-hardening.md`, D1a D2a D3a D4a). Trivy's config scan reported 24 HIGH findings — no `securityContext` on any of the 8 workloads (root, writable root filesystem). Now every pod is non-root with a fixed UID, a read-only root filesystem, no privilege escalation, no capabilities, RuntimeDefault seccomp, and the namespace enforces Pod Security "restricted". Booting the real manifests in a local kind cluster — the first time they ever ran — found nine Kubernetes-only defects that meant the backend, card-service and Keycloak could never have started there; all fixed.**
 

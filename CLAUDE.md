@@ -3089,7 +3089,7 @@ CoreBanking/                          ← monorepo root (this repo)
 | `card-service-ci.yml` | push/PR to main/develop | `card-service/**` | **api-doc-check** → test → owasp → spotbugs → docker → deploy-k8s |
 | `fep-service-ci.yml` | push/PR to main/develop | `fep-service/**` | test → owasp (cont. 103) → docker (cont. 108: `cba-fep-service`, built + scanned on every change, pushed from main/develop) → gate (required) |
 | `web-ci.yml` | push/PR to main/develop | `web/**` | lint → test → build → Vercel deploy → e2e; docker (cont. 108: self-hosted `cba-web`, in the gate) |
-| `mobile-ci.yml` | push/PR to main/develop | `mobile/**` | test → dart-audit → build-android → build-ios |
+| `mobile-ci.yml` | push/PR to main/develop | `mobile/**` | app (detect) → test → dart-audit → build-android → build-ios — **all skipped until `mobile/pubspec.yaml` exists** (cont. 115; every run had failed on the missing directory) |
 | `security-scan.yml` | push/PR + cron (Mon 03:00) | all | codeql → trivy-fs → gitleaks → dependency-review → snyk → zap |
 
 > **`main` is protected by a ruleset; required checks are the per-workflow gate jobs _(Session 125 cont. 17)_.** Until then `main` had **no** branch protection: nothing was required and direct pushes were possible. Rules: pull request required (no direct push), no force push, no deletion. Required checks: **`Backend CI gate`**, **`Card Service CI gate`**, **`Web CI gate`**, **`FEP Service CI gate`** (cont. 103), plus `Secret Detection (Gitleaks)`, `Dependency Review`, `CodeQL Analysis (java)`, `CodeQL Analysis (javascript-typescript)`.

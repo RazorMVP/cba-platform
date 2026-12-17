@@ -85,9 +85,10 @@ _None — all Phase 1 backend modules are now complete._
 Endpoint surface changed: `@RequestParam page` on `GET /open-banking/v3.1/aisp/accounts/{id}/transactions` — api-reference (module text + matrix), Postman (`page` param, example `Links`, descriptions) and the OpenAPI snapshot updated.
 
 ### Session 125 (cont. 115) — 2026-12-17
-**Dependabot triage T.1, PR 5: GitHub Actions — `actions/checkout` v4 → v7 (50 uses), `actions/github-script` v7 → v9 (2), `docker/setup-buildx-action` v3.12.0 → v4.4.1 (5, SHA-pinned `f87e599…`). All three move to Node 24 (GitHub is retiring Node 20 actions). Replaces #57, #61, #348.**
+**Dependabot triage T.1, PR 5: GitHub Actions — `actions/checkout` v4 → v7 (50 uses), `actions/github-script` v7 → v9 (2), `docker/setup-buildx-action` v3.12.0 → v4.4.1 (5, SHA-pinned `f87e599…`). All three move to Node 24 (GitHub is retiring Node 20 actions). Replaces #57, #61, #348. Also: the mobile workflow skips until the Flutter app exists (it had failed on every run).**
 
 #### Key Patterns / Decisions
+- **`mobile-ci.yml` had failed on every run** (history back to April): its jobs start in `mobile/`, which has no app yet (Phase 3), so editing the workflow here triggered it and it failed again ("error … working directory …/mobile"). A first job now checks for `mobile/pubspec.yaml` and the Flutter jobs skip until it exists (same root cause as the Dependabot `pub` entry removed in cont. 109).
 - Release notes read for every major in between. Breaking changes and why none applies: checkout v7 refuses fork-PR checkout under `pull_request_target` / `workflow_run` (neither is used); checkout v6 keeps the credential in a separate file (jobs that must not keep one already set `persist-credentials: false`); github-script v9 breaks `require('@actions/github')` (no script requires anything); setup-buildx v4 removes deprecated inputs/outputs (it is used with none).
 
 #### Build Verification

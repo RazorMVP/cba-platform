@@ -330,7 +330,8 @@ public class LoanExtensionService {
                 .put("status", e.getStatus())
                 .put("requestedOnDate", e.getRequestedOnDate())
                 .put("approvedOnDate", e.getApprovedOnDate())
-                .put("comment", e.getComment())
+                // Free text, kept on the request row (erasable) — the log records only that it was given.
+                .put("changed", AuditValues.changedFields("comment", null, e.getComment()))
                 .build();
     }
 
@@ -344,7 +345,8 @@ public class LoanExtensionService {
                 .put("graceOnInterest", e.getGraceOnInterest())
                 .put("extraTerms", e.getExtraTerms())
                 .put("recalculateInterest", e.isRecalculateInterest())
-                .put("comment", e.getComment())
+                // Free text, kept on the request row (erasable) — the log records only that it was given.
+                .put("changed", AuditValues.changedFields("comment", null, e.getComment()))
                 .put("status", e.getStatus())
                 .put("requestedOnDate", e.getRequestedOnDate())
                 .put("approvedOnDate", e.getApprovedOnDate())

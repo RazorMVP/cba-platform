@@ -68,7 +68,7 @@ _None — all Phase 1 backend modules are now complete._
 | ~30 services | entity/DTO arguments replaced: per-service `auditOf(Entity)` (scalars, references as `…Id`, child lists as ids or small field lists); personal fields and secrets as `changed` names — consents, beneficiaries, identifiers, addresses, notes, documents, maker-checker, report mailing jobs, hooks (`secretKey`, `payloadUrl`), guarantors; free text left out (collateral/standing order/cash descriptions, SMS message, loan notes, transfer description); 38 `null, null` → 3-argument form, 17 `Map.of` → `AuditValues.of` |
 | `config/CacheConfig.java` (new) | `CacheErrorHandler`: a failed cache read/write is a miss (logged); evict/clear still fail — Redis down no longer fails every tenant lookup |
 | `application.yml` (test profile) | `spring.cache.type: simple` — Spring Boot had picked Redis and every `@Cacheable` failed in ITs |
-| Tests | NEW `AuditValuesTest` (5), `AuditLogServiceTest` (3), `CacheConfigTest` (2), `AuditPersonalDataIT`; 25 verifies typed (`any(AuditValues.class)` / `any(String.class)`), waiver captor reads `AuditValues` |
+| Tests | NEW `AuditValuesTest` (5), `AuditLogServiceTest` (3), `CacheConfigTest` (2), `AuditPersonalDataIT`; `LoanExtensionServiceTest` +2 (guarantor personal fields and a reschedule comment appear only as `changed` names); 25 verifies typed (`any(AuditValues.class)` / `any(String.class)`), waiver captor reads `AuditValues` |
 | `docs/api-reference.html` (+ docs-site) | audit callout corrected (it claimed personal data was masked) + concrete example |
 | `docs/integration-runbook.md` | §8 Redis-outage behaviour; §9 go-live: DPO decision on pre-fix rows, rotate hook secrets |
 | `CLAUDE.md`, plans | Audit module rule, test-profile cache gotcha, version row; plan + "As built"; #323 marked merged |
@@ -79,9 +79,10 @@ _None — all Phase 1 backend modules are now complete._
 - **Found and fixed here:** (1) test profile had no cache type → Redis → any `@Cacheable` 500 in ITs; (2) in prod a Redis outage failed every tenant lookup — `CacheConfig` makes it a miss, but an eviction failure still fails (no TTL: a stale tenant entry would outlive the outage).
 - **Found, raised for a decision (not fixed):** maker-checker takes the maker from the request body and the checker from an optional parameter, with no maker ≠ checker check — the two-person rule can be spoofed.
 - Rows written before this aren't edited (append-only); runbook §9 has the go-live step.
+- **Commit security review (2 findings):** (1) reschedule / re-amortisation `comment` was recorded as text — it is kept on the request row, so the entry now lists it in `changed` (fixed, +2 tests); (2) free-text decision **reasons** (consent revoke, loan reject / write-off / foreclose / waive, external payment outcome, partner suspend, account hold) are still recorded — for consent revoke the audit entry is the only copy — **raised to the user as decision R**.
 
 #### Build Verification
-- Backend `clean verify -Pfull-integration` (SpotBugs skipped locally — Java 25; CI runs it): **1197/1197** (+11: `AuditValuesTest` 5, `AuditLogServiceTest` 3, `CacheConfigTest` 2, `AuditPersonalDataIT` 1), JaCoCo "All coverage checks have been met"; unit run 987 → 997.
+- Backend `clean verify -Pfull-integration` (SpotBugs skipped locally — Java 25; CI runs it): **1197/1197** (+11: `AuditValuesTest` 5, `AuditLogServiceTest` 3, `CacheConfigTest` 2, `AuditPersonalDataIT` 1), JaCoCo "All coverage checks have been met"; unit run 987 → 999.
 - Web untouched.
 
 API surface unchanged — verified via gate grep (no mapping or parameter change); `GET /api/v1/audit` returns smaller `oldValues`/`newValues`; api-reference audit section updated, Postman has no audit example.

@@ -90,6 +90,28 @@ class LoanExtensionServiceTest {
         }
 
         @Test
+        @DisplayName("the audit entry names the guarantor's personal fields that were set, never their values")
+        void createGuarantor_auditHasNoPersonalData() throws Exception {
+            when(loanRepository.findById(loanId)).thenReturn(Optional.of(loan));
+            when(guarantorRepository.save(any())).thenAnswer(inv -> {
+                Guarantor g = inv.getArgument(0);
+                g.setId(UUID.randomUUID());
+                return g;
+            });
+            service.createGuarantor(loanId, new LoanExtensionService.CreateGuarantorRequest(
+                Guarantor.GuarantorType.EXTERNAL, null, "Jane", "Doe", "jane@example.com",
+                "+1234567890", "123 Main St", null, "Nairobi", "KE"));
+
+            var captor = org.mockito.ArgumentCaptor.forClass(com.cba.audit.AuditValues.class);
+            verify(auditLogService).log(eq("Guarantor"), any(), eq("CREATE"),
+                org.mockito.ArgumentMatchers.<com.cba.audit.AuditValues>isNull(), captor.capture());
+            String stored = new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(captor.getValue());
+            assertThat(stored).doesNotContain("Jane", "Doe", "jane@example.com", "+1234567890", "123 Main St", "Nairobi");
+            assertThat(captor.getValue().get("changed"))
+                .isEqualTo(List.of("firstName", "lastName", "email", "mobileNumber", "addressLine1", "city"));
+        }
+
+        @Test
         @DisplayName("deleteGuarantor removes guarantor")
         void deleteGuarantor_success() {
             UUID guarantorId = UUID.randomUUID();
@@ -175,6 +197,27 @@ class LoanExtensionServiceTest {
             );
             LoanRescheduleRequest result = service.createReschedule(loanId, req);
             assertThat(result.getStatus()).isEqualTo(LoanRescheduleRequest.Status.PENDING);
+        }
+
+        @Test
+        @DisplayName("the audit entry says a comment was given, not what it says (the text stays on the request)")
+        void createReschedule_auditHasNoComment() throws Exception {
+            loan.setStatus(LoanStatus.ACTIVE);
+            when(loanRepository.findById(loanId)).thenReturn(Optional.of(loan));
+            when(rescheduleRepository.save(any())).thenAnswer(inv -> {
+                LoanRescheduleRequest r = inv.getArgument(0);
+                r.setId(UUID.randomUUID());
+                return r;
+            });
+            service.createReschedule(loanId, new LoanExtensionService.RescheduleRequest(
+                3, new BigDecimal("12.00"), null, 1, 0, 0, true, "Mr Ade lost his job at the bakery"));
+
+            var captor = org.mockito.ArgumentCaptor.forClass(com.cba.audit.AuditValues.class);
+            verify(auditLogService).log(eq("LoanReschedule"), any(), eq("CREATE"),
+                org.mockito.ArgumentMatchers.<com.cba.audit.AuditValues>isNull(), captor.capture());
+            String stored = new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(captor.getValue());
+            assertThat(stored).doesNotContain("Ade", "bakery");
+            assertThat(captor.getValue().get("changed")).isEqualTo(List.of("comment"));
         }
 
         @Test

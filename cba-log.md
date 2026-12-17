@@ -68,7 +68,7 @@ _None — all Phase 1 backend modules are now complete._
 | `docs/plans/README.md`, `docs/plans/2026-12-17-k8s-pod-hardening.md` | H.1 merge commits; status merged |
 
 #### Build Verification
-- Dependabot history: every `pub in /mobile` run failed; `git ls-files mobile` is empty. First push of the new image jobs on main: Keycloak, backend, card-service (`fb90dbc`) and fep-service (`04874e3`) scanned, logged in and pushed.
+- Dependabot history: every `pub in /mobile` run failed; `git ls-files mobile` is empty. First push of the new image jobs on main: Keycloak, backend, card-service (`fb90dbc`) fep-service and web (`04874e3`) scanned, logged in and pushed; Vercel deployed web in the same run.
 
 #### Gate
 API surface unchanged — verified via gate grep; no api-reference/postman edits owed.

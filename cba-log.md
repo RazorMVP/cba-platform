@@ -106,6 +106,24 @@ Endpoint surface changed: `@RequestParam page` on `GET /open-banking/v3.1/aisp/a
 #### Gate
 API surface unchanged — verified via gate grep; no api-reference/postman edits owed.
 
+### Session 125 (cont. 116) — 2026-12-17
+**Dependabot triage T.1, careful group: stay on the supported lines. Netty 4.1.138 → 4.1.142 in backend, card-service and fep-service instead of 4.2.22 (#292, #293): 4.1 is still released with every security fix (4.1.142 shipped the same day as 4.2.22), and Spring Boot 3.5 and Lettuce are built for 4.1. Maven wrappers 3.9.6 → 3.9.16 in all three instead of 3.10.3 (#294, #295): CI and the `maven:3.9` Docker build image run 3.9, so a 3.10 wrapper would make local builds differ from both. Dependabot ignores Netty 4.2+ and Maven 3.10+ so it offers the 4.1 / 3.9 patches.**
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `{backend,card-service,fep-service}/pom.xml` | `netty.version` 4.1.142.Final (the security pin ahead of the BOM) |
+| `{backend,card-service,fep-service}/.mvn/wrapper/maven-wrapper.properties` | Maven 3.9.16 |
+| `.github/dependabot.yml` | Maven entries: `io.netty:*` `[4.2,)` and `org.apache.maven:apache-maven` `[3.10,)` ignored (Maven version-range syntax) |
+| `CLAUDE.md` | Netty pin rows, Dependabot Maven line |
+
+#### Build Verification
+- Every module resolves Netty **4.1.142.Final** (`dependency:list`); `./mvnw -v` → Apache Maven 3.9.16.
+- fep-service `clean test` **158/158**; card-service `clean verify -Pfull-integration` **413/413**; backend `-Pfull-integration` **1241 tests, 0 failures** (the local `verify` then stops at SpotBugs 4.8.6.6 on Java 25 — the known gotcha, fixed by #358's 4.10; CI runs Java 21).
+
+#### Gate
+API surface unchanged — verified via gate grep; no api-reference/postman edits owed.
+
 ### Session 125 (cont. 115) — 2026-12-17
 **Dependabot triage T.1, PR 5: GitHub Actions — `actions/checkout` v4 → v7 (50 uses), `actions/github-script` v7 → v9 (2), `docker/setup-buildx-action` v3.12.0 → v4.4.1 (5, SHA-pinned `f87e599…`). All three move to Node 24 (GitHub is retiring Node 20 actions). Replaces #57, #61, #348. Also: the mobile workflow skips until the Flutter app exists (it had failed on every run).**
 

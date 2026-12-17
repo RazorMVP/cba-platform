@@ -21,8 +21,8 @@
   <properties>
     <java.version>21</java.version>
     <jpos.version>2.1.9</jpos.version>
-    <bouncycastle.version>1.86</bouncycastle.version>
-    <lombok.version>1.18.38</lombok.version>
+    <bouncycastle.version>1.87</bouncycastle.version>
+    <lombok.version>1.18.48</lombok.version>
     <!-- ── Security pins ahead of the Spring Boot BOM (Session 125 cont. 103, decision F.1) ──
          The same pins as backend/ and card-service/, for the libraries fep-service has.
          REMOVE each one once the Spring Boot parent catches up (check on every SB bump), so a

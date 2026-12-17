@@ -83,7 +83,7 @@ _None — all Phase 1 backend modules are now complete._
 - **Found and fixed here (the stop rule):** an invalid enum in a JSON body (the redact `basis`) was a 500, and so was every unreadable body, missing query parameter, unknown path and unsupported content type, on every endpoint.
 
 #### Build Verification
-- Backend `clean verify -Pfull-integration` (SpotBugs skipped locally — Java 25; CI runs it): **1213/1213** (14 new: `DecisionReasonServiceTest` 6, `GlobalExceptionHandlerClientErrorTest` 4, `GlobalExceptionHandlerUnreadableBodyTest` 3, `DecisionReasonIT` 1; five service tests gained assertions), JaCoCo "All coverage checks have been met".
+- Backend `clean verify -Pfull-integration` (SpotBugs skipped locally — Java 25; CI runs it): **1213/1213** (14 new: `DecisionReasonServiceTest` 6, `GlobalExceptionHandlerClientErrorTest` 4, `GlobalExceptionHandlerUnreadableBodyTest` 3, `DecisionReasonIT` 1; five service tests gained assertions); **1234/1234** after rebasing on #325 + #326 (run in a separate worktree — the IDE recompiles `backend/target` in the main checkout mid-build), JaCoCo "All coverage checks have been met".
 - Web: **1318/1318** (+11); **1322/1322** after rebasing on #326, production build OK, `tokens:check` + colour ratchet OK (none added), lint unchanged (10 pre-existing errors + the git-ignored `.remember/tmp` file locally). Visual suite (Docker amd64), audit-log screens v1 + v2: screenshots identical; a11y needed only the scope-hash rename — **28/28** after the rename (the first run flagged only those 4 renamed selectors).
 
 #### Gate

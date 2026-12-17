@@ -60,6 +60,7 @@ class LoanServiceTest {
     @Mock TransactionRepository transactionRepository;
     @Mock RepaymentScheduleEngine scheduleEngine;
     @Mock AuditLogService auditLogService;
+    @Mock com.cba.audit.DecisionReasonService decisionReasons;
     @Mock ApplicationEventPublisher eventPublisher;
     @Mock LoanGlPosting loanGlPosting;
     @Mock LoanChargeRepository loanChargeRepository;

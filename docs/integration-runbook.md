@@ -143,6 +143,13 @@ Legend for **State**:
   that code with real customers, decide with the DPO (NDPA 2023 s.24, data minimisation; s.34 erasure) whether those
   rows are erased — a legal decision, not a migration, since the log is otherwise never edited — and **rotate every
   hook secret** created there. Dev and demo databases only hold synthetic data.
+- **Decision reasons** (cont. 102): the reasons staff type for decisions (loan reject / write-off / interest waiver /
+  foreclosure, an external payment's outcome, partner suspension, consent revocation, account holds) are kept in
+  `decision_reasons`, not in `audit_log`; the audit entry records `reasonId`. A data subject request or a DPO instruction
+  is actioned with `POST /api/v1/decision-reasons/{id}/redact` (ADMIN; or **Redact** in the Audit Log detail sheet):
+  the text goes, and so does the decision record's own copy where it still holds the same text; who gave it, when, and
+  the redaction (who, when, basis, ticket reference) stay. Audit entries written **before cont. 102** still contain the
+  reason text — they come under the go-live decision in the bullet above.
 - **Customer name search index** (cont. 98): `CUSTOMER_NAME_INDEX_KEY` (k8s `backend-secret`), ≥ 32 bytes, **its own
   value** — `openssl rand -base64 48`. Names are encrypted, so the backend keeps keyed hashes (HMAC-SHA256) of each name
   word and its 3–12-letter prefixes in `customers.name_index` to search them. With the key, anyone holding a database copy

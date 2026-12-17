@@ -51,6 +51,7 @@ public class LoanService {
     private final AccountRepository accountRepository;
     private final RepaymentScheduleEngine scheduleEngine;
     private final AuditLogService auditLogService;
+    private final com.cba.audit.DecisionReasonService decisionReasons;
     private final ApplicationEventPublisher eventPublisher;
     private final LoanGlPosting loanGlPosting;
     private final LoanChargeRepository loanChargeRepository;
@@ -388,8 +389,9 @@ public class LoanService {
         LoanStatus old = loan.getStatus();
         loan.setStatus(LoanStatus.REJECTED);
         Loan saved = loanRepository.save(loan);
+        UUID reasonId = decisionReasons.record("LOAN", loanId.toString(), "REJECTED", reason);
         auditLogService.log("LOAN", loanId.toString(), "REJECTED", AuditValues.text(old.name()),
-                AuditValues.of("status", LoanStatus.REJECTED.name(), "reason", reason));
+                AuditValues.of("status", LoanStatus.REJECTED.name(), "reasonId", reasonId));
         return toResponse(saved);
     }
 
@@ -466,10 +468,11 @@ public class LoanService {
         loan.setWriteOffApprovalReference(request.approvalReference().trim());
 
         Loan saved = loanRepository.save(loan);
+        UUID reasonId = decisionReasons.record("LOAN", loanId.toString(), "WRITE_OFF", request.reason());
         auditLogService.log("LOAN", loanId.toString(), "WRITE_OFF", AuditValues.text(old.name()),
                 AuditValues.of("status", LoanStatus.WRITTEN_OFF.name(), "writtenOffAmount", amounts.gross(),
                         "allowanceUsed", amounts.allowance(), "approvalReference", saved.getWriteOffApprovalReference(),
-                        "reason", request.reason()));
+                        "reasonId", reasonId));
         log.info("Loan written off: {} — {} against an allowance of {}",
                 saved.getLoanAccountNumber(), amounts.gross(), amounts.allowance());
         return toResponse(saved);
@@ -611,7 +614,7 @@ public class LoanService {
         if (request.approvalReference() != null && !request.approvalReference().isBlank()) {
             audit.put("approvalReference", request.approvalReference().trim());
         }
-        audit.put("reason", request.reason());
+        audit.put("reasonId", decisionReasons.record("LOAN", loanId.toString(), "WAIVE_INTEREST", request.reason()));
         auditLogService.log("LOAN", loanId.toString(), "WAIVE_INTEREST", null, audit.build());
         log.info("Interest waived on loan {}: accrued {}, future {}, modification loss {}",
                 saved.getLoanAccountNumber(), accruedWaived, futureWaived, modificationLoss);
@@ -679,9 +682,10 @@ public class LoanService {
         loan.setOutstandingBalance(BigDecimal.ZERO);
 
         Loan saved = loanRepository.save(loan);
+        UUID reasonId = decisionReasons.record("LOAN", loanId.toString(), "FORECLOSED", request.reason());
         auditLogService.log("LOAN", loanId.toString(), "FORECLOSED", AuditValues.text(old.name()),
             AuditValues.of("status", LoanStatus.FORECLOSED.name(), "amountPaid", q.total(),
-                "cancelledFutureInterest", cancelledInterest, "reason", request.reason()));
+                "cancelledFutureInterest", cancelledInterest, "reasonId", reasonId));
         log.info("Loan foreclosed: {} — paid {}", saved.getLoanAccountNumber(), q.total());
         return toResponse(saved);
     }

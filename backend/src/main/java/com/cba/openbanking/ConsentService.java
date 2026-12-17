@@ -46,6 +46,7 @@ public class ConsentService {
     private final CustomerRepository   customerRepository;
     private final AccountRepository    accountRepository;
     private final AuditLogService      auditLogService;
+    private final com.cba.audit.DecisionReasonService decisionReasons;
     private final CardServiceClient    cardServiceClient;
     private final PartnerWebhookDeliveryService webhookDelivery;
     private final CustomerAccess       customerAccess;
@@ -212,8 +213,8 @@ public class ConsentService {
         }
         consent.setStatus(ConsentStatus.REVOKED);
         OpenBankingConsent saved = consentRepository.save(consent);
-        auditLogService.log("OpenBankingConsent", consentId, "REVOKE", null,
-                reason == null || reason.isBlank() ? auditOf(saved).build() : auditOf(saved).put("reason", reason).build());
+        auditLogService.log("OpenBankingConsent", consentId, "REVOKE", null, auditOf(saved)
+                .put("reasonId", decisionReasons.record("OpenBankingConsent", consentId, "REVOKE", reason)).build());
         publishToPartner(saved, "CONSENT.REVOKED", Map.of("consentId", consentId));
         return saved;
     }

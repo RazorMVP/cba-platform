@@ -34,6 +34,7 @@ class ExternalPaymentOutcomeServiceTest {
     @Mock AccountService accountService;
     @Mock AccountGlPosting accountGlPosting;
     @Mock AuditLogService auditLogService;
+    @Mock com.cba.audit.DecisionReasonService decisionReasons;
     @Mock PaymentService paymentService;
     @Mock AuditorAware<String> auditorAware;
 

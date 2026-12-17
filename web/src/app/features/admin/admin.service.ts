@@ -17,6 +17,25 @@ export interface AuditLog {
   sessionId?: string;
 }
 
+/** A staff member's reason for a decision, kept apart from the append-only audit log so it can be erased. */
+export type RedactionBasis = 'DATA_SUBJECT_REQUEST' | 'DPO_INSTRUCTION' | 'RECORDED_IN_ERROR';
+
+export interface DecisionReason {
+  id: string;
+  entityType: string;
+  entityId: string;
+  action: string;
+  /** Null once redacted. */
+  reason: string | null;
+  givenBy: string;
+  givenAt: string;
+  redacted: boolean;
+  redactedAt?: string | null;
+  redactedBy?: string | null;
+  redactionBasis?: RedactionBasis | null;
+  redactionReference?: string | null;
+}
+
 export interface AuditFilter {
   entityType?: string;
   entityId?: string;
@@ -619,6 +638,16 @@ export class AdminService {
     if (filters.to)         params['to']         = filters.to;
     const hasFilter = !!(filters.entityType || filters.changedBy || filters.from || filters.to);
     return this.api.getPage<AuditLog>(hasFilter ? '/audits/search' : '/audits', page, size, params);
+  }
+
+  /** ADMIN only on the server (403 otherwise). */
+  getDecisionReason(id: string): Observable<DecisionReason> {
+    return this.api.get<DecisionReason>(`/decision-reasons/${id}`);
+  }
+
+  redactDecisionReason(id: string, basis: RedactionBasis, reference?: string): Observable<DecisionReason> {
+    return this.api.post<DecisionReason>(`/decision-reasons/${id}/redact`,
+      reference ? { basis, reference } : { basis });
   }
 
   getAuditLog(id: string): Observable<AuditLog> {

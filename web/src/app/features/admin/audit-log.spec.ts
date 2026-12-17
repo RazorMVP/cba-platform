@@ -2,15 +2,21 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { of, throwError } from 'rxjs';
-import { AuditLogComponent } from './audit-log';
-import { AdminService, AuditLog } from './admin.service';
+import { AuditLogComponent, reasonIdOf } from './audit-log';
+import { AdminService, AuditLog, DecisionReason } from './admin.service';
 
-type Svc = Record<'listAuditLogs', ReturnType<typeof vi.fn>>;
+type Svc = Record<'listAuditLogs' | 'getDecisionReason' | 'redactDecisionReason', ReturnType<typeof vi.fn>>;
 
 function log(over: Partial<AuditLog> = {}): AuditLog {
   return {
     id: 'a1', entityType: 'LOAN', entityId: 'l1', action: 'CREATE_LOAN',
     changedBy: 'admin', changedAt: '2026-01-01', ...over,
+  };
+}
+function dr(over: Partial<DecisionReason> = {}): DecisionReason {
+  return {
+    id: 'r1', entityType: 'LOAN', entityId: 'l1', action: 'REJECTED', reason: 'Duplicate application',
+    givenBy: 'teller1', givenAt: '2026-12-17T09:00:00Z', redacted: false, ...over,
   };
 }
 function page(content: AuditLog[], totalElements: number, totalPages = 1) {
@@ -21,7 +27,11 @@ describe('AuditLogComponent', () => {
   let svc: Svc;
 
   beforeEach(() => {
-    svc = { listAuditLogs: vi.fn().mockReturnValue(page([log()], 1, 1)) };
+    svc = {
+      listAuditLogs: vi.fn().mockReturnValue(page([log()], 1, 1)),
+      getDecisionReason: vi.fn().mockReturnValue(of(dr())),
+      redactDecisionReason: vi.fn(),
+    };
     TestBed.configureTestingModule({
       imports: [AuditLogComponent],
       providers: [provideRouter([]), { provide: AdminService, useValue: svc }],
@@ -130,5 +140,132 @@ describe('AuditLogComponent', () => {
     expect(c.entityVariant('PAYMENT')).toBe('success');
     expect(c.entityVariant('USER')).toBe('neutral');
     expect(c.entityVariant('UNKNOWN')).toBe('neutral');
+  });
+  describe('decision reason', () => {
+    const withReason = () => log({ action: 'REJECTED', newValues: '{"status":"REJECTED","reasonId":"r1"}' });
+
+    function openWith(row: AuditLog) {
+      const r = render();
+      r.c.openDetail(row);
+      r.fixture.detectChanges();
+      const overlay = TestBed.inject(OverlayContainer).getContainerElement();
+      return { ...r, overlay };
+    }
+
+    it('reasonIdOf reads reasonId from the new values, and nothing else', () => {
+      expect(reasonIdOf('{"reasonId":"r1"}')).toBe('r1');
+      expect(reasonIdOf('{"reasonId":null}')).toBeNull();
+      expect(reasonIdOf('{"status":"X"}')).toBeNull();
+      expect(reasonIdOf('"text"')).toBeNull();
+      expect(reasonIdOf('not json')).toBeNull();
+      expect(reasonIdOf(undefined)).toBeNull();
+    });
+
+    it('an entry without reasonId shows no Reason block and asks for nothing', () => {
+      const { overlay } = openWith(log({ newValues: '{"status":"APPROVED"}' }));
+      expect(svc.getDecisionReason).not.toHaveBeenCalled();
+      expect(overlay.querySelector('.reason-section')).toBeNull();
+    });
+
+    it('an entry with reasonId fetches the reason and shows its text and who gave it', () => {
+      const { overlay } = openWith(withReason());
+      expect(svc.getDecisionReason).toHaveBeenCalledWith('r1');
+      const section = overlay.querySelector('.reason-section')!;
+      expect(section.querySelector('.reason-text')?.textContent).toContain('Duplicate application');
+      expect(section.textContent).toContain('teller1');
+      expect(section.querySelector('button')?.textContent).toContain('Redact');
+    });
+
+    it('a redacted reason shows who redacted it and why, without text or a Redact button', () => {
+      svc.getDecisionReason.mockReturnValue(of(dr({
+        reason: null, redacted: true, redactedAt: '2026-12-17T10:00:00Z', redactedBy: 'dpo',
+        redactionBasis: 'DATA_SUBJECT_REQUEST', redactionReference: 'DSR-14',
+      })));
+      const { overlay } = openWith(withReason());
+      const section = overlay.querySelector('.reason-section')!;
+      expect(section.querySelector('.reason-text')).toBeNull();
+      expect(section.querySelector('.reason-redacted')?.textContent)
+        .toMatch(/Redacted on .* by dpo\s+\(Data subject request, DSR-14\)/);
+      expect(section.querySelector('button')).toBeNull();
+    });
+
+    it('a 403 says only administrators can read reasons', () => {
+      svc.getDecisionReason.mockReturnValue(throwError(() => ({ status: 403 })));
+      const { overlay } = openWith(withReason());
+      expect(overlay.querySelector('.reason-error')?.textContent).toContain('Only administrators');
+    });
+
+    it('a late answer for an entry that is no longer open is ignored', () => {
+      const { c, fixture } = openWith(withReason());
+      svc.getDecisionReason.mockReturnValue(of(dr({ id: 'r9', reason: 'other' })));
+      c.openDetail(log({ id: 'a2', newValues: '{"reasonId":"r2"}' }));
+      fixture.detectChanges();
+      expect(c.reason).toBeNull();
+    });
+
+    it('Redact sends the basis and reference, then shows the redacted record in place', () => {
+      svc.redactDecisionReason.mockReturnValue(of(dr({
+        reason: null, redacted: true, redactedAt: '2026-12-17T10:00:00Z', redactedBy: 'admin',
+        redactionBasis: 'RECORDED_IN_ERROR',
+      })));
+      const { c, fixture, overlay } = openWith(withReason());
+      c.openRedact();
+      fixture.detectChanges();
+      const dialog = overlay.querySelector('[role="alertdialog"]')!;
+      expect(dialog.textContent).toContain('Redact reason');
+      const submit = Array.from(dialog.querySelectorAll<HTMLButtonElement>('button'))
+        .find(b => b.textContent?.includes('Redact') && b.classList.contains('btn-danger'))!;
+      expect(submit.disabled).toBe(true);      // no basis yet
+
+      c.redactBasis = 'RECORDED_IN_ERROR';
+      c.redactReference = '  TCK-7  ';
+      c.submitRedact();
+      fixture.detectChanges();
+      expect(svc.redactDecisionReason).toHaveBeenCalledWith('r1', 'RECORDED_IN_ERROR', 'TCK-7');
+      expect(c.redactOpen).toBe(false);
+      expect(overlay.querySelector('.reason-redacted')?.textContent).toContain('Recorded in error');
+    });
+
+    it('an empty reference is not sent', () => {
+      svc.redactDecisionReason.mockReturnValue(of(dr({ reason: null, redacted: true })));
+      const { c } = openWith(withReason());
+      c.openRedact();
+      c.redactBasis = 'DPO_INSTRUCTION';
+      c.submitRedact();
+      expect(svc.redactDecisionReason).toHaveBeenCalledWith('r1', 'DPO_INSTRUCTION', undefined);
+    });
+
+    it('a reference with spaces or other characters is refused before sending', () => {
+      const { c } = openWith(withReason());
+      c.openRedact();
+      c.redactBasis = 'DPO_INSTRUCTION';
+      c.redactReference = 'Mrs Okafor asked';
+      expect(c.referenceInvalid).toBe(true);
+      c.submitRedact();
+      expect(svc.redactDecisionReason).not.toHaveBeenCalled();
+    });
+
+    it('a refusal keeps the dialog open with the server message', () => {
+      svc.redactDecisionReason.mockReturnValue(throwError(() => ({
+        status: 409, error: { errors: [{ code: 'ALREADY_REDACTED', message: 'This reason is already redacted' }] },
+      })));
+      const { c, fixture, overlay } = openWith(withReason());
+      c.openRedact();
+      c.redactBasis = 'DPO_INSTRUCTION';
+      c.submitRedact();
+      fixture.detectChanges();
+      expect(c.redactOpen).toBe(true);
+      expect(overlay.querySelector('[role="alertdialog"] .modal__error')?.textContent)
+        .toContain('already redacted');
+    });
+
+    it('closing the sheet forgets the reason and closes the dialog', () => {
+      const { c } = openWith(withReason());
+      c.openRedact();
+      c.closeDetail();
+      expect(c.reason).toBeNull();
+      expect(c.reasonState).toBe('none');
+      expect(c.redactOpen).toBe(false);
+    });
   });
 });

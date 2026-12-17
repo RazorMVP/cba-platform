@@ -57,6 +57,38 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 102) — 2026-12-17
+**Decision reasons out of the audit log, onto erasable records (R.1 of "merge 324, R.1 M.1 S.1"; plan `docs/plans/2026-12-17-decision-reasons.md`, D1a D2a D3a). #324's commit security review found that eight decisions still wrote the reason a staff member typed into the append-only, ten-year `audit_log` — a reason can name or describe a person, so it could never be erased (NDPA 2023 s.24(1)(c), s.34). Reasons now live in `decision_reasons` and the audit entry records `reasonId`; an admin can redact a reason, which also clears the decision record's own copy while it holds the same text. Also fixed: every unreadable body, wrongly-typed body field, missing query parameter and Spring client error (unknown path, wrong content type) was a 500.**
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `V73__decision_reasons.sql` (new) | `decision_reasons`: entity type/id, action, reason (null once redacted), given by/at, redacted at/by, basis, reference, version; CHECK text XOR redacted; index (entity_type, entity_id) |
+| `audit/DecisionReason*.java`, `RedactionBasis` (new) | entity, repository, response; `DecisionReasonService.record` (`MANDATORY`, null for blank, stores the text as given), `get`, `forEntity`, `redact` (basis required, reference `[A-Za-z0-9._/#-]{1,64}`, 409 twice, clears the mapped copy by `UPDATE … WHERE col = text`, audits `DecisionReason/REDACT` without the text); controller `/api/v1/decision-reasons` (ADMIN) |
+| `LoanService`, `ExternalPaymentOutcomeService`, `PartnerService`, `ConsentService`, `AccountService` | reject / write-off / waive-interest / foreclose, payment outcome, partner suspend, consent revoke, account hold record the reason and audit `reasonId`; the hold's string audit became `AuditValues` (`accountId`, `amount`, `expiryDate`, `reasonId`); the hold reason is no longer in its two `log.info` lines |
+| `common/exception/GlobalExceptionHandler.java` | `HttpMessageNotReadableException` → `400 INVALID_FIELD` (field path, enum values, value not echoed) / `400 MALFORMED_REQUEST`; `MissingServletRequestParameterException` → `400 MISSING_PARAMETER`; any other Spring `ErrorResponse` with a 4xx keeps its status (404 unknown path, 415 content type) — all were 500 |
+| web `admin.service.ts`, `audit-log.*` | `DecisionReason` type, `getDecisionReason`, `redactDecisionReason`; the Audit Log sheet shows the reason (or who redacted it, when, on what basis) for an entry with `reasonId`; **Redact** `app-dialog` (basis select, ticket reference checked before sending); 403 → "Only administrators can read decision reasons"; a late answer for a sheet that moved on is ignored |
+| `e2e/visual/a11y-known.json` | audit-log scope hash renamed (`c1866733894` → `c1370676262`, 4 selectors) — same 4 findings, the template changed |
+| Tests | NEW `DecisionReasonServiceTest` (6), `GlobalExceptionHandlerUnreadableBodyTest` (3), `GlobalExceptionHandlerClientErrorTest` (4), `DecisionReasonIT` (hold, suspension, consent revoke over HTTP: no run token in any new `audit_log` row; read by id and by entity; redact clears both copies; 409; 400 `INVALID_FIELD` / `MALFORMED_REQUEST` / `MISSING_PARAMETER`); 5 service tests assert `reasonId` and no text; `AuditPersonalDataIT` forbids the revoke reason; web audit-log spec +11 |
+| `backend/docs/openapi-snapshot.yaml` | regenerated (3 operations, 2 schemas) |
+| `docs/api-reference.html`, Postman (+ docs-site copies) | Decision Reasons section (3 endpoints) + matrix rows + nav; audit callout (`reasonId`); consent-revoke text; request-body and client-error conventions; Postman: 3 requests in "10 · Audit Log" |
+| `docs/integration-runbook.md` | §9: how a DSR/DPO request is actioned; pre-cont. 102 rows still hold reasons |
+| `CLAUDE.md`, plans | Audit module rule, error-convention bullet, component map, version rows; plan copied + index row |
+
+#### Key Patterns / Decisions
+- **D1a — one table for every decision**: one erasure path, history kept (waivers repeat, a suspension overwrites the org's column). **D2a — ADMIN only** to read. **D3a — API + Redact button** in the Audit Log sheet.
+- **The pointer survives, the text doesn't**: a redaction never deletes the row (who gave it, when, who redacted it and why stay); the audit entry keeps pointing at it.
+- **Copies are cleared only while they still hold the same text** — the column may have been overwritten by a later decision (a second suspension); a JDBC `UPDATE … WHERE id = ? AND col = ?` does it. So the service stores the reason exactly as the decision's column does (partner suspension passes `reason.trim()`). `account_holds.reason` is NOT NULL → `'[redacted]'`.
+- **Deviation from the plan:** the audit entry has `"reasonId": null` when no reason was given (the key is always present) — `AuditValues` keeps nulls, and "no reason given" is then explicit.
+- **Found and fixed here (the stop rule):** an invalid enum in a JSON body (the redact `basis`) was a 500, and so was every unreadable body, missing query parameter, unknown path and unsupported content type, on every endpoint.
+
+#### Build Verification
+- Backend `clean verify -Pfull-integration` (SpotBugs skipped locally — Java 25; CI runs it): **1213/1213** (14 new: `DecisionReasonServiceTest` 6, `GlobalExceptionHandlerClientErrorTest` 4, `GlobalExceptionHandlerUnreadableBodyTest` 3, `DecisionReasonIT` 1; five service tests gained assertions); **1234/1234** after rebasing on #325 + #326 (run in a separate worktree — the IDE recompiles `backend/target` in the main checkout mid-build), JaCoCo "All coverage checks have been met".
+- Web: **1318/1318** (+11); **1322/1322** after rebasing on #326, production build OK, `tokens:check` + colour ratchet OK (none added), lint unchanged (10 pre-existing errors + the git-ignored `.remember/tmp` file locally). Visual suite (Docker amd64), audit-log screens v1 + v2: screenshots identical; a11y needed only the scope-hash rename — **28/28** after the rename (the first run flagged only those 4 renamed selectors).
+
+#### Gate
+Gate grep: 3 new endpoints (`GET /api/v1/decision-reasons/{id}`, `GET /api/v1/decision-reasons?entityType=&entityId=`, `POST /api/v1/decision-reasons/{id}/redact`) — all in api-reference (section + matrix) and Postman; audit `newValues` shape (`reasonId`) and the 4xx error codes documented.
+
 ### Session 125 (cont. 101) — 2026-12-17
 **Maker-checker: the maker and checker are the signed-in users (decision M.1 of "merge 324, R.1 M.1 S.1"; found while building #324). The maker came from the request body (`madeByUserId`) and the checker from an optional `checkerUserId` parameter, never compared — anyone could approve their own request by naming someone else. Also: the Maker-Checker screen had never worked, and the docs described an engine that doesn't exist.**
 

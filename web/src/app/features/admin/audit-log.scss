@@ -123,3 +123,25 @@
 .json-block-old {
   background: #fff5f5; border-color: #fecaca; color: #7f1d1d;
 }
+
+// ── Decision reason ───────────────────────────────────────────────────────────
+.reason-section {
+  display: flex; flex-direction: column; gap: var(--cba-space-2);
+  border: 1px solid var(--cba-color-border-default); border-radius: var(--cba-radius-sm);
+  padding: var(--cba-space-3);
+}
+.reason-header { display: flex; align-items: center; justify-content: space-between; gap: var(--cba-space-2); }
+.reason-title {
+  display: flex; align-items: center; gap: var(--cba-space-1); margin: 0;
+  font-size: var(--cba-text-sm); font-weight: var(--cba-font-weight-semibold); color: var(--cba-color-text-primary);
+  .material-icons { font-size: 16px; color: var(--cba-color-text-muted); }
+}
+.reason-text { margin: 0; font-size: var(--cba-text-sm); color: var(--cba-color-text-primary); white-space: pre-wrap; word-break: break-word; }
+.reason-note { margin: 0; font-size: var(--cba-text-xs); color: var(--cba-color-text-secondary); }
+.reason-redacted { font-style: italic; }
+.reason-error { color: var(--cba-color-error-600); }
+
+// ── Redact dialog (rendered in the overlay, but its content is this component's markup) ──
+.redact-intro { margin: 0 0 var(--cba-space-4); font-size: var(--cba-text-sm); color: var(--cba-color-text-secondary); }
+.redact-field { width: 100%; }
+.reference-hint { color: var(--cba-color-error-600); }

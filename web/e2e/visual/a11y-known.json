@@ -77,10 +77,10 @@
     "color-contrast | .nav-group[_ngcontent-ng-c1601103647=\"\"]:nth-child(7) > .nav-group__header > .nav-group__label[_ngcontent-ng-c1601103647=\"\"]",
     "color-contrast | .nav-group[_ngcontent-ng-c1601103647=\"\"]:nth-child(8) > .nav-group__header > .nav-group__label[_ngcontent-ng-c1601103647=\"\"]",
     "color-contrast | .nav-group[_ngcontent-ng-c1601103647=\"\"]:nth-child(9) > .nav-group__header > .nav-group__label[_ngcontent-ng-c1601103647=\"\"]",
-    "color-contrast | div[comp-id=\"31\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > .badge-neutral.badge[_ngcontent-ng-c1866733894=\"\"]",
-    "color-contrast | div[comp-id=\"37\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > .badge-neutral.badge[_ngcontent-ng-c1866733894=\"\"]",
-    "color-contrast | div[comp-id=\"59\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > .badge-neutral.badge[_ngcontent-ng-c1866733894=\"\"]",
-    "color-contrast | div[comp-id=\"63\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > .badge-neutral.badge[_ngcontent-ng-c1866733894=\"\"]",
+    "color-contrast | div[comp-id=\"31\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > .badge-neutral.badge[_ngcontent-ng-c1370676262=\"\"]",
+    "color-contrast | div[comp-id=\"37\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > .badge-neutral.badge[_ngcontent-ng-c1370676262=\"\"]",
+    "color-contrast | div[comp-id=\"59\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > .badge-neutral.badge[_ngcontent-ng-c1370676262=\"\"]",
+    "color-contrast | div[comp-id=\"63\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > .badge-neutral.badge[_ngcontent-ng-c1370676262=\"\"]",
     "color-contrast | p"
   ],
   "admin-fraud-alerts": [

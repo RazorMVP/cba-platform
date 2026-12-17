@@ -47,6 +47,7 @@ class ConsentServiceTest {
     @Mock CustomerRepository customerRepository;
     @Mock AccountRepository accountRepository;
     @Mock AuditLogService auditLogService;
+    @Mock com.cba.audit.DecisionReasonService decisionReasons;
     @Mock CardServiceClient cardServiceClient;
     @Mock PartnerWebhookDeliveryService webhookDelivery;
     @Mock CustomerAccess customerAccess;
@@ -487,18 +488,23 @@ class ConsentServiceTest {
         }
 
         @Test
-        @DisplayName("revoke with a reason (staff): REVOKED, the reason audited, CONSENT.REVOKED sent")
+        @DisplayName("revoke with a reason (staff): REVOKED, the reason kept apart and pointed to, CONSENT.REVOKED sent")
         void revokeWithReason() {
             consent.setStatus(ConsentStatus.AUTHORISED);
             when(consentRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+            java.util.UUID reasonId = java.util.UUID.randomUUID();
+            when(decisionReasons.record("OpenBankingConsent", consentId, "REVOKE", "customer asked at branch"))
+                    .thenReturn(reasonId);
 
             consentService.revoke(consent, "customer asked at branch");
 
             assertThat(consent.getStatus()).isEqualTo(ConsentStatus.REVOKED);
+            // The reason goes to decision_reasons (erasable); the audit entry only points at it.
             verify(auditLogService).log(eq("OpenBankingConsent"), eq(consentId), eq("REVOKE"),
                     org.mockito.ArgumentMatchers.<AuditValues>isNull(),
                     argThat((AuditValues v) -> "REVOKED".equals(v.get("status"))
-                            && "customer asked at branch".equals(v.get("reason"))
+                            && reasonId.toString().equals(v.get("reasonId"))
+                            && v.get("reason") == null
                             && v.get("customerId") != null));
             verify(webhookDelivery).publishEvent(eq(ORG), eq("CONSENT.REVOKED"), any());
         }

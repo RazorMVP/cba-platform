@@ -3,6 +3,7 @@ package com.cba.openbanking;
 import com.cba.account.Account;
 import com.cba.account.AccountRepository;
 import com.cba.audit.AuditLogService;
+import com.cba.audit.AuditValues;
 import com.cba.common.exception.CbaException;
 import com.cba.config.CustomerAccess;
 import com.cba.customer.Customer;
@@ -494,8 +495,11 @@ class ConsentServiceTest {
             consentService.revoke(consent, "customer asked at branch");
 
             assertThat(consent.getStatus()).isEqualTo(ConsentStatus.REVOKED);
-            verify(auditLogService).log(eq("OpenBankingConsent"), eq(consentId), eq("REVOKE"), isNull(),
-                    eq(java.util.Map.of("status", "REVOKED", "reason", "customer asked at branch")));
+            verify(auditLogService).log(eq("OpenBankingConsent"), eq(consentId), eq("REVOKE"),
+                    org.mockito.ArgumentMatchers.<AuditValues>isNull(),
+                    argThat((AuditValues v) -> "REVOKED".equals(v.get("status"))
+                            && "customer asked at branch".equals(v.get("reason"))
+                            && v.get("customerId") != null));
             verify(webhookDelivery).publishEvent(eq(ORG), eq("CONSENT.REVOKED"), any());
         }
     }
@@ -700,7 +704,7 @@ class ConsentServiceTest {
             assertThat(c1.getStatus()).isEqualTo(ConsentStatus.EXPIRED);
             assertThat(c2.getStatus()).isEqualTo(ConsentStatus.EXPIRED);
             verify(webhookDelivery, times(2)).publishEvent(eq(org), eq("CONSENT.EXPIRED"), any());
-            verify(auditLogService, times(2)).log(eq("OpenBankingConsent"), any(), eq("EXPIRE"), any(), any());
+            verify(auditLogService, times(2)).log(eq("OpenBankingConsent"), any(), eq("EXPIRE"), any(), any(AuditValues.class));
         }
 
         @Test

@@ -1,6 +1,7 @@
 package com.cba.social;
 
 import com.cba.audit.AuditLogService;
+import com.cba.audit.AuditValues;
 import com.cba.common.exception.CbaException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -48,7 +49,7 @@ public class ReportMailingJobService {
         ReportMailingJob job = new ReportMailingJob();
         applyRequest(job, req);
         ReportMailingJob saved = jobRepository.save(job);
-        auditLogService.log("ReportMailingJob", saved.getId().toString(), "CREATE", null, saved);
+        auditLogService.log("ReportMailingJob", saved.getId().toString(), "CREATE", null, auditOf(saved));
         return saved;
     }
 
@@ -57,7 +58,7 @@ public class ReportMailingJobService {
         ReportMailingJob job = getJob(id);
         applyRequest(job, req);
         ReportMailingJob saved = jobRepository.save(job);
-        auditLogService.log("ReportMailingJob", id.toString(), "UPDATE", null, saved);
+        auditLogService.log("ReportMailingJob", id.toString(), "UPDATE", null, auditOf(saved));
         return saved;
     }
 
@@ -68,14 +69,14 @@ public class ReportMailingJobService {
         job.setPreviousRunStartTime(OffsetDateTime.now());
         job.setPreviousRunStatus("MANUAL_RUN");
         ReportMailingJob saved = jobRepository.save(job);
-        auditLogService.log("ReportMailingJob", id.toString(), "RUN", null, saved);
+        auditLogService.log("ReportMailingJob", id.toString(), "RUN", null, auditOf(saved));
         return saved;
     }
 
     @Transactional
     public void deleteJob(UUID id) {
         jobRepository.delete(getJob(id));
-        auditLogService.log("ReportMailingJob", id.toString(), "DELETE", null, null);
+        auditLogService.log("ReportMailingJob", id.toString(), "DELETE");
     }
 
     private void applyRequest(ReportMailingJob job, CreateJobRequest req) {
@@ -89,5 +90,16 @@ public class ReportMailingJobService {
         job.setEmailSubject(req.emailSubject());
         job.setEmailMessage(req.emailMessage());
         job.setActive(req.active());
+    }
+
+    /** Recipient addresses and the message are personal data / free text: the entry records how many recipients. */
+    private static AuditValues auditOf(ReportMailingJob j) {
+        String recipients = j.getEmailRecipients();
+        long recipientCount = recipients == null ? 0
+                : java.util.Arrays.stream(recipients.split(",")).filter(r -> !r.isBlank()).count();
+        return AuditValues.of("name", j.getName(), "reportName", j.getReportName(),
+                "outputType", j.getOutputType(), "recurrence", j.getRecurrence(), "active", j.isActive(),
+                "recipientCount", recipientCount, "runCount", j.getRunCount(),
+                "previousRunStatus", j.getPreviousRunStatus());
     }
 }

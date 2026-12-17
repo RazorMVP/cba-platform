@@ -123,6 +123,7 @@ Legend for **State**:
 ## 8. Redis 🟡
 
 - Rate limiting + cache. Dev may use `spring.cache.type=simple` and skip Redis; prod uses Redis (`REDIS_HOST/PORT/PASSWORD`). card-service's `binLookup` cache also uses it.
+- **Backend cache outage (cont. 99):** with Redis down, a backend cache read or write is treated as a miss (`config.CacheConfig`; logged as `Cache 'tenants' unavailable`) — tenant lookups go to the database instead of failing the request. An eviction still fails its request (the account-number algorithm update), so no stale tenant entry outlives the outage. Rate limiting is separate (`RateLimitService`).
 
 ## 9. PostgreSQL / encryption / card-service link 🟡
 
@@ -134,6 +135,14 @@ Legend for **State**:
   (`app.partner.allow-dev-jwt-secret`) fall back to the public dev secret. Anyone holding the secret can mint a token for
   any partner organisation, so treat it like a signing key: secret manager, never in git. Rotating it logs every partner
   out (tokens last 24 h), nothing else.
+- **Audit log and personal data** (cont. 99): `audit_log` is append-only and kept ten years. Since cont. 99 it records
+  facts only — ids, statuses, amounts, and the *names* of personal fields that changed, never their values
+  (`com.cba.audit.AuditValues`). **Code before cont. 99 wrote whole entities**: a consent's customer with decrypted
+  names, beneficiaries' names and account numbers, identifiers' document numbers, addresses, note text, report
+  recipients, maker-checker commands, and **webhook secrets and URLs** (hooks). Before go-live, if any environment ran
+  that code with real customers, decide with the DPO (NDPA 2023 s.24, data minimisation; s.34 erasure) whether those
+  rows are erased — a legal decision, not a migration, since the log is otherwise never edited — and **rotate every
+  hook secret** created there. Dev and demo databases only hold synthetic data.
 - **Customer name search index** (cont. 98): `CUSTOMER_NAME_INDEX_KEY` (k8s `backend-secret`), ≥ 32 bytes, **its own
   value** — `openssl rand -base64 48`. Names are encrypted, so the backend keeps keyed hashes (HMAC-SHA256) of each name
   word and its 3–12-letter prefixes in `customers.name_index` to search them. With the key, anyone holding a database copy

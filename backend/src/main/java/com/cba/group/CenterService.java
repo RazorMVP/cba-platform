@@ -1,6 +1,7 @@
 package com.cba.group;
 
 import com.cba.audit.AuditLogService;
+import com.cba.audit.AuditValues;
 import com.cba.common.exception.CbaException;
 import com.cba.group.dto.CenterRequest;
 import com.cba.group.dto.CenterResponse;
@@ -33,7 +34,7 @@ public class CenterService {
             center.setStatus(Center.Status.INACTIVE);
         }
         Center saved = centerRepository.save(center);
-        auditLogService.log("CENTER", saved.getId().toString(), "CREATE", null, saved);
+        auditLogService.log("CENTER", saved.getId().toString(), "CREATE", null, auditOf(saved));
         return CenterResponse.from(saved);
     }
 
@@ -55,7 +56,7 @@ public class CenterService {
         Center center = findOrThrow(id);
         applyRequest(center, req);
         Center saved = centerRepository.save(center);
-        auditLogService.log("CENTER", id.toString(), "UPDATE", null, saved);
+        auditLogService.log("CENTER", id.toString(), "UPDATE", null, auditOf(saved));
         return CenterResponse.from(saved);
     }
 
@@ -65,7 +66,7 @@ public class CenterService {
         center.setStatus(Center.Status.ACTIVE);
         center.setActivationDate(LocalDate.now());
         Center saved = centerRepository.save(center);
-        auditLogService.log("CENTER", id.toString(), "ACTIVATE", null, null);
+        auditLogService.log("CENTER", id.toString(), "ACTIVATE");
         return CenterResponse.from(saved);
     }
 
@@ -73,7 +74,7 @@ public class CenterService {
     public void deleteCenter(UUID id) {
         Center center = findOrThrow(id);
         centerRepository.delete(center);
-        auditLogService.log("CENTER", id.toString(), "DELETE", null, null);
+        auditLogService.log("CENTER", id.toString(), "DELETE");
     }
 
     private void applyRequest(Center center, CenterRequest req) {
@@ -94,5 +95,19 @@ public class CenterService {
     private Center findOrThrow(UUID id) {
         return centerRepository.findById(id)
                 .orElseThrow(() -> CbaException.notFound("Center", id.toString()));
+    }
+
+    // ── Audit values: facts only, never the entity (audit_log is append-only) ──
+
+    private static AuditValues auditOf(Center e) {
+        return AuditValues.builder()
+                .put("name", e.getName())
+                .put("externalId", e.getExternalId())
+                .put("status", e.getStatus())
+                .put("officeId", e.getOffice() == null ? null : e.getOffice().getId())
+                .put("staffId", e.getStaff() == null ? null : e.getStaff().getId())
+                .put("activationDate", e.getActivationDate())
+                .put("meetingDayOfWeek", e.getMeetingDayOfWeek())
+                .build();
     }
 }

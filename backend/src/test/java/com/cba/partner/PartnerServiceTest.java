@@ -1,5 +1,6 @@
 package com.cba.partner;
 
+import com.cba.audit.AuditValues;
 import com.cba.common.exception.CbaException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -265,7 +266,7 @@ class PartnerServiceTest {
             assertThat(saved.getStatus()).isEqualTo(PartnerStatus.SUSPENDED);
             assertThat(saved.getStatusBeforeSuspension()).isEqualTo(PartnerStatus.PRODUCTION);
             assertThat(saved.getSuspensionReason()).isEqualTo("fraud report");
-            verify(auditLogService).log(eq("PartnerOrganization"), eq(orgId.toString()), eq("SUSPEND"), any(), any());
+            verify(auditLogService).log(eq("PartnerOrganization"), eq(orgId.toString()), eq("SUSPEND"), any(), any(AuditValues.class));
         }
 
         @Test

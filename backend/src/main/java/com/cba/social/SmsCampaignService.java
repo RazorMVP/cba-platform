@@ -1,6 +1,7 @@
 package com.cba.social;
 
 import com.cba.audit.AuditLogService;
+import com.cba.audit.AuditValues;
 import com.cba.common.exception.CbaException;
 import com.cba.notification.sms.SmsProvider;
 import lombok.RequiredArgsConstructor;
@@ -62,7 +63,7 @@ public class SmsCampaignService {
         c.setRecurrence(req.recurrence());
         c.setRunDate(req.runDate());
         SmsCampaign saved = campaignRepository.save(c);
-        auditLogService.log("SmsCampaign", saved.getId().toString(), "CREATE", null, saved);
+        auditLogService.log("SmsCampaign", saved.getId().toString(), "CREATE", null, auditOf(saved));
         return saved;
     }
 
@@ -76,7 +77,7 @@ public class SmsCampaignService {
         c.setRecurrence(req.recurrence());
         c.setRunDate(req.runDate());
         SmsCampaign saved = campaignRepository.save(c);
-        auditLogService.log("SmsCampaign", id.toString(), "UPDATE", null, saved);
+        auditLogService.log("SmsCampaign", id.toString(), "UPDATE", null, auditOf(saved));
         return saved;
     }
 
@@ -90,7 +91,7 @@ public class SmsCampaignService {
         }
         c.setStatus(SmsCampaign.Status.ACTIVE);
         SmsCampaign saved = campaignRepository.save(c);
-        auditLogService.log("SmsCampaign", id.toString(), "ACTIVATE", null, saved);
+        auditLogService.log("SmsCampaign", id.toString(), "ACTIVATE", null, auditOf(saved));
         return saved;
     }
 
@@ -99,7 +100,7 @@ public class SmsCampaignService {
         SmsCampaign c = getCampaign(id);
         c.setStatus(SmsCampaign.Status.DELETED);
         campaignRepository.save(c);
-        auditLogService.log("SmsCampaign", id.toString(), "DELETE", null, null);
+        auditLogService.log("SmsCampaign", id.toString(), "DELETE");
     }
 
     @Transactional(readOnly = true)
@@ -142,7 +143,36 @@ public class SmsCampaignService {
 
         SendResult result = new SendResult(req.recipients().size(), sent, failed, invalid,
                 dispatchService.activeProvider());
-        auditLogService.log("SmsCampaign", id.toString(), "SEND", null, result);
+        auditLogService.log("SmsCampaign", id.toString(), "SEND", null, auditOf(result));
         return result;
+    }
+
+    // ── Audit values: facts only, never the entity (audit_log is append-only) ──
+
+    private static AuditValues auditOf(SmsCampaign e) {
+        return AuditValues.builder()
+                .put("campaignName", e.getCampaignName())
+                .put("campaignType", e.getCampaignType())
+                .put("triggerType", e.getTriggerType())
+                .put("runReportId", e.getRunReportId())
+                .put("reportParamName", e.getReportParamName())
+                .put("status", e.getStatus())
+                .put("recurrence", e.getRecurrence())
+                .put("runDate", e.getRunDate())
+                .put("nextTriggerDate", e.getNextTriggerDate())
+                .put("lastTriggerDate", e.getLastTriggerDate())
+                .put("submittedOnDate", e.getSubmittedOnDate())
+                .put("closedOnDate", e.getClosedOnDate())
+                .build();
+    }
+
+    private static AuditValues auditOf(SendResult e) {
+        return AuditValues.builder()
+                .put("total", e.total())
+                .put("sent", e.sent())
+                .put("failed", e.failed())
+                .put("invalid", e.invalid())
+                .put("provider", e.provider())
+                .build();
     }
 }

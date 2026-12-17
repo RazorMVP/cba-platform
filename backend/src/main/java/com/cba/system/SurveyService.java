@@ -1,6 +1,7 @@
 package com.cba.system;
 
 import com.cba.audit.AuditLogService;
+import com.cba.audit.AuditValues;
 import com.cba.common.exception.CbaException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -53,7 +54,7 @@ public class SurveyService {
         Survey s = new Survey();
         applyRequest(s, req);
         Survey saved = surveyRepository.save(s);
-        auditLogService.log("Survey", saved.getId().toString(), "CREATE", null, saved);
+        auditLogService.log("Survey", saved.getId().toString(), "CREATE", null, auditOf(saved));
         return saved;
     }
 
@@ -62,14 +63,14 @@ public class SurveyService {
         Survey s = getSurvey(id);
         applyRequest(s, req);
         Survey saved = surveyRepository.save(s);
-        auditLogService.log("Survey", id.toString(), "UPDATE", null, saved);
+        auditLogService.log("Survey", id.toString(), "UPDATE", null, auditOf(saved));
         return saved;
     }
 
     @Transactional
     public void deleteSurvey(UUID id) {
         surveyRepository.delete(getSurvey(id));
-        auditLogService.log("Survey", id.toString(), "DELETE", null, null);
+        auditLogService.log("Survey", id.toString(), "DELETE");
     }
 
     @Transactional
@@ -93,7 +94,7 @@ public class SurveyService {
             }
         }
         SurveyScorecard saved = scorecardRepository.save(sc);
-        auditLogService.log("SurveyScorecard", saved.getId().toString(), "CREATE", null, saved);
+        auditLogService.log("SurveyScorecard", saved.getId().toString(), "CREATE", null, auditOf(saved));
         return saved;
     }
 
@@ -110,5 +111,33 @@ public class SurveyService {
         s.setValidFrom(req.validFrom());
         s.setValidTo(req.validTo());
         s.setActive(req.active());
+    }
+
+    // ── Audit values: facts only, never the entity (audit_log is append-only) ──
+
+    private static AuditValues auditOf(Survey e) {
+        return AuditValues.builder()
+                .put("key", e.getKey())
+                .put("name", e.getName())
+                .put("countryCode", e.getCountryCode())
+                .put("description", e.getDescription())
+                .put("validFrom", e.getValidFrom())
+                .put("validTo", e.getValidTo())
+                .put("active", e.isActive())
+                .put("questionsCount", e.getQuestions() == null ? 0 : e.getQuestions().size())
+                .build();
+    }
+
+    private static AuditValues auditOf(SurveyScorecard e) {
+        return AuditValues.builder()
+                .put("surveyId", e.getSurvey() == null ? null : e.getSurvey().getId())
+                .put("customerId", e.getCustomerId())
+                .put("userId", e.getUserId())
+                .put("createdOn", e.getCreatedOn())
+                .put("startDate", e.getStartDate())
+                .put("endDate", e.getEndDate())
+                .put("countryCode", e.getCountryCode())
+                .put("scoresCount", e.getScores() == null ? 0 : e.getScores().size())
+                .build();
     }
 }

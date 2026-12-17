@@ -1,6 +1,7 @@
 package com.cba.share;
 
 import com.cba.audit.AuditLogService;
+import com.cba.audit.AuditValues;
 import com.cba.common.exception.CbaException;
 import com.cba.customer.Customer;
 import jakarta.persistence.EntityManager;
@@ -62,7 +63,7 @@ public class ShareService {
         ShareProduct p = new ShareProduct();
         mapProduct(p, req);
         ShareProduct saved = productRepository.save(p);
-        auditLogService.log("ShareProduct", saved.getId().toString(), "CREATE", null, saved);
+        auditLogService.log("ShareProduct", saved.getId().toString(), "CREATE", null, auditOf(saved));
         return saved;
     }
 
@@ -74,7 +75,7 @@ public class ShareService {
         }
         mapProduct(p, req);
         ShareProduct saved = productRepository.save(p);
-        auditLogService.log("ShareProduct", id.toString(), "UPDATE", null, saved);
+        auditLogService.log("ShareProduct", id.toString(), "UPDATE", null, auditOf(saved));
         return saved;
     }
 
@@ -82,7 +83,7 @@ public class ShareService {
     public void deleteProduct(UUID id) {
         ShareProduct p = getProduct(id);
         productRepository.delete(p);
-        auditLogService.log("ShareProduct", id.toString(), "DELETE", null, null);
+        auditLogService.log("ShareProduct", id.toString(), "DELETE");
     }
 
     // ── Share Accounts ────────────────────────────────────────────────
@@ -113,7 +114,7 @@ public class ShareService {
         account.setSubmittedOnDate(LocalDate.now());
         account.setStatus(ShareAccount.Status.SUBMITTED);
         ShareAccount saved = accountRepository.save(account);
-        auditLogService.log("ShareAccount", saved.getId().toString(), "SUBMIT", null, saved);
+        auditLogService.log("ShareAccount", saved.getId().toString(), "SUBMIT", null, auditOf(saved));
         return saved;
     }
 
@@ -124,7 +125,7 @@ public class ShareService {
         account.setApprovedShares(account.getRequestedShares());
         account.setApprovedOnDate(LocalDate.now());
         ShareAccount saved = accountRepository.save(account);
-        auditLogService.log("ShareAccount", id.toString(), "APPROVE", null, saved);
+        auditLogService.log("ShareAccount", id.toString(), "APPROVE", null, auditOf(saved));
         return saved;
     }
 
@@ -141,7 +142,7 @@ public class ShareService {
             productRepository.save(product);
         }
         ShareAccount saved = accountRepository.save(account);
-        auditLogService.log("ShareAccount", id.toString(), "ACTIVATE", null, saved);
+        auditLogService.log("ShareAccount", id.toString(), "ACTIVATE", null, auditOf(saved));
         return saved;
     }
 
@@ -150,7 +151,7 @@ public class ShareService {
         ShareAccount account = getAccount(id);
         account.setStatus(ShareAccount.Status.REJECTED);
         ShareAccount saved = accountRepository.save(account);
-        auditLogService.log("ShareAccount", id.toString(), "REJECT", null, saved);
+        auditLogService.log("ShareAccount", id.toString(), "REJECT", null, auditOf(saved));
         return saved;
     }
 
@@ -160,7 +161,7 @@ public class ShareService {
         account.setStatus(ShareAccount.Status.CLOSED);
         account.setClosedOnDate(LocalDate.now());
         ShareAccount saved = accountRepository.save(account);
-        auditLogService.log("ShareAccount", id.toString(), "CLOSE", null, saved);
+        auditLogService.log("ShareAccount", id.toString(), "CLOSE", null, auditOf(saved));
         return saved;
     }
 
@@ -184,7 +185,7 @@ public class ShareService {
         ShareAccountTransaction saved = transactionRepository.save(tx);
         account.setTotalSharesHeld(account.getTotalSharesHeld() + req.numberOfShares());
         accountRepository.save(account);
-        auditLogService.log("ShareTransaction", saved.getId().toString(), "PURCHASE", null, saved);
+        auditLogService.log("ShareTransaction", saved.getId().toString(), "PURCHASE", null, auditOf(saved));
         return saved;
     }
 
@@ -203,7 +204,7 @@ public class ShareService {
         ShareAccountTransaction saved = transactionRepository.save(tx);
         account.setTotalSharesHeld(account.getTotalSharesHeld() - req.numberOfShares());
         accountRepository.save(account);
-        auditLogService.log("ShareTransaction", saved.getId().toString(), "REDEEM", null, saved);
+        auditLogService.log("ShareTransaction", saved.getId().toString(), "REDEEM", null, auditOf(saved));
         return saved;
     }
 
@@ -224,5 +225,55 @@ public class ShareService {
         p.setLockInPeriodFrequency(req.lockInPeriodFrequency());
         p.setLockInPeriodFrequencyType(req.lockInPeriodFrequencyType());
         p.setAllowDividendsForInactive(req.allowDividendsForInactive());
+    }
+
+    // ── Audit values: facts only, never the entity (audit_log is append-only) ──
+
+    private static AuditValues auditOf(ShareAccount e) {
+        return AuditValues.builder()
+                .put("customerId", e.getCustomer() == null ? null : e.getCustomer().getId())
+                .put("productId", e.getProduct() == null ? null : e.getProduct().getId())
+                .put("status", e.getStatus())
+                .put("requestedShares", e.getRequestedShares())
+                .put("approvedShares", e.getApprovedShares())
+                .put("totalSharesHeld", e.getTotalSharesHeld())
+                .put("unitPrice", e.getUnitPrice())
+                .put("submittedOnDate", e.getSubmittedOnDate())
+                .put("approvedOnDate", e.getApprovedOnDate())
+                .put("activatedOnDate", e.getActivatedOnDate())
+                .put("closedOnDate", e.getClosedOnDate())
+                .build();
+    }
+
+    private static AuditValues auditOf(ShareAccountTransaction e) {
+        return AuditValues.builder()
+                .put("shareAccountId", e.getShareAccount() == null ? null : e.getShareAccount().getId())
+                .put("transactionType", e.getTransactionType())
+                .put("numberOfShares", e.getNumberOfShares())
+                .put("unitPrice", e.getUnitPrice())
+                .put("totalAmount", e.getTotalAmount())
+                .put("transactionDate", e.getTransactionDate())
+                .build();
+    }
+
+    private static AuditValues auditOf(ShareProduct e) {
+        return AuditValues.builder()
+                .put("name", e.getName())
+                .put("shortName", e.getShortName())
+                .put("description", e.getDescription())
+                .put("currencyCode", e.getCurrencyCode())
+                .put("totalShares", e.getTotalShares())
+                .put("sharesIssued", e.getSharesIssued())
+                .put("unitPrice", e.getUnitPrice())
+                .put("nominalShares", e.getNominalShares())
+                .put("minimumShares", e.getMinimumShares())
+                .put("maximumShares", e.getMaximumShares())
+                .put("minimumActivePeriodFrequency", e.getMinimumActivePeriodFrequency())
+                .put("minimumActivePeriodFrequencyType", e.getMinimumActivePeriodFrequencyType())
+                .put("lockInPeriodFrequency", e.getLockInPeriodFrequency())
+                .put("lockInPeriodFrequencyType", e.getLockInPeriodFrequencyType())
+                .put("allowDividendsForInactive", e.isAllowDividendsForInactive())
+                .put("active", e.isActive())
+                .build();
     }
 }

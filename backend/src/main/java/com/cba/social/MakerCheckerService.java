@@ -1,6 +1,7 @@
 package com.cba.social;
 
 import com.cba.audit.AuditLogService;
+import com.cba.audit.AuditValues;
 import com.cba.common.exception.CbaException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -46,7 +47,7 @@ public class MakerCheckerService {
         mc.setCommandAsJson(req.commandAsJson());
         mc.setMadeByUserId(req.madeByUserId());
         MakerChecker saved = makerCheckerRepository.save(mc);
-        auditLogService.log("MakerChecker", saved.getId().toString(), "MAKE", null, saved);
+        auditLogService.log("MakerChecker", saved.getId().toString(), "MAKE", null, auditOf(saved));
         return saved;
     }
 
@@ -60,7 +61,7 @@ public class MakerCheckerService {
         mc.setCheckedOnDate(OffsetDateTime.now());
         mc.setProcessingResult("APPROVED");
         MakerChecker saved = makerCheckerRepository.save(mc);
-        auditLogService.log("MakerChecker", id.toString(), "APPROVE", null, saved);
+        auditLogService.log("MakerChecker", id.toString(), "APPROVE", null, auditOf(saved));
         return saved;
     }
 
@@ -74,7 +75,7 @@ public class MakerCheckerService {
         mc.setCheckedOnDate(OffsetDateTime.now());
         mc.setProcessingResult("REJECTED");
         MakerChecker saved = makerCheckerRepository.save(mc);
-        auditLogService.log("MakerChecker", id.toString(), "REJECT", null, saved);
+        auditLogService.log("MakerChecker", id.toString(), "REJECT", null, auditOf(saved));
         return saved;
     }
 
@@ -84,6 +85,13 @@ public class MakerCheckerService {
         if (mc.getStatus() != MakerChecker.Status.PENDING)
             throw CbaException.badRequest("NOT_PENDING", "Only PENDING entries can be deleted");
         makerCheckerRepository.delete(mc);
-        auditLogService.log("MakerChecker", id.toString(), "DELETE", null, null);
+        auditLogService.log("MakerChecker", id.toString(), "DELETE");
+    }
+
+    /** The command itself ({@code commandAsJson}) can hold any request, personal data included: never recorded. */
+    private static AuditValues auditOf(MakerChecker mc) {
+        return AuditValues.of("actionName", mc.getActionName(), "entityName", mc.getEntityName(),
+                "entityId", mc.getEntityId(), "status", mc.getStatus(),
+                "madeByUserId", mc.getMadeByUserId(), "checkedByUserId", mc.getCheckedByUserId());
     }
 }

@@ -388,6 +388,12 @@ spring:
     host: localhost
     port: 1025
 
+  # In-memory, like docker and dev. Unset, Spring Boot picks Redis (it's on the classpath) and every
+  # @Cacheable lookup failed in tests — no IT had reached one until AuditPersonalDataIT (beneficiary
+  # create → TenantService.getTenantByCode).
+  cache:
+    type: simple
+
 app:
   auth-bypass: true   # DevAuthBypassFilter — injects fake ADMIN auth; no Keycloak needed
   reports:

@@ -3,6 +3,7 @@ package com.cba.product;
 import com.cba.accounting.GlAccount;
 import com.cba.accounting.GlAccountRepository;
 import com.cba.audit.AuditLogService;
+import com.cba.audit.AuditValues;
 import com.cba.charge.ChargeDefinition;
 import com.cba.charge.ChargeDefinitionRepository;
 import com.cba.common.exception.CbaException;
@@ -50,7 +51,7 @@ public class ProductService {
         LoanProduct product = new LoanProduct();
         applyLoanProductFields(product, request);
         LoanProduct saved = loanProductRepository.save(product);
-        auditLogService.log("LoanProduct", saved.getId().toString(), "CREATE", null, saved);
+        auditLogService.log("LoanProduct", saved.getId().toString(), "CREATE", null, auditOf(saved));
         return LoanProductResponse.from(saved);
     }
 
@@ -60,7 +61,7 @@ public class ProductService {
         LoanProduct product = findLoanProductById(id);
         applyLoanProductFields(product, request);
         LoanProduct saved = loanProductRepository.save(product);
-        auditLogService.log("LoanProduct", id.toString(), "UPDATE", null, saved);
+        auditLogService.log("LoanProduct", id.toString(), "UPDATE", null, auditOf(saved));
         return LoanProductResponse.from(saved);
     }
 
@@ -69,7 +70,7 @@ public class ProductService {
         LoanProduct product = findLoanProductById(id);
         product.setActive(false);
         loanProductRepository.save(product);
-        auditLogService.log("LoanProduct", id.toString(), "DEACTIVATE", null, null);
+        auditLogService.log("LoanProduct", id.toString(), "DEACTIVATE");
     }
 
     // ── Deposit Products ─────────────────────────────────────────────
@@ -92,7 +93,7 @@ public class ProductService {
         DepositProduct product = new DepositProduct();
         applyDepositProductFields(product, request);
         DepositProduct saved = depositProductRepository.save(product);
-        auditLogService.log("DepositProduct", saved.getId().toString(), "CREATE", null, saved);
+        auditLogService.log("DepositProduct", saved.getId().toString(), "CREATE", null, auditOf(saved));
         return DepositProductResponse.from(saved);
     }
 
@@ -101,7 +102,7 @@ public class ProductService {
         DepositProduct product = findDepositProductById(id);
         applyDepositProductFields(product, request);
         DepositProduct saved = depositProductRepository.save(product);
-        auditLogService.log("DepositProduct", id.toString(), "UPDATE", null, saved);
+        auditLogService.log("DepositProduct", id.toString(), "UPDATE", null, auditOf(saved));
         return DepositProductResponse.from(saved);
     }
 
@@ -110,7 +111,7 @@ public class ProductService {
         DepositProduct product = findDepositProductById(id);
         product.setActive(false);
         depositProductRepository.save(product);
-        auditLogService.log("DepositProduct", id.toString(), "DEACTIVATE", null, null);
+        auditLogService.log("DepositProduct", id.toString(), "DEACTIVATE");
     }
 
     // ── Private helpers ──────────────────────────────────────────────
@@ -278,5 +279,89 @@ public class ProductService {
     private Fund requireFund(UUID id) {
         return fundRepository.findById(id)
                 .orElseThrow(() -> CbaException.notFound("Fund", id));
+    }
+
+    // ── Audit values: facts only, never the entity (audit_log is append-only) ──
+
+    private static AuditValues auditOf(DepositProduct e) {
+        return AuditValues.builder()
+                .put("name", e.getName())
+                .put("shortName", e.getShortName())
+                .put("description", e.getDescription())
+                .put("accountType", e.getAccountType())
+                .put("currencyCode", e.getCurrencyCode())
+                .put("minimumBalance", e.getMinimumBalance())
+                .put("minRequiredOpeningBalance", e.getMinRequiredOpeningBalance())
+                .put("interestRate", e.getInterestRate())
+                .put("interestCompounding", e.getInterestCompounding())
+                .put("interestPostingPeriodType", e.getInterestPostingPeriodType())
+                .put("daysInYearType", e.getDaysInYearType())
+                .put("daysInMonthType", e.getDaysInMonthType())
+                .put("lockinPeriodFrequency", e.getLockinPeriodFrequency())
+                .put("lockinPeriodFrequencyType", e.getLockinPeriodFrequencyType())
+                .put("withdrawalFeeForTransfers", e.isWithdrawalFeeForTransfers())
+                .put("allowOverdraft", e.isAllowOverdraft())
+                .put("overdraftLimit", e.getOverdraftLimit())
+                .put("nominalAnnualInterestRateOverdraft", e.getNominalAnnualInterestRateOverdraft())
+                .put("minOverdraftForInterestCalculation", e.getMinOverdraftForInterestCalculation())
+                .put("accountingType", e.getAccountingType())
+                .put("savingsReferenceAccountId", e.getSavingsReferenceAccount() == null ? null : e.getSavingsReferenceAccount().getId())
+                .put("savingsControlAccountId", e.getSavingsControlAccount() == null ? null : e.getSavingsControlAccount().getId())
+                .put("transfersInSuspenseAccountId", e.getTransfersInSuspenseAccount() == null ? null : e.getTransfersInSuspenseAccount().getId())
+                .put("interestOnSavingsAccountId", e.getInterestOnSavingsAccount() == null ? null : e.getInterestOnSavingsAccount().getId())
+                .put("incomeFromFeesAccountId", e.getIncomeFromFeesAccount() == null ? null : e.getIncomeFromFeesAccount().getId())
+                .put("incomeFromPenaltiesAccountId", e.getIncomeFromPenaltiesAccount() == null ? null : e.getIncomeFromPenaltiesAccount().getId())
+                .put("writeOffAccountId", e.getWriteOffAccount() == null ? null : e.getWriteOffAccount().getId())
+                .put("overdraftPortfolioControlAccountId", e.getOverdraftPortfolioControlAccount() == null ? null : e.getOverdraftPortfolioControlAccount().getId())
+                .put("chargeIds", e.getCharges() == null ? null : e.getCharges().stream().map(x -> x.getId()).toList())
+                .put("active", e.isActive())
+                .build();
+    }
+
+    private static AuditValues auditOf(LoanProduct e) {
+        return AuditValues.builder()
+                .put("name", e.getName())
+                .put("shortName", e.getShortName())
+                .put("description", e.getDescription())
+                .put("currencyCode", e.getCurrencyCode())
+                .put("fundId", e.getFund() == null ? null : e.getFund().getId())
+                .put("minPrincipal", e.getMinPrincipal())
+                .put("maxPrincipal", e.getMaxPrincipal())
+                .put("defaultPrincipal", e.getDefaultPrincipal())
+                .put("installmentAmountInMultiplesOf", e.getInstallmentAmountInMultiplesOf())
+                .put("minInterestRate", e.getMinInterestRate())
+                .put("maxInterestRate", e.getMaxInterestRate())
+                .put("defaultInterestRate", e.getDefaultInterestRate())
+                .put("interestRateFrequencyType", e.getInterestRateFrequencyType())
+                .put("interestType", e.getInterestType())
+                .put("amortizationType", e.getAmortizationType())
+                .put("interestCalculationPeriodType", e.getInterestCalculationPeriodType())
+                .put("daysInYearType", e.getDaysInYearType())
+                .put("daysInMonthType", e.getDaysInMonthType())
+                .put("numberOfRepayments", e.getNumberOfRepayments())
+                .put("repaymentEvery", e.getRepaymentEvery())
+                .put("repaymentFrequencyType", e.getRepaymentFrequencyType())
+                .put("repaymentType", e.getRepaymentType())
+                .put("minTermMonths", e.getMinTermMonths())
+                .put("maxTermMonths", e.getMaxTermMonths())
+                .put("graceOnPrincipalPayment", e.getGraceOnPrincipalPayment())
+                .put("graceOnInterestPayment", e.getGraceOnInterestPayment())
+                .put("graceOnInterestCharged", e.getGraceOnInterestCharged())
+                .put("graceOnArrearsAgeing", e.getGraceOnArrearsAgeing())
+                .put("inArrearsTolerance", e.getInArrearsTolerance())
+                .put("originationFee", e.getOriginationFee())
+                .put("latePaymentFee", e.getLatePaymentFee())
+                .put("lgdPercentage", e.getLgdPercentage())
+                .put("fundSourceAccountId", e.getFundSourceAccount() == null ? null : e.getFundSourceAccount().getId())
+                .put("loanPortfolioAccountId", e.getLoanPortfolioAccount() == null ? null : e.getLoanPortfolioAccount().getId())
+                .put("transfersInSuspenseAccountId", e.getTransfersInSuspenseAccount() == null ? null : e.getTransfersInSuspenseAccount().getId())
+                .put("interestOnLoanAccountId", e.getInterestOnLoanAccount() == null ? null : e.getInterestOnLoanAccount().getId())
+                .put("incomeFromFeesAccountId", e.getIncomeFromFeesAccount() == null ? null : e.getIncomeFromFeesAccount().getId())
+                .put("incomeFromPenaltiesAccountId", e.getIncomeFromPenaltiesAccount() == null ? null : e.getIncomeFromPenaltiesAccount().getId())
+                .put("writeOffAccountId", e.getWriteOffAccount() == null ? null : e.getWriteOffAccount().getId())
+                .put("overpaymentLiabilityAccountId", e.getOverpaymentLiabilityAccount() == null ? null : e.getOverpaymentLiabilityAccount().getId())
+                .put("chargeIds", e.getCharges() == null ? null : e.getCharges().stream().map(x -> x.getId()).toList())
+                .put("active", e.isActive())
+                .build();
     }
 }

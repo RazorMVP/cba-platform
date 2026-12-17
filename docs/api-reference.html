@@ -2189,7 +2189,7 @@ difference = actual_cash - closing_balance</pre>
 <h2>Audit Log</h2>
 <p>Immutable, append-only log of every state-changing operation. Records are never updated or deleted. Minimum retention: 10 years.</p>
 
-<div class="callout warning">PII is masked in audit log entries. Account numbers appear as <code>****1234</code>. National IDs and card numbers are never logged in plaintext.</div>
+<div class="callout warning">Audit entries never hold personal data or secrets: the log is append-only and kept ten years, so nothing written there could be removed. <code>oldValues</code> / <code>newValues</code> are a status name or an object of facts — ids, codes, statuses, amounts, dates. For personal fields (names, account and document numbers, addresses, contact details, note text, recipients) and secrets (webhook keys and URLs), an entry lists <em>which</em> fields were set or changed in <code>changed</code>, never their values.</div>
 
 <details class="endpoint">
   <summary class="endpoint-header">
@@ -2199,7 +2199,9 @@ difference = actual_cash - closing_balance</pre>
   </summary>
   <div class="endpoint-body">
     <p>Filter: <code>?entityType=Customer&amp;entityId=&lt;uuid&gt;&amp;action=UPDATE&amp;changedBy=admin</code></p>
-    <pre>{ "data": [{ "entityType": "Loan", "entityId": "...", "action": "APPROVE", "changedBy": "admin@cba.com", "changedAt": "2026-04-07T09:00:00Z", "oldValues": {...}, "newValues": {...} }] }</pre>
+    <pre>{ "data": [{ "entityType": "Loan", "entityId": "...", "action": "APPROVE", "changedBy": "admin@cba.com", "changedAt": "2026-04-07T09:00:00Z", "oldValues": "SUBMITTED", "newValues": "APPROVED" },
+  { "entityType": "Beneficiary", "entityId": "...", "action": "UPDATE", "changedBy": "teller1", "changedAt": "2026-12-17T10:12:00Z", "oldValues": null,
+    "newValues": { "customerId": "...", "bankNumber": "058", "transferLimit": 1000.00, "active": true, "changed": ["accountNumber"] } }] }</pre>
   </div>
 </details>
 </section>

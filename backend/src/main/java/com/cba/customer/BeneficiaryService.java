@@ -2,6 +2,7 @@ package com.cba.customer;
 
 import com.cba.account.algorithm.AccountNumberAlgorithmService;
 import com.cba.audit.AuditLogService;
+import com.cba.audit.AuditValues;
 import com.cba.common.exception.CbaException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -47,16 +48,22 @@ public class BeneficiaryService {
         b.setCustomerId(customerId);
         applyRequest(b, req);
         Beneficiary saved = beneficiaryRepository.save(b);
-        auditLogService.log("Beneficiary", saved.getId().toString(), "CREATE", null, saved);
+        auditLogService.log("Beneficiary", saved.getId().toString(), "CREATE", null,
+                auditOf(saved, AuditValues.changedFields("name", null, saved.getName(),
+                        "accountNumber", null, saved.getAccountNumber())));
         return saved;
     }
 
     @Transactional
     public Beneficiary updateBeneficiary(UUID customerId, UUID id, CreateBeneficiaryRequest req) {
         Beneficiary b = getBeneficiary(customerId, id);
+        String oldName = b.getName();
+        String oldAccountNumber = b.getAccountNumber();
         applyRequest(b, req);
         Beneficiary saved = beneficiaryRepository.save(b);
-        auditLogService.log("Beneficiary", id.toString(), "UPDATE", null, saved);
+        auditLogService.log("Beneficiary", id.toString(), "UPDATE", null,
+                auditOf(saved, AuditValues.changedFields("name", oldName, saved.getName(),
+                        "accountNumber", oldAccountNumber, saved.getAccountNumber())));
         return saved;
     }
 
@@ -65,7 +72,7 @@ public class BeneficiaryService {
         Beneficiary b = getBeneficiary(customerId, id);
         b.setActive(false);
         beneficiaryRepository.save(b);
-        auditLogService.log("Beneficiary", id.toString(), "DEACTIVATE", null, null);
+        auditLogService.log("Beneficiary", id.toString(), "DEACTIVATE");
     }
 
     private void applyRequest(Beneficiary b, CreateBeneficiaryRequest req) {
@@ -75,5 +82,11 @@ public class BeneficiaryService {
         b.setAccountNumber(req.accountNumber());
         b.setBankNumber(req.bankNumber());
         b.setTransferLimit(req.transferLimit());
+    }
+
+    /** Audit values for a beneficiary: name and account number are personal data — only whether they changed. */
+    private static AuditValues auditOf(Beneficiary b, java.util.List<String> changed) {
+        return AuditValues.of("customerId", b.getCustomerId(), "bankNumber", b.getBankNumber(),
+                "transferLimit", b.getTransferLimit(), "active", b.isActive(), "changed", changed);
     }
 }

@@ -2,6 +2,7 @@ package com.cba.account.algorithm;
 
 import com.cba.account.AccountType;
 import com.cba.audit.AuditLogService;
+import com.cba.audit.AuditValues;
 import com.cba.common.exception.CbaException;
 import com.cba.common.tenant.TenantContext;
 import com.cba.tenant.Tenant;
@@ -171,7 +172,7 @@ public class AccountNumberAlgorithmService {
                     "Failed to serialize algorithm config: " + e.getMessage());
         }
 
-        auditLogService.log("Tenant", tenantId.toString(), "UPDATE_ALGORITHM_CONFIG", null, config);
+        auditLogService.log("Tenant", tenantId.toString(), "UPDATE_ALGORITHM_CONFIG", null, auditOf(config));
         return config;
     }
 
@@ -204,5 +205,15 @@ public class AccountNumberAlgorithmService {
                     tenant.getCode(), e.getMessage());
             return TenantAlgorithmConfig.empty();
         }
+    }
+
+    // ── Audit values: facts only, never the entity (audit_log is append-only) ──
+
+    private static AuditValues auditOf(TenantAlgorithmConfig e) {
+        return AuditValues.builder()
+                .put("bankCode", e.bankCode())
+                .put("validationMode", e.validationMode())
+                .put("algorithms", e.algorithms() == null ? null : e.algorithms().entrySet().stream().map(x -> x.getKey() + "=" + x.getValue()).sorted().toList())
+                .build();
     }
 }

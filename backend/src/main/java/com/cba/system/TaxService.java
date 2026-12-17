@@ -1,6 +1,7 @@
 package com.cba.system;
 
 import com.cba.audit.AuditLogService;
+import com.cba.audit.AuditValues;
 import com.cba.common.exception.CbaException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -65,7 +66,7 @@ public class TaxService {
         tc.setDebitAccountId(req.debitAccountId());
         tc.setStartDate(req.startDate());
         TaxComponent saved = componentRepository.save(tc);
-        auditLogService.log("TaxComponent", saved.getId().toString(), "CREATE", null, saved);
+        auditLogService.log("TaxComponent", saved.getId().toString(), "CREATE", null, auditOf(saved));
         return saved;
     }
 
@@ -84,7 +85,7 @@ public class TaxService {
         tc.setDebitAccountId(req.debitAccountId());
         tc.setStartDate(req.startDate());
         TaxComponent saved = componentRepository.save(tc);
-        auditLogService.log("TaxComponent", id.toString(), "UPDATE", null, saved);
+        auditLogService.log("TaxComponent", id.toString(), "UPDATE", null, auditOf(saved));
         return saved;
     }
 
@@ -92,7 +93,7 @@ public class TaxService {
     public void deleteComponent(UUID id) {
         TaxComponent tc = getComponent(id);
         componentRepository.delete(tc);
-        auditLogService.log("TaxComponent", id.toString(), "DELETE", null, null);
+        auditLogService.log("TaxComponent", id.toString(), "DELETE");
     }
 
     // ── Tax Groups ────────────────────────────────────────────────────
@@ -123,7 +124,7 @@ public class TaxService {
             }
         }
         TaxGroup saved = groupRepository.save(group);
-        auditLogService.log("TaxGroup", saved.getId().toString(), "CREATE", null, saved);
+        auditLogService.log("TaxGroup", saved.getId().toString(), "CREATE", null, auditOf(saved));
         return saved;
     }
 
@@ -143,7 +144,7 @@ public class TaxService {
             }
         }
         TaxGroup saved = groupRepository.save(group);
-        auditLogService.log("TaxGroup", id.toString(), "UPDATE", null, saved);
+        auditLogService.log("TaxGroup", id.toString(), "UPDATE", null, auditOf(saved));
         return saved;
     }
 
@@ -151,6 +152,28 @@ public class TaxService {
     public void deleteGroup(UUID id) {
         TaxGroup group = getGroup(id);
         groupRepository.delete(group);
-        auditLogService.log("TaxGroup", id.toString(), "DELETE", null, null);
+        auditLogService.log("TaxGroup", id.toString(), "DELETE");
+    }
+
+    // ── Audit values: facts only, never the entity (audit_log is append-only) ──
+
+    private static AuditValues auditOf(TaxComponent e) {
+        return AuditValues.builder()
+                .put("name", e.getName())
+                .put("percentage", e.getPercentage())
+                .put("creditAccountType", e.getCreditAccountType())
+                .put("creditAccountId", e.getCreditAccountId())
+                .put("debitAccountType", e.getDebitAccountType())
+                .put("debitAccountId", e.getDebitAccountId())
+                .put("startDate", e.getStartDate())
+                .build();
+    }
+
+    private static AuditValues auditOf(TaxGroup e) {
+        return AuditValues.builder()
+                .put("name", e.getName())
+                .put("startDate", e.getStartDate())
+                .put("taxComponentIds", e.getTaxComponents() == null ? null : e.getTaxComponents().stream().map(x -> x.getId()).toList())
+                .build();
     }
 }

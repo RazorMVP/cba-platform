@@ -1,6 +1,7 @@
 package com.cba.social;
 
 import com.cba.audit.AuditLogService;
+import com.cba.audit.AuditValues;
 import com.cba.common.exception.CbaException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -49,7 +50,9 @@ public class DocumentService {
         doc.setContentType(req.contentType());
         doc.setStoragePath(req.storagePath());
         Document saved = documentRepository.save(doc);
-        auditLogService.log("Document", saved.getId().toString(), "CREATE", null, saved);
+        auditLogService.log("Document", saved.getId().toString(), "CREATE", null,
+                AuditValues.of("entityType", saved.getEntityType(), "entityId", saved.getEntityId(),
+                        "contentType", saved.getContentType(), "fileSize", saved.getFileSize()));
         return saved;
     }
 
@@ -57,6 +60,6 @@ public class DocumentService {
     public void deleteDocument(UUID id) {
         Document doc = getDocument(id);
         documentRepository.delete(doc);
-        auditLogService.log("Document", id.toString(), "DELETE", null, null);
+        auditLogService.log("Document", id.toString(), "DELETE");
     }
 }

@@ -1,6 +1,7 @@
 package com.cba.system;
 
 import com.cba.audit.AuditLogService;
+import com.cba.audit.AuditValues;
 import com.cba.common.exception.CbaException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -69,7 +70,7 @@ public class FloatingRateService {
         }
 
         FloatingRate saved = floatingRateRepository.save(rate);
-        auditLogService.log("FloatingRate", saved.getId().toString(), "CREATE", null, saved);
+        auditLogService.log("FloatingRate", saved.getId().toString(), "CREATE", null, auditOf(saved));
         return saved;
     }
 
@@ -97,7 +98,7 @@ public class FloatingRateService {
         }
 
         FloatingRate saved = floatingRateRepository.save(rate);
-        auditLogService.log("FloatingRate", id.toString(), "UPDATE", null, saved);
+        auditLogService.log("FloatingRate", id.toString(), "UPDATE", null, auditOf(saved));
         return saved;
     }
 
@@ -105,6 +106,18 @@ public class FloatingRateService {
     public void deleteRate(UUID id) {
         FloatingRate rate = getRate(id);
         floatingRateRepository.delete(rate);
-        auditLogService.log("FloatingRate", id.toString(), "DELETE", null, null);
+        auditLogService.log("FloatingRate", id.toString(), "DELETE");
+    }
+
+    // ── Audit values: facts only, never the entity (audit_log is append-only) ──
+
+    private static AuditValues auditOf(FloatingRate e) {
+        return AuditValues.builder()
+                .put("name", e.getName())
+                .put("baseLendingRate", e.isBaseLendingRate())
+                .put("active", e.isActive())
+                .put("ratePeriods", e.getRatePeriods() == null ? null : e.getRatePeriods().stream().map(r -> AuditValues.of("fromDate", r.getFromDate(), "interestRate", r.getInterestRate(), "differentialToBaseLendingRate", r.isDifferentialToBaseLendingRate())).toList())
+                .put("createdByUserId", e.getCreatedByUserId())
+                .build();
     }
 }

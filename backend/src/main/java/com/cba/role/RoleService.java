@@ -1,6 +1,7 @@
 package com.cba.role;
 
 import com.cba.audit.AuditLogService;
+import com.cba.audit.AuditValues;
 import com.cba.common.exception.CbaException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -44,7 +45,7 @@ public class RoleService {
                 permissionRepository.findById(pid).ifPresent(role.getPermissions()::add));
         }
         Role saved = roleRepository.save(role);
-        auditLogService.log("Role", saved.getId().toString(), "CREATE", null, saved);
+        auditLogService.log("Role", saved.getId().toString(), "CREATE", null, auditOf(saved));
         return saved;
     }
 
@@ -54,7 +55,7 @@ public class RoleService {
         role.setName(req.name());
         role.setDescription(req.description());
         Role saved = roleRepository.save(role);
-        auditLogService.log("Role", id.toString(), "UPDATE", null, saved);
+        auditLogService.log("Role", id.toString(), "UPDATE", null, auditOf(saved));
         return saved;
     }
 
@@ -67,7 +68,7 @@ public class RoleService {
                 permissionRepository.findById(pid).ifPresent(role.getPermissions()::add));
         }
         Role saved = roleRepository.save(role);
-        auditLogService.log("Role", id.toString(), "UPDATE_PERMISSIONS", null, saved);
+        auditLogService.log("Role", id.toString(), "UPDATE_PERMISSIONS", null, auditOf(saved));
         return saved;
     }
 
@@ -75,7 +76,7 @@ public class RoleService {
     public void deleteRole(UUID id) {
         Role role = getRole(id);
         roleRepository.delete(role);
-        auditLogService.log("Role", id.toString(), "DELETE", null, null);
+        auditLogService.log("Role", id.toString(), "DELETE");
     }
 
     // ── Permissions ───────────────────────────────────────────────────
@@ -84,5 +85,16 @@ public class RoleService {
     public List<Permission> listPermissions(String grouping) {
         if (grouping != null) return permissionRepository.findByGrouping(grouping);
         return permissionRepository.findAll();
+    }
+
+    // ── Audit values: facts only, never the entity (audit_log is append-only) ──
+
+    private static AuditValues auditOf(Role e) {
+        return AuditValues.builder()
+                .put("name", e.getName())
+                .put("description", e.getDescription())
+                .put("disabled", e.isDisabled())
+                .put("permissions", e.getPermissions() == null ? null : e.getPermissions().stream().map(p -> p.getCode()).toList())
+                .build();
     }
 }

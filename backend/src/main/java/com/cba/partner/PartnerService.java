@@ -1,6 +1,7 @@
 package com.cba.partner;
 
 import com.cba.audit.AuditLogService;
+import com.cba.audit.AuditValues;
 import com.cba.common.exception.CbaException;
 import com.cba.openbanking.ConsentRepository;
 import com.cba.openbanking.ConsentService;
@@ -223,7 +224,7 @@ public class PartnerService {
         org.setStatus(PartnerStatus.SUSPENDED);
         PartnerOrganization saved = orgRepo.save(org);
         auditLogService.log("PartnerOrganization", orgId.toString(), "SUSPEND",
-                before.name(), Map.of("status", "SUSPENDED", "reason", reason.trim()));
+                AuditValues.text(before.name()), AuditValues.of("status", "SUSPENDED", "reason", reason.trim()));
         return saved;
     }
 

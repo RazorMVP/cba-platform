@@ -9,6 +9,7 @@ import com.cba.account.TransactionRepository;
 import com.cba.account.TransactionType;
 import com.cba.account.algorithm.AccountNumberAlgorithmService;
 import com.cba.audit.AuditLogService;
+import com.cba.audit.AuditValues;
 import com.cba.fraud.FraudEngineService;
 import com.cba.fraud.TransactionFraudEvent;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -165,7 +166,10 @@ public class PaymentService {
         eventPublisher.publishEvent(new TransactionFraudEvent(
             sourceCustomerId, source.getId(), completed.getId(),
             request.amount(), srcCcy, "TRANSFER"));
-        auditLogService.log("PAYMENT", completed.getId().toString(), "TRANSFER_EXECUTED", null, request);
+        auditLogService.log("PAYMENT", completed.getId().toString(), "TRANSFER_EXECUTED", null,
+                AuditValues.of("sourceAccountId", request.sourceAccountId(),
+                        "destinationAccountId", request.destinationAccountId(), "amount", request.amount(),
+                        "currency", srcCcy));
         log.info("Transfer completed: {} — {} {} → {} {} from {} to {}",
             ref, request.amount(), srcCcy, creditAmount, dstCcy,
             source.getAccountNumber(), destination.getAccountNumber());
@@ -212,7 +216,7 @@ public class PaymentService {
         so.setDescription(request.description());
 
         StandingOrder saved = standingOrderRepository.save(so);
-        auditLogService.log("StandingOrder", saved.getId().toString(), "CREATE", null, saved);
+        auditLogService.log("StandingOrder", saved.getId().toString(), "CREATE", null, auditOf(saved));
         return StandingOrderResponse.from(saved);
     }
 
@@ -228,7 +232,7 @@ public class PaymentService {
                 .orElseThrow(() -> CbaException.notFound("StandingOrder", id));
         so.setStatus(StandingOrder.Status.CANCELLED);
         StandingOrder saved = standingOrderRepository.save(so);
-        auditLogService.log("StandingOrder", id.toString(), "CANCEL", null, saved);
+        auditLogService.log("StandingOrder", id.toString(), "CANCEL", null, auditOf(saved));
         return StandingOrderResponse.from(saved);
     }
 
@@ -468,5 +472,22 @@ public class PaymentService {
                 ? paymentRepository.findByPaymentType(PaymentType.EXTERNAL_PAYMENT, pageable)
                 : paymentRepository.findByPaymentTypeAndStatus(PaymentType.EXTERNAL_PAYMENT, status, pageable))
                 .map(this::toResponse);
+    }
+
+    // ── Audit values: facts only, never the entity (audit_log is append-only) ──
+
+    private static AuditValues auditOf(StandingOrder e) {
+        return AuditValues.builder()
+                .put("sourceAccountId", e.getSourceAccount() == null ? null : e.getSourceAccount().getId())
+                .put("destinationAccountId", e.getDestinationAccount() == null ? null : e.getDestinationAccount().getId())
+                .put("amount", e.getAmount())
+                .put("currencyCode", e.getCurrencyCode())
+                .put("frequency", e.getFrequency())
+                .put("startDate", e.getStartDate())
+                .put("endDate", e.getEndDate())
+                .put("nextExecutionDate", e.getNextExecutionDate())
+                .put("status", e.getStatus())
+                .put("lastExecutedAt", e.getLastExecutedAt())
+                .build();
     }
 }

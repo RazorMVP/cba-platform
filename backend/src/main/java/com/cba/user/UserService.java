@@ -99,7 +99,7 @@ public class UserService {
             rep.setEnabled(enable);
             keycloak.realm(realm).users().get(user.getKeycloakId()).update(rep);
         }
-        auditLogService.log("USER", id.toString(), enable ? "ENABLED" : "DISABLED", null, null);
+        auditLogService.log("USER", id.toString(), enable ? "ENABLED" : "DISABLED");
     }
 
     @Transactional

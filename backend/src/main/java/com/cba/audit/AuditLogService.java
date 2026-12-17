@@ -16,9 +16,10 @@ import org.springframework.transaction.annotation.Transactional;
  * Uses REQUIRES_NEW so the audit entry persists even if the calling transaction rolls back.
  * This satisfies compliance: failed operations are still logged.
  *
- * oldValues / newValues are serialized to JSON strings via Jackson before storage so
- * that PostgreSQL's jsonb column always receives valid JSON regardless of the Java type
- * passed by callers (String, Map, record, enum name, etc.).
+ * oldValues / newValues are text or {@link AuditValues} (scalars only), serialized to JSON via
+ * Jackson so PostgreSQL's jsonb column always receives valid JSON. Entities, DTOs and other
+ * objects can't be passed: the log is kept ten years and never edited, so whatever an object
+ * dragged in (a nested customer's decrypted names, a webhook secret) could never be removed.
  */
 @Service
 @RequiredArgsConstructor
@@ -28,9 +29,31 @@ public class AuditLogService {
     private final AuditLogRepository auditLogRepository;
     private final ObjectMapper objectMapper;
 
+    /**
+     * An entry with old/new values as text — a status name, {@code "amount=… reason=…"}. Never a
+     * customer's personal data: the log is append-only.
+     */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void log(String entityType, String entityId, String action,
-                    Object oldValues, Object newValues) {
+    public void log(String entityType, String entityId, String action, String oldValues, String newValues) {
+        write(entityType, entityId, action, oldValues, newValues);
+    }
+
+    /**
+     * An entry with old/new values as fields ({@link AuditValues}: scalars only, so no entity can
+     * reach the log). There is deliberately no {@code Object} overload.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void log(String entityType, String entityId, String action, AuditValues oldValues, AuditValues newValues) {
+        write(entityType, entityId, action, oldValues, newValues);
+    }
+
+    /** An entry with no values: the action itself is the fact (delete, run, …). */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void log(String entityType, String entityId, String action) {
+        write(entityType, entityId, action, null, null);
+    }
+
+    private void write(String entityType, String entityId, String action, Object oldValues, Object newValues) {
         String actor = resolveActor();
         AuditLog entry = AuditLog.create(
                 entityType, entityId, action, actor,

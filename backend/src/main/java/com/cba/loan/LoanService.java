@@ -3,6 +3,7 @@ package com.cba.loan;
 import com.cba.account.Account;
 import com.cba.account.AccountRepository;
 import com.cba.audit.AuditLogService;
+import com.cba.audit.AuditValues;
 import com.cba.charge.ChargeDefinition;
 import com.cba.charge.LoanCharge;
 import com.cba.charge.LoanChargeRepository;
@@ -91,7 +92,10 @@ public class LoanService {
 
         Loan saved = loanRepository.save(loan);
 
-        auditLogService.log("LOAN", saved.getId().toString(), "APPLIED", null, request);
+        auditLogService.log("LOAN", saved.getId().toString(), "APPLIED", null,
+                AuditValues.of("customerId", request.customerId(), "productId", request.productId(),
+                        "linkedAccountId", request.linkedAccountId(), "principalAmount", request.principalAmount(),
+                        "termMonths", request.termMonths()));
         eventPublisher.publishEvent(new LoanEvent(this, saved.getId(), customer.getId(), LoanEvent.Type.APPLIED));
 
         log.info("Loan application submitted: {}", saved.getLoanAccountNumber());
@@ -260,7 +264,7 @@ public class LoanService {
 
         Loan saved = loanRepository.save(loan);
         auditLogService.log("LOAN", loanId.toString(), "REPAYMENT", null,
-                java.util.Map.of("amount", payment, "principalPortion", allocation.principal(),
+                AuditValues.of("amount", payment, "principalPortion", allocation.principal(),
                         "interestPortion", allocation.interest(), "feePortion", allocation.fees(),
                         "paymentMethod", source.method().name()));
 
@@ -296,7 +300,7 @@ public class LoanService {
 
         Loan saved = loanRepository.save(loan);
         auditLogService.log("LOAN", loan.getId().toString(), "RECOVERY", null,
-                Map.of("amount", payment, "recoveredToDate", saved.getRecoveredAmount(),
+                AuditValues.of("amount", payment, "recoveredToDate", saved.getRecoveredAmount(),
                         "paymentMethod", source.method().name()));
         return new LoanRepaymentResponse(
                 saved.getId(), saved.getLoanAccountNumber(),
@@ -384,8 +388,8 @@ public class LoanService {
         LoanStatus old = loan.getStatus();
         loan.setStatus(LoanStatus.REJECTED);
         Loan saved = loanRepository.save(loan);
-        auditLogService.log("LOAN", loanId.toString(), "REJECTED", old.name(),
-                java.util.Map.of("status", LoanStatus.REJECTED.name(), "reason", reason));
+        auditLogService.log("LOAN", loanId.toString(), "REJECTED", AuditValues.text(old.name()),
+                AuditValues.of("status", LoanStatus.REJECTED.name(), "reason", reason));
         return toResponse(saved);
     }
 
@@ -462,8 +466,8 @@ public class LoanService {
         loan.setWriteOffApprovalReference(request.approvalReference().trim());
 
         Loan saved = loanRepository.save(loan);
-        auditLogService.log("LOAN", loanId.toString(), "WRITE_OFF", old.name(),
-                Map.of("status", LoanStatus.WRITTEN_OFF.name(), "writtenOffAmount", amounts.gross(),
+        auditLogService.log("LOAN", loanId.toString(), "WRITE_OFF", AuditValues.text(old.name()),
+                AuditValues.of("status", LoanStatus.WRITTEN_OFF.name(), "writtenOffAmount", amounts.gross(),
                         "allowanceUsed", amounts.allowance(), "approvalReference", saved.getWriteOffApprovalReference(),
                         "reason", request.reason()));
         log.info("Loan written off: {} — {} against an allowance of {}",
@@ -596,7 +600,7 @@ public class LoanService {
         loanImpairmentService.remeasure(loan, date);
 
         Loan saved = loanRepository.save(loan);
-        Map<String, Object> audit = new LinkedHashMap<>();
+        AuditValues.Builder audit = AuditValues.builder();
         audit.put("scope", scope.name());
         audit.put("waiveDate", date.toString());
         audit.put("accruedWaived", accruedWaived);
@@ -608,7 +612,7 @@ public class LoanService {
             audit.put("approvalReference", request.approvalReference().trim());
         }
         audit.put("reason", request.reason());
-        auditLogService.log("LOAN", loanId.toString(), "WAIVE_INTEREST", null, audit);
+        auditLogService.log("LOAN", loanId.toString(), "WAIVE_INTEREST", null, audit.build());
         log.info("Interest waived on loan {}: accrued {}, future {}, modification loss {}",
                 saved.getLoanAccountNumber(), accruedWaived, futureWaived, modificationLoss);
         return toResponse(saved);
@@ -675,8 +679,8 @@ public class LoanService {
         loan.setOutstandingBalance(BigDecimal.ZERO);
 
         Loan saved = loanRepository.save(loan);
-        auditLogService.log("LOAN", loanId.toString(), "FORECLOSED", old.name(),
-            java.util.Map.of("status", LoanStatus.FORECLOSED.name(), "amountPaid", q.total(),
+        auditLogService.log("LOAN", loanId.toString(), "FORECLOSED", AuditValues.text(old.name()),
+            AuditValues.of("status", LoanStatus.FORECLOSED.name(), "amountPaid", q.total(),
                 "cancelledFutureInterest", cancelledInterest, "reason", request.reason()));
         log.info("Loan foreclosed: {} — paid {}", saved.getLoanAccountNumber(), q.total());
         return toResponse(saved);

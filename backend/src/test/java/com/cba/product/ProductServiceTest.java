@@ -1,6 +1,7 @@
 package com.cba.product;
 
 import com.cba.audit.AuditLogService;
+import com.cba.audit.AuditValues;
 import com.cba.accounting.GlAccountRepository;
 import com.cba.charge.ChargeDefinitionRepository;
 import com.cba.system.FundRepository;
@@ -128,7 +129,7 @@ class ProductServiceTest {
 
             LoanProductResponse resp = productService.createLoanProduct(req);
             assertThat(resp).isNotNull();
-            verify(auditLogService).log(eq("LoanProduct"), any(), eq("CREATE"), isNull(), any());
+            verify(auditLogService).log(eq("LoanProduct"), any(), eq("CREATE"), isNull(), any(AuditValues.class));
         }
 
         @Test
@@ -183,7 +184,7 @@ class ProductServiceTest {
 
             LoanProductResponse resp = productService.updateLoanProduct(loanProductId, buildValidLoanRequest());
             assertThat(resp).isNotNull();
-            verify(auditLogService).log(eq("LoanProduct"), any(), eq("UPDATE"), isNull(), any());
+            verify(auditLogService).log(eq("LoanProduct"), any(), eq("UPDATE"), isNull(), any(AuditValues.class));
         }
 
         @Test
@@ -267,7 +268,7 @@ class ProductServiceTest {
 
             DepositProductResponse resp = productService.createDepositProduct(req);
             assertThat(resp).isNotNull();
-            verify(auditLogService).log(eq("DepositProduct"), any(), eq("CREATE"), isNull(), any());
+            verify(auditLogService).log(eq("DepositProduct"), any(), eq("CREATE"), isNull(), any(AuditValues.class));
         }
     }
 

@@ -1,6 +1,7 @@
 package com.cba.system;
 
 import com.cba.audit.AuditLogService;
+import com.cba.audit.AuditValues;
 import com.cba.common.exception.CbaException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -47,7 +48,7 @@ public class SystemConfigService {
         Code code = new Code();
         code.setName(req.name());
         Code saved = codeRepository.save(code);
-        auditLogService.log("Code", saved.getId().toString(), "CREATE", null, saved);
+        auditLogService.log("Code", saved.getId().toString(), "CREATE", null, auditOf(saved));
         return saved;
     }
 
@@ -57,7 +58,7 @@ public class SystemConfigService {
         if (code.isSystemDefined())
             throw CbaException.badRequest("SYSTEM_DEFINED", "Cannot delete system-defined codes");
         codeRepository.delete(code);
-        auditLogService.log("Code", id.toString(), "DELETE", null, null);
+        auditLogService.log("Code", id.toString(), "DELETE");
     }
 
     @Transactional(readOnly = true)
@@ -75,7 +76,7 @@ public class SystemConfigService {
         cv.setPosition(req.position());
         cv.setDescription(req.description());
         CodeValue saved = codeValueRepository.save(cv);
-        auditLogService.log("CodeValue", saved.getId().toString(), "CREATE", null, saved);
+        auditLogService.log("CodeValue", saved.getId().toString(), "CREATE", null, auditOf(saved));
         return saved;
     }
 
@@ -84,7 +85,7 @@ public class SystemConfigService {
         CodeValue cv = codeValueRepository.findById(valueId)
             .orElseThrow(() -> CbaException.notFound("CodeValue", valueId));
         codeValueRepository.delete(cv);
-        auditLogService.log("CodeValue", valueId.toString(), "DELETE", null, null);
+        auditLogService.log("CodeValue", valueId.toString(), "DELETE");
     }
 
     // ── Global Configurations ─────────────────────────────────────────
@@ -105,7 +106,7 @@ public class SystemConfigService {
         config.setBooleanValue(req.booleanValue());
         config.setEnabled(req.enabled());
         GlobalConfiguration saved = globalConfigRepository.save(config);
-        auditLogService.log("GlobalConfiguration", id.toString(), "UPDATE", null, saved);
+        auditLogService.log("GlobalConfiguration", id.toString(), "UPDATE", null, auditOf(saved));
         return saved;
     }
 
@@ -127,7 +128,7 @@ public class SystemConfigService {
         fund.setName(req.name());
         fund.setExternalId(req.externalId());
         Fund saved = fundRepository.save(fund);
-        auditLogService.log("Fund", saved.getId().toString(), "CREATE", null, saved);
+        auditLogService.log("Fund", saved.getId().toString(), "CREATE", null, auditOf(saved));
         return saved;
     }
 
@@ -137,7 +138,7 @@ public class SystemConfigService {
         fund.setName(req.name());
         fund.setExternalId(req.externalId());
         Fund saved = fundRepository.save(fund);
-        auditLogService.log("Fund", id.toString(), "UPDATE", null, saved);
+        auditLogService.log("Fund", id.toString(), "UPDATE", null, auditOf(saved));
         return saved;
     }
 
@@ -145,7 +146,7 @@ public class SystemConfigService {
     public void deleteFund(UUID id) {
         Fund fund = getFund(id);
         fundRepository.delete(fund);
-        auditLogService.log("Fund", id.toString(), "DELETE", null, null);
+        auditLogService.log("Fund", id.toString(), "DELETE");
     }
 
     // ── Payment Types ─────────────────────────────────────────────────
@@ -168,7 +169,7 @@ public class SystemConfigService {
         pt.setCashPayment(req.cashPayment());
         pt.setPosition(req.position());
         SystemPaymentType saved = paymentTypeRepository.save(pt);
-        auditLogService.log("PaymentType", saved.getId().toString(), "CREATE", null, saved);
+        auditLogService.log("PaymentType", saved.getId().toString(), "CREATE", null, auditOf(saved));
         return saved;
     }
 
@@ -180,7 +181,7 @@ public class SystemConfigService {
         pt.setCashPayment(req.cashPayment());
         pt.setPosition(req.position());
         SystemPaymentType saved = paymentTypeRepository.save(pt);
-        auditLogService.log("PaymentType", id.toString(), "UPDATE", null, saved);
+        auditLogService.log("PaymentType", id.toString(), "UPDATE", null, auditOf(saved));
         return saved;
     }
 
@@ -190,7 +191,7 @@ public class SystemConfigService {
         if (pt.isSystemDefined())
             throw CbaException.badRequest("SYSTEM_DEFINED", "Cannot delete system-defined payment types");
         paymentTypeRepository.delete(pt);
-        auditLogService.log("PaymentType", id.toString(), "DELETE", null, null);
+        auditLogService.log("PaymentType", id.toString(), "DELETE");
     }
 
     // ── Account Number Formats ────────────────────────────────────────
@@ -210,7 +211,63 @@ public class SystemConfigService {
         fmt.setPrefixType(req.prefixType());
         fmt.setPrefixCharacter(req.prefixCharacter());
         AccountNumberFormat saved = accountNumberFormatRepository.save(fmt);
-        auditLogService.log("AccountNumberFormat", id.toString(), "UPDATE", null, saved);
+        auditLogService.log("AccountNumberFormat", id.toString(), "UPDATE", null, auditOf(saved));
         return saved;
+    }
+
+    // ── Audit values: facts only, never the entity (audit_log is append-only) ──
+
+    private static AuditValues auditOf(AccountNumberFormat e) {
+        return AuditValues.builder()
+                .put("accountType", e.getAccountType())
+                .put("prefixType", e.getPrefixType())
+                .put("prefixCharacter", e.getPrefixCharacter())
+                .build();
+    }
+
+    private static AuditValues auditOf(Code e) {
+        return AuditValues.builder()
+                .put("name", e.getName())
+                .put("systemDefined", e.isSystemDefined())
+                .put("codeValuesCount", e.getCodeValues() == null ? 0 : e.getCodeValues().size())
+                .build();
+    }
+
+    private static AuditValues auditOf(CodeValue e) {
+        return AuditValues.builder()
+                .put("codeId", e.getCode() == null ? null : e.getCode().getId())
+                .put("label", e.getLabel())
+                .put("position", e.getPosition())
+                .put("description", e.getDescription())
+                .put("active", e.isActive())
+                .build();
+    }
+
+    private static AuditValues auditOf(Fund e) {
+        return AuditValues.builder()
+                .put("name", e.getName())
+                .put("externalId", e.getExternalId())
+                .build();
+    }
+
+    private static AuditValues auditOf(GlobalConfiguration e) {
+        return AuditValues.builder()
+                .put("name", e.getName())
+                .put("stringValue", e.getStringValue())
+                .put("numericValue", e.getNumericValue())
+                .put("booleanValue", e.getBooleanValue())
+                .put("enabled", e.isEnabled())
+                .put("description", e.getDescription())
+                .build();
+    }
+
+    private static AuditValues auditOf(SystemPaymentType e) {
+        return AuditValues.builder()
+                .put("name", e.getName())
+                .put("description", e.getDescription())
+                .put("cashPayment", e.isCashPayment())
+                .put("position", e.getPosition())
+                .put("systemDefined", e.isSystemDefined())
+                .build();
     }
 }

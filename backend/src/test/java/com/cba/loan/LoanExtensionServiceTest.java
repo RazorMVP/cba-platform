@@ -200,7 +200,7 @@ class LoanExtensionServiceTest {
 
             LoanRescheduleRequest result = service.approveReschedule(r.getId());
             assertThat(result.getStatus()).isEqualTo(LoanRescheduleRequest.Status.APPROVED);
-            verify(auditLogService).log(eq("LoanReschedule"), eq(r.getId().toString()), eq("APPROVE"), eq("PENDING"), any());
+            verify(auditLogService).log(eq("LoanReschedule"), eq(r.getId().toString()), eq("APPROVE"), eq(com.cba.audit.AuditValues.text("PENDING")), any(com.cba.audit.AuditValues.class));
         }
 
         @Test

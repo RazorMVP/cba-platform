@@ -3,6 +3,7 @@ package com.cba.payment;
 import com.cba.account.*;
 import com.cba.account.algorithm.AccountNumberAlgorithmService;
 import com.cba.audit.AuditLogService;
+import com.cba.audit.AuditValues;
 import com.cba.common.exception.CbaException;
 import com.cba.currency.ExchangeRateService;
 import com.cba.payment.dto.PaymentResponse;
@@ -259,7 +260,7 @@ class PaymentServiceTest {
 
             var resp = paymentService.createStandingOrder(req);
             assertThat(resp).isNotNull();
-            verify(auditLogService).log(eq("StandingOrder"), any(), eq("CREATE"), isNull(), any());
+            verify(auditLogService).log(eq("StandingOrder"), any(), eq("CREATE"), isNull(), any(AuditValues.class));
         }
 
         @Test

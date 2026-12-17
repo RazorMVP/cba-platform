@@ -158,7 +158,7 @@ class OfficeServiceTest {
 
             assertThat(result).isNotNull();
             verify(auditLogService).log(eq("OFFICE"), eq(officeId.toString()),
-                eq("UPDATED"), isNull(), any());
+                eq("UPDATED"), isNull(), any(String.class));
         }
     }
 
@@ -250,7 +250,7 @@ class OfficeServiceTest {
             assertThatCode(() -> officeService.deactivateStaff(staffId))
                 .doesNotThrowAnyException();
             verify(auditLogService).log(eq("STAFF"), eq(staffId.toString()),
-                eq("DEACTIVATED"), isNull(), isNull());
+                eq("DEACTIVATED"));
         }
     }
 }

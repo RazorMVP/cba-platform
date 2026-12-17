@@ -4,6 +4,7 @@ import com.cba.account.AccountGlPosting;
 import com.cba.account.AccountService;
 import com.cba.account.TransactionType;
 import com.cba.audit.AuditLogService;
+import com.cba.audit.AuditValues;
 import com.cba.common.exception.CbaException;
 import com.cba.payment.dto.PaymentResponse;
 import lombok.RequiredArgsConstructor;
@@ -122,7 +123,7 @@ public class ExternalPaymentOutcomeService {
         Payment saved = paymentRepository.save(payment);
 
         auditLogService.log("PAYMENT", saved.getId().toString(), "EXTERNAL_PAYMENT_" + outcome.name(),
-                before.name(), Map.of("status", target.name(), "source", source, "by", actor,
+                AuditValues.text(before.name()), AuditValues.of("status", target.name(), "source", source, "by", actor,
                         "reason", reason == null ? "" : reason));
         log.info("External payment {} {} ({})", ref, outcome, source);
         return new Result(paymentService.toResponse(saved), false);

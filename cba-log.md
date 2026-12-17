@@ -57,6 +57,35 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 99) — 2026-12-17
+**The audit log records facts, never entities (decision 1.1 of "merge 323, 1.1 2.1 3.1"; plan `docs/plans/2026-12-16-audit-log-personal-data.md`, D1a D2a). `audit_log` is append-only and kept ten years, and ~105 calls passed whole entities into it — a consent's customer with decrypted names (the #323 finding), beneficiaries' names and account numbers, document numbers, addresses, note text, report recipients, maker-checker commands and webhook secrets. Also: the test profile's cache and Redis-outage handling.**
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `backend/.../audit/AuditValues.java` (new) | field → scalar map (String/number/boolean/enum/UUID/date/time, nested, lists); anything else refused at construction naming the field; `of`, `builder`, `text(s)` (a JSON string), `changedFields(name, before, after, …)`; serialises like the `Map.of` it replaced |
+| `audit/AuditLogService.java` | `log(…, String, String)`, `log(…, AuditValues, AuditValues)`, `log(type, id, action)`; the `Object` overload removed |
+| ~30 services | entity/DTO arguments replaced: per-service `auditOf(Entity)` (scalars, references as `…Id`, child lists as ids or small field lists); personal fields and secrets as `changed` names — consents, beneficiaries, identifiers, addresses, notes, documents, maker-checker, report mailing jobs, hooks (`secretKey`, `payloadUrl`), guarantors; free text left out (collateral/standing order/cash descriptions, SMS message, loan notes, transfer description); 38 `null, null` → 3-argument form, 17 `Map.of` → `AuditValues.of` |
+| `config/CacheConfig.java` (new) | `CacheErrorHandler`: a failed cache read/write is a miss (logged); evict/clear still fail — Redis down no longer fails every tenant lookup |
+| `application.yml` (test profile) | `spring.cache.type: simple` — Spring Boot had picked Redis and every `@Cacheable` failed in ITs |
+| Tests | NEW `AuditValuesTest` (5), `AuditLogServiceTest` (3), `CacheConfigTest` (2), `AuditPersonalDataIT`; 25 verifies typed (`any(AuditValues.class)` / `any(String.class)`), waiver captor reads `AuditValues` |
+| `docs/api-reference.html` (+ docs-site) | audit callout corrected (it claimed personal data was masked) + concrete example |
+| `docs/integration-runbook.md` | §8 Redis-outage behaviour; §9 go-live: DPO decision on pre-fix rows, rotate hook secrets |
+| `CLAUDE.md`, plans | Audit module rule, test-profile cache gotcha, version row; plan + "As built"; #323 marked merged |
+
+#### Key Patterns / Decisions
+- **Type, not discipline:** without an `Object` overload the compiler lists every call that could leak; `AuditValues` refuses an object at runtime too. A string can still carry anything, so string values were reviewed (staff usernames, office names, amounts, staff reasons — no customer data).
+- **`AuditPersonalDataIT`** drives every personal-data path (HTTP; consents through the service — a TPP creates them with a partner key) and searches every new row for the values used; it also asserts the rows exist. Proved by planting the beneficiary name back: it failed naming `Beneficiary/CREATE`.
+- **Found and fixed here:** (1) test profile had no cache type → Redis → any `@Cacheable` 500 in ITs; (2) in prod a Redis outage failed every tenant lookup — `CacheConfig` makes it a miss, but an eviction failure still fails (no TTL: a stale tenant entry would outlive the outage).
+- **Found, raised for a decision (not fixed):** maker-checker takes the maker from the request body and the checker from an optional parameter, with no maker ≠ checker check — the two-person rule can be spoofed.
+- Rows written before this aren't edited (append-only); runbook §9 has the go-live step.
+
+#### Build Verification
+- Backend `clean verify -Pfull-integration` (SpotBugs skipped locally — Java 25; CI runs it): **1197/1197** (+11: `AuditValuesTest` 5, `AuditLogServiceTest` 3, `CacheConfigTest` 2, `AuditPersonalDataIT` 1), JaCoCo "All coverage checks have been met"; unit run 987 → 997.
+- Web untouched.
+
+API surface unchanged — verified via gate grep (no mapping or parameter change); `GET /api/v1/audit` returns smaller `oldValues`/`newValues`; api-reference audit section updated, Postman has no audit example.
+
 ### Session 125 (cont. 98) — 2026-12-16
 **Customer name search through a blind index (decision 2.1; plan `docs/plans/2026-12-16-customer-name-blind-index.md`, D1a D2a D3a). Names are encrypted with a random IV, so until now the Customers list and the global search matched only the customer number. Also: `%`/`_` literal in every global search, and the customers list showed only the first 8 characters of each customer number.**
 

@@ -1,6 +1,7 @@
 package com.cba.loan;
 
 import com.cba.audit.AuditLogService;
+import com.cba.audit.AuditValues;
 import com.cba.common.exception.CbaException;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
@@ -69,7 +70,7 @@ public class EclParameterService {
                 .map(r -> new EclPdRate(r.stage(), r.minDpd(), r.maxDpd(), r.pdPercentage(), r.description()))
                 .toList());
         List<PdRateView> after = listPdRates();
-        auditLogService.log("ECL_PD_RATES", "all", "REPLACED", before, after);
+        auditLogService.log("ECL_PD_RATES", "all", "REPLACED", auditOf(before), auditOf(after));
         return after;
     }
 
@@ -106,5 +107,13 @@ public class EclParameterService {
 
     private static CbaException invalid(String message) {
         return CbaException.badRequest("ECL_PD_RATES_INVALID", message);
+    }
+
+    /** The PD table as audit values: one entry per band (stage, days-past-due range, PD %). */
+    private static AuditValues auditOf(List<PdRateView> rates) {
+        return AuditValues.of("rates", rates.stream()
+                .map(r -> AuditValues.of("stage", r.stage(), "minDpd", r.minDpd(), "maxDpd", r.maxDpd(),
+                        "pdPercentage", r.pdPercentage(), "description", r.description()))
+                .toList());
     }
 }

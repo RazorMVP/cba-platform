@@ -6,6 +6,7 @@ import com.cba.account.dto.CardHoldRequest;
 import com.cba.account.dto.CardHoldResult;
 import com.cba.account.dto.*;
 import com.cba.audit.AuditLogService;
+import com.cba.audit.AuditValues;
 import com.cba.common.exception.CbaException;
 import com.cba.common.tenant.TenantContext;
 import com.cba.customer.Customer;
@@ -79,7 +80,9 @@ public class AccountService {
 
         Account saved = accountRepository.save(account);
 
-        auditLogService.log("ACCOUNT", saved.getId().toString(), "OPENED", null, request);
+        auditLogService.log("ACCOUNT", saved.getId().toString(), "OPENED", null,
+                AuditValues.of("customerId", request.customerId(), "productId", request.productId(),
+                        "accountType", request.accountType(), "currencyCode", request.currencyCode()));
         eventPublisher.publishEvent(new AccountEvent(this, saved.getId(), AccountEvent.Type.OPENED));
 
         log.info("Account opened: {} for customer {}", saved.getAccountNumber(), customer.getExternalId());

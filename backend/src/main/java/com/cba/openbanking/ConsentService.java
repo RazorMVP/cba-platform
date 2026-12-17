@@ -2,6 +2,7 @@ package com.cba.openbanking;
 
 import com.cba.account.AccountRepository;
 import com.cba.audit.AuditLogService;
+import com.cba.audit.AuditValues;
 import com.cba.common.exception.CbaException;
 import com.cba.config.CustomerAccess;
 import com.cba.customer.Customer;
@@ -74,7 +75,7 @@ public class ConsentService {
         applyInitiation(consent, scopes, request.initiation());
 
         OpenBankingConsent saved = consentRepository.save(consent);
-        auditLogService.log("OpenBankingConsent", saved.getConsentId(), "CREATE", null, saved);
+        auditLogService.log("OpenBankingConsent", saved.getConsentId(), "CREATE", null, auditOf(saved).build());
         publishToPartner(saved, "CONSENT.CREATED",
                 Map.of("consentId", saved.getConsentId(),
                        "scopes", saved.getScopes() == null ? List.of() : saved.getScopes()));
@@ -109,7 +110,7 @@ public class ConsentService {
 
         consent.setStatus(ConsentStatus.AUTHORISED);
         OpenBankingConsent saved = consentRepository.save(consent);
-        auditLogService.log("OpenBankingConsent", consentId, "AUTHORISE", null, saved);
+        auditLogService.log("OpenBankingConsent", consentId, "AUTHORISE", null, auditOf(saved).build());
         publishToPartner(saved, "CONSENT.AUTHORISED", Map.of("consentId", consentId));
         publishAccessGranted(saved);
         return ConsentResponse.from(saved);
@@ -180,7 +181,7 @@ public class ConsentService {
         for (OpenBankingConsent consent : due) {
             consent.setStatus(ConsentStatus.EXPIRED);
             OpenBankingConsent saved = consentRepository.save(consent);
-            auditLogService.log("OpenBankingConsent", saved.getConsentId(), "EXPIRE", null, saved);
+            auditLogService.log("OpenBankingConsent", saved.getConsentId(), "EXPIRE", null, auditOf(saved).build());
             publishToPartner(saved, "CONSENT.EXPIRED", Map.of("consentId", saved.getConsentId()));
         }
         return due.size();
@@ -212,7 +213,7 @@ public class ConsentService {
         consent.setStatus(ConsentStatus.REVOKED);
         OpenBankingConsent saved = consentRepository.save(consent);
         auditLogService.log("OpenBankingConsent", consentId, "REVOKE", null,
-                reason == null || reason.isBlank() ? saved : Map.of("status", "REVOKED", "reason", reason));
+                reason == null || reason.isBlank() ? auditOf(saved).build() : auditOf(saved).put("reason", reason).build());
         publishToPartner(saved, "CONSENT.REVOKED", Map.of("consentId", consentId));
         return saved;
     }
@@ -446,5 +447,24 @@ public class ConsentService {
     private OpenBankingConsent findByConsentId(String consentId) {
         return consentRepository.findByConsentId(consentId)
                 .orElseThrow(() -> CbaException.notFound("Consent", consentId));
+    }
+
+    /**
+     * What an audit entry records about a consent: ids, status, scopes and the payment it names —
+     * never the customer object (its names are personal data) or the TPP's free-text reference.
+     */
+    private static AuditValues.Builder auditOf(OpenBankingConsent c) {
+        return AuditValues.builder()
+                .put("consentId", c.getConsentId())
+                .put("tppClientId", c.getTppClientId())
+                .put("customerId", c.getCustomer() == null ? null : c.getCustomer().getId())
+                .put("status", c.getStatus())
+                .put("scopes", c.getScopes())
+                .put("expiryDate", c.getExpiryDate())
+                .put("instructedAmount", c.getInstructedAmount())
+                .put("instructedCurrency", c.getInstructedCurrency())
+                .put("creditorAccountId", c.getCreditorAccountId())
+                .put("debtorAccountId", c.getDebtorAccountId())
+                .put("paymentId", c.getPaymentId());
     }
 }

@@ -271,6 +271,8 @@ jobs:
       security-events: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -298,18 +300,11 @@ jobs:
         run: mvn package -DskipTests --no-transfer-progress
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Log in to GitHub Container Registry
-        uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
 
       - name: Extract Docker metadata
         id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5.10.0
         with:
           images: ghcr.io/${{ github.repository }}/cba-card-service
           tags: |
@@ -317,24 +312,25 @@ jobs:
             type=sha,prefix=sha-
             type=semver,pattern={{version}}
 
-      - name: Build and push Docker image
-        uses: docker/build-push-action@v5
+      # Scanned BEFORE logging in to GHCR (commit security review, cont. 107): build into the local daemon, scan
+      # with Trivy pinned to a commit, upload the result, and only then log in and push from the build cache —
+      # no third-party scan code runs while registry credentials are on the runner. checkout keeps no
+      # credential either (persist-credentials: false): its stored token is this job's, packages: write included.
+      - name: Build image (local)
+        uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5.4.0
         with:
           context: card-service
-          push: true
+          load: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=card-service
+          cache-to: type=gha,mode=max,scope=card-service
 
       - name: Set Trivy image ref
-        run: |
-          LOWER_OWNER="${GITHUB_REPOSITORY_OWNER,,}"
-          SHORT_SHA="${GITHUB_SHA:0:7}"
-          echo "TRIVY_IMAGE_REF=ghcr.io/${LOWER_OWNER}/cba-platform/cba-card-service:sha-${SHORT_SHA}" >> "$GITHUB_ENV"
+        run: echo "TRIVY_IMAGE_REF=ghcr.io/${GITHUB_REPOSITORY,,}/cba-card-service:sha-${GITHUB_SHA:0:7}" >> "$GITHUB_ENV"
 
-      - name: Scan Docker image with Trivy
-        uses: aquasecurity/trivy-action@master
+      - name: Scan image with Trivy (report-only)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: ${{ env.TRIVY_IMAGE_REF }}
           format: sarif
@@ -344,9 +340,25 @@ jobs:
 
       - name: Upload Trivy results to Security tab
         if: always()
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@107d1bed955603d0450c957e04541fd3660ec063 # v3.39.7
         with:
           sarif_file: trivy-card-service.sarif
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push image
+        uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5.4.0
+        with:
+          context: card-service
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=card-service
 
       - name: Save Maven repository
         if: always() && github.ref == 'refs/heads/main' && steps.m2.outputs.cache-hit != 'true'

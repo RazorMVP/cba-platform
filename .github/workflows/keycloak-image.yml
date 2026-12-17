@@ -27,49 +27,44 @@ jobs:
       contents: read
       packages: write
       security-events: write
+    env:
+      PUSH: ${{ github.event_name != 'pull_request' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Log in to GitHub Container Registry
-        if: github.event_name != 'pull_request'
-        uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
 
       - name: Extract Docker metadata
         id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5.10.0
         with:
           images: ghcr.io/${{ github.repository }}/cba-keycloak
           tags: |
             type=ref,event=branch
             type=sha,prefix=sha-
 
-      # PRs build and load locally (scanned below); main/develop also push.
-      - name: Build (and push from main/develop)
-        uses: docker/build-push-action@v5
+      # Scanned BEFORE logging in to GHCR (commit security review, cont. 107): build into the local daemon, scan
+      # with Trivy pinned to a commit, upload the result, and only then log in and push from the build cache —
+      # no third-party scan code runs while registry credentials are on the runner. checkout keeps no
+      # credential either (persist-credentials: false): its stored token is this job's, packages: write included.
+      - name: Build image (local)
+        uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5.4.0
         with:
           context: infrastructure/keycloak
-          push: ${{ github.event_name != 'pull_request' }}
-          load: ${{ github.event_name == 'pull_request' }}
+          load: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=keycloak
           cache-to: type=gha,mode=max,scope=keycloak
 
       - name: Set Trivy image ref
-        run: |
-          LOWER_REPO="${GITHUB_REPOSITORY,,}"
-          echo "TRIVY_IMAGE_REF=ghcr.io/${LOWER_REPO}/cba-keycloak:sha-${GITHUB_SHA:0:7}" >> "$GITHUB_ENV"
+        run: echo "TRIVY_IMAGE_REF=ghcr.io/${GITHUB_REPOSITORY,,}/cba-keycloak:sha-${GITHUB_SHA:0:7}" >> "$GITHUB_ENV"
 
-      # Report-only, like every other image scan here (the blocking CVE gate is OWASP on the Java services).
-      - name: Scan image with Trivy
-        uses: aquasecurity/trivy-action@master
+      - name: Scan image with Trivy (report-only)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: ${{ env.TRIVY_IMAGE_REF }}
           format: sarif
@@ -78,8 +73,26 @@ jobs:
           exit-code: '0'
 
       - name: Upload Trivy results to Security tab
-        if: always() && github.event_name != 'pull_request'
-        uses: github/codeql-action/upload-sarif@v3
+        if: always() && env.PUSH == 'true'
+        uses: github/codeql-action/upload-sarif@107d1bed955603d0450c957e04541fd3660ec063 # v3.39.7
         with:
           sarif_file: trivy-keycloak.sarif
           category: trivy-keycloak-image
+
+      - name: Log in to GitHub Container Registry
+        if: env.PUSH == 'true'
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push image
+        if: env.PUSH == 'true'
+        uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5.4.0
+        with:
+          context: infrastructure/keycloak
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=keycloak

@@ -3223,7 +3223,7 @@ Images tagged with commit SHA — Kubernetes deployments reference SHA tags for 
 Dependabot runs every Monday, grouped by ecosystem:
 - Maven: **all three Java modules** — `/backend`, `/card-service`, `/fep-service` (Spring Boot group, Security group, Testing group) _(card-service + fep-service added Session 121 cont. 3)_
 - npm: `/web` (Angular group, Angular Material group), and since cont. 37 `/partner-portal` (react, vite-vitest groups), `/docs-site` and `/partner-docs` (docusaurus group). **Until cont. 37 only `/web` was watched and none of the other three runs `npm audit` in CI — 219 of 222 open Dependabot alerts sat in their lockfiles.** A blocking audit gate for them is a maintainer decision (it would deadlock Dependabot as on `/web`)
-- pub (Dart/Flutter): ungrouped
+- pub (Dart/Flutter): **no entry until `mobile/` has a `pubspec.yaml`** (cont. 109) — the old entry failed every week with "pubspec.yaml not found"; re-add it with the Flutter app
 - Docker: **every module with a Dockerfile** — `/backend`, `/card-service`, `/docs-site`, `/partner-docs`, `/partner-portal` (base images eclipse-temurin / maven / node / nginx). `/fep-service`, `/web` and `/infrastructure/keycloak` added in cont. 108 (their Dockerfiles came with H.1). _(card-service + docs/portal added, dead `/web` entry removed, Session 121 cont. 4)_
 - GitHub Actions: all action pinning
 - Major version bumps are ignored (require manual upgrade)

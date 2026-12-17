@@ -15,18 +15,30 @@ import { openScreen } from './screen';
  *   UPDATE_A11Y=1 npm run e2e:visual:docker
  */
 // One known list per look (restyle 1d): v1 keeps the list phase 0 introduced; v2 has its own.
-const knownFile = (theme: string) => join(__dirname, theme === 'v1' ? 'a11y-known.json' : `a11y-known-${theme}.json`);
+const knownFile = (theme: string) =>
+  join(__dirname, theme === 'v1' ? 'a11y-known.json' : `a11y-known-${theme}.json`);
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const UPDATE = process.env.UPDATE_A11Y === '1';
 
 type Known = Record<string, string[]>;
 const knownByTheme = new Map<string, Known>();
 const known = (theme: string): Known => {
-  if (!knownByTheme.has(theme)) knownByTheme.set(theme, JSON.parse(readFileSync(knownFile(theme), 'utf8')));
+  if (!knownByTheme.has(theme))
+    knownByTheme.set(theme, JSON.parse(readFileSync(knownFile(theme), 'utf8')));
   return knownByTheme.get(theme)!;
 };
 // Per theme, in case one worker ever runs both projects.
 const found = new Map<string, Known>();
+
+/**
+ * A Material Icons glyph ("search", "trending_up", …) is an icon, not text: WCAG 1.4.3 text contrast doesn't
+ * apply to it (icons fall under 1.4.11 non-text contrast, which axe doesn't test). axe skips such glyphs itself
+ * by rendering the ligature to a canvas — a check Chromium 160 (Playwright 1.66; 1.64 ships 156) defeats on some screens, so the
+ * same icons came back as "color-contrast" text findings though they render identically. Skip them explicitly,
+ * by the element's own class, and only for color-contrast: every other rule still sees the icon.
+ */
+const isIconGlyphContrast = (rule: string, html: string): boolean =>
+  rule === 'color-contrast' && /^<[a-z]+\b[^>]*\bclass="[^"]*\bmaterial-icons\b/i.test(html);
 
 for (const route of VISUAL_ROUTES) {
   test(`no new accessibility violations: ${route.name}`, async ({ page }, testInfo) => {
@@ -35,7 +47,11 @@ for (const route of VISUAL_ROUTES) {
     const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
     // One entry per rule + element, e.g. "color-contrast | .sidebar__item > span".
     const current = violations
-      .flatMap((v) => v.nodes.map((n) => `${v.id} | ${n.target.join(' ')}`))
+      .flatMap((v) =>
+        v.nodes
+          .filter((n) => !isIconGlyphContrast(v.id, n.html))
+          .map((n) => `${v.id} | ${n.target.join(' ')}`),
+      )
       .sort();
     if (!found.has(theme)) found.set(theme, {});
     const foundHere = found.get(theme)!;
@@ -53,7 +69,9 @@ test.afterAll(() => {
     for (const [theme, entries] of found) {
       // Merge: a run filtered with -g (one screen) must not drop the other screens' entries.
       const merged = { ...known(theme), ...entries };
-      const sorted = Object.fromEntries(Object.entries(merged).sort(([a], [b]) => a.localeCompare(b)));
+      const sorted = Object.fromEntries(
+        Object.entries(merged).sort(([a], [b]) => a.localeCompare(b)),
+      );
       writeFileSync(knownFile(theme), JSON.stringify(sorted, null, 2) + '\n');
     }
   }

@@ -276,7 +276,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.run == 'true'
     container:
-      image: mcr.microsoft.com/playwright:v1.64.0-noble
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
       options: --ipc=host
     defaults:
       run:
@@ -289,8 +289,8 @@ jobs:
       - name: Image matches @playwright/test
         run: |
           LOCKED=$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test'].version")
-          if [ "$LOCKED" != "1.64.0" ]; then
-            echo "::error::@playwright/test is $LOCKED but the visual job image is v1.64.0. Update the image tag in web-ci.yml and regenerate baselines (npm run e2e:visual:update)."
+          if [ "$LOCKED" != "1.66.0" ]; then
+            echo "::error::@playwright/test is $LOCKED but the visual job image is v1.66.0. Update the image tag in web-ci.yml and regenerate baselines (npm run e2e:visual:update)."
             exit 1
           fi
 

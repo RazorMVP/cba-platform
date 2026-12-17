@@ -57,6 +57,22 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 109) — 2026-12-17
+**Dependabot's weekly `pub in /mobile` job had failed every run (seen 2026-11-23 → 2026-12-17: "/mobile/pubspec.yaml not found") — `mobile/` is not in git (the Flutter app is Phase 3). Entry removed with a comment to re-add it with the first `pubspec.yaml`. H.1 recorded as merged (A #332 `fb90dbc`, B #333 `04874e3`).**
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `.github/dependabot.yml` | `pub` entry for `/mobile` removed (comment keeps its settings) |
+| `CLAUDE.md` | Dependabot list: pub has no entry until `mobile/` has a pubspec |
+| `docs/plans/README.md`, `docs/plans/2026-12-17-k8s-pod-hardening.md` | H.1 merge commits; status merged |
+
+#### Build Verification
+- Dependabot history: every `pub in /mobile` run failed; `git ls-files mobile` is empty. First push of the new image jobs on main: Keycloak, backend, card-service (`fb90dbc`) and fep-service (`04874e3`) scanned, logged in and pushed.
+
+#### Gate
+API surface unchanged — verified via gate grep; no api-reference/postman edits owed.
+
 ### Session 125 (cont. 108) — 2026-12-17
 **fep-service and web get images, so all eight Kubernetes workloads can start (H.1 PR B; plan `docs/plans/2026-12-17-k8s-pod-hardening.md`, D1a). Their Deployments pointed at `cba-fep-service` / `cba-web`, which had never been built. Also: the nginx `add_header` trap fixed in all four nginx apps (assets — and partner-docs' HTML pages — went out without CSP/HSTS), web's card-service proxy narrowed to an allow-list (commit security review), every image job scans before it logs in to GHCR, and no workflow uses a branch-ref action any more.**
 

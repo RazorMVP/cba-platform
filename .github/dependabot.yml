@@ -121,14 +121,9 @@ updates:
       - dependency-name: '*'
         update-types: ['version-update:semver-major']
 
-  # Flutter / Dart dependencies
-  - package-ecosystem: pub
-    directory: /mobile
-    schedule:
-      interval: weekly
-      day: monday
-      time: '03:00'
-    open-pull-requests-limit: 5
+  # Flutter / Dart (pub): no entry until the mobile app exists (Phase 3). /mobile has no pubspec.yaml in git,
+  # so the pub job failed every week ("/mobile/pubspec.yaml not found"). Re-add with the first pubspec:
+  #   - package-ecosystem: pub / directory: /mobile / schedule: weekly, monday 03:00 / open-pull-requests-limit: 5
 
   # Docker base images — one entry per module that HAS a Dockerfile, so every
   # base image (eclipse-temurin / maven / node / nginx) gets CVE-patch PRs.

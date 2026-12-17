@@ -190,10 +190,78 @@ jobs:
           path: fep-service/target/dependency-check-report.html
 
   # ─── Gate ────────────────────────────────────────────────────────────────────
+  docker:
+    # H.1 PR B (cont. 107): the k8s Deployment pointed at an image that was never built.
+    # Built on every run that touches the app, so a broken Dockerfile fails the gate; pushed to GHCR
+    # (sha-<7> + branch) only from main/develop. Image scan is report-only, like the other image scans.
+    name: Docker image (fep-service)
+    runs-on: ubuntu-latest
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+      security-events: write
+    env:
+      PUSH: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop') }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        if: env.PUSH == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}/cba-fep-service
+          tags: |
+            type=ref,event=branch
+            type=sha,prefix=sha-
+
+      - name: Build (push from main/develop)
+        uses: docker/build-push-action@v5
+        with:
+          context: fep-service
+          push: ${{ env.PUSH == 'true' }}
+          load: ${{ env.PUSH != 'true' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=fep-service
+          cache-to: type=gha,mode=max,scope=fep-service
+
+      - name: Set Trivy image ref
+        run: echo "TRIVY_IMAGE_REF=ghcr.io/${GITHUB_REPOSITORY,,}/cba-fep-service:sha-${GITHUB_SHA:0:7}" >> "$GITHUB_ENV"
+
+      - name: Scan image with Trivy
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: ${{ env.TRIVY_IMAGE_REF }}
+          format: sarif
+          output: trivy-fep-service.sarif
+          severity: CRITICAL,HIGH
+          exit-code: '0'
+
+      - name: Upload Trivy results to Security tab
+        if: always() && env.PUSH == 'true'
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: trivy-fep-service.sarif
+          category: trivy-fep-service-image
+
   gate:
     name: FEP Service CI gate
     if: always()
-    needs: [changes, test, owasp-check]
+    needs: [changes, test, owasp-check, docker]
     runs-on: ubuntu-latest
     steps:
       - name: Fail if any gated job failed or was cancelled

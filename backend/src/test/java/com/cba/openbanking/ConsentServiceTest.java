@@ -205,8 +205,8 @@ class ConsentServiceTest {
             when(consentRepository.findByConsentId(consentId)).thenReturn(Optional.of(consent));
             when(consentRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-            when(accountRepository.findByCustomerId(eq(customerId), any()))
-                .thenReturn(org.springframework.data.domain.Page.empty());
+            when(accountRepository.findByCustomerIdOrderByAccountNumberAsc(customerId))
+                .thenReturn(List.of());
             ConsentResponse result = consentService.authoriseConsent(consentId);
             assertThat(result.status()).isEqualTo(ConsentStatus.AUTHORISED);
         }
@@ -529,8 +529,8 @@ class ConsentServiceTest {
             a.setId(UUID.randomUUID());
             a.setAccountNumber("001-SAV-0001234");
             a.setCurrencyCode("USD");
-            when(accountRepository.findByCustomerId(eq(customerId), any()))
-                .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(a)));
+            when(accountRepository.findByCustomerIdOrderByAccountNumberAsc(customerId))
+                .thenReturn(List.of(a));
 
             consentService.authoriseConsent(consentId);
 

@@ -23650,6 +23650,13 @@ paths:
         schema:
           format: "date-time"
           type: "string"
+      - in: "query"
+        name: "page"
+        required: false
+        schema:
+          default: 0
+          format: "int32"
+          type: "integer"
       - in: "header"
         name: "x-fapi-interaction-id"
         required: false

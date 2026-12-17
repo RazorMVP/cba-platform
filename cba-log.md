@@ -57,6 +57,32 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 120) — 2026-12-17
+**Open Banking AISP lists stop truncating at 100. Found when #358's CI failed `OpenBankingConsentIT.ownConsent_readsAccounts`: the test borrows the shared demo customer, which other integration tests had given more than 100 accounts, and `GET /aisp/accounts` returned the first 100 in no fixed order with `TotalCount: 100`, `TotalPages: 1`. The same cap was in the `ACCOUNT.ACCESS_GRANTED` webhook, and the transactions endpoint returned 100 transactions in no order and ignored its date range.**
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `backend/…/account/AccountRepository.java` | `findByCustomerIdOrderByAccountNumberAsc` — every account of a customer |
+| `backend/…/openbanking/AccountInfoController.java` | accounts: all of them, account-number order, true `TotalCount`; transactions: newest first (`transactionDate`, then `id`), 100 a page, `?page=`, `fromBookingDateTime`/`toBookingDateTime` applied (the existing `findByAccountIdAndTransactionDateBetween`), `wrapTransactions` builds real `Meta.TotalPages` + `Links` Self/First/Last/Prev/Next keeping the range; `page < 0` or from after to → `400 INVALID_PARAMETER` |
+| `backend/…/openbanking/ConsentService.java` | `ACCOUNT.ACCESS_GRANTED` names every account |
+| `backend/…/integration/OpenBankingConsentIT.java` | +2 tests on their **own** customer: 101 accounts inserted out of order → all 101, in number order; 101 daily transactions → page 0 newest first with `Next`, page 1 the oldest with `Prev`, an 11-day range = 11 transactions on one page with the range kept in the links, two 400s. Both fail on the old controller (checked) |
+| `AccountInfoControllerTest`, `ConsentServiceTest` | mocks moved to the new repository method |
+| `backend/docs/openapi-snapshot.yaml` | `page` query parameter on the transactions endpoint |
+| `docs/api-reference.html`, `docs/cba-postman-collection-v2.json` (+ `docs-site/static/` copies) | AISP accounts and transactions paging, the `page` parameter, example `Links` |
+| `CLAUDE.md` | Open Banking module: AISP lists are complete; ITs that read a list use their own customer; backend last-commit row |
+
+#### Key Patterns / Decisions
+- **UK Open Banking v3.1 paging** (Read/Write API Specification, "Pagination"): the ASPSP chooses the page size and returns `Links.Next`/`Prev`/`First`/`Last` plus `Meta.TotalPages`; a TPP follows the links. 100 a page; newest first because a TPP reading a statement wants the latest booking first.
+- **Accounts are not paged**: a customer's accounts are few in practice and a TPP needs them all to act on the consent, so the list is complete; the 100-cap made it silently incomplete.
+- **Card authorizations stay one page**: card-service returns a card's history as one list (no paging there).
+
+#### Build Verification
+- `OpenBankingConsentIT` 8/8, `AccountInfoControllerTest` 11/11, `ConsentServiceTest` 42/42 (`-Pfull-integration`, real PostgreSQL); the two new ITs fail against main's controller (2 failures).
+
+#### Gate
+Endpoint surface changed: `@RequestParam page` on `GET /open-banking/v3.1/aisp/accounts/{id}/transactions` — api-reference (module text + matrix), Postman (`page` param, example `Links`, descriptions) and the OpenAPI snapshot updated.
+
 ### Session 125 (cont. 113) — 2026-12-17
 **Dependabot triage T.1, PR 3: partner-portal — React 19.3.1, `@types/react` 19.3.4, TanStack Query 5.108.8, lucide-react 1.94, Tailwind + `@tailwindcss/vite` 4.3.5, `@vitejs/plugin-react` 6.3.1, typescript-eslint 8.76, globals 17.15, `@eslint/js` 9.39.5, `eslint-plugin-react-refresh` 0.5.8, `@testing-library/react` 16.3.3; runtime image `nginx:1.27-alpine` → `1.31-alpine`. Replaces #171, #178, #337–#340, #342, #344, #346, #352. Closed as stale: #98 (nginx 1.29, superseded), #105 and #107 (September lockfile groups — npm audit is 0 in all three npm apps and main has moved past their versions).**
 

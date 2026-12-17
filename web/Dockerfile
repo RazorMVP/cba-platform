@@ -21,7 +21,7 @@ RUN origin=$(node -e "console.log(new URL(process.argv[1]).origin)" "$KEYCLOAK_U
  && sed "s|__KEYCLOAK_ORIGIN__|${origin}|" docker/security-headers.conf > /tmp/security-headers.conf
 
 # ── Runtime stage ── nginx as uid 101 on port 8080 (no root, so no port below 1024).
-FROM nginxinc/nginx-unprivileged:1.27-alpine
+FROM nginxinc/nginx-unprivileged:1.31-alpine
 COPY --from=builder /app/dist/cba-web/browser /usr/share/nginx/html
 COPY --from=builder /tmp/security-headers.conf /etc/nginx/snippets/security-headers.conf
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf

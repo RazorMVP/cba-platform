@@ -2218,8 +2218,7 @@ components:
           type: number
         features:
           type: object
-          additionalProperties:
-            type: object
+          additionalProperties: {}
         maxWalletBalance:
           type: number
         dailyWalletLoad:
@@ -2315,9 +2314,11 @@ components:
       required:
       - cardType
       - channel
+      - currencyCode
       - effectiveFrom
       - fixedFee
       - ratePercent
+      - scheme
       - transactionType
     ApiResponseInterchangeRate:
       type: object
@@ -2416,6 +2417,7 @@ components:
       - feeType
       - fixedFee
       - ratePercent
+      - scheme
     ApiResponseSchemeFee:
       type: object
       properties:
@@ -2483,8 +2485,7 @@ components:
           type: boolean
         params:
           type: object
-          additionalProperties:
-            type: object
+          additionalProperties: {}
     ApiResponseFraudRuleEntity:
       type: object
       properties:
@@ -2511,8 +2512,7 @@ components:
           type: boolean
         params:
           type: object
-          additionalProperties:
-            type: object
+          additionalProperties: {}
         createdAt:
           type: string
           format: date-time
@@ -2560,6 +2560,8 @@ components:
         active:
           type: boolean
       required:
+      - binEnd
+      - binStart
       - scheme
     ApiResponseBinRange:
       type: object
@@ -2622,6 +2624,9 @@ components:
           type: array
           items:
             type: string
+      required:
+      - callbackUrl
+      - name
     ApiResponseRegisterWebhookResponse:
       type: object
       properties:
@@ -2687,6 +2692,9 @@ components:
         newPinBlock:
           type: string
           minLength: 1
+      required:
+      - newPinBlock
+      - oldPinBlock
     ApiResponseMapStringString:
       type: object
       properties:
@@ -2711,6 +2719,8 @@ components:
           type: array
           items:
             type: string
+      required:
+      - name
     ApiKey:
       type: object
       properties:
@@ -3087,7 +3097,9 @@ components:
         netAmount:
           type: number
       required:
+      - currency
       - netAmount
+      - scheme
       - settlementDate
     ApiResponseSchemeReportResult:
       type: object
@@ -3300,6 +3312,7 @@ components:
       - disputeReason
       - originalAmount
       - raisedBy
+      - transactionRef
     ApiResponseCardDispute:
       type: object
       properties:
@@ -3408,12 +3421,16 @@ components:
           minLength: 1
         notes:
           type: string
+      required:
+      - resolutionFavor
     RepresentmentRequest:
       type: object
       properties:
         acquirerReason:
           type: string
           minLength: 1
+      required:
+      - acquirerReason
     InitiateChargebackRequest:
       type: object
       properties:
@@ -3548,6 +3565,8 @@ components:
           items:
             $ref: "#/components/schemas/ItemConfirmation"
           minItems: 1
+      required:
+      - items
     ItemConfirmation:
       type: object
       properties:
@@ -3569,6 +3588,8 @@ components:
           type: string
           maxLength: 8
           minLength: 4
+      required:
+      - otp
     ChallengeVerifyResponse:
       type: object
       properties:
@@ -3617,6 +3638,7 @@ components:
         notificationURL:
           type: string
       required:
+      - acctNumber
       - threeDSServerTransID
     AResMessage:
       type: object
@@ -4582,8 +4604,7 @@ components:
     ApiResponseVoid:
       type: object
       properties:
-        data:
-          type: object
+        data: {}
         meta:
           $ref: "#/components/schemas/Meta"
         errors:

@@ -57,6 +57,27 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 111) — 2026-12-17
+**Dependabot triage T.1, PR 1: card-service + fep-service dependency bumps together (they share every version). Lombok 1.18.38 → 1.18.48, BouncyCastle 1.86 → 1.87, Maven wrapper 3.3.2 → 3.3.4 (both); JSch 0.2.23 → 0.2.26 and springdoc 2.8.6 → 2.10.2 (card-service). Replaces Dependabot #55, #84, #86, #91, #92, #248, #249, #354. Obsolete PRs closed: #64 (PrimeNG, removed in cont. 50), #69 (PDFBox 3.0.8 already on main), #77/#78 (Node 25, not an LTS).**
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `card-service/pom.xml`, `fep-service/pom.xml` | versions above |
+| `{card,fep}-service/mvnw`, `mvnw.cmd`, `.mvn/wrapper/maven-wrapper.properties` | wrapper 3.3.4, `distributionType=only-script` (Dependabot's generated files); Maven itself stays 3.9.6 |
+| `card-service/docs/openapi-snapshot.yaml` | regenerated: springdoc 2.10 lists `@NotNull`/`@NotBlank` fields under `required`, writes `Map<String,Object>` values as `additionalProperties: {}` — the API's behaviour is unchanged, the spec is more accurate |
+| `CLAUDE.md` | JSch, BouncyCastle, card-service last-commit rows |
+
+#### Key Patterns / Decisions
+- JSch release notes 0.2.24–0.2.26: AES-GCM preferred over AES-CTR (as OpenSSH), post-quantum ML-KEM key exchanges added, nothing removed — a scheme's SFTP server negotiates as before (and the SFTP integration test passes against OpenSSH 10.3).
+- Local builds collided with the IDE rebuilding `target/` (`clean` couldn't delete it; classes vanished mid-compile) — ran in a separate git worktree instead.
+
+#### Build Verification
+- fep-service `clean test`: **158/158**. card-service `clean verify -Pfull-integration` (Testcontainers): **413/413**.
+
+#### Gate
+API surface unchanged — verified via gate grep (the snapshot change is springdoc's rendering, not an endpoint change); no api-reference/postman edits owed.
+
 ### Session 125 (cont. 110) — 2026-12-17
 **Dependabot triage (D.1), part 1: the `maven` build image is no longer updated by Dependabot. It read the JDK in `3.9-eclipse-temurin-21-alpine` as part of the version and proposed Java 27 build images (#274 backend, #275 card-service, #334 fep-service) — Java 27 is not an LTS and the services target 21 — although Java 21 tags exist up to `3.10.3-eclipse-temurin-21-alpine` (Docker Hub, checked). Those three PRs and #336 (Keycloak 23.0 → 26.8, a major the cont. 109 rule now blocks) are closed.**
 

@@ -92,6 +92,17 @@ public class GlobalExceptionHandler {
             new ApiResponse.ApiError("INVALID_PARAMETER", message, ex.getName()))));
     }
 
+    /**
+     * Two requests changed the same row at once and this one lost on {@code @Version} (e.g. two
+     * administrators approving the same maker-checker entry). It was a 500 until cont. 101.
+     */
+    @ExceptionHandler(org.springframework.dao.OptimisticLockingFailureException.class)
+    public ResponseEntity<ApiResponse<Void>> handleOptimisticLock(org.springframework.dao.OptimisticLockingFailureException ex) {
+        log.warn("Concurrent update refused: {}", ex.getMessage());
+        return ResponseEntity.status(org.springframework.http.HttpStatus.CONFLICT)
+            .body(ApiResponse.error("CONCURRENT_UPDATE", "This record was changed by someone else at the same time; reload and try again"));
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Void>> handleGeneric(Exception ex) {
         log.error("Unhandled exception", ex);

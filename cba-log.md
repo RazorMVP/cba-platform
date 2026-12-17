@@ -57,6 +57,34 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 101) — 2026-12-17
+**Maker-checker: the maker and checker are the signed-in users (decision M.1 of "merge 324, R.1 M.1 S.1"; found while building #324). The maker came from the request body (`madeByUserId`) and the checker from an optional `checkerUserId` parameter, never compared — anyone could approve their own request by naming someone else. Also: the Maker-Checker screen had never worked, and the docs described an engine that doesn't exist.**
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `V72__maker_checker_identity.sql` (new) | `made_by` / `checked_by` VARCHAR(100); old rows `unverified:<id>`; `made_by_user_id` / `checked_by_user_id` dropped (client-supplied, never checked); index (status, made_on_date DESC) |
+| `social/MakerCheckerService.java` | maker/checker from `AuditorAware` (same identity as reports/external payments); maker deciding → `403 SAME_USER`; a PENDING entry with an `unverified:` maker can't be decided → `403 UNVERIFIED_MAKER` (commit security review: its real maker could have approved it; withdraw and resubmit); withdraw only by maker or ADMIN → `403 NOT_MAKER`; `commandAsJson` must be a JSON object → `400 INVALID_COMMAND_JSON`; `@NotBlank` fields; list by optional status, newest first; no identifiable user → `403 USER_UNIDENTIFIED` |
+| `social/MakerCheckerResponse.java` (new), `MakerCheckerController.java` | DTO instead of the entity; `?status=` honoured (only PENDING was listed); `checkerUserId` gone; unknown command `400 UNKNOWN_COMMAND` (was `IllegalArgumentException` → 500); `@Valid` body; tag text corrected |
+| `common/exception/GlobalExceptionHandler.java` | `OptimisticLockingFailureException` → `409 CONCURRENT_UPDATE` (every endpoint; was 500) |
+| `web/.../admin/maker-checker.*`, `admin.service.ts` | the screen read the Spring page as an array (nothing rendered) and fields the backend never sent; now `getPage` → `.content` + total, `madeBy`/`checkedBy`/`entityName`, status filter sent, the approve dialog shows the command pretty-printed and says approving records the decision (it said "executed immediately"), `SAME_USER` explained, other refusals show the server message |
+| Tests | `MakerCheckerServiceTest` rewritten (18), NEW `MakerCheckerIT` (3, HTTP + Postgres), NEW `GlobalExceptionHandlerOptimisticLockTest`; web spec +5; `AuditPersonalDataIT` no longer sends `madeByUserId` |
+| `docs/api-reference.html`, Postman (+ docs-site copies), `backend/docs/openapi-snapshot.yaml` | section rewritten to what is built: no automatic entries, approval doesn't execute, the `maker-checker` config value is read by nothing; statuses, errors, response example |
+| `CLAUDE.md` | Module 29, component map, 409 convention, version rows |
+
+#### Key Patterns / Decisions
+- **Identity = `AuditorAware`**, as for report enable and external-payment outcomes, so every four-eyes rule in the platform compares the same thing. Under dev bypass everyone is `dev-bypass-admin`; the IT makes "another admin" by rewriting `made_by` (as `ReportSandboxIT` does).
+- **Columns dropped, not kept nullable:** their values came from clients and meant nothing; old rows keep them as `unverified:<id>` text.
+- **The checker sees the command** (in the response, staff-only); the audit entry still never holds it (cont. 99).
+- **OpenAPI operationIds are positional:** renaming the list method to `list` shifted `list_N` on ~25 unrelated endpoints; a unique name (`listMakerCheckerEntries`) keeps the snapshot diff to this module.
+
+#### Build Verification
+- Backend `clean verify -Pfull-integration` (SpotBugs skipped locally — Java 25): **1212/1212**, JaCoCo met.
+- Web: **1311/1311**, production build, `tokens:check` (no colour added), change-detection check; lint: no finding in the changed files (10 pre-existing errors in CI; locally an 11th from a git-ignored `.remember/tmp` file).
+
+#### API changes (gate grep)
+`GET /api/v1/makercheckers` + `status`; `POST /{id}?command=` − `checkerUserId`; body − `madeByUserId`; response `MakerCheckerResponse` (`madeBy`, `checkedBy` replace the UUIDs; `version` gone); new errors `SAME_USER`, `UNVERIFIED_MAKER`, `NOT_MAKER`, `INVALID_COMMAND_JSON`, `UNKNOWN_COMMAND`, `CONCURRENT_UPDATE` — api-reference + Postman updated.
+
 ### Session 125 (cont. 100) — 2026-12-17
 **OWASP suppressions re-reviewed before they expire on 2026-12-22 (decision S.1 of "merge 324, R.1 M.1 S.1"; #324 merged first as `5ec8c55`). Spring still has no fix outside Spring Boot 4, so the 15 Spring CVEs are extended 30 days to 2027-01-21 — but every "not used" claim is now a test that fails naming the CVE. Also: 17 dead suppressions deleted, commons-lang3 pinned (a real CVE suppressed as a "false positive"), PDFBox 3.0.8.**
 

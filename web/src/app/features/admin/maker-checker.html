@@ -34,7 +34,7 @@
       <table class="data-table">
         <thead>
           <tr>
-            <th>Entity Type</th>
+            <th>Entity</th>
             <th>Action</th>
             <th>Made By</th>
             <th>Made On</th>
@@ -46,11 +46,11 @@
         <tbody>
           @for (e of entries; track e.id) {
             <tr class="table-row">
-              <td><strong>{{ e.entityType }}</strong></td>
+              <td><strong>{{ e.entityName }}</strong></td>
               <td class="mono">{{ e.actionName }}</td>
-              <td>{{ e.madeByUsername }}</td>
-              <td class="muted small">{{ e.madeOnDate }}</td>
-              <td class="muted">{{ e.checkedByUsername || '—' }}</td>
+              <td>{{ e.madeBy }}</td>
+              <td class="muted small">{{ e.madeOnDate | date:'dd/MM/yyyy HH:mm' }}</td>
+              <td class="muted">{{ e.checkedBy || '—' }}</td>
               <td>
                 <app-status-badge [label]="e.status" [variant]="statusVariant(e.status)"></app-status-badge>
               </td>
@@ -68,7 +68,7 @@
           }
         </tbody>
       </table>
-      <div class="table-footer">{{ entries.length }} entries</div>
+      <div class="table-footer">{{ entries.length }} of {{ total }} entries</div>
     }
   </div>
 </div>
@@ -84,14 +84,16 @@
       </div>
       <div class="modal__body">
         <div class="entry-meta">
-          <div class="meta-row"><span class="meta-label">Entity</span><span>{{ targetEntry.entityType }}</span></div>
+          <div class="meta-row"><span class="meta-label">Entity</span><span>{{ targetEntry.entityName }}</span></div>
           <div class="meta-row"><span class="meta-label">Action</span><span class="mono">{{ targetEntry.actionName }}</span></div>
-          <div class="meta-row"><span class="meta-label">Made By</span><span>{{ targetEntry.madeByUsername }}</span></div>
-          <div class="meta-row"><span class="meta-label">Made On</span><span>{{ targetEntry.madeOnDate }}</span></div>
+          <div class="meta-row"><span class="meta-label">Made By</span><span>{{ targetEntry.madeBy }}</span></div>
+          <div class="meta-row"><span class="meta-label">Made On</span><span>{{ targetEntry.madeOnDate | date:'dd/MM/yyyy HH:mm' }}</span></div>
         </div>
+        <div class="command-label">Command</div>
+        <pre class="command">{{ prettyCommand(targetEntry.commandAsJson) }}</pre>
         <p class="confirm-text">
-          @if (activeModal === 'approve') { Approve this operation? The action will be executed immediately. }
-          @else { Reject this operation? It will not be executed. }
+          @if (activeModal === 'approve') { Approve this request? Your approval is recorded; the command itself is not run automatically. }
+          @else { Reject this request? Your decision is recorded. }
         </p>
         @if (modalError) { <div class="modal__error">{{ modalError }}</div> }
       </div>

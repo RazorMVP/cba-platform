@@ -1760,10 +1760,10 @@ components:
         meta:
           $ref: "#/components/schemas/PageMeta"
       type: "object"
-    ApiResponseMakerChecker:
+    ApiResponseMakerCheckerResponse:
       properties:
         data:
-          $ref: "#/components/schemas/MakerChecker"
+          $ref: "#/components/schemas/MakerCheckerResponse"
         errors:
           items:
             $ref: "#/components/schemas/ApiError"
@@ -2215,10 +2215,10 @@ components:
         meta:
           $ref: "#/components/schemas/PageMeta"
       type: "object"
-    ApiResponsePageMakerChecker:
+    ApiResponsePageMakerCheckerResponse:
       properties:
         data:
-          $ref: "#/components/schemas/PageMakerChecker"
+          $ref: "#/components/schemas/PageMakerCheckerResponse"
         errors:
           items:
             $ref: "#/components/schemas/ApiError"
@@ -4385,16 +4385,18 @@ components:
     CreateMakerCheckerRequest:
       properties:
         actionName:
+          maxLength: 100
+          minLength: 0
           type: "string"
         commandAsJson:
+          minLength: 1
           type: "string"
         entityId:
           format: "uuid"
           type: "string"
         entityName:
-          type: "string"
-        madeByUserId:
-          format: "uuid"
+          maxLength: 100
+          minLength: 0
           type: "string"
       type: "object"
     CreateMappingRequest:
@@ -7772,12 +7774,11 @@ components:
         user:
           $ref: "#/components/schemas/PartnerUserDto"
       type: "object"
-    MakerChecker:
+    MakerCheckerResponse:
       properties:
         actionName:
           type: "string"
-        checkedByUserId:
-          format: "uuid"
+        checkedBy:
           type: "string"
         checkedOnDate:
           format: "date-time"
@@ -7792,8 +7793,7 @@ components:
         id:
           format: "uuid"
           type: "string"
-        madeByUserId:
-          format: "uuid"
+        madeBy:
           type: "string"
         madeOnDate:
           format: "date-time"
@@ -7806,9 +7806,6 @@ components:
           - "APPROVED"
           - "REJECTED"
           type: "string"
-        version:
-          format: "int64"
-          type: "integer"
       type: "object"
     ManualJournalRequest:
       properties:
@@ -9098,11 +9095,11 @@ components:
           format: "int32"
           type: "integer"
       type: "object"
-    PageMakerChecker:
+    PageMakerCheckerResponse:
       properties:
         content:
           items:
-            $ref: "#/components/schemas/MakerChecker"
+            $ref: "#/components/schemas/MakerCheckerResponse"
           type: "array"
         empty:
           type: "boolean"
@@ -18408,8 +18405,19 @@ paths:
       - "Loan Re-amortization"
   /api/v1/makercheckers:
     get:
-      operationId: "listPending"
+      description: "Newest first. Optional status filter (PENDING, APPROVED, REJECTED);\
+        \ all statuses when omitted."
+      operationId: "listMakerCheckerEntries"
       parameters:
+      - in: "query"
+        name: "status"
+        required: false
+        schema:
+          enum:
+          - "PENDING"
+          - "APPROVED"
+          - "REJECTED"
+          type: "string"
       - in: "query"
         name: "pageable"
         required: true
@@ -18420,12 +18428,14 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponsePageMakerChecker"
+                $ref: "#/components/schemas/ApiResponsePageMakerCheckerResponse"
           description: "OK"
-      summary: "List pending maker-checker entries"
+      summary: "List maker-checker entries"
       tags:
       - "Maker-Checker"
     post:
+      description: "The maker is the signed-in user. commandAsJson must be a JSON\
+        \ object (400 INVALID_COMMAND_JSON)."
       operationId: "create_12"
       requestBody:
         content:
@@ -18438,13 +18448,14 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseMakerChecker"
+                $ref: "#/components/schemas/ApiResponseMakerCheckerResponse"
           description: "Created"
       summary: "Submit a command for maker-checker approval"
       tags:
       - "Maker-Checker"
   /api/v1/makercheckers/{id}:
     delete:
+      description: "By the user who made it, or an ADMIN (403 NOT_MAKER otherwise)."
       operationId: "delete_20"
       parameters:
       - in: "path"
@@ -18456,7 +18467,7 @@ paths:
       responses:
         "204":
           description: "No Content"
-      summary: "Delete a pending maker-checker entry"
+      summary: "Withdraw a pending maker-checker entry"
       tags:
       - "Maker-Checker"
     get:
@@ -18473,12 +18484,14 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseMakerChecker"
+                $ref: "#/components/schemas/ApiResponseMakerCheckerResponse"
           description: "OK"
       summary: "Get a maker-checker entry by ID"
       tags:
       - "Maker-Checker"
     post:
+      description: "The checker is the signed-in user and must not be the maker (403\
+        \ SAME_USER). Records the decision; the command is not executed."
       operationId: "command_6"
       parameters:
       - in: "path"
@@ -18492,18 +18505,12 @@ paths:
         required: true
         schema:
           type: "string"
-      - in: "query"
-        name: "checkerUserId"
-        required: false
-        schema:
-          format: "uuid"
-          type: "string"
       responses:
         "200":
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseMakerChecker"
+                $ref: "#/components/schemas/ApiResponseMakerCheckerResponse"
           description: "OK"
       summary: "Approve or reject an entry (?command=approve|reject)"
       tags:
@@ -23784,9 +23791,6 @@ tags:
   name: "Credit Bureaus"
 - description: "The cash leg of card scheme settlement (card-service)"
   name: "Card Scheme Settlement"
-- description: "Four-eyes approval workflow — queue commands for a second authoriser\
-    \ before execution"
-  name: "Maker-Checker"
 - description: "Polymorphic notes attached to any entity (clients, loans, accounts,\
     \ etc.)"
   name: "Notes"
@@ -23941,3 +23945,6 @@ tags:
   name: "Loan Re-amortization"
 - description: "System access log — every login, logout and authentication failure"
   name: "Login History"
+- description: "Four-eyes approval records — a different user approves or rejects\
+    \ a submitted command; the decision is recorded, the command is not executed"
+  name: "Maker-Checker"

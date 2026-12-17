@@ -16,6 +16,7 @@ export class MakerCheckerComponent implements OnInit {
   private readonly svc = inject(AdminService);
 
   entries: MakerCheckerEntry[] = [];
+  total    = 0;
   loading  = true;
   error    = '';
 
@@ -35,7 +36,7 @@ export class MakerCheckerComponent implements OnInit {
   load(): void {
     this.loading = true;
     this.svc.listMakerChecker(this.statusFilter || undefined).subscribe({
-      next: list => { this.entries = list; this.loading = false; },
+      next: page => { this.entries = page.content; this.total = page.totalElements; this.loading = false; },
       error: () => { this.error = 'Failed to load entries.'; this.loading = false; },
     });
   }
@@ -61,11 +62,22 @@ export class MakerCheckerComponent implements OnInit {
         this.entries = this.entries.map(e => e.id === updated.id ? updated : e);
         this.modalWorking = false; this.activeModal = null; this.targetEntry = null;
       },
-      error: () => { this.modalError = 'Action failed.'; this.modalWorking = false; },
+      error: (err: { error?: { errors?: { code?: string; message?: string }[] } }) => {
+        const e = err?.error?.errors?.[0];
+        this.modalError = e?.code === 'SAME_USER'
+          ? 'You made this request, so another user must approve or reject it.'
+          : e?.message || 'Action failed.';
+        this.modalWorking = false;
+      },
     });
   }
 
   closeModal(): void { if (!this.modalWorking) { this.activeModal = null; this.targetEntry = null; } }
+
+  /** The command as the checker should read it: pretty-printed JSON, or the raw text if it isn't. */
+  prettyCommand(json: string): string {
+    try { return JSON.stringify(JSON.parse(json), null, 2); } catch { return json; }
+  }
 
   statusVariant(s: MakerCheckerStatus): 'warning' | 'success' | 'neutral' {
     return s === 'PENDING' ? 'warning' : s === 'APPROVED' ? 'success' : 'neutral';

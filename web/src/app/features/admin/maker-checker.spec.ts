@@ -8,9 +8,9 @@ type Svc = Record<'listMakerChecker' | 'approveMakerChecker' | 'rejectMakerCheck
 
 function entry(over: Partial<MakerCheckerEntry> = {}): MakerCheckerEntry {
   return {
-    id: 'mc1', entityType: 'LOAN', actionName: 'APPROVE', madeByUsername: 'maker',
-    madeOnDate: '2026-01-01', checkedByUsername: null, checkedOnDate: null,
-    status: 'PENDING', resourceId: 'res1', ...over,
+    id: 'mc1', actionName: 'APPROVE', entityName: 'LOAN', entityId: 'res1',
+    commandAsJson: '{"amount":5000}', status: 'PENDING', madeBy: 'maker.bola',
+    madeOnDate: '2026-01-01T09:00:00Z', checkedBy: null, checkedOnDate: null, processingResult: null, ...over,
   };
 }
 
@@ -19,7 +19,7 @@ describe('MakerCheckerComponent', () => {
 
   beforeEach(() => {
     svc = {
-      listMakerChecker: vi.fn().mockReturnValue(of([entry()])),
+      listMakerChecker: vi.fn().mockReturnValue(of({ content: [entry()], totalElements: 1 })),
       approveMakerChecker: vi.fn().mockReturnValue(of(entry({ status: 'APPROVED' }))),
       rejectMakerChecker: vi.fn().mockReturnValue(of(entry({ status: 'REJECTED' }))),
     };
@@ -39,6 +39,7 @@ describe('MakerCheckerComponent', () => {
     const c = make();
     expect(svc.listMakerChecker).toHaveBeenCalledWith('PENDING');
     expect(c.entries).toHaveLength(1);
+    expect(c.total).toBe(1);
     expect(c.loading).toBe(false);
   });
 
@@ -84,6 +85,36 @@ describe('MakerCheckerComponent', () => {
       expect(c.modalError).toBe('Action failed.');
       expect(c.modalWorking).toBe(false);
     });
+    it('explains SAME_USER: the maker cannot decide their own request', () => {
+      svc.approveMakerChecker.mockReturnValue(throwError(() => ({ status: 403,
+        error: { errors: [{ code: 'SAME_USER', message: 'x' }] } })));
+      const c = make();
+      c.openApprove(entry());
+      c.confirm();
+      expect(c.modalError).toBe('You made this request, so another user must approve or reject it.');
+      expect(c.activeModal).toBe('approve');
+    });
+    it('shows the server message for other refusals', () => {
+      svc.rejectMakerChecker.mockReturnValue(throwError(() => ({ status: 400,
+        error: { errors: [{ code: 'NOT_PENDING', message: 'Entry is not in PENDING state' }] } })));
+      const c = make();
+      c.openReject(entry());
+      c.confirm();
+      expect(c.modalError).toBe('Entry is not in PENDING state');
+    });
+  });
+
+  it('shows the checker the command they are deciding, pretty-printed', () => {
+    const fixture = TestBed.createComponent(MakerCheckerComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.openApprove(entry());
+    fixture.detectChanges();
+    const pre = (fixture.nativeElement as HTMLElement).querySelector('pre.command');
+    expect(pre?.textContent).toContain('"amount": 5000');
+  });
+
+  it('prettyCommand leaves text that is not JSON as it is', () => {
+    expect(make().prettyCommand('not json')).toBe('not json');
   });
 
   it('closeModal respects the working flag', () => {

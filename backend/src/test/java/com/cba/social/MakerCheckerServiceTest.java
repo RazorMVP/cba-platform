@@ -201,6 +201,21 @@ class MakerCheckerServiceTest {
         }
 
         @Test
+        @DisplayName("an entry made before V72 (unverified maker) can't be decided: 403 UNVERIFIED_MAKER")
+        void unverifiedMaker() {
+            entry.setMadeBy("unverified:" + UUID.randomUUID());
+            when(makerCheckerRepository.findById(entryId)).thenReturn(Optional.of(entry));
+
+            assertThatThrownBy(() -> service.approve(entryId))
+                .isInstanceOfSatisfying(CbaException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo("UNVERIFIED_MAKER"));
+            assertThatThrownBy(() -> service.reject(entryId))
+                .isInstanceOfSatisfying(CbaException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo("UNVERIFIED_MAKER"));
+            verify(makerCheckerRepository, never()).save(any());
+        }
+
+        @Test
         @DisplayName("an entry already decided → 400 NOT_PENDING")
         void notPending() {
             entry.setStatus(MakerChecker.Status.APPROVED);
@@ -247,6 +262,17 @@ class MakerCheckerServiceTest {
                 .isInstanceOfSatisfying(CbaException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo("NOT_MAKER"));
             verify(makerCheckerRepository, never()).delete(any());
+        }
+
+        @Test
+        @DisplayName("an administrator can withdraw an entry with an unverified maker")
+        void unverifiedByAdmin() {
+            entry.setMadeBy("unverified:" + UUID.randomUUID());
+            signedInWithRole("ADMIN");
+            when(makerCheckerRepository.findById(entryId)).thenReturn(Optional.of(entry));
+
+            service.delete(entryId);
+            verify(makerCheckerRepository).delete(entry);
         }
 
         @Test

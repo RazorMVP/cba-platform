@@ -80,6 +80,16 @@ class MakerCheckerIT extends AbstractIntegrationTest {
         assertThat(decided.get("madeBy").asText()).isEqualTo("another-admin");
         assertThat(decided.get("checkedBy").asText()).isEqualTo(me);
 
+        // A pre-V72 entry (maker unverified) can't be decided by anyone — the real maker could be the checker.
+        String legacy = body(make(request())).get("data").get("id").asText();
+        jdbc.update("UPDATE maker_checkers SET made_by = 'unverified:' || gen_random_uuid() WHERE id = ?::uuid", legacy);
+        ResponseEntity<String> unverified = rest.postForEntity("/api/v1/makercheckers/" + legacy + "?command=approve",
+                null, String.class);
+        assertThat(unverified.getStatusCode().value()).isEqualTo(403);
+        assertThat(unverified.getBody()).contains("UNVERIFIED_MAKER");
+        assertThat(rest.exchange("/api/v1/makercheckers/" + legacy, org.springframework.http.HttpMethod.DELETE,
+                null, String.class).getStatusCode().value()).isEqualTo(204);
+
         // Decided once; a second decision is refused.
         ResponseEntity<String> again = rest.postForEntity("/api/v1/makercheckers/" + id + "?command=reject",
                 null, String.class);

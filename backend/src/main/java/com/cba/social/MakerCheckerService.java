@@ -44,6 +44,9 @@ public class MakerCheckerService {
         @NotBlank String commandAsJson
     ) {}
 
+    /** V72 marks makers and checkers recorded before identities were verified. */
+    static final String UNVERIFIED_PREFIX = "unverified:";
+
     private final MakerCheckerRepository makerCheckerRepository;
     private final AuditLogService auditLogService;
     private final AuditorAware<String> auditorAware;
@@ -97,6 +100,12 @@ public class MakerCheckerService {
         MakerChecker mc = get(id);
         if (mc.getStatus() != MakerChecker.Status.PENDING)
             throw CbaException.badRequest("NOT_PENDING", "Entry is not in PENDING state");
+        if (mc.getMadeBy().startsWith(UNVERIFIED_PREFIX)) {
+            // Made before V72: the maker is a client-supplied id, so SAME_USER can't be checked — the
+            // real maker could approve it. Withdraw it and submit it again under a verified identity.
+            throw CbaException.forbidden("UNVERIFIED_MAKER",
+                    "This request was made before makers were verified; withdraw it and submit it again");
+        }
         String checker = currentUser();
         if (checker.equals(mc.getMadeBy())) {
             throw CbaException.forbidden("SAME_USER",

@@ -17349,7 +17349,7 @@
                 }
               ]
             },
-            "description": "?command=approve. The checker is the signed-in user and must not be the maker \u2192 403 SAME_USER. Already decided \u2192 400 NOT_PENDING; other command \u2192 400 UNKNOWN_COMMAND; decided by someone else at the same moment \u2192 409 CONCURRENT_UPDATE. Records the decision; the command is not executed. (The old checkerUserId parameter is gone.) ADMIN.",
+            "description": "?command=approve. The checker is the signed-in user and must not be the maker \u2192 403 SAME_USER. Maker recorded before V72 (unverified:) \u2192 403 UNVERIFIED_MAKER \u2014 withdraw and resubmit. Already decided \u2192 400 NOT_PENDING; other command \u2192 400 UNKNOWN_COMMAND; decided by someone else at the same moment \u2192 409 CONCURRENT_UPDATE. Records the decision; the command is not executed. (The old checkerUserId parameter is gone.) ADMIN.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -17443,7 +17443,7 @@
                 }
               ]
             },
-            "description": "?command=reject. The checker is the signed-in user and must not be the maker \u2192 403 SAME_USER. Already decided \u2192 400 NOT_PENDING; other command \u2192 400 UNKNOWN_COMMAND; decided by someone else at the same moment \u2192 409 CONCURRENT_UPDATE. Records the decision; the command is not executed. (The old checkerUserId parameter is gone.) ADMIN.",
+            "description": "?command=reject. The checker is the signed-in user and must not be the maker \u2192 403 SAME_USER. Maker recorded before V72 (unverified:) \u2192 403 UNVERIFIED_MAKER \u2014 withdraw and resubmit. Already decided \u2192 400 NOT_PENDING; other command \u2192 400 UNKNOWN_COMMAND; decided by someone else at the same moment \u2192 409 CONCURRENT_UPDATE. Records the decision; the command is not executed. (The old checkerUserId parameter is gone.) ADMIN.",
             "auth": {
               "type": "bearer",
               "bearer": [

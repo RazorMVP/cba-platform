@@ -2692,7 +2692,7 @@ Content-Type: application/json
   "commandAsJson": "{\"officeId\":\"…\"}", "status": "APPROVED",
   "madeBy": "teller.bola", "madeOnDate": "2026-12-17T09:00:00Z",
   "checkedBy": "admin.ade", "checkedOnDate": "2026-12-17T09:05:00Z", "processingResult": "APPROVED" }</code></pre>
-<div class="callout info">Entries made before V72 show <code>madeBy</code> / <code>checkedBy</code> as <code>unverified:&lt;id&gt;</code> — those ids came from the client and were never checked.</div>
+<div class="callout info">Entries made before V72 show <code>madeBy</code> / <code>checkedBy</code> as <code>unverified:&lt;id&gt;</code> — those ids came from the client and were never checked. A PENDING entry with an unverified maker can't be approved or rejected (<code>403 UNVERIFIED_MAKER</code> — the real maker could otherwise approve it); an ADMIN withdraws it and it is submitted again.</div>
 </section>
 
 <!-- DATATABLES ──────────────────────────────────────────────────────────── -->

@@ -57,6 +57,21 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 110) — 2026-12-17
+**Dependabot triage (D.1), part 1: the `maven` build image is no longer updated by Dependabot. It read the JDK in `3.9-eclipse-temurin-21-alpine` as part of the version and proposed Java 27 build images (#274 backend, #275 card-service, #334 fep-service) — Java 27 is not an LTS and the services target 21 — although Java 21 tags exist up to `3.10.3-eclipse-temurin-21-alpine` (Docker Hub, checked). Those three PRs and #336 (Keycloak 23.0 → 26.8, a major the cont. 109 rule now blocks) are closed.**
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `.github/dependabot.yml` | `maven` ignored in the backend, card-service and fep-service Docker entries (fep-service's major-only rule replaced) |
+| `CLAUDE.md` | Dependabot list: why `maven` is ignored; ignore rules name the image without the registry |
+
+#### Key Patterns / Decisions
+- GitHub's docs say nothing on how Dependabot treats a variant suffix in a Docker tag, and `ignore: versions` takes Bundler syntax with no wildcard, so no rule can say "temurin-21 only". The build stage ships nothing and the floating `3.9-…-21-alpine` tag already pulls the newest 3.9.x on Java 21 at every build — ignoring the image entirely loses nothing.
+
+#### Gate
+API surface unchanged — verified via gate grep; no api-reference/postman edits owed.
+
 ### Session 125 (cont. 109) — 2026-12-17
 **Dependabot's weekly `pub in /mobile` job had failed every run (seen 2026-11-23 → 2026-12-17: "/mobile/pubspec.yaml not found") — `mobile/` is not in git (the Flutter app is Phase 3). Entry removed with a comment to re-add it with the first `pubspec.yaml`. H.1 recorded as merged (A #332 `fb90dbc`, B #333 `04874e3`).**
 

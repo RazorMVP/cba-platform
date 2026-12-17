@@ -135,6 +135,10 @@ updates:
     ignore:
       - dependency-name: 'eclipse-temurin'
         update-types: ['version-update:semver-major']
+      # Build stage only (nothing in it ships). The floating tag 3.9-eclipse-temurin-21-alpine already pulls the
+      # newest 3.9.x on Java 21 at every build; Dependabot misreads the JDK in the tag and proposes Java 27 builds
+      # (#274, #275, #334). Maven 3.10 is a deliberate manual change.
+      - dependency-name: 'maven'
 
   - package-ecosystem: docker
     directory: /card-service
@@ -143,6 +147,10 @@ updates:
     ignore:
       - dependency-name: 'eclipse-temurin'
         update-types: ['version-update:semver-major']
+      # Build stage only (nothing in it ships). The floating tag 3.9-eclipse-temurin-21-alpine already pulls the
+      # newest 3.9.x on Java 21 at every build; Dependabot misreads the JDK in the tag and proposes Java 27 builds
+      # (#274, #275, #334). Maven 3.10 is a deliberate manual change.
+      - dependency-name: 'maven'
 
   # fep-service, web and Keycloak got Dockerfiles in H.1 (cont. 107–108): base images watched like the others.
   - package-ecosystem: docker
@@ -152,8 +160,10 @@ updates:
     ignore:
       - dependency-name: 'eclipse-temurin'
         update-types: ['version-update:semver-major']
+      # Build stage only (nothing in it ships). The floating tag 3.9-eclipse-temurin-21-alpine already pulls the
+      # newest 3.9.x on Java 21 at every build; Dependabot misreads the JDK in the tag and proposes Java 27 builds
+      # (#274, #275, #334). Maven 3.10 is a deliberate manual change.
       - dependency-name: 'maven'
-        update-types: ['version-update:semver-major']
 
   - package-ecosystem: docker
     directory: /web

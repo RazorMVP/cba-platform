@@ -10,6 +10,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -71,7 +72,7 @@ public class ClientImageService {
             return imageRepository.save(img);
 
         } catch (IOException e) {
-            throw new RuntimeException("Failed to read uploaded file", e);
+            throw new UncheckedIOException("Failed to read uploaded file", e);
         }
     }
 

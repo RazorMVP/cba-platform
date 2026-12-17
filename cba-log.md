@@ -155,6 +155,29 @@ API surface unchanged — verified via gate grep; no api-reference/postman edits
 #### Gate
 API surface unchanged — verified via gate grep; no api-reference/postman edits owed.
 
+### Session 125 (cont. 112) — 2026-12-17
+**Dependabot triage T.1, PR 2: backend — Lombok 1.18.38 → 1.18.48, springdoc 2.8.6 → 2.10.2, ZXing 3.5.3 → 3.5.4 (`core` and `javase`; Dependabot bumped only `javase`), JaCoCo 0.8.15 → 0.8.16, SpotBugs plugin 4.8.6.6 → 4.10.5.0. Replaces #166, #175, #182, #351, #353. SpotBugs 4.10 runs on local Java 25 (4.8 couldn't) and its new "throws" detectors found 7 Low issues — fixed in code, behaviour unchanged.**
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `backend/pom.xml` | versions above |
+| `bulkimport/BulkImportService.java`, `BulkImportController.java` | `throws Exception` → `throws IOException` (the CSV parser's only checked exception) |
+| `config/CacheConfig.java` | `MissOnFailure` extends `SimpleCacheErrorHandler` — evict/clear keep Spring's rethrow instead of a hand-written `throw e` |
+| `customer/ClientImageService.java` | `UncheckedIOException` instead of a bare `RuntimeException` |
+| `wallet/QrPaymentService.java` | catches `JsonProcessingException` / `WriterException \| IOException` (were `Exception`), throws `IllegalStateException` |
+| `backend/docs/openapi-snapshot.yaml` | regenerated for springdoc 2.10: `required` lists, `format: email`, `exclusiveMinimum: 0`, `LocalTime` as `format: time-local` — read from bean validation the API already enforced |
+| `CLAUDE.md` | Lombok, springdoc, ZXing, last-commit rows; the Java 25 SpotBugs gotcha marked resolved |
+
+#### Key Patterns / Decisions
+- Every changed exception still ends in the same `GlobalExceptionHandler` 500 (no handler for `IllegalStateException` / `UncheckedIOException`), so no response changes.
+
+#### Build Verification
+- `spotbugs:check` (local, Java 25): 7 findings → **0**. `clean verify -Pfull-integration` (Testcontainers, coverage check): **1241 tests, 0 failures, 0 errors**; JaCoCo 76% overall (check passes).
+
+#### Gate
+API surface unchanged — verified via gate grep (snapshot change is springdoc's rendering of existing validation); no api-reference/postman edits owed.
+
 ### Session 125 (cont. 111) — 2026-12-17
 **Dependabot triage T.1, PR 1: card-service + fep-service dependency bumps together (they share every version). Lombok 1.18.38 → 1.18.48, BouncyCastle 1.86 → 1.87, Maven wrapper 3.3.2 → 3.3.4 (both); JSch 0.2.23 → 0.2.26 and springdoc 2.8.6 → 2.10.2 (card-service). Replaces Dependabot #55, #84, #86, #91, #92, #248, #249, #354. Obsolete PRs closed: #64 (PrimeNG, removed in cont. 50), #69 (PDFBox 3.0.8 already on main), #77/#78 (Node 25, not an LTS).**
 

@@ -71,6 +71,7 @@ components:
           type: "string"
       required:
       - "amount"
+      - "reason"
       type: "object"
     AccountHoldResponse:
       properties:
@@ -1377,8 +1378,7 @@ components:
       properties:
         data:
           items:
-            additionalProperties:
-              type: "object"
+            additionalProperties: {}
             type: "object"
           type: "array"
         errors:
@@ -1798,8 +1798,7 @@ components:
     ApiResponseMapStringObject:
       properties:
         data:
-          additionalProperties:
-            type: "object"
+          additionalProperties: {}
           type: "object"
         errors:
           items:
@@ -1856,8 +1855,7 @@ components:
       type: "object"
     ApiResponseObject:
       properties:
-        data:
-          type: "object"
+        data: {}
         errors:
           items:
             $ref: "#/components/schemas/ApiError"
@@ -2912,8 +2910,7 @@ components:
       type: "object"
     ApiResponseVoid:
       properties:
-        data:
-          type: "object"
+        data: {}
         errors:
           items:
             $ref: "#/components/schemas/ApiError"
@@ -2990,9 +2987,12 @@ components:
           minLength: 1
           type: "string"
         requestId:
+          exclusiveMinimum: 0
           format: "int32"
           type: "integer"
       required:
+      - "method"
+      - "relativeUrl"
       - "requestId"
       type: "object"
     BatchResponse:
@@ -3141,6 +3141,7 @@ components:
           type: "number"
       required:
       - "amount"
+      - "currencyCode"
       type: "object"
     CardDebitRequest:
       properties:
@@ -3172,6 +3173,8 @@ components:
           type: "number"
       required:
       - "amount"
+      - "currencyCode"
+      - "reference"
       type: "object"
     CardFunds:
       properties:
@@ -3202,6 +3205,8 @@ components:
           type: "string"
       required:
       - "amount"
+      - "currencyCode"
+      - "reference"
       type: "object"
     CardHoldResult:
       properties:
@@ -3270,6 +3275,9 @@ components:
           type: "string"
       required:
       - "amount"
+      - "currencyCode"
+      - "reference"
+      - "scheme"
       - "settlementDate"
       type: "object"
     CardSchemeSettlementResult:
@@ -3373,7 +3381,7 @@ components:
           format: "date"
           type: "string"
         endTime:
-          example: "14:30:00"
+          format: "time-local"
           type: "string"
         fullDay:
           type: "boolean"
@@ -3385,8 +3393,10 @@ components:
           format: "date"
           type: "string"
         startTime:
-          example: "14:30:00"
+          format: "time-local"
           type: "string"
+      required:
+      - "staffId"
       type: "object"
     CashierResponse:
       properties:
@@ -3398,7 +3408,7 @@ components:
           format: "date"
           type: "string"
         endTime:
-          example: "14:30:00"
+          format: "time-local"
           type: "string"
         fullDay:
           type: "boolean"
@@ -3411,7 +3421,7 @@ components:
           format: "date"
           type: "string"
         startTime:
-          example: "14:30:00"
+          format: "time-local"
           type: "string"
         tellerId:
           format: "uuid"
@@ -3473,6 +3483,7 @@ components:
           format: "uuid"
           type: "string"
       required:
+      - "name"
       - "officeId"
       type: "object"
     CenterResponse:
@@ -3933,6 +3944,7 @@ components:
           type: "string"
       required:
       - "customerId"
+      - "scopes"
       type: "object"
     ConsentResponse:
       properties:
@@ -4132,6 +4144,7 @@ components:
           format: "date"
           type: "string"
         email:
+          format: "email"
           minLength: 1
           type: "string"
         firstName:
@@ -4151,6 +4164,10 @@ components:
         phone:
           pattern: "^\\+?[1-9]\\d{7,14}$"
           type: "string"
+      required:
+      - "email"
+      - "firstName"
+      - "lastName"
       type: "object"
     CreateDataTableRequest:
       properties:
@@ -4422,6 +4439,10 @@ components:
           maxLength: 100
           minLength: 0
           type: "string"
+      required:
+      - "actionName"
+      - "commandAsJson"
+      - "entityName"
       type: "object"
     CreateMappingRequest:
       properties:
@@ -4494,6 +4515,7 @@ components:
           type: "string"
       required:
       - "customerId"
+      - "name"
       type: "object"
     CreateRoleRequest:
       properties:
@@ -4618,6 +4640,7 @@ components:
     CreateUserRequest:
       properties:
         email:
+          format: "email"
           minLength: 1
           type: "string"
         firstName:
@@ -4644,6 +4667,13 @@ components:
         username:
           minLength: 1
           type: "string"
+      required:
+      - "email"
+      - "firstName"
+      - "lastName"
+      - "password"
+      - "roles"
+      - "username"
       type: "object"
     CreditBureauIntegration:
       properties:
@@ -5060,6 +5090,7 @@ components:
           type: "string"
       required:
       - "payerAccountId"
+      - "token"
       type: "object"
     DefinitionRequest:
       properties:
@@ -5356,6 +5387,8 @@ components:
           type: "string"
       required:
       - "accountType"
+      - "name"
+      - "shortName"
       type: "object"
     DepositProductResponse:
       properties:
@@ -5509,6 +5542,8 @@ components:
           type: "string"
       required:
       - "amount"
+      - "consentId"
+      - "currency"
       - "destinationAccountId"
       - "sourceAccountId"
       type: "object"
@@ -5557,6 +5592,7 @@ components:
           type: "string"
       required:
       - "amount"
+      - "glCode"
       type: "object"
     ExchangeRateRequest:
       properties:
@@ -5572,7 +5608,9 @@ components:
           minLength: 3
           type: "string"
       required:
+      - "fromCurrency"
       - "rate"
+      - "toCurrency"
       type: "object"
     ExchangeRateResponse:
       properties:
@@ -5602,10 +5640,14 @@ components:
           maxLength: 500
           minLength: 0
           type: "string"
+      required:
+      - "outcome"
+      - "reason"
       type: "object"
     ExternalPaymentRequest:
       properties:
         amount:
+          exclusiveMinimum: 0
           type: "number"
         beneficiaryBankName:
           type: "string"
@@ -5635,6 +5677,9 @@ components:
           type: "string"
       required:
       - "amount"
+      - "beneficiaryName"
+      - "currencyCode"
+      - "network"
       - "sourceAccountId"
       type: "object"
     FieldConfiguration:
@@ -5962,6 +6007,8 @@ components:
         tellerSessionId:
           format: "uuid"
           type: "string"
+      required:
+      - "reason"
       type: "object"
     ForeclosureQuote:
       properties:
@@ -6138,6 +6185,8 @@ components:
       required:
       - "accountId"
       - "amount"
+      - "consentId"
+      - "currency"
       type: "object"
     FundsConfirmationResponse:
       properties:
@@ -6352,6 +6401,7 @@ components:
           format: "uuid"
           type: "string"
       required:
+      - "name"
       - "officeId"
       type: "object"
     GroupResponse:
@@ -6702,6 +6752,7 @@ components:
         regulatoryReference:
           type: "string"
       required:
+      - "currencyCode"
       - "minimumBalance"
       type: "object"
     LiquidityReserveRequirement:
@@ -7333,6 +7384,8 @@ components:
       - "minInterestRate"
       - "minPrincipal"
       - "minTermMonths"
+      - "name"
+      - "shortName"
       type: "object"
     LoanProductResponse:
       properties:
@@ -7889,6 +7942,9 @@ components:
           format: "date"
           type: "string"
       required:
+      - "credits"
+      - "currencyCode"
+      - "debits"
       - "transactionDate"
       type: "object"
     Note:
@@ -8028,6 +8084,9 @@ components:
         parentId:
           format: "uuid"
           type: "string"
+      required:
+      - "externalId"
+      - "name"
       type: "object"
     OfficeResponse:
       properties:
@@ -10181,6 +10240,8 @@ components:
           type: "string"
         schemeFeeAmount:
           type: "number"
+      required:
+      - "reference"
       type: "object"
     PrepaidMovementResult:
       properties:
@@ -10214,6 +10275,8 @@ components:
         refundReference:
           minLength: 1
           type: "string"
+      required:
+      - "refundReference"
       type: "object"
     PrepaidTransferRequest:
       properties:
@@ -10233,6 +10296,8 @@ components:
         reference:
           minLength: 1
           type: "string"
+      required:
+      - "reference"
       type: "object"
     ProvisioningCriteria:
       properties:
@@ -10412,6 +10477,8 @@ components:
         status:
           minLength: 1
           type: "string"
+      required:
+      - "status"
       type: "object"
     RecurringDepositAccount:
       properties:
@@ -10609,6 +10676,7 @@ components:
           - "WEB"
           type: "string"
       required:
+      - "fcmToken"
       - "platform"
       type: "object"
     RegisterRequest:
@@ -10625,6 +10693,8 @@ components:
         reason:
           minLength: 1
           type: "string"
+      required:
+      - "reason"
       type: "object"
     RepaymentAnalyticsResponse:
       properties:
@@ -10763,6 +10833,8 @@ components:
           type: "string"
         parameterType:
           type: "string"
+      required:
+      - "parameterName"
       type: "object"
     ReportParameterResponse:
       properties:
@@ -10802,6 +10874,9 @@ components:
           type: "string"
         reportType:
           type: "string"
+      required:
+      - "reportName"
+      - "reportSql"
       type: "object"
     ReportResponse:
       properties:
@@ -10880,6 +10955,8 @@ components:
         reason:
           minLength: 1
           type: "string"
+      required:
+      - "reason"
       type: "object"
     ReviewRequest:
       properties:
@@ -10892,6 +10969,8 @@ components:
           maxLength: 500
           minLength: 0
           type: "string"
+      required:
+      - "reason"
       type: "object"
     Role:
       properties:
@@ -11070,6 +11149,10 @@ components:
         userId:
           minLength: 1
           type: "string"
+      required:
+      - "body"
+      - "title"
+      - "userId"
       type: "object"
     SendResult:
       properties:
@@ -11481,6 +11564,8 @@ components:
           format: "uuid"
           type: "string"
       required:
+      - "firstName"
+      - "lastName"
       - "officeId"
       type: "object"
     StaffResponse:
@@ -11884,6 +11969,8 @@ components:
           maxLength: 500
           minLength: 0
           type: "string"
+      required:
+      - "reason"
       type: "object"
     SystemPaymentType:
       properties:
@@ -11987,6 +12074,9 @@ components:
         startDate:
           format: "date"
           type: "string"
+      required:
+      - "branchCode"
+      - "name"
       type: "object"
     TellerResponse:
       properties:
@@ -12220,7 +12310,10 @@ components:
           type: "string"
       required:
       - "amount"
+      - "counterpartyName"
+      - "direction"
       - "interestRate"
+      - "reference"
       - "startDate"
       type: "object"
     TreasuryPlacement:
@@ -12324,9 +12417,12 @@ components:
           format: "date"
           type: "string"
       required:
+      - "counterpartyName"
       - "interestRate"
       - "maturityDate"
+      - "placementType"
       - "principal"
+      - "reference"
       - "startDate"
       type: "object"
     TrialBalanceResponse:
@@ -12432,6 +12528,7 @@ components:
           format: "date"
           type: "string"
         email:
+          format: "email"
           type: "string"
         firstName:
           maxLength: 100
@@ -12610,6 +12707,8 @@ components:
         waiveDate:
           format: "date"
           type: "string"
+      required:
+      - "reason"
       type: "object"
     WebhookRequest:
       properties:
@@ -12653,6 +12752,8 @@ components:
         writeOffDate:
           format: "date"
           type: "string"
+      required:
+      - "reason"
       type: "object"
   securitySchemes:
     oauth2:
@@ -23585,8 +23686,7 @@ paths:
           content:
             '*/*':
               schema:
-                additionalProperties:
-                  type: "object"
+                additionalProperties: {}
                 type: "object"
           description: "OK"
       security:
@@ -23619,8 +23719,7 @@ paths:
           content:
             '*/*':
               schema:
-                additionalProperties:
-                  type: "object"
+                additionalProperties: {}
                 type: "object"
           description: "OK"
       security:
@@ -23672,8 +23771,7 @@ paths:
           content:
             '*/*':
               schema:
-                additionalProperties:
-                  type: "object"
+                additionalProperties: {}
                 type: "object"
           description: "OK"
       security:

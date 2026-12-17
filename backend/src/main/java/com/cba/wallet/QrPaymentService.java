@@ -6,7 +6,9 @@ import com.cba.common.exception.CbaException;
 import com.cba.payment.PaymentService;
 import com.cba.payment.dto.TransferRequest;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.google.zxing.BarcodeFormat;
+import com.google.zxing.WriterException;
 import com.google.zxing.client.j2se.MatrixToImageWriter;
 import com.google.zxing.qrcode.QRCodeWriter;
 import lombok.RequiredArgsConstructor;
@@ -14,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.Base64;
@@ -82,8 +85,8 @@ public class QrPaymentService {
         String payloadJson;
         try {
             payloadJson = objectMapper.writeValueAsString(payloadMap);
-        } catch (Exception e) {
-            throw new RuntimeException("Failed to serialize QR payload", e);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("Failed to serialize QR payload", e);
         }
 
         // Persist token for server-side validation at decode time
@@ -155,8 +158,8 @@ public class QrPaymentService {
             var stream = new ByteArrayOutputStream();
             MatrixToImageWriter.writeToStream(matrix, "PNG", stream);
             return Base64.getEncoder().encodeToString(stream.toByteArray());
-        } catch (Exception e) {
-            throw new RuntimeException("QR rendering failed", e);
+        } catch (WriterException | IOException e) {
+            throw new IllegalStateException("QR rendering failed", e);
         }
     }
 }

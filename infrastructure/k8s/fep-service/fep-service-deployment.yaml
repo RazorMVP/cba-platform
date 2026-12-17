@@ -19,10 +19,28 @@ spec:
       labels:
         app: fep-service
     spec:
+      # H.1 (cont. 107): non-root with a fixed UID, read-only root filesystem, no privilege escalation, all
+      # capabilities dropped, RuntimeDefault seccomp — the namespace enforces Pod Security "restricted".
+      # Anything the process writes goes to a volume declared below; add one for any new write path.
+      automountServiceAccountToken: false   # nothing here calls the Kubernetes API
+      enableServiceLinks: false   # no Docker-link env vars: Service "redis" injected REDIS_PORT=tcp://…, which card-service read as its port
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
       terminationGracePeriodSeconds: 30
       containers:
         - name: fep-service
-          image: ghcr.io/razormvp/cba-platform/cba-fep-service:latest
+          # built by fep-service-ci (sha-<7> + main); no deploy job yet (backlog 8)
+          image: ghcr.io/razormvp/cba-platform/cba-fep-service:main
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           ports:
             - name: http
               containerPort: 8082
@@ -43,6 +61,9 @@ spec:
                 secretKeyRef:
                   name: fep-service-secret
                   key: CBA_FEP_SERVICE_SECRET
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
           resources:
             requests:
               memory: "256Mi"
@@ -66,3 +87,7 @@ spec:
             periodSeconds: 30
             timeoutSeconds: 5
             failureThreshold: 3
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi

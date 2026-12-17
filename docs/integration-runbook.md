@@ -221,6 +221,13 @@ Legend for **State**:
 > `FEP_CARD_SERVICE_OAUTH_URI` (a ConfigMap key containing "TOKEN" trips Trivy KSV-0109). The old `*_TOKEN_URI`
 > names are still read as a fallback, so an existing environment keeps working; the new name wins when both are set.
 >
+> **Kubernetes go-live values added in cont. 107 (H.1):** `backend-secret` now carries **`ENCRYPTION_KEY`** (customer
+> PII; the backend refuses to start without it — it was missing, so the backend never started on Kubernetes) and
+> **`MAIL_USERNAME` / `MAIL_PASSWORD`**; `backend-config` carries **`MAIL_HOST`** (placeholder) and `MAIL_PORT` 587 (§5 —
+> MailHog isn't deployed there). Keycloak runs **`cba-keycloak`** (pre-built for PostgreSQL; the stock image with
+> `--optimized` ignored `KC_DB`). Customer images are stored in the database (`APP_IMAGE_STORAGE: DATABASE`). The
+> namespace enforces Pod Security "restricted" — every pod is non-root with a read-only root filesystem.
+>
 > **`KEYCLOAK_DB_PASSWORD` must be a real value in `postgres-main-secret`** before postgres-main first starts:
 > the k8s init script (`postgres-main-init`) stops on an empty value or the `<CHANGE_ME>` placeholder — until
 > cont. 106 it fell back to a password published in this repository.

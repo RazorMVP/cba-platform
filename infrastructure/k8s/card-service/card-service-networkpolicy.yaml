@@ -1,6 +1,7 @@
 # Only these may open connections to card-service pods (port 8081):
 #   - fep-service      (ISO 8583 authorizations → /api/v1/internal/**, BIN lookups)
 #   - backend          (Open Banking card reads → /api/v1/cards/**)
+#   - web              (the back office's /card-svc/ proxy → card screens; cont. 107)
 #   - ingress controller (public card API, 3DS ACS, admin web) — namespace "ingress-nginx" is
 #     an ASSUMPTION; change it to wherever your controller runs (kubectl get pods -A | grep ingress).
 # Everything else in the cluster is refused. A NetworkPolicy is port-level, not path-level: the
@@ -28,6 +29,9 @@ spec:
         - podSelector:
             matchLabels:
               app: backend
+        - podSelector:
+            matchLabels:
+              app: web
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: ingress-nginx

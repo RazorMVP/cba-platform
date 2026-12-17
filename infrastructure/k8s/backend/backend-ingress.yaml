@@ -10,13 +10,13 @@ metadata:
   name: backend-ingress
   namespace: cba-platform
   annotations:
-    kubernetes.io/ingress.class: nginx
     nginx.ingress.kubernetes.io/proxy-body-size: "50m"
     nginx.ingress.kubernetes.io/proxy-read-timeout: "300"
     nginx.ingress.kubernetes.io/proxy-send-timeout: "300"
     # Uncomment for TLS with cert-manager:
     # cert-manager.io/cluster-issuer: letsencrypt-prod
 spec:
+  ingressClassName: nginx   # replaces the deprecated kubernetes.io/ingress.class annotation
   # Uncomment for TLS:
   # tls:
   #   - hosts:

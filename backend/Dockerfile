@@ -14,10 +14,12 @@ FROM eclipse-temurin:21-jre-alpine
 
 WORKDIR /app
 
-# Create non-root user for security. /app stays root-owned, so pre-create the
-# writable upload root (FileSystemStorageProvider's default ./uploads/customer-images)
-# or the app crashes at startup with AccessDeniedException.
-RUN addgroup -S cba && adduser -S cba -G cba \
+# Create non-root user for security, with a FIXED numeric UID/GID (10001): Kubernetes'
+# runAsNonRoot can only verify a numeric user (a name is refused at pod start), and the
+# k8s manifests set runAsUser/runAsGroup/fsGroup 10001 to match. /app stays root-owned,
+# so pre-create the writable upload root (FileSystemStorageProvider's default
+# ./uploads/customer-images, used by compose) or the app crashes with AccessDeniedException.
+RUN addgroup -S -g 10001 cba && adduser -S -u 10001 -G cba cba \
     && mkdir -p /app/uploads && chown cba:cba /app/uploads
 
 # Copy the fat jar
@@ -27,7 +29,7 @@ COPY --from=builder /app/target/*.jar app.jar
 HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
     CMD wget -qO- http://localhost:8080/actuator/health || exit 1
 
-USER cba
+USER 10001:10001
 EXPOSE 8080
 
 ENTRYPOINT ["java", \

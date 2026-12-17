@@ -16,10 +16,28 @@ spec:
       labels:
         app: backend
     spec:
+      # H.1 (cont. 107): non-root with a fixed UID, read-only root filesystem, no privilege escalation, all
+      # capabilities dropped, RuntimeDefault seccomp — the namespace enforces Pod Security "restricted".
+      # Anything the process writes goes to a volume declared below; add one for any new write path.
+      automountServiceAccountToken: false   # nothing here calls the Kubernetes API
+      enableServiceLinks: false   # no Docker-link env vars: Service "redis" injected REDIS_PORT=tcp://…, which card-service read as its port
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
       terminationGracePeriodSeconds: 60
       containers:
         - name: backend
-          image: ghcr.io/razormvp/cba-platform/cba-backend:latest
+          # bootstrap tag (CI pushes sha-<7> + main, never latest); the deploy job pins sha-<7>. No trailing comment: its check is anchored to the end of the line
+          image: ghcr.io/razormvp/cba-platform/cba-backend:main
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           ports:
             - name: http
               containerPort: 8080
@@ -47,6 +65,21 @@ spec:
                 secretKeyRef:
                   name: backend-secret
                   key: CUSTOMER_NAME_INDEX_KEY
+            - name: ENCRYPTION_KEY   # customer PII encryption key; backend refuses to start without it
+              valueFrom:
+                secretKeyRef:
+                  name: backend-secret
+                  key: ENCRYPTION_KEY
+            - name: MAIL_USERNAME   # SMTP relay login (runbook §5)
+              valueFrom:
+                secretKeyRef:
+                  name: backend-secret
+                  key: MAIL_USERNAME
+            - name: MAIL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: backend-secret
+                  key: MAIL_PASSWORD
             - name: JASYPT_ENCRYPTOR_PASSWORD
               valueFrom:
                 secretKeyRef:
@@ -57,6 +90,9 @@ spec:
                 secretKeyRef:
                   name: backend-secret
                   key: CBA_BACKEND_SERVICE_SECRET
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
           resources:
             requests:
               memory: "512Mi"
@@ -85,3 +121,7 @@ spec:
               exec:
                 # Allow in-flight requests to complete before shutdown
                 command: ["sh", "-c", "sleep 5"]
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi

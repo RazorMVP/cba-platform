@@ -16,13 +16,34 @@ spec:
       labels:
         app: web
     spec:
+      # H.1 (cont. 107): non-root with a fixed UID, read-only root filesystem, no privilege escalation, all
+      # capabilities dropped, RuntimeDefault seccomp — the namespace enforces Pod Security "restricted".
+      # Anything the process writes goes to a volume declared below; add one for any new write path.
+      automountServiceAccountToken: false   # nothing here calls the Kubernetes API
+      enableServiceLinks: false   # no Docker-link env vars: Service "redis" injected REDIS_PORT=tcp://…, which card-service read as its port
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        fsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: web
           # nginx image serving the pre-built Angular SPA dist
-          image: ghcr.io/razormvp/cba-platform/cba-web:latest
+          # built by web-ci (sha-<7> + main); no deploy job yet (backlog 8)
+          image: ghcr.io/razormvp/cba-platform/cba-web:main
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           ports:
             - name: http
-              containerPort: 80
+              containerPort: 8080   # nginx-unprivileged: no root, so no port below 1024
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
           resources:
             requests:
               memory: "64Mi"
@@ -33,7 +54,7 @@ spec:
           readinessProbe:
             httpGet:
               path: /
-              port: 80
+              port: 8080
             initialDelaySeconds: 10
             periodSeconds: 10
             timeoutSeconds: 5
@@ -41,8 +62,12 @@ spec:
           livenessProbe:
             httpGet:
               path: /
-              port: 80
+              port: 8080
             initialDelaySeconds: 15
             periodSeconds: 30
             timeoutSeconds: 5
             failureThreshold: 3
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi

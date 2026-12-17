@@ -5,3 +5,9 @@ metadata:
   labels:
     app.kubernetes.io/managed-by: kubectl
     app.kubernetes.io/part-of: cba-platform
+    # H.1 (cont. 107): the API server refuses any pod that isn't non-root, without privilege escalation,
+    # with all capabilities dropped and a RuntimeDefault seccomp profile (Pod Security Standard "restricted").
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted

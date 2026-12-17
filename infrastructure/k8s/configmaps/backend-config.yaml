@@ -10,10 +10,16 @@ data:
   REPORTING_DB_USERNAME: "cba_reporting"
   SPRING_DATA_REDIS_HOST: "redis"
   SPRING_DATA_REDIS_PORT: "6379"
-  SPRING_MAIL_HOST: "mailhog"
-  SPRING_MAIL_PORT: "1025"
+  # SMTP (runbook §5) — a go-live value: MailHog is a dev mail catcher and isn't deployed here (cont. 107: this
+  # pointed at it, so /actuator/health stayed DOWN on mail). Username/password are in backend-secret.
+  # Until a real relay is set, overall health reports mail DOWN; the probes use the readiness/liveness groups.
+  MAIL_HOST: "<CHANGE_ME_SMTP_HOST>"
+  MAIL_PORT: "587"
   SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: "http://keycloak:8180/realms/cba"
   CARD_SERVICE_BASE_URL: "http://card-service:8081"
+  # Customer images in the database (H.1, cont. 107): FILE_SYSTEM wrote them into one pod's container — lost on
+  # restart, missing on the other replicas, and impossible on a read-only root filesystem. S3: runbook §6.
+  APP_IMAGE_STORAGE: "DATABASE"
   # Same Keycloak host as card-service's issuer, so the service token's iss matches.
   CARD_SERVICE_OAUTH_URI: "http://keycloak:8180/realms/cba/protocol/openid-connect/token"
   # Replace with your actual domain in production

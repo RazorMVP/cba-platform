@@ -16,9 +16,27 @@ spec:
       labels:
         app: keycloak
     spec:
+      # H.1 (cont. 107): non-root with a fixed UID, read-only root filesystem, no privilege escalation, all
+      # capabilities dropped, RuntimeDefault seccomp — the namespace enforces Pod Security "restricted".
+      # Anything the process writes goes to a volume declared below; add one for any new write path.
+      automountServiceAccountToken: false   # nothing here calls the Kubernetes API
+      enableServiceLinks: false   # no Docker-link env vars: Service "redis" injected REDIS_PORT=tcp://…, which card-service read as its port
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 0
+        fsGroup: 0
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: keycloak
-          image: quay.io/keycloak/keycloak:23.0
+          # infrastructure/keycloak/Dockerfile, pre-built for PostgreSQL so --optimized starts (H.1, cont. 107)
+          image: ghcr.io/razormvp/cba-platform/cba-keycloak:main
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           args: ["start", "--import-realm", "--optimized"]
           ports:
             - name: http
@@ -49,8 +67,6 @@ spec:
                 secretKeyRef:
                   name: keycloak-secret
                   key: CBA_CARD_SERVICE_SECRET
-            - name: KC_DB
-              value: postgres
             - name: KC_DB_URL
               value: jdbc:postgresql://postgres-main:5432/keycloak_db
             - name: KC_DB_USERNAME
@@ -71,6 +87,10 @@ spec:
             - name: KC_LOG_LEVEL
               value: INFO
           volumeMounts:
+            - name: data
+              mountPath: /opt/keycloak/data
+            - name: tmp
+              mountPath: /tmp
             - name: realm-config
               mountPath: /opt/keycloak/data/import
               readOnly: true
@@ -98,6 +118,12 @@ spec:
             timeoutSeconds: 10
             failureThreshold: 3
       volumes:
+        - name: data
+          emptyDir:
+            sizeLimit: 256Mi
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi
         - name: realm-config
           configMap:
             name: keycloak-realm

@@ -9,8 +9,14 @@ data:
   SPRING_DATASOURCE_USERNAME: "card_user"
   SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: "http://keycloak:8180/realms/cba"
   BACKEND_BASE_URL: "http://backend:8080"
+  # Rate limiting and the BIN cache (cont. 107): card-service reads REDIS_HOST / REDIS_PORT, which were never set here,
+  # so it looked for Redis on localhost (and Kubernetes' injected REDIS_PORT=tcp://… crashed it before that showed).
+  REDIS_HOST: "redis"
+  REDIS_PORT: "6379"
   # Same Keycloak host as the backend's issuer, so the service token's iss matches.
   BACKEND_OAUTH_URI: "http://keycloak:8180/realms/cba/protocol/openid-connect/token"
-  FEP_HOST: "fep-service"   # card-service reads FEP_HOST (fep.host); FEP_TCP_HOST was never read — cont. 106
+  # card-service reads FEP_HOST (fep.host; FEP_TCP_HOST was never read). The FEP's ISO 8583 port is behind the
+  # Service fep-service-tcp — there is no Service named fep-service (cont. 107: cont. 106 set "fep-service").
+  FEP_HOST: "fep-service-tcp"
   FEP_TCP_PORT: "8583"
   CARD_BUREAU_NAME: "CBA_BUREAU"

@@ -36,7 +36,7 @@
          Mockito 5.17.0 / Byte Buddy 1.17.8 / Surefire 3.5.6 come from this BOM and support
          Java 25, so the old overrides for Spring Boot 3.2.5 are gone. -->
     <tomcat.version>10.1.60</tomcat.version>
-    <netty.version>4.1.138.Final</netty.version>
+    <netty.version>4.2.22.Final</netty.version>
     <log4j2.version>2.26.1</log4j2.version>
     <jackson-bom.version>2.21.7</jackson-bom.version>
     <commons-lang3.version>3.18.0</commons-lang3.version>

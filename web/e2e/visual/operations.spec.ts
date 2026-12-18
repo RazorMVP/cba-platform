@@ -192,3 +192,52 @@ test.describe('list filters go to the server (3a-3a)', () => {
     expect(seen.map((p) => p.get('customerId'))).toEqual(seen.map(() => 'c1000000-0000-4000-8000-000000000001'));
   });
 });
+
+/**
+ * 3a-3b. Loan detail is a money screen (phase 3 rule 2): only its amounts' currency and two labels
+ * change, so its write actions must post byte for byte what they posted before. Added on the
+ * unchanged screens (commit A); they pass unchanged after the conversion.
+ */
+const LOAN = 'd1000000-0000-4000-8000-000000000002';
+
+test.describe('loan detail and teller list write actions (3a-3b)', () => {
+  test('Record Repayment posts amount, date and method only', async ({ page }, info) => {
+    await openScreen(page, `/operations/loans/${LOAN}`, theme(info));
+    await page.getByRole('button', { name: /Record Repayment$/ }).first().click();
+    await page.getByPlaceholder('0.00').fill('125000');
+    await expectRequest(
+      page, 'POST', `/api/v1/loans/${LOAN}/repayments`,
+      () => page.getByRole('button', { name: 'Record Payment' }).click(),
+      { amount: 125000, paymentDate: '2026-12-15', paymentMethod: 'ACCOUNT' },
+      { exact: true },
+    );
+  });
+
+  test('Add Charge posts the definition, amount and no due date', async ({ page }, info) => {
+    await openScreen(page, `/operations/loans/${LOAN}`, theme(info));
+    await page.getByRole('button', { name: /^(receipt )?Charges$/ }).click();
+    await page.getByRole('button', { name: /Add Charge$/ }).first().click();
+    await page.locator('select').filter({ hasText: '— Select a charge —' })
+      .selectOption('c4000000-0000-4000-8000-000000000001');
+    await page.getByPlaceholder('0.00').fill('2500');
+    await expectRequest(
+      page, 'POST', `/api/v1/loans/${LOAN}/charges`,
+      () => page.getByRole('button', { name: 'Add Charge', exact: true }).last().click(),
+      { chargeDefinitionId: 'c4000000-0000-4000-8000-000000000001', amount: 2500, dueDate: null },
+      { exact: true },
+    );
+  });
+
+  test('New Teller posts name, branch and today (Lagos)', async ({ page }, info) => {
+    await openScreen(page, '/operations/teller', theme(info));
+    await page.getByRole('button', { name: /New Teller$/ }).click();
+    await page.getByPlaceholder('e.g. Counter 1 — Main Branch').fill('Counter 4 — Ikeja');
+    await page.getByPlaceholder('e.g. 001').fill('014');
+    await expectRequest(
+      page, 'POST', '/api/v1/tellers',
+      () => page.getByRole('button', { name: /Create Teller$/ }).last().click(),
+      { name: 'Counter 4 — Ikeja', branchCode: '014', startDate: '2026-12-15' },
+      { exact: true },
+    );
+  });
+});

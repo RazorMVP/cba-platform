@@ -425,6 +425,35 @@ describe('LoanDetailComponent', () => {
     expect(navSpy).toHaveBeenCalled();
   });
 
+  describe('amounts are in the loan\'s own currency (they were always dollars)', () => {
+    function render(currencyCode: string | undefined) {
+      svc.get.mockReturnValue(of(loan({ currencyCode, principalAmount: 125000 })));
+      const fixture = TestBed.createComponent(LoanDetailComponent);
+      fixture.detectChanges();
+      fixture.componentInstance.showRepaymentModal = true;
+      fixture.detectChanges();
+      const el = fixture.nativeElement as HTMLElement;
+      const labels = Array.from(el.querySelectorAll('label.form-label')).map(l => l.textContent?.trim());
+      return { text: el.textContent ?? '', labels };
+    }
+
+    it('a GBP loan shows pounds and asks for the repayment in GBP', () => {
+      const { text, labels } = render('GBP');
+      expect(text).toContain('£125,000.00');
+      expect(labels).toContain('Payment Amount (GBP)');
+      expect(text).not.toContain('$');
+      expect(text).not.toContain('USD');
+    });
+
+    it('a loan without a currency shows plain numbers, never dollars', () => {
+      const { text, labels } = render(undefined);
+      expect(text).toContain('125,000.00');
+      expect(labels).toContain('Payment Amount');
+      expect(text).not.toContain('$');
+      expect(text).not.toContain('USD');
+    });
+  });
+
   describe('default dates are today in Lagos, not in UTC', () => {
     // `process` isn't in the spec typings (types: vitest/globals); Node re-reads TZ when it changes.
     const env = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env;

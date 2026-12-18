@@ -13,6 +13,7 @@ import {
 } from '../loan.service';
 import { switchMap } from 'rxjs';
 import { toIsoDate } from '../../../../shared/ui/form-field/dmy-date';
+import { MoneyPipe } from '../../../../shared/ui/money';
 
 /** The API's own error text (envelope errors[0].message), or the fallback. */
 function apiMessage(err: unknown, fallback: string): string {
@@ -26,7 +27,7 @@ export type LoanTab = 'summary' | 'schedule' | 'charges' | 'collateral' | 'docum
   changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-loan-detail',
   standalone: true,
-  imports: [CommonModule, RouterLink, FormsModule, StatusBadgeComponent, CurrencyPipe, DatePipe, PercentPipe],
+  imports: [CommonModule, RouterLink, FormsModule, StatusBadgeComponent, CurrencyPipe, DatePipe, PercentPipe, MoneyPipe],
   templateUrl: './loan-detail.html',
   styleUrl: './loan-detail.scss',
 })

@@ -6,6 +6,7 @@ import {
   AccountingService, JournalEntry, ManualJournalRequest, ManualJournalLine,
   GlAccount,
 } from './accounting.service';
+import { toIsoDate } from '../../shared/ui/form-field/dmy-date';
 
 export interface JournalEntryGroup {
   transactionId: string;
@@ -81,9 +82,9 @@ export class JournalEntriesComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    this.entryDate = new Date().toISOString().slice(0, 10);
-    this.dateFrom  = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
-    this.dateTo    = new Date().toISOString().slice(0, 10);
+    this.entryDate = toIsoDate(new Date());
+    this.dateFrom  = toIsoDate(new Date(Date.now() - 30 * 86400000));
+    this.dateTo    = toIsoDate(new Date());
     this.loadEntries();
     this.svc.listGlAccounts().subscribe({
       next: list => { this.glAccounts = list; },
@@ -173,7 +174,7 @@ export class JournalEntriesComponent implements OnInit {
     this.createError     = '';
     this.entryRef        = '';
     this.entryNote       = '';
-    this.entryDate       = new Date().toISOString().slice(0, 10);
+    this.entryDate       = toIsoDate(new Date());
     this.entryCurrency   = 'USD';
     this.debitLines      = [this.blankLine(), this.blankLine()];
     this.creditLines     = [this.blankLine(), this.blankLine()];

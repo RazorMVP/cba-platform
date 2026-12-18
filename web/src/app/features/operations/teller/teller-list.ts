@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge';
 import { TellerService, Teller, TellerRequest } from './teller.service';
+import { toIsoDate } from '../../../shared/ui/form-field/dmy-date';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -52,7 +53,7 @@ export class TellerListComponent implements OnInit {
     this.showCreateModal = true;
     this.createError     = '';
     this.createWorking   = false;
-    this.form = { name: '', branchCode: '', startDate: new Date().toISOString().slice(0, 10) };
+    this.form = { name: '', branchCode: '', startDate: toIsoDate(new Date()) };
   }
 
   submitCreate(): void {

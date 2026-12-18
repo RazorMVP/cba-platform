@@ -12,6 +12,7 @@ import {
   isOverdue, stillOwed, installmentDisplayStatus,
 } from '../loan.service';
 import { switchMap } from 'rxjs';
+import { toIsoDate } from '../../../../shared/ui/form-field/dmy-date';
 
 /** The API's own error text (envelope errors[0].message), or the fallback. */
 function apiMessage(err: unknown, fallback: string): string {
@@ -89,7 +90,7 @@ export class LoanDetailComponent implements OnInit {
   // Repayment modal
   showRepaymentModal = false;
   repaymentAmount: number | null = null;
-  repaymentDate = new Date().toISOString().slice(0, 10);
+  repaymentDate = toIsoDate(new Date());
   repaymentSaving = false;
   repaymentError = '';
   repaymentMethod: 'ACCOUNT' | 'CASH' = 'ACCOUNT';
@@ -109,7 +110,7 @@ export class LoanDetailComponent implements OnInit {
   showWriteOffModal = false;
   writeOffReason = '';
   writeOffApprovalRef = '';
-  writeOffDate = new Date().toISOString().slice(0, 10);
+  writeOffDate = toIsoDate(new Date());
   writeOffSaving = false;
   writeOffError = '';
 
@@ -130,7 +131,7 @@ export class LoanDetailComponent implements OnInit {
   // Foreclose modal
   showForecloseModal = false;
   forecloseReason = '';
-  forecloseDate = new Date().toISOString().slice(0, 10);
+  forecloseDate = toIsoDate(new Date());
   forecloseSaving = false;
   forecloseError = '';
   forecloseMethod: 'ACCOUNT' | 'CASH' = 'ACCOUNT';

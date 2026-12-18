@@ -439,7 +439,7 @@ describe('LoanDetailComponent', () => {
 
     it('a GBP loan shows pounds and asks for the repayment in GBP', () => {
       const { text, labels } = render('GBP');
-      expect(text).toContain('£125,000.00');
+      expect(text).toContain('GBP 125,000.00');
       expect(labels).toContain('Payment Amount (GBP)');
       expect(text).not.toContain('$');
       expect(text).not.toContain('USD');

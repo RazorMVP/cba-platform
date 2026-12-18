@@ -45,18 +45,18 @@ export class AccountsListComponent implements OnInit {
 
   ngOnInit(): void {
     this.columns = [
-      col.text<Account>('accountNumber', 'Account Number', { width: 170, cellClass: 'accounts-mono' }),
-      col.text<Account>('customerName', 'Customer', { flex: 1.3, minWidth: 180 }),
-      col.template<Account>('accountType', 'Type', this.typeCell, { field: 'accountType', width: 170 }),
-      col.text<Account>('productName', 'Product', { flex: 1, minWidth: 150, cellClass: 'accounts-secondary' }),
+      col.text<Account>('accountNumber', 'Account No.', { width: 140, cellClass: 'accounts-mono' }),
+      col.text<Account>('customerName', 'Customer', { flex: 1.3, minWidth: 150 }),
+      col.template<Account>('accountType', 'Type', this.typeCell, { field: 'accountType', width: 150 }),
+      col.text<Account>('productName', 'Product', { flex: 1, minWidth: 100, cellClass: 'accounts-secondary' }),
       {
         // The amount in the account's own currency (the code replaces the old Currency column);
         // below zero (overdrawn) it stays red, as before.
-        ...col.money<Account>('balance', 'Balance', { width: 170, currency: a => a.currencyCode }),
+        ...col.money<Account>('balance', 'Balance', { width: 180, currency: a => a.currencyCode }),
         cellClassRules: { 'accounts-negative': p => Number(p.value) < 0 },
       },
-      col.template<Account>('status', 'Status', this.statusCell, { field: 'status', width: 130 }),
-      col.date<Account>('openedDate', 'Opened', { format: 'mediumDate', width: 130, cellClass: 'accounts-secondary' }),
+      col.template<Account>('status', 'Status', this.statusCell, { field: 'status', width: 135 }),
+      col.date<Account>('openedDate', 'Opened', { format: 'mediumDate', width: 125, cellClass: 'accounts-secondary' }),
       col.template<Account>('open', 'Open', this.openCell, { width: 56, hideHeader: true }),
     ];
   }

@@ -83,9 +83,7 @@
     "color-contrast | td:nth-child(1) > .inactive.currency-tag",
     "color-contrast | td:nth-child(2) > .inactive.currency-tag"
   ],
-  "teller-list": [
-    "select-name | select"
-  ],
+  "teller-list": [],
   "treasury-placements": [],
   "trial-balance": []
 }

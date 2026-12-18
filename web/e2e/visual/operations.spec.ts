@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, Page, test } from '@playwright/test';
 import { expectRequest } from './request';
 import { FIXED_NOW, openScreen } from './screen';
@@ -239,5 +240,59 @@ test.describe('loan detail and teller list write actions (3a-3b)', () => {
       { name: 'Counter 4 — Ikeja', branchCode: '014', startDate: '2026-12-15' },
       { exact: true },
     );
+  });
+});
+
+test.describe('loans list sheet and New Teller dialog (3a-3b)', () => {
+  const loanSheet = (page: Page) => page.getByRole('dialog', { name: 'Loan LN-000102' });
+  const tellerDialog = (page: Page) => page.getByRole('dialog', { name: 'New Teller Desk' });
+  const overlayAxe = (page: Page) =>
+    new AxeBuilder({ page })
+      .include('.cdk-overlay-container') // the overlay only; the page behind is a11y.spec's
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+  /**
+   * Overlay findings, less one known v1 one: the shared app-status-badge's colours fail contrast in
+   * v1 on every screen (production's look until phase 4; PR 3.0 fixed them in v2, where this must
+   * be zero). Anything else — in either look — fails.
+   */
+  const findings = (v: Awaited<ReturnType<typeof overlayAxe>>['violations'], look: string) =>
+    v.flatMap((x) => x.nodes.map((n) => `${x.id} | ${n.target.join(' ')}`))
+      .filter((f) => !(look === 'v1' && /^color-contrast \| .*app-status-badge > \.badge--\w+\.badge/.test(f)));
+
+  async function openLoan(page: Page, info: { project: { metadata: Record<string, unknown> } }) {
+    await openScreen(page, '/operations/loans', theme(info));
+    const cell = page.locator('[row-index="1"] [role="gridcell"]').first();
+    await cell.focus();
+    await page.keyboard.press('Enter');
+    await expect(loanSheet(page)).toBeVisible();
+    await expect(loanSheet(page).getByText('Repayment Schedule')).toBeVisible();
+    return cell;
+  }
+
+  test('Enter on a loan opens its sheet; Esc closes it and focus goes back to the row', async ({ page }, info) => {
+    const cell = await openLoan(page, info);
+    await expect(loanSheet(page).getByText('Loan in Arrears')).toBeVisible();
+    await expect(loanSheet(page)).not.toContainText('$');
+    await expect(loanSheet(page).getByRole('link', { name: 'Record Repayment →' }))
+      .toHaveAttribute('href', '/operations/loans/d1000000-0000-4000-8000-000000000002');
+    await page.keyboard.press('Escape');
+    await expect(loanSheet(page)).toHaveCount(0);
+    await expect(cell).toBeFocused();
+  });
+
+  test('the loan sheet looks right open and has no accessibility findings', async ({ page }, info) => {
+    await openLoan(page, info);
+    expect(findings((await overlayAxe(page)).violations, theme(info))).toEqual([]);
+    await expect(page).toHaveScreenshot('loans-list-sheet.png');
+  });
+
+  test('the New Teller dialog looks right open and has no accessibility findings', async ({ page }, info) => {
+    await openScreen(page, '/operations/teller', theme(info));
+    await page.getByRole('button', { name: /New Teller$/ }).click();
+    await expect(tellerDialog(page)).toBeVisible();
+    await expect(tellerDialog(page).getByLabel('Start Date')).toHaveValue('15/12/2026');
+    expect(findings((await overlayAxe(page)).violations, theme(info))).toEqual([]);
+    await expect(page).toHaveScreenshot('teller-list-create-dialog.png');
   });
 });

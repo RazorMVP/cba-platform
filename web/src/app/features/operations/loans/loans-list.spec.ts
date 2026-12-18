@@ -120,7 +120,7 @@ describe('LoansListComponent', () => {
 
     it('shows amounts in the loan\'s currency, and a plain number when it has none — never dollars', () => {
       let sheet = open({ currencyCode: 'GBP', status: 'ACTIVE' });
-      expect(sheet.textContent).toContain('£1,000.00');
+      expect(sheet.textContent).toContain('GBP 1,000.00');
       expect(sheet.textContent).not.toContain('$');
       TestBed.resetTestingModule();
       TestBed.configureTestingModule({ imports: [LoansListComponent], providers: [provideRouter([]), { provide: LoanService, useValue: svc }] });

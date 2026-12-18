@@ -62,14 +62,14 @@ export class LoansListComponent implements OnInit {
 
   ngOnInit(): void {
     this.columns = [
-      col.text<Loan>('loanAccountNumber', 'Loan #', { width: 150, cellClass: 'loans-mono' }),
-      col.text<Loan>('customerName', 'Customer', { flex: 1.3, minWidth: 170 }),
-      col.text<Loan>('productName', 'Product', { flex: 1, minWidth: 150, cellClass: 'loans-secondary' }),
-      col.money<Loan>('principalAmount', 'Principal', { width: 160, currency: l => l.currencyCode }),
-      col.money<Loan>('outstandingBalance', 'Outstanding', { width: 160, currency: l => l.currencyCode }),
-      col.template<Loan>('interestRate', 'Rate', this.rateCell, { field: 'interestRate', width: 90 }),
-      col.template<Loan>('status', 'Status', this.statusCell, { field: 'status', width: 140 }),
-      col.date<Loan>('createdAt', 'Created', { format: 'mediumDate', width: 130, cellClass: 'loans-secondary' }),
+      col.text<Loan>('loanAccountNumber', 'Loan #', { width: 115, cellClass: 'loans-mono' }),
+      col.text<Loan>('customerName', 'Customer', { flex: 1.3, minWidth: 130 }),
+      col.text<Loan>('productName', 'Product', { flex: 1, minWidth: 90, cellClass: 'loans-secondary' }),
+      col.money<Loan>('principalAmount', 'Principal', { width: 180, currency: l => l.currencyCode }),
+      col.money<Loan>('outstandingBalance', 'Outstanding', { width: 180, currency: l => l.currencyCode }),
+      col.template<Loan>('interestRate', 'Rate', this.rateCell, { field: 'interestRate', width: 80 }),
+      col.template<Loan>('status', 'Status', this.statusCell, { field: 'status', width: 145 }),
+      col.date<Loan>('createdAt', 'Created', { format: 'mediumDate', width: 125, cellClass: 'loans-secondary' }),
     ];
 
     for (const stage of this.pipeline) {

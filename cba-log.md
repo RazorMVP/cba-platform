@@ -57,6 +57,45 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 121) — 2026-12-18
+**Restyle 3a-3b: the accounts, loans and teller lists move to the shared grid, sheet and dialog. Found on the way: the loan screens showed every amount in dollars (37 `currency:'USD'` pipes and two "(USD)" form labels ignored the loan's currency), and twelve screens took "today" from the UTC date — a day early before 01:00 Lagos time. Both fixed; the loans list's Approve / Reject / Disburse buttons, which did nothing, became links to the loan page.**
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `web/e2e/fixtures/api/backend/api/v1/loans*.json` | loans carry `currencyCode` (NGN, like their products), as the backend sends |
+| `web/e2e/visual/operations.spec.ts` | commit A: Record Repayment, Add Charge (exact bodies) and New Teller bodies pinned on the unchanged screens; then: Enter opens the loan sheet, Esc closes it and focus returns to the row, the sheet's links go to the loan page, no `$`; screenshots of the open sheet and the New Teller dialog with axe on each overlay (v2: zero; v1: only the shared badge's known contrast) |
+| `web/scripts/no-utc-today.test.mjs` | NEW — fails on any `toISOString()` cut to its date part under `src/app`; runs in **Script tests** (blocking; `ng lint` is `|| true` in CI) |
+| 7 screens (`gl-closures`, `journal-entries`, `trial-balance`, `loan-detail`, `teller-list`, `teller-detail`, `account-detail`) | 12 × `toISOString().slice/substring(0, 10)` → `toIsoDate(…)` |
+| `web/src/app/shared/ui/money/` | NEW `money` pipe: `NGN 3,000,000.00` (ISO code, space, number — the same as a grid's `col.money`), a plain number without a code; never the `currency` pipe's USD fallback |
+| `features/operations/accounts/accounts-list.*`, `accounts.routes.ts` | `app-data-grid` over `GET /accounts`; balance in the account's currency, red below zero (`cellClassRules`); `aria-pressed` tabs; lazy route; own table/pager/skeleton/button styles deleted |
+| `features/operations/loans/loans-list.*`, `loans.routes.ts` | grid over `GET /loans?status=` with `activeRowId`; panel → `app-sheet`; pipeline stages → `aria-pressed` buttons with token tones; tabs as words; dead Approve/Reject/Disburse → links (D2a); late schedule for a closed sheet dropped; lazy route |
+| `features/operations/teller/teller-list.*`, `teller.routes.ts` | grid over the whole list (sortable); labelled Material search + status select; New Teller → `app-dialog` with Material fields + `app-date-input`; failed load says so; lazy route |
+| `features/operations/loans/loan-detail/loan-detail.{html,ts}` | money screen, display only: 30 pipes → `money:loan.currencyCode` (charges: their own currency), labels name the code |
+| specs: accounts-list, loans-list, teller-list, loan-detail, money pipe | grid columns, sources, sheet, dialog, currency (GBP and none), Lagos dates at 00:30 with `TZ=Africa/Lagos` |
+| `web/design-tokens/colour-baseline.json` | ratchet 1,801 → 1,758 (four files at zero) |
+| `web/e2e/visual/__screenshots__/` | accounts-list, loans-list, teller-list, loan-detail (v1 + v2) regenerated; NEW loans-list-sheet, teller-list-create-dialog (v1 + v2) |
+| `web/e2e/visual/a11y-known.json`, `a11y-known-v2.json` | v1 830 → 799, v2 48 → 47 (teller-list now zero in v2); only the three lists changed |
+| `docs/plans/2026-12-16-restyle-phase-3-screens.md` | status line; "3a-3b as built" |
+| `CLAUDE.md` | component map (accounts, loans, teller lists, loan detail); "Angular dates and money" gotchas; web last-commit row |
+
+#### Key Patterns / Decisions
+- **Before/after evidence (phase 3 rule 2):** commit A and the date fix A′ ran the whole visual suite unchanged (190/190) with the new request-body tests; the money-screen bodies (repayment, add charge) are pinned byte for byte and pass on both sides.
+- **`currency:loan.currencyCode` is not a fix on its own.** Angular's `currency` pipe falls back to `DEFAULT_CURRENCY_CODE` — USD — when the code is undefined, and writes `NGN3,000,000.00` for codes the locale has no symbol for, which disagreed with the grid's `NGN 3,000,000.00` on the same screen (seen in the first screenshots). Hence `money`.
+- **Lint doesn't block CI** (`npx ng lint … || true`), so a recurrence guard has to live in a blocking step; Script tests is one.
+- **D2a:** approve / reject / disburse move money or decide credit; their checks and confirmations live on the loan page, so the list links there rather than growing a second copy.
+- **a11y known lists are keyed by axe's selector**, which changes when a page's DOM changes; every "new" entry on the three lists was an existing finding under a new selector (badges, pager, pipeline labels per tone, the teller count moved from the footer to the header) — checked kind by kind against main; two kinds are fixed for good (`select-name`, `th`).
+- **An amount is never cut short in a list.** The first screenshots truncated `NGN 25,000,000.…` and clipped badges and dates at 1440 px (8 columns in ~1,066 px). Fixed columns are sized to their widest real content (money 180 px, "WRITTEN OFF" badge, `mediumDate`, the 56 px chevron); only customer and product names give way and truncate.
+- **Not in this PR (D1a → C.1):** new products / accounts / teller sessions / treasury deals / collateral default to USD when the request omits the currency; six product forms and the journal-entry form pre-fill USD.
+
+#### Build Verification
+- Unit tests 1343/1343; `npm run test:scripts` 14/14; `check:change-detection` OK (103); `tokens:check` OK (ratchet 1,758); lint unchanged (10 errors, 57 warnings); initial bundle 488.56 kB (the three lists are lazy chunks now).
+- Proofs: the date guard fails naming `teller-list.ts:56` when one UTC date is put back; the loan-detail 00:30 test gives `2026-12-14` on the old code under `TZ=UTC`.
+- Visual suite (Linux amd64): commit A′ **190/190** unchanged; final clean compare **196/196** (6 new tests: loan sheet Enter/Esc/focus, sheet and dialog screenshots + overlay axe, in v1 and v2); a11y known lists regenerated twice with the same result.
+
+#### Gate
+API surface unchanged — verified via gate grep; no api-reference/postman edits owed.
+
 ### Session 125 (cont. 120) — 2026-12-17
 **Open Banking AISP lists stop truncating at 100. Found when #358's CI failed `OpenBankingConsentIT.ownConsent_readsAccounts`: the test borrows the shared demo customer, which other integration tests had given more than 100 accounts, and `GET /aisp/accounts` returned the first 100 in no fixed order with `TotalCount: 100`, `TotalPages: 1`. The same cap was in the `ACCOUNT.ACCESS_GRANTED` webhook, and the transactions endpoint returned 100 transactions in no order and ignored its date range.**
 

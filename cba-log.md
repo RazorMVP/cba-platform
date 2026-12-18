@@ -84,6 +84,28 @@ _None — all Phase 1 backend modules are now complete._
 #### Gate
 Endpoint surface changed: `@RequestParam page` on `GET /open-banking/v3.1/aisp/accounts/{id}/transactions` — api-reference (module text + matrix), Postman (`page` param, example `Links`, descriptions) and the OpenAPI snapshot updated.
 
+### Session 125 (cont. 119) — 2026-12-17
+**Playwright 1.64 → 1.66 (replaces Dependabot #343): visual job image `mcr.microsoft.com/playwright:v1.66.0-noble`, `@playwright/test ^1.66.0`; 14 baselines regenerated (monospace text only) and axe's color-contrast findings on Material Icons glyphs skipped by class.**
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `web/package.json`, `package-lock.json` | `@playwright/test ^1.66.0` (floor was still `^1.61.1`); lockfile moves only `@playwright/test`, `playwright`, `playwright-core` |
+| `.github/workflows/web-ci.yml` | visual job image `v1.66.0-noble`; the "Image matches @playwright/test" guard checks 1.66.0 |
+| `web/e2e/visual/__screenshots__/` | 9 v1 + 5 v2 baselines regenerated in the Linux amd64 image (`--update-snapshots=changed`) |
+| `web/e2e/visual/a11y.spec.ts` | `isIconGlyphContrast`: a `color-contrast` node whose element has class `material-icons` is not counted |
+| `CLAUDE.md` | Playwright row (it still said 1.61.1), last-commit row, visual-suite note |
+
+#### Key Patterns / Decisions
+- **Every screenshot change is the fallback monospace font.** The 1.66 image ships a different one: loan numbers, account numbers, GL codes and the terminal's hex dump render narrower; cards-terminal grows 10 px (v1 1083 → 1093, v2 1069 → 1079) from the hex dump's line height. Checked crop by crop against the old baselines — no layout, colour or non-monospace text change.
+- **Icons are not text.** Chromium 160 (1.66; 1.64 ships 156) defeats axe 4.14's ligature-to-canvas check on some screens, so `search`, `trending_up` … came back as color-contrast *text* findings although they render identically. WCAG 1.4.3 doesn't apply to icon glyphs (1.4.11 non-text contrast, which axe doesn't test). The filter is narrow: that one rule, and only an element that itself carries `material-icons`; every other rule still sees the icon. Both known lists unchanged.
+
+#### Build Verification
+- Visual suite (Linux amd64 Docker, Playwright 1.66): **184/184** after regeneration; a11y known lists (v1, v2) byte-identical.
+
+#### Gate
+API surface unchanged — verified via gate grep; no api-reference/postman edits owed.
+
 ### Session 125 (cont. 118) — 2026-12-17
 **Dependabot triage T.1: web — zone.js 0.16.3 → 0.16.4, keycloak-js 26.2.5, tslib 2.9.1, typescript-eslint 8.72.1 → 8.76.0, eslint 10.17.0, prettier 3.10.3; image `nginxinc/nginx-unprivileged` 1.27 → 1.31-alpine. Replaces #217, #232, #335, #341, #347, #349, #350. Playwright 1.66 (#343) deliberately left out — see below.**
 

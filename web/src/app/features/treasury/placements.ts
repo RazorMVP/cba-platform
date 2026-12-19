@@ -1,7 +1,8 @@
-import { Component, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
+import { Component, inject, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Subject, takeUntil } from 'rxjs';
+import { BankCurrencyService } from '../../core/currency/bank-currency.service';
 import { TreasuryService, TreasuryPlacement, PlacementRequest } from './treasury.service';
 
 @Component({
@@ -30,7 +31,7 @@ export class TreasuryPlacementsComponent implements OnInit, OnDestroy {
   formType = 'FIXED_DEPOSIT';
   formPrincipal: number | null = null;
   formRate: number | null = null;
-  formCurrency = 'USD';
+  formCurrency = '';
   formStartDate = '';
   formMaturityDate = '';
   formExpectedReturn: number | null = null;
@@ -44,12 +45,17 @@ export class TreasuryPlacementsComponent implements OnInit, OnDestroy {
   commandLabel = '';
 
   readonly placementTypes = ['FIXED_DEPOSIT', 'TREASURY_BILL', 'BOND', 'CALL_MONEY', 'REPO'];
-  readonly currencies = ['USD', 'EUR', 'GBP', 'KES', 'GHS', 'NGN'];
+  /** The bank's currency is put first once known (C.1). */
+  currencies = ['USD', 'EUR', 'GBP', 'KES', 'GHS', 'NGN'];
 
-  constructor(private svc: TreasuryService) {}
+  private readonly svc = inject(TreasuryService);
+  private readonly bankCurrency = inject(BankCurrencyService);
 
   ngOnInit(): void {
     this.load();
+    this.bankCurrency.code().subscribe(c => {
+      if (c) this.currencies = [c, ...this.currencies.filter(x => x !== c)];
+    });
   }
 
   ngOnDestroy(): void {
@@ -68,6 +74,7 @@ export class TreasuryPlacementsComponent implements OnInit, OnDestroy {
 
   openCreate(): void {
     this.resetForm();
+    this.bankCurrency.fillIfEmpty(this, 'formCurrency');
     this.editingId = '';
     this.modalError = '';
     this.activeModal = 'create';
@@ -81,6 +88,7 @@ export class TreasuryPlacementsComponent implements OnInit, OnDestroy {
     this.formPrincipal = p.principal;
     this.formRate = p.interestRate;
     this.formCurrency = p.currencyCode;
+    if (p.currencyCode && !this.currencies.includes(p.currencyCode)) this.currencies = [...this.currencies, p.currencyCode];
     this.formStartDate = p.startDate;
     this.formMaturityDate = p.maturityDate;
     this.formExpectedReturn = p.expectedReturn ?? null;
@@ -180,7 +188,7 @@ export class TreasuryPlacementsComponent implements OnInit, OnDestroy {
     this.formType = 'FIXED_DEPOSIT';
     this.formPrincipal = null;
     this.formRate = null;
-    this.formCurrency = 'USD';
+    this.formCurrency = '';
     this.formStartDate = '';
     this.formMaturityDate = '';
     this.formExpectedReturn = null;

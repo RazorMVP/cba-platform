@@ -3,6 +3,7 @@ import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { DisputesComponent } from './disputes';
 import { CardsService, CardDispute, ChargebackReasonCode } from '../cards.service';
+import { provideBankCurrency } from '../../../core/currency/bank-currency.testing';
 
 type Svc = Record<
   'listDisputes' | 'listReasonCodes' | 'raiseDispute' | 'resolveDispute' | 'disputeCommand',
@@ -32,7 +33,7 @@ describe('DisputesComponent', () => {
     };
     TestBed.configureTestingModule({
       imports: [DisputesComponent],
-      providers: [provideRouter([]), { provide: CardsService, useValue: svc }],
+      providers: [provideBankCurrency(), provideRouter([]), { provide: CardsService, useValue: svc }],
     });
   });
 

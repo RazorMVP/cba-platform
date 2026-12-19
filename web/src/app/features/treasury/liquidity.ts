@@ -1,8 +1,9 @@
-import { Component, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
+import { Component, inject, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
+import { BankCurrencyService } from '../../core/currency/bank-currency.service';
 import {
   TreasuryService,
   LiquidityPosition,
@@ -31,7 +32,7 @@ export class TreasuryLiquidityComponent implements OnInit, OnDestroy {
 
   // Position tab
   positions: LiquidityPosition[] = [];
-  selectedCurrency = 'USD';
+  selectedCurrency = '';
   loadingPositions = false;
 
   // Cash flow tab
@@ -49,14 +50,22 @@ export class TreasuryLiquidityComponent implements OnInit, OnDestroy {
 
   // History tab
   snapshots: LiquiditySnapshot[] = [];
-  snapshotCurrency = 'USD';
+  snapshotCurrency = '';
   loadingSnapshots = false;
   takingSnapshot = false;
 
-  constructor(private svc: TreasuryService) {}
+  private readonly svc = inject(TreasuryService);
+  private readonly bankCurrency = inject(BankCurrencyService);
 
   ngOnInit(): void {
-    this.loadPositions();
+    // The bank's currency is shown first (C.1); positions load once it is known (or unknown).
+    this.bankCurrency.code().pipe(takeUntil(this.destroy$)).subscribe(c => {
+      if (c) {
+        this.selectedCurrency = this.selectedCurrency || c;
+        this.snapshotCurrency = this.snapshotCurrency || c;
+      }
+      this.loadPositions();
+    });
     this.loadReserves();
   }
 
@@ -78,7 +87,13 @@ export class TreasuryLiquidityComponent implements OnInit, OnDestroy {
   loadPositions(): void {
     this.loadingPositions = true;
     this.svc.getLiquidityPositions().pipe(takeUntil(this.destroy$)).subscribe({
-      next: (data) => { this.positions = data; this.loadingPositions = false; },
+      next: (data) => {
+        this.positions = data;
+        this.loadingPositions = false;
+        // Bank currency unreadable: start on the first currency the bank holds, never a guess.
+        this.selectedCurrency = this.selectedCurrency || (data[0]?.currency ?? '');
+        this.snapshotCurrency = this.snapshotCurrency || (data[0]?.currency ?? '');
+      },
       error: () => { this.loadingPositions = false; },
     });
   }
@@ -106,6 +121,7 @@ export class TreasuryLiquidityComponent implements OnInit, OnDestroy {
   // ── Cash Flow ─────────────────────────────────────────────────────────────────
 
   loadCashFlow(): void {
+    if (!this.selectedCurrency) return;
     this.loadingCashFlow = true;
     this.svc.getCashFlowForecast(this.selectedCurrency, this.forecastDays)
       .pipe(takeUntil(this.destroy$)).subscribe({
@@ -143,6 +159,7 @@ export class TreasuryLiquidityComponent implements OnInit, OnDestroy {
 
   openCreateReserve(): void {
     this.reserveForm = this.blankReserveForm();
+    this.bankCurrency.fillIfEmpty(this.reserveForm, 'currencyCode');
     this.editingReserve = null;
     this.activeModal = 'createReserve';
   }
@@ -186,6 +203,7 @@ export class TreasuryLiquidityComponent implements OnInit, OnDestroy {
   // ── Snapshots ─────────────────────────────────────────────────────────────────
 
   loadSnapshots(): void {
+    if (!this.snapshotCurrency) return;
     this.loadingSnapshots = true;
     this.svc.getLiquiditySnapshots(this.snapshotCurrency)
       .pipe(takeUntil(this.destroy$)).subscribe({
@@ -210,8 +228,9 @@ export class TreasuryLiquidityComponent implements OnInit, OnDestroy {
 
   closeModal(): void { this.activeModal = null; }
 
-  fmt(n: number | undefined, ccy = 'USD'): string {
+  fmt(n: number | undefined, ccy: string): string {
     if (n == null) return '—';
+    if (!ccy) return new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(n);
     return new Intl.NumberFormat('en-US', { style: 'currency', currency: ccy, maximumFractionDigits: 0 }).format(n);
   }
 

@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Subject, debounceTime, distinctUntilChanged } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge';
+import { BankCurrencyService } from '../../../core/currency/bank-currency.service';
 import {
   ProductService,
   ChargeDefinition,
@@ -25,7 +26,7 @@ interface ChargeForm {
 }
 
 const BLANK_FORM = (): ChargeForm => ({
-  name: '', currencyCode: 'USD',
+  name: '', currencyCode: '',
   chargeAppliesTo: '', chargeTimeType: '', chargeCalculation: 'FLAT',
   amount: null, penalty: false, active: true,
 });
@@ -47,6 +48,7 @@ const TIME_TYPES_BY_APPLIES: Record<ChargeAppliesTo, ChargeTimeType[]> = {
 })
 export class ChargesComponent implements OnInit, OnDestroy {
   private readonly svc  = inject(ProductService);
+  private readonly bankCurrency = inject(BankCurrencyService);
   private readonly destroy$ = new Subject<void>();
   private readonly search$  = new Subject<string>();
 
@@ -118,6 +120,7 @@ export class ChargesComponent implements OnInit, OnDestroy {
   openCreate(): void {
     this.editTarget = null;
     this.form = BLANK_FORM();
+    this.bankCurrency.fillIfEmpty(this.form, 'currencyCode');
     this.saveError = '';
     this.showModal = true;
   }
@@ -157,7 +160,8 @@ export class ChargesComponent implements OnInit, OnDestroy {
     this.saveError = '';
     const body: ChargeCreateRequest = {
       name:              this.form.name.trim(),
-      currencyCode:      this.form.currencyCode || 'USD',
+      // empty → left out: the backend then uses the bank's currency (C.1), never USD
+      currencyCode:      this.form.currencyCode?.trim().toUpperCase() || undefined,
       chargeAppliesTo:   this.form.chargeAppliesTo as ChargeAppliesTo,
       chargeTimeType:    this.form.chargeTimeType as ChargeTimeType,
       chargeCalculation: this.form.chargeCalculation as ChargeCalculation,

@@ -358,7 +358,8 @@ export interface ChargeDefinition {
 
 export interface ChargeCreateRequest {
   name: string;
-  currencyCode: string;
+  /** Optional: left out, the backend uses the bank's currency (C.1). */
+  currencyCode?: string;
   chargeAppliesTo: ChargeAppliesTo;
   chargeTimeType: ChargeTimeType;
   chargeCalculation: ChargeCalculation;

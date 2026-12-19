@@ -102,7 +102,6 @@ export class CardDetailComponent implements OnInit {
   walletModal: 'LOAD' | 'UNLOAD' | null = null;
   walletAccountId = '';
   walletAmount: number | null = null;
-  walletCurrency = 'USD';
   walletWorking = false;
   walletError = '';
   walletNotice = '';

@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { TreasuryPlacementsComponent } from './placements';
 import { TreasuryService, TreasuryPlacement } from './treasury.service';
+import { provideBankCurrency } from '../../core/currency/bank-currency.testing';
 
 type Svc = Record<
   'listPlacements' | 'createPlacement' | 'updatePlacement' | 'commandPlacement' | 'deletePlacement',
@@ -30,7 +31,7 @@ describe('TreasuryPlacementsComponent', () => {
     };
     TestBed.configureTestingModule({
       imports: [TreasuryPlacementsComponent],
-      providers: [{ provide: TreasuryService, useValue: svc }],
+      providers: [provideBankCurrency(), { provide: TreasuryService, useValue: svc }],
     });
   });
 
@@ -158,5 +159,13 @@ describe('TreasuryPlacementsComponent', () => {
     c.modalWorking = true;
     c.closeModal();
     expect(c.activeModal).toBe('create');
+  });
+
+
+  it('a new placement starts in the bank currency, listed first (C.1)', () => {
+    const c = make();
+    c.openCreate();
+    expect(c.formCurrency).toBe('NGN');
+    expect(c.currencies[0]).toBe('NGN');
   });
 });

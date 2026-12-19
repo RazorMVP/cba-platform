@@ -57,6 +57,45 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 123) — 2026-12-19
+**C.1b — the web pre-fills the bank's own currency, never USD. Forms read `functional-currency` through the new `BankCurrencyService`; an external payment is in its source account's currency and a new account shows its product's; an empty currency is left out so the backend (C.1a) applies the bank's.**
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `web/e2e/visual/currency.spec.ts` | NEW (commit A, on the unchanged screens: New Charge Definition and New Placement posted `currencyCode: "USD"`, 4/4); commit B: the same tests expect NGN |
+| `web/e2e/fixtures/api/backend/api/v1/configurations/functional-currency.json` | NEW — `{ "currencyCode": "NGN" }` (the fixtures' Nigerian demo bank) |
+| `web/src/app/core/currency/bank-currency.service.ts` (+ spec) | NEW — `code()`: `GET /configurations/functional-currency`, a successful answer cached, a failure answers null and is retried by the next caller; `fillIfEmpty(target, key)` fills only an empty field |
+| `web/src/app/core/currency/bank-currency.testing.ts` | NEW — `provideBankCurrency(code = 'NGN')`, a synchronous stub for component specs |
+| loan / deposit / FD / RD / share product detail | a new product starts in the bank currency (`enterEditMode(true)`); `placeholder="USD"` gone |
+| `charges` (+ `ChargeCreateRequest.currencyCode?`) | new charge pre-filled; an empty code is left out of the body (was `|| 'USD'`) |
+| `journal-entries`, `teller-detail` (+ `OpenSessionRequest.currencyCode?`) | manual entry and new session pre-filled; an empty session code is left out |
+| `treasury/placements`, `interbank` | pre-filled; the bank currency listed first; an edited record's currency kept selectable; moved to `inject()` |
+| `treasury/liquidity` | opens on the bank currency (else the first currency held); no load without a currency; `fmt` without a code formats a plain number (it defaulted to USD); reserve form pre-filled; `inject()` |
+| `cards/interchange`, `settlement`, `disputes` | rate, scheme report and dispute pre-filled (the card model carries no currency, so a dispute starts in the bank's, editable) |
+| `cards/card-detail` | unused `walletCurrency = 'USD'` removed |
+| `operations/payments/payments-list` | external payment currency = the source account's, read-only (the backend refuses any other) |
+| `operations/accounts/account-detail` | new account: currency read-only, the product's (C.1a, D1a) |
+| 14 component specs | `provideBankCurrency()`; new assertions (charges, journal, teller session, placements, liquidity incl. the fallback, loan product, external payment); liquidity's lazy loads now expect NGN |
+| `web/e2e/visual/a11y-known.json` | settlement's 14 known `color-contrast` findings renamed to the screen's new scope hash (`c526725081` → `c1520845144`, the template changed) — the same selectors, no new finding |
+| `CLAUDE.md` | Multi-Currency: how the web takes its currency defaults; web last-commit row |
+| `docs/plans/2026-12-19-c1-bank-currency-defaults.md` | "C.1b as built" |
+
+#### Key Patterns / Decisions
+- **Never guess a currency in the web.** When the bank currency can't be read the field stays empty and the request leaves it out — the backend then applies the bank's (C.1a). A USD default would silently book a NGN bank's product in dollars.
+- **A record's own currency wins over the bank's:** an external payment is the source account's (the backend requires it), a new account the product's, an edited placement its own.
+- **Commit A's tests were swapped from the plan's** (New loan product, New teller session) to New Charge Definition and New Placement: those are in the visual suite with fixtures and send a currency; the loan product and teller session screens aren't covered by the suite. Their pre-fill is checked in unit specs.
+- **Specs must stub the service** (`provideBankCurrency()`): without it the real service makes an HTTP call that never answers in a spec, and the field stays empty — two specs failed that way before the stub.
+- **Lint went down:** the treasury screens' second constructor parameter tripped `prefer-inject` (+3); moving them to `inject()` cleared their old errors too — 10 → 7.
+
+#### Build Verification
+- Commit A on the unchanged screens: `currency.spec.ts` **4/4** (v1 + v2), the bodies carrying `currencyCode: "USD"`.
+- `ng test`: **1355/1355** (127 files); `ng build --configuration production` OK (initial 488.55 kB); `check:change-detection` OK (103); `tokens:check` OK (ratchet 1,758, nothing added); `npm run test:scripts` 14/14; `tsc` clean; lint **7 errors, 57 warnings** (main: 10 / 57).
+- Visual suite (Linux amd64): **199/200**, the one failure `a11y: cards-settlement` (v1) — 14 known findings under a new scope hash; renamed in `a11y-known.json` (known total unchanged, 799) and re-run with the currency spec: **6/6**. No screenshot changed — the pre-filled fields are all inside dialogs the screenshots don't open.
+
+#### Gate
+API surface unchanged — verified via gate grep; no api-reference/postman edits owed.
+
 ### Session 125 (cont. 122) — 2026-12-19
 **C.1a — new records start in the bank's own currency, never a hard-coded USD; an account is always in its product's currency; the bank's currency (`functional-currency`) must be ISO 4217 and is locked once the ledger has postings (IAS 21 §35). Mapping it found three more silent-USD paths and three create endpoints that had never worked.**
 

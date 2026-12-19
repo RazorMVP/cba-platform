@@ -311,7 +311,8 @@ export class PaymentsListComponent implements OnInit, OnDestroy {
   private readonly extSrcSearch$ = new Subject<string>();
 
   extAmount      = 0;
-  extCurrency    = 'USD';
+  /** Always the source account's currency — the backend refuses any other (C.1). */
+  extCurrency    = '';
   extNetwork: 'SWIFT' | 'SEPA' | 'ACH' = 'SWIFT';
   extBeneficiaryName    = '';
   extBeneficiaryIban    = '';
@@ -331,7 +332,7 @@ export class PaymentsListComponent implements OnInit, OnDestroy {
     this.extSrcQuery        = this.selectedAccount?.accountNumber ?? '';
     this.extSrcResults      = [];
     this.extAmount          = 0;
-    this.extCurrency        = 'USD';
+    this.extCurrency        = this.selectedAccount?.currencyCode ?? '';
     this.extNetwork         = 'SWIFT';
     this.extBeneficiaryName = '';
     this.extBeneficiaryIban = '';
@@ -346,7 +347,10 @@ export class PaymentsListComponent implements OnInit, OnDestroy {
   }
 
   onExtSrcQueryChange(): void { this.extSrcSearch$.next(this.extSrcQuery); }
-  selectExtSrc(a: Account): void { this.extSrcAccount = a; this.extSrcQuery = a.accountNumber; this.extSrcResults = []; }
+  selectExtSrc(a: Account): void {
+    this.extSrcAccount = a; this.extSrcQuery = a.accountNumber; this.extSrcResults = [];
+    this.extCurrency = a.currencyCode;
+  }
 
   get extFormValid(): boolean {
     return !!this.extSrcAccount && this.extAmount > 0 && !!this.extBeneficiaryName;

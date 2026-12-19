@@ -4,6 +4,7 @@ import { RouterLink, ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { StatusBadgeComponent } from '../../../../shared/components/status-badge/status-badge';
 import { ProductService, ShareProduct, ShareProductRequest } from '../../product.service';
+import { BankCurrencyService } from '../../../../core/currency/bank-currency.service';
 
 type DetailSection = 'core' | 'shares' | 'lockin';
 
@@ -19,6 +20,7 @@ export class ShareDetailComponent implements OnInit {
   private readonly route  = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly svc    = inject(ProductService);
+  private readonly bankCurrency = inject(BankCurrencyService);
 
   product: ShareProduct | null = null;
   loading = true;
@@ -59,7 +61,7 @@ export class ShareDetailComponent implements OnInit {
       this.form = {
         name: '',
         shortName: '',
-        currencyCode: 'USD',
+        currencyCode: '',
         allowDividendsForInactive: false,
       };
     } else {
@@ -81,6 +83,7 @@ export class ShareDetailComponent implements OnInit {
         allowDividendsForInactive:         p.allowDividendsForInactive,
       };
     }
+    if (blank || !this.product) this.bankCurrency.fillIfEmpty(this.form, 'currencyCode');
     this.editMode = true;
     this.saveError = '';
   }

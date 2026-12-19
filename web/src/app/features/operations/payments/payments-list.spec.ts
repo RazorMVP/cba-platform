@@ -168,4 +168,14 @@ describe('PaymentsListComponent', () => {
     expect(c.isCredit({ destinationAccountId: 'a1' } as never)).toBe(true);
     expect(c.isCredit({ destinationAccountId: 'a2' } as never)).toBe(false);
   });
+
+
+  it('an external payment is in the source account currency (C.1)', () => {
+    const c = TestBed.createComponent(PaymentsListComponent).componentInstance;
+    c.selectedAccount = { id: 'a1', accountNumber: '0011', currencyCode: 'KES' } as never;
+    c.openExternalModal();
+    expect(c.extCurrency).toBe('KES');
+    c.selectExtSrc({ id: 'a2', accountNumber: '0022', currencyCode: 'GHS' } as never);
+    expect(c.extCurrency).toBe('GHS');
+  });
 });

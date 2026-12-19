@@ -3,6 +3,7 @@ import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { JournalEntriesComponent } from './journal-entries';
 import { AccountingService, JournalEntry, GlAccount } from './accounting.service';
+import { provideBankCurrency } from '../../core/currency/bank-currency.testing';
 
 type Svc = Record<
   'listJournalEntries' | 'listGlAccounts' | 'createManualJournalEntry' | 'reverseJournalEntry',
@@ -42,7 +43,7 @@ describe('JournalEntriesComponent', () => {
     };
     TestBed.configureTestingModule({
       imports: [JournalEntriesComponent],
-      providers: [provideRouter([]), { provide: AccountingService, useValue: svc }],
+      providers: [provideBankCurrency(), provideRouter([]), { provide: AccountingService, useValue: svc }],
     });
   });
 
@@ -265,5 +266,12 @@ describe('JournalEntriesComponent', () => {
     const c = make();
     expect(c.createdByVariant('USER')).toBe('success');
     expect(c.createdByVariant('SYSTEM')).toBe('neutral');
+  });
+
+
+  it('a new manual entry starts in the bank currency (C.1)', () => {
+    const c = make();
+    c.openCreateModal();
+    expect(c.entryCurrency).toBe('NGN');
   });
 });

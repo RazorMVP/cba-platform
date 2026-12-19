@@ -67,7 +67,8 @@ export interface TellerSession {
 
 export interface OpenSessionRequest {
   openingBalance: number;
-  currencyCode: string;
+  /** Optional: left out, the backend uses the bank's currency (C.1). */
+  currencyCode?: string;
 }
 
 export interface CloseSessionRequest {

@@ -13,7 +13,7 @@ import { openScreen } from './screen';
 const theme = (info: { project: { metadata: Record<string, unknown> } }) =>
   String(info.project.metadata['theme'] ?? 'v1');
 
-const BANK_CURRENCY = 'USD';
+const BANK_CURRENCY = 'NGN'; // fixture configurations/functional-currency.json — the demo bank is Nigerian
 
 test.describe('new records start in the bank currency (C.1b)', () => {
   test('New Charge Definition posts the bank currency', async ({ page }, info) => {

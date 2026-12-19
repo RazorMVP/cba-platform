@@ -3,6 +3,7 @@ import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { RecurringDepositDetailComponent } from './recurring-deposit-detail';
 import { ProductService, RecurringDepositProduct } from '../../product.service';
+import { provideBankCurrency } from '../../../../core/currency/bank-currency.testing';
 
 type Svc = Record<
   'getRecurringDepositProduct' | 'createRecurringDepositProduct' | 'updateRecurringDepositProduct' | 'deactivateRecurringDepositProduct',
@@ -24,7 +25,7 @@ function product(over: Partial<RecurringDepositProduct> = {}): RecurringDepositP
 function configure(routeId: string, svc: Svc) {
   TestBed.configureTestingModule({
     imports: [RecurringDepositDetailComponent],
-    providers: [
+    providers: [provideBankCurrency(), 
       provideRouter([]),
       { provide: ProductService, useValue: svc },
       { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => routeId } } } },

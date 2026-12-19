@@ -8,6 +8,7 @@ import {
   OpenSessionRequest, CloseSessionRequest, CashTransactionRequest
 } from '../teller.service';
 import { toIsoDate } from '../../../../shared/ui/form-field/dmy-date';
+import { BankCurrencyService } from '../../../../core/currency/bank-currency.service';
 
 type ActiveTab = 'overview' | 'cashiers' | 'sessions';
 type ModalType = 'open-session' | 'settle' | 'cash-txn' | 'activate' | 'close-teller' | 'assign-cashier' | null;
@@ -23,6 +24,7 @@ type ModalType = 'open-session' | 'settle' | 'cash-txn' | 'activate' | 'close-te
 export class TellerDetailComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly svc   = inject(TellerService);
+  private readonly bankCurrency = inject(BankCurrencyService);
 
   teller:   Teller | null = null;
   loading   = true;
@@ -48,7 +50,7 @@ export class TellerDetailComponent implements OnInit {
   // Open Session form
   openSessionCashierId = '';
   openSessionBalance   = 0;
-  openSessionCurrency  = 'USD';
+  openSessionCurrency  = '';
 
   // Settle form
   settleActualCash = 0;
@@ -158,7 +160,8 @@ export class TellerDetailComponent implements OnInit {
     this.activeModal          = 'open-session';
     this.openSessionCashierId = this.cashiers.find(c => c.active)?.id ?? (this.cashiers[0]?.id ?? '');
     this.openSessionBalance   = 0;
-    this.openSessionCurrency  = 'USD';
+    this.openSessionCurrency  = '';
+    this.bankCurrency.fillIfEmpty(this, 'openSessionCurrency');
     this.modalWorking = false;
     this.modalError   = '';
   }
@@ -168,7 +171,8 @@ export class TellerDetailComponent implements OnInit {
     this.modalWorking = true;
     const req: OpenSessionRequest = {
       openingBalance: this.openSessionBalance,
-      currencyCode:   this.openSessionCurrency,
+      // empty → left out: the backend opens the session in the bank's currency (C.1)
+      currencyCode:   this.openSessionCurrency.trim().toUpperCase() || undefined,
     };
     this.svc.openSession(this.teller.id, this.openSessionCashierId, req).subscribe({
       next: s => {

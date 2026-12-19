@@ -4,6 +4,7 @@ import { RouterLink, ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { StatusBadgeComponent } from '../../../../shared/components/status-badge/status-badge';
 import { ProductService, FixedDepositProduct, FixedDepositProductRequest } from '../../product.service';
+import { BankCurrencyService } from '../../../../core/currency/bank-currency.service';
 
 type DetailSection = 'core' | 'rates' | 'term' | 'penalty';
 
@@ -19,6 +20,7 @@ export class FixedDepositDetailComponent implements OnInit {
   private readonly route  = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly svc    = inject(ProductService);
+  private readonly bankCurrency = inject(BankCurrencyService);
 
   product: FixedDepositProduct | null = null;
   loading = true;
@@ -72,7 +74,7 @@ export class FixedDepositDetailComponent implements OnInit {
       this.form = {
         name: '',
         shortName: '',
-        currencyCode: 'USD',
+        currencyCode: '',
         nominalAnnualInterestRate: 0,
         minDepositTerm: 1,
         minDepositTermType: 'MONTHS',
@@ -102,6 +104,7 @@ export class FixedDepositDetailComponent implements OnInit {
         prePenaltyInterest:        p.prePenaltyInterest,
       };
     }
+    if (blank || !this.product) this.bankCurrency.fillIfEmpty(this.form, 'currencyCode');
     this.editMode = true;
     this.saveError = '';
   }

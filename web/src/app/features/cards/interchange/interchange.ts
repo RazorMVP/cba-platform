@@ -1,6 +1,7 @@
 import { Component, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { BankCurrencyService } from '../../../core/currency/bank-currency.service';
 import { CardsService, InterchangeRate, InterchangeRateRequest, SchemeFee, SchemeType, CardType, TransactionType, ChannelType } from '../cards.service';
 
 @Component({
@@ -13,6 +14,7 @@ import { CardsService, InterchangeRate, InterchangeRateRequest, SchemeFee, Schem
 })
 export class InterchangeComponent implements OnInit {
   private readonly svc = inject(CardsService);
+  private readonly bankCurrency = inject(BankCurrencyService);
 
   rates: InterchangeRate[] = [];
   fees: SchemeFee[] = [];
@@ -24,7 +26,7 @@ export class InterchangeComponent implements OnInit {
 
   form: InterchangeRateRequest = {
     scheme: 'VISA', cardType: 'DEBIT', transactionType: 'PURCHASE', channel: 'CARD_PRESENT',
-    ratePercent: 1.5, fixedFee: 0, currencyCode: 'USD', effectiveFrom: '',
+    ratePercent: 1.5, fixedFee: 0, currencyCode: '', effectiveFrom: '',
   };
 
   readonly schemes: SchemeType[] = ['VISA', 'MASTERCARD', 'VERVE', 'AFRIGO', 'UNIONPAY'];
@@ -44,7 +46,7 @@ export class InterchangeComponent implements OnInit {
     return this.schemeFilter ? this.rates.filter(r => r.scheme === this.schemeFilter) : this.rates;
   }
 
-  openCreate(): void { this.editId = null; this.form = { scheme: 'VISA', cardType: 'DEBIT', transactionType: 'PURCHASE', channel: 'CARD_PRESENT', ratePercent: 1.5, fixedFee: 0, currencyCode: 'USD', effectiveFrom: '' }; this.showModal = true; }
+  openCreate(): void { this.editId = null; this.form = { scheme: 'VISA', cardType: 'DEBIT', transactionType: 'PURCHASE', channel: 'CARD_PRESENT', ratePercent: 1.5, fixedFee: 0, currencyCode: '', effectiveFrom: '' }; this.bankCurrency.fillIfEmpty(this.form, 'currencyCode'); this.showModal = true; }
   openEdit(r: InterchangeRate): void {
     this.editId = r.id;
     this.form = { scheme: r.scheme, cardType: r.cardType, transactionType: r.transactionType, channel: r.channel, ratePercent: r.ratePercent, fixedFee: r.fixedFee, currencyCode: r.currencyCode, effectiveFrom: r.effectiveFrom, effectiveTo: r.effectiveTo ?? undefined, mccCategory: r.mccCategory ?? undefined };

@@ -514,7 +514,7 @@
           } @else {
             <div style="display:flex;align-items:center;gap:.5rem">
               <span class="form-input" style="flex:1;background:var(--bg-surface)">{{ extSrcAccount.accountNumber }}</span>
-              <button class="btn-ghost" style="font-size:.75rem" (click)="extSrcAccount = null; extSrcQuery = ''">Change</button>
+              <button class="btn-ghost" style="font-size:.75rem" (click)="extSrcAccount = null; extSrcQuery = ''; extCurrency = ''">Change</button>
             </div>
           }
         </div>
@@ -529,7 +529,8 @@
           </div>
           <div class="form-field">
             <label class="form-label">Currency <span class="required">*</span></label>
-            <input class="form-input" [(ngModel)]="extCurrency" placeholder="USD" maxlength="3" style="text-transform:uppercase" />
+            <input class="form-input" [value]="extCurrency" readonly aria-readonly="true"
+                   placeholder="From the source account" />
           </div>
         </div>
 

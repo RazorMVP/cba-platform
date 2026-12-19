@@ -2,11 +2,21 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, forkJoin, map, catchError, of } from 'rxjs';
 import { ApiService } from '../../../core/api/api.service';
 
+/**
+ * Money on the dashboard is per currency (C.2): amounts in different currencies are never added.
+ * The backend lists the bank's own currency first, then alphabetically.
+ */
+export interface CurrencyBalance {
+  currencyCode: string;
+  amount: number;
+  accounts: number;
+}
+
 export interface DashboardKpi {
   totalCustomers: number;
   activeLoans: number;
   totalDeposits: number;
-  depositBalance: number;
+  depositBalances: CurrencyBalance[];
   todayTransactions: number;
   loansInArrears: number;
   kycPending: number;
@@ -29,28 +39,41 @@ export interface RecentTransaction {
   transactionType: string;
   amount: number;
   runningBalance: number;
+  currencyCode: string;
   createdAt: string;
+}
+
+export interface DepositBalances {
+  currencyCode: string;
+  savings: number;
+  checking: number;
+  fixedDeposit: number;
+  average: number;
+  accounts: number;
 }
 
 export interface DepositAnalytics {
   savingsCount: number;
-  savingsBalance: number;
   checkingCount: number;
-  checkingBalance: number;
   fixedDepositCount: number;
-  fixedDepositBalance: number;
   newThisMonth: number;
-  averageBalance: number;
+  balances: DepositBalances[];
+}
+
+export interface RepaymentAmounts {
+  currencyCode: string;
+  amountDue: number;
+  amountCollected: number;
+  /** Collected ÷ due in this currency, in percent. */
+  collectionRate: number;
+  overdueBalance: number;
 }
 
 export interface RepaymentAnalytics {
   installmentsDueThisMonth: number;
   installmentsPaidThisMonth: number;
-  amountDueThisMonth: number;
-  amountCollectedThisMonth: number;
-  collectionRate: number;
   overdueInstallmentCount: number;
-  overdueBalance: number;
+  amounts: RepaymentAmounts[];
 }
 
 export interface KycPendingCustomer {
@@ -78,7 +101,7 @@ export class DashboardService {
             totalCustomers:    customers.totalElements,
             activeLoans:       loans.totalElements,
             totalDeposits:     accounts.totalElements,
-            depositBalance:    0,
+            depositBalances:   [],
             todayTransactions: 0,
             loansInArrears:    0,
             kycPending:        0,
@@ -110,21 +133,16 @@ export class DashboardService {
 
   getDepositAnalytics(): Observable<DepositAnalytics> {
     return this.api.get<DepositAnalytics>('/dashboard/analytics/deposits').pipe(
-      catchError(() => of({
-        savingsCount: 0, savingsBalance: 0,
-        checkingCount: 0, checkingBalance: 0,
-        fixedDepositCount: 0, fixedDepositBalance: 0,
-        newThisMonth: 0, averageBalance: 0,
+      catchError(() => of<DepositAnalytics>({
+        savingsCount: 0, checkingCount: 0, fixedDepositCount: 0, newThisMonth: 0, balances: [],
       }))
     );
   }
 
   getRepaymentAnalytics(): Observable<RepaymentAnalytics> {
     return this.api.get<RepaymentAnalytics>('/dashboard/analytics/repayments').pipe(
-      catchError(() => of({
-        installmentsDueThisMonth: 0, installmentsPaidThisMonth: 0,
-        amountDueThisMonth: 0, amountCollectedThisMonth: 0,
-        collectionRate: 0, overdueInstallmentCount: 0, overdueBalance: 0,
+      catchError(() => of<RepaymentAnalytics>({
+        installmentsDueThisMonth: 0, installmentsPaidThisMonth: 0, overdueInstallmentCount: 0, amounts: [],
       }))
     );
   }

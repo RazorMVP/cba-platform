@@ -1,21 +1,23 @@
 import { Component, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
-import { CommonModule, CurrencyPipe, DatePipe } from '@angular/common';
+import { CommonModule, DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { KpiCardComponent } from '../../../shared/components/kpi-card/kpi-card';
 import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge';
 import { AvatarComponent } from '../../../shared/ui/avatar';
-import { DashboardService, DashboardKpi, LoanPortfolioItem, PortfolioTone, RecentTransaction, KycPendingCustomer, DepositAnalytics, RepaymentAnalytics } from './dashboard.service';
+import { MoneyPipe } from '../../../shared/ui/money';
+import { DashboardService, DashboardKpi, LoanPortfolioItem, PortfolioTone, RecentTransaction, KycPendingCustomer, DepositAnalytics, RepaymentAnalytics, RepaymentAmounts } from './dashboard.service';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, RouterLink, KpiCardComponent, StatusBadgeComponent, AvatarComponent, CurrencyPipe, DatePipe],
+  imports: [CommonModule, RouterLink, KpiCardComponent, StatusBadgeComponent, AvatarComponent, MoneyPipe, DatePipe],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.scss',
 })
 export class DashboardComponent implements OnInit {
   private readonly svc = inject(DashboardService);
+  private readonly money = new MoneyPipe();
 
   kpis: Partial<DashboardKpi> = {};
   recentTransactions: RecentTransaction[] = [];
@@ -25,6 +27,8 @@ export class DashboardComponent implements OnInit {
   loading = true;
 
   readonly today = new Date();
+  /** 1–4. Angular's date pipe has no quarter format: `date:'Q'` printed a literal "Q" ("QQ 2026"). */
+  readonly quarter = Math.floor(this.today.getMonth() / 3) + 1;
 
   loanPortfolio: LoanPortfolioItem[] = [
     { label: 'Current (0–30 days)',   pct: 0, tone: 'success' },
@@ -57,14 +61,31 @@ export class DashboardComponent implements OnInit {
     return 'info';
   }
 
+  /**
+   * The KPI's value: the first currency line's amount (its code is in the title) — the bank's own currency, which the backend lists
+   * first (C.2). Amounts in different currencies are never added together.
+   */
   get depositBalanceFormatted(): string {
-    const bal = (this.kpis as DashboardKpi).depositBalance;
-    if (!bal) return '—';
-    return this.fmt(Number(bal));
+    const first = this.kpis.depositBalances?.[0];
+    return first ? (this.money.transform(first.amount, null, '1.0-0') ?? '—') : '—';
   }
 
-  fmt(v: number): string {
-    return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(v);
+  /** "Deposits · NGN" — the code in the title keeps the large figure on one line. */
+  get depositBalanceTitle(): string {
+    const code = this.kpis.depositBalances?.[0]?.currencyCode;
+    return code ? `Deposits · ${code}` : 'Deposit Balance';
+  }
+
+  /** The other currencies under the KPI: "Also USD 2,000,000 · KES 3,100,000"; empty when none. */
+  get otherDepositBalances(): string {
+    const others = (this.kpis.depositBalances ?? []).slice(1);
+    if (!others.length) return '';
+    return 'Also ' + others.map(b => this.money.transform(b.amount, b.currencyCode, '1.0-0')).join(' · ');
+  }
+
+  /** The collection-rate bar shows the bank's currency — the first line. */
+  get headlineRepayment(): RepaymentAmounts | null {
+    return this.repaymentAnalytics?.amounts[0] ?? null;
   }
 
   collectionTone(rate: number): PortfolioTone {

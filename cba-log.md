@@ -57,6 +57,47 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 124) — 2026-12-19
+**C.2 — the dashboard shows each currency separately. `GET /api/v1/dashboard` and `/analytics/deposits|repayments` added naira and dollars into one figure, and the web printed it as dollars; every amount is now a list with one line per currency, the bank's own currency first. Counts stay bank-wide.**
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `backend/src/test/java/com/cba/integration/DashboardIT.java` | NEW. Commit A (old code, passing): with a KES and a USD book (account + disbursed loan, instalment 1 due today with 10.00 paid, instalment 2 overdue from last month) the deposit balance, savings balance, amount due, collected and overdue each came out as KES + USD added. Commit B: one line per currency, the bank's (KES for the test) first, each with exactly its own amounts; a second test pays a USD instalment and proves the KES collection rate doesn't move |
+| `backend/.../common/DashboardController.java` | money per currency: `depositBalances [{currencyCode, amount, accounts}]`, `balances [{currencyCode, savings, checking, fixedDeposit, average, accounts}]`, `amounts [{currencyCode, amountDue, amountCollected, collectionRate, overdueBalance}]`; the mixed fields removed; ordering `FunctionalCurrency.get()` first, then alphabetical (alphabetical when it isn't configured); repayment amounts and the average rounded to the currency's minor-unit digits (was a flat 2) |
+| `backend/.../account/AccountRepository.java` | `countAndSumByCurrencyAndType` replaces `sumAllActiveBalances`, `countAndSumByType`, `avgActiveBalance` (the average is sum ÷ count per currency) |
+| `backend/.../loan/LoanRepaymentScheduleRepository.java` | `sumDueAndCollectedByCurrencyBetween`, `sumOverdueBalanceByCurrency` grouped by `s.loan.product.currencyCode` |
+| `backend/.../integration/LoanOverdueIT.java` | reads the USD overdue line |
+| `backend/docs/openapi-snapshot.yaml` | regenerated: 3 new schemas (`Dashboard…`), mixed fields gone, summaries |
+| `web/.../operations/dashboard/*` | KPI = the first currency line + "Also USD … · KES …" subtitle; deposit and repayment cards get a per-currency table; collection-rate bar = the bank currency's; recent transactions `money:txn.currencyCode` (was `currency:'USD'`); USD `fmt()` removed; the two trend arrows that measured nothing are neutral; specs +3 |
+| `web/src/app/shared/components/kpi-card/kpi-card.scss` | footer in `text-secondary` (was `text-muted`, 3.5:1 — below 4.5:1) and wrapping, the subtitle on its own line; only the dashboard uses the card |
+| `web/e2e/fixtures/.../dashboard*.json` | new shape: NGN first, one USD line |
+| `web/e2e/visual/__screenshots__/{,v2/}dashboard.png`, `a11y-known.json` | dashboard baselines regenerated and read; v1 known list 799 → 789 (the 4 KPI trend and 6 table-header contrast findings fixed); v2 unchanged (47) |
+| `docs/api-reference.html`, `docs/cba-postman-collection-v2.json` (+ `docs-site/static/` copies) | dashboard section, Full API Matrix, Postman KPI/repayments bodies; NEW Postman request "Get Deposit Analytics" (it had none); breaking change noted |
+| `CLAUDE.md` | gotcha "never add amounts in different currencies"; Z.1 raised; component map, BI row, last-commit rows |
+| `docs/plans/2026-12-19-c2-dashboard-per-currency.md` (+ index) | the approved plan; C.1 row filled in |
+
+#### Key Patterns / Decisions
+- **D1a — one line per currency, no converted total.** A sum of NGN and USD is not an amount in any currency (IAS 21 §21, §39). The translated position already lives in the GL (FX revaluation at the closing rate, IAS 21 §23); a dashboard total at today's admin-entered rate would be a third, disagreeing number, and a missing rate would hide a currency.
+- **D2a — collection rate per currency**, the headline the bank's currency: within one currency it is exactly the old formula; credit-quality measures are amount-based (PAR; CBN Prudential Guidelines classify by amount outstanding).
+- **Counts are currency-free and stay bank-wide** (customers, accounts, loans, instalments, ageing percentages).
+- **Before/after:** commit A's IT passes on the old code with the mixed sums; commit B changes only what the IT expects. The first draft of the test dated the overdue instalment "yesterday", which is also this month — fixed to the last day of last month.
+- **Layout, from reading the screenshots:** the KPI title carries the code ("Deposits · NGN") so the figure stays on one line; the deposit table is types × currencies (fits 2–4 currencies; both tables scroll in a keyboard-reachable `role="region"` past that) — currencies × types cut off the average column; transaction amounts wrap like the names (`nowrap` pushed the Time column out of the card).
+- **Contrast fixed, not listed:** the new "Also USD …" subtitle and the new tables' headers were below 4.5:1 in `text-muted`; moving the KPI footer and the dashboard's table headers to `text-secondary` (the rule restyle 3a used here) also cleared 10 existing findings. A regeneration that dropped three more entries was checked: their colours hadn't changed and two came back on the next layout, so only the 10 real fixes leave the list (one, KYC row 3's badge, kept by hand).
+- **Also fixed on the screen:** the quarter chip read "QQ 2026" — Angular's date pipe has no quarter format; `quarter` is computed.
+- **Found and raised (Z.1, not fixed here):** the backend's "today" is the server zone's (90 `LocalDate.now()` calls; UTC in containers) — before 01:00 Lagos the dashboard's today and month windows are a day behind. Needs one bank business zone; after C.3, own plan.
+
+#### Build Verification
+- Commit A on the old code: `DashboardIT` **1/1 passing** with the mixed sums (KES + USD in one figure).
+- `./mvnw clean verify -Pfull-integration`: **1281/1281** (1279 + 2), JaCoCo "All coverage checks have been met"; SpotBugs found one catch of `NullPointerException` (`DCN_NULLPOINTER_EXCEPTION`) — replaced by a null check, `spotbugs:check` clean.
+- `OpenApiSnapshotTest` regenerated: 3 new schemas (`DashboardCurrencyBalance`, `DashboardDepositBalances`, `DashboardRepaymentAmounts`), the 9 mixed fields gone, summaries — nothing else.
+- Web: `ng test` **1359/1359** (+4); production build OK (initial 488.55 kB, unchanged); Eager check OK; `tokens:check` OK (ratchet 1,758, none added); script tests 14/14; lint 7 errors / 57 warnings (unchanged).
+- Visual suite (Linux amd64): full run before the baselines — only `dashboard` (v1 + v2 screenshot, v1 a11y) failed; final dashboard run 4/4 against the original known list, then the list regenerated for the dashboard only.
+
+#### Gate
+Endpoint/param surface unchanged (gate grep), but three response shapes changed — documented: `api-reference.html` dashboard section + Full API Matrix, Postman KPI and repayments bodies and the new "Get Deposit Analytics" request (breaking change noted); `docs-site/static/` copies synced.
+
+
 ### Session 125 (cont. 123) — 2026-12-19
 **C.1b — the web pre-fills the bank's own currency, never USD. Forms read `functional-currency` through the new `BankCurrencyService`; an external payment is in its source account's currency and a new account shows its product's; an empty currency is left out so the backend (C.1a) applies the bank's.**
 

@@ -4,6 +4,8 @@ import com.cba.account.AccountRepository;
 import com.cba.account.AccountStatus;
 import com.cba.account.AccountType;
 import com.cba.account.TransactionRepository;
+import com.cba.accounting.FunctionalCurrency;
+import com.cba.common.exception.CbaException;
 import com.cba.common.response.ApiResponse;
 import com.cba.customer.CustomerRepository;
 import com.cba.customer.KycStatus;
@@ -11,6 +13,7 @@ import com.cba.loan.LoanRepaymentScheduleRepository;
 import com.cba.loan.LoanRepository;
 import com.cba.loan.LoanStatus;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -23,8 +26,24 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.temporal.TemporalAdjusters;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.Currency;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.function.Function;
 
+/**
+ * Dashboard KPIs and analytics.
+ *
+ * <p>Counts are for the whole bank; <b>money is per currency</b> (C.2). A sum of naira and dollars
+ * is not an amount in any currency (IAS 21 §21, §39 add foreign amounts only after translating
+ * each at a rate), so every amount is grouped by currency — the bank's own currency
+ * ({@link FunctionalCurrency}) first, then alphabetical. The translated total lives in the GL,
+ * revalued nightly at the closing rate, not here.
+ */
 @RestController
 @RequestMapping("/api/v1/dashboard")
 @Tag(name = "Dashboard", description = "Real-time KPI and analytics endpoints")
@@ -35,23 +54,26 @@ public class DashboardController {
     private final AccountRepository                accountRepo;
     private final TransactionRepository            transactionRepo;
     private final LoanRepaymentScheduleRepository  scheduleRepo;
+    private final FunctionalCurrency               functionalCurrency;
 
     public DashboardController(CustomerRepository customerRepo,
                                LoanRepository loanRepo,
                                AccountRepository accountRepo,
                                TransactionRepository transactionRepo,
-                               LoanRepaymentScheduleRepository scheduleRepo) {
-        this.customerRepo    = customerRepo;
-        this.loanRepo        = loanRepo;
-        this.accountRepo     = accountRepo;
-        this.transactionRepo = transactionRepo;
-        this.scheduleRepo    = scheduleRepo;
+                               LoanRepaymentScheduleRepository scheduleRepo,
+                               FunctionalCurrency functionalCurrency) {
+        this.customerRepo       = customerRepo;
+        this.loanRepo           = loanRepo;
+        this.accountRepo        = accountRepo;
+        this.transactionRepo    = transactionRepo;
+        this.scheduleRepo       = scheduleRepo;
+        this.functionalCurrency = functionalCurrency;
     }
 
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN','TELLER')")
     @Transactional(readOnly = true)
-    @Operation(summary = "Dashboard KPIs — all counters and totals in a single call")
+    @Operation(summary = "Dashboard KPIs — counters for the bank, deposit balances per currency")
     public ResponseEntity<ApiResponse<DashboardKpiResponse>> getKpis() {
 
         LocalDate today = LocalDate.now();
@@ -63,8 +85,11 @@ public class DashboardController {
                                + loanRepo.countByStatus(LoanStatus.DISBURSED);
         long loansInArrears    = loanRepo.countByStatus(LoanStatus.IN_ARREARS);
         long totalDeposits     = accountRepo.countByStatus(AccountStatus.ACTIVE);
-        BigDecimal depositBalance = accountRepo.sumAllActiveBalances();
         long todayTransactions = transactionRepo.countByValueDate(today);
+
+        List<CurrencyBalance> depositBalances = depositRows().values().stream()
+                .map(d -> new CurrencyBalance(d.currencyCode, d.total(), d.accounts()))
+                .toList();
 
         var kpis = new DashboardKpiResponse(
                 totalCustomers,
@@ -72,7 +97,7 @@ public class DashboardController {
                 activeLoans,
                 loansInArrears,
                 totalDeposits,
-                depositBalance != null ? depositBalance : BigDecimal.ZERO,
+                depositBalances,
                 todayTransactions
         );
 
@@ -129,39 +154,31 @@ public class DashboardController {
     @GetMapping("/analytics/deposits")
     @PreAuthorize("hasAnyRole('ADMIN','TELLER')")
     @Transactional(readOnly = true)
-    @Operation(summary = "Deposit portfolio breakdown by account type with balance totals")
+    @Operation(summary = "Active deposit accounts by type; balances per currency")
     public ResponseEntity<ApiResponse<DepositAnalyticsResponse>> getDepositAnalytics() {
 
-        LocalDate today     = LocalDate.now();
+        LocalDate today      = LocalDate.now();
         LocalDate monthStart = today.with(TemporalAdjusters.firstDayOfMonth());
 
-        List<Object[]> rows = accountRepo.countAndSumByType();
+        Map<String, DepositRow> rows = depositRows();
+        long savingsCount  = rows.values().stream().mapToLong(d -> d.count(AccountType.SAVINGS)).sum();
+        long checkingCount = rows.values().stream().mapToLong(d -> d.count(AccountType.CHECKING)).sum();
+        long fixedCount    = rows.values().stream().mapToLong(d -> d.count(AccountType.FIXED_DEPOSIT)).sum();
 
-        long savingsCount = 0, checkingCount = 0, fixedCount = 0;
-        BigDecimal savingsBalance = BigDecimal.ZERO,
-                   checkingBalance = BigDecimal.ZERO,
-                   fixedBalance = BigDecimal.ZERO;
-
-        for (Object[] row : rows) {
-            AccountType type    = (AccountType) row[0];
-            long        count   = (Long) row[1];
-            BigDecimal  balance = (BigDecimal) row[2];
-            switch (type) {
-                case SAVINGS       -> { savingsCount = count;  savingsBalance = balance; }
-                case CHECKING      -> { checkingCount = count; checkingBalance = balance; }
-                case FIXED_DEPOSIT -> { fixedCount = count;    fixedBalance = balance; }
-            }
-        }
-
-        long       newThisMonth  = accountRepo.countOpenedBetween(monthStart, today);
-        BigDecimal avgBalance    = accountRepo.avgActiveBalance();
+        List<DepositBalances> balances = rows.values().stream()
+                .map(d -> new DepositBalances(
+                        d.currencyCode,
+                        d.balance(AccountType.SAVINGS),
+                        d.balance(AccountType.CHECKING),
+                        d.balance(AccountType.FIXED_DEPOSIT),
+                        d.total().divide(BigDecimal.valueOf(d.accounts()), digits(d.currencyCode), RoundingMode.HALF_UP),
+                        d.accounts()))
+                .toList();
 
         var response = new DepositAnalyticsResponse(
-                savingsCount, savingsBalance,
-                checkingCount, checkingBalance,
-                fixedCount, fixedBalance,
-                newThisMonth,
-                avgBalance != null ? avgBalance.setScale(2, RoundingMode.HALF_UP) : BigDecimal.ZERO
+                savingsCount, checkingCount, fixedCount,
+                accountRepo.countOpenedBetween(monthStart, today),
+                balances
         );
         return ResponseEntity.ok(ApiResponse.ok(response));
     }
@@ -169,40 +186,108 @@ public class DashboardController {
     @GetMapping("/analytics/repayments")
     @PreAuthorize("hasAnyRole('ADMIN','TELLER')")
     @Transactional(readOnly = true)
-    @Operation(summary = "Repayment collection performance metrics for the current month")
+    @Operation(summary = "Repayment collection this month — instalment counts; amounts and collection rate per currency")
     public ResponseEntity<ApiResponse<RepaymentAnalyticsResponse>> getRepaymentAnalytics() {
 
         LocalDate today      = LocalDate.now();
         LocalDate monthStart = today.with(TemporalAdjusters.firstDayOfMonth());
         LocalDate monthEnd   = today.with(TemporalAdjusters.lastDayOfMonth());
 
-        long       totalDue       = scheduleRepo.countDueBetween(monthStart, monthEnd);
-        long       totalPaid      = scheduleRepo.countPaidBetween(monthStart, monthEnd);
-        BigDecimal amountDue      = scheduleRepo.sumDueBetween(monthStart, monthEnd);
-        BigDecimal amountCollected= scheduleRepo.sumCollectedBetween(monthStart, monthEnd);
-        long       overdueCount   = scheduleRepo.countOverdue(today);
-        BigDecimal overdueBalance = scheduleRepo.sumOverdueBalance(today);
+        // currency → [amount due this month, collected this month, overdue balance]
+        Map<String, BigDecimal[]> byCurrency = new TreeMap<>();
+        for (Object[] row : scheduleRepo.sumDueAndCollectedByCurrencyBetween(monthStart, monthEnd)) {
+            BigDecimal[] a = byCurrency.computeIfAbsent((String) row[0], c -> zeros());
+            a[0] = (BigDecimal) row[1];
+            a[1] = (BigDecimal) row[2];
+        }
+        for (Object[] row : scheduleRepo.sumOverdueBalanceByCurrency(today)) {
+            byCurrency.computeIfAbsent((String) row[0], c -> zeros())[2] = (BigDecimal) row[1];
+        }
 
-        double collectionRate = (amountDue.compareTo(BigDecimal.ZERO) == 0)
-                ? 0.0
-                : amountCollected.multiply(BigDecimal.valueOf(100))
-                                 .divide(amountDue, 1, RoundingMode.HALF_UP)
-                                 .doubleValue();
+        List<RepaymentAmounts> amounts = new ArrayList<>();
+        byCurrency.forEach((ccy, a) -> {
+            int scale = digits(ccy);
+            // Within one currency only — the formula from before C.2, never across currencies
+            double collectionRate = a[0].signum() == 0
+                    ? 0.0
+                    : a[1].multiply(BigDecimal.valueOf(100)).divide(a[0], 1, RoundingMode.HALF_UP).doubleValue();
+            amounts.add(new RepaymentAmounts(ccy,
+                    a[0].setScale(scale, RoundingMode.HALF_UP),
+                    a[1].setScale(scale, RoundingMode.HALF_UP),
+                    collectionRate,
+                    a[2].setScale(scale, RoundingMode.HALF_UP)));
+        });
+        amounts.sort(bankCurrencyFirst(RepaymentAmounts::currencyCode));
 
         var response = new RepaymentAnalyticsResponse(
-                totalDue, totalPaid,
-                amountDue.setScale(2, RoundingMode.HALF_UP),
-                amountCollected.setScale(2, RoundingMode.HALF_UP),
-                collectionRate,
-                overdueCount,
-                overdueBalance.setScale(2, RoundingMode.HALF_UP)
+                scheduleRepo.countDueBetween(monthStart, monthEnd),
+                scheduleRepo.countPaidBetween(monthStart, monthEnd),
+                scheduleRepo.countOverdue(today),
+                amounts
         );
         return ResponseEntity.ok(ApiResponse.ok(response));
+    }
+
+    // ── per-currency helpers ─────────────────────────────────────────────────
+
+    /** Active accounts of one currency: count and balance per account type. */
+    private static final class DepositRow {
+        final String currencyCode;
+        final Map<AccountType, Long> counts = new EnumMap<>(AccountType.class);
+        final Map<AccountType, BigDecimal> balances = new EnumMap<>(AccountType.class);
+
+        DepositRow(String currencyCode) { this.currencyCode = currencyCode; }
+
+        long count(AccountType t)         { return counts.getOrDefault(t, 0L); }
+        BigDecimal balance(AccountType t) { return balances.getOrDefault(t, BigDecimal.ZERO); }
+        long accounts()                   { return counts.values().stream().mapToLong(Long::longValue).sum(); }
+        BigDecimal total()                { return balances.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add); }
+    }
+
+    /** Active accounts per currency, the bank's currency first. */
+    private Map<String, DepositRow> depositRows() {
+        Map<String, DepositRow> rows = new TreeMap<>(bankCurrencyFirst(Function.identity()));
+        for (Object[] row : accountRepo.countAndSumByCurrencyAndType()) {
+            DepositRow d = rows.computeIfAbsent((String) row[0], DepositRow::new);
+            d.counts.put((AccountType) row[1], (Long) row[2]);
+            d.balances.put((AccountType) row[1], (BigDecimal) row[3]);
+        }
+        return rows;
+    }
+
+    /** The bank's currency first, then alphabetical — alphabetical only when it isn't configured. */
+    private <T> Comparator<T> bankCurrencyFirst(Function<T, String> currency) {
+        String bank;
+        try {
+            bank = functionalCurrency.get();
+        } catch (CbaException notConfigured) {
+            bank = null;
+        }
+        String first = bank;
+        return Comparator.<T, Boolean>comparing(t -> !currency.apply(t).equals(first))
+                .thenComparing(currency);
+    }
+
+    /** The currency's minor-unit digits (NGN 2, JPY 0, KWD 3); 2 for a code Java doesn't know. */
+    private static int digits(String currencyCode) {
+        if (currencyCode == null) return 2;
+        try {
+            int d = Currency.getInstance(currencyCode).getDefaultFractionDigits();
+            return d < 0 ? 2 : d;
+        } catch (IllegalArgumentException unknown) {
+            return 2;
+        }
+    }
+
+    private static BigDecimal[] zeros() {
+        return new BigDecimal[]{BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO};
     }
 
     private double round(double v) {
         return Math.round(v * 10.0) / 10.0;
     }
+
+    // ── responses ────────────────────────────────────────────────────────────
 
     public record DashboardKpiResponse(
             long totalCustomers,
@@ -210,9 +295,13 @@ public class DashboardController {
             long activeLoans,
             long loansInArrears,
             long totalDeposits,
-            BigDecimal depositBalance,
+            @Schema(description = "Active deposit balances, one line per currency, the bank's currency first")
+            List<CurrencyBalance> depositBalances,
             long todayTransactions
     ) {}
+
+    @Schema(name = "DashboardCurrencyBalance")
+    public record CurrencyBalance(String currencyCode, BigDecimal amount, long accounts) {}
 
     public record LoanPortfolioResponse(
             long totalLoans,
@@ -227,22 +316,39 @@ public class DashboardController {
 
     public record DepositAnalyticsResponse(
             long savingsCount,
-            BigDecimal savingsBalance,
             long checkingCount,
-            BigDecimal checkingBalance,
             long fixedDepositCount,
-            BigDecimal fixedDepositBalance,
             long newThisMonth,
-            BigDecimal averageBalance
+            @Schema(description = "Balances per currency, the bank's currency first")
+            List<DepositBalances> balances
+    ) {}
+
+    @Schema(name = "DashboardDepositBalances")
+    public record DepositBalances(
+            String currencyCode,
+            BigDecimal savings,
+            BigDecimal checking,
+            BigDecimal fixedDeposit,
+            @Schema(description = "Average balance of the active accounts in this currency")
+            BigDecimal average,
+            long accounts
     ) {}
 
     public record RepaymentAnalyticsResponse(
             long installmentsDueThisMonth,
             long installmentsPaidThisMonth,
-            BigDecimal amountDueThisMonth,
-            BigDecimal amountCollectedThisMonth,
-            double collectionRate,
             long overdueInstallmentCount,
+            @Schema(description = "Amounts and collection rate per currency, the bank's currency first")
+            List<RepaymentAmounts> amounts
+    ) {}
+
+    @Schema(name = "DashboardRepaymentAmounts")
+    public record RepaymentAmounts(
+            String currencyCode,
+            BigDecimal amountDue,
+            BigDecimal amountCollected,
+            @Schema(description = "Collected ÷ due in this currency, in percent (0 when nothing was due)")
+            double collectionRate,
             BigDecimal overdueBalance
     ) {}
 }

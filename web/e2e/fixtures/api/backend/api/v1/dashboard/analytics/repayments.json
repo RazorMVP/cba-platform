@@ -2,11 +2,11 @@
   "data": {
     "installmentsDueThisMonth": 312,
     "installmentsPaidThisMonth": 271,
-    "amountDueThisMonth": 96450000,
-    "amountCollectedThisMonth": 83920000,
-    "collectionRate": 87,
     "overdueInstallmentCount": 41,
-    "overdueBalance": 12880000
+    "amounts": [
+      { "currencyCode": "NGN", "amountDue": 96450000, "amountCollected": 83920000, "collectionRate": 87.0, "overdueBalance": 12880000 },
+      { "currencyCode": "USD", "amountDue": 18000, "amountCollected": 12600, "collectionRate": 70.0, "overdueBalance": 5400 }
+    ]
   },
   "meta": {},
   "errors": []

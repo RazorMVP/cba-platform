@@ -60,7 +60,7 @@ class LoanOverdueIT extends AbstractIntegrationTest {
     void overdueDerivedFromDueDate() {
         LocalDate today = LocalDate.now();
         long countBefore = scheduleRepository.countOverdue(today);
-        BigDecimal balanceBefore = scheduleRepository.sumOverdueBalance(today);
+        BigDecimal balanceBefore = usdOverdue(today);
         long[] bucketsBefore = buckets(today);
 
         UUID loanId = disbursedLoan();
@@ -91,7 +91,7 @@ class LoanOverdueIT extends AbstractIntegrationTest {
 
         // Instalment-level figures: 1 and 2 are overdue, 3 is paid, the rest aren't due.
         assertThat(scheduleRepository.countOverdue(today) - countBefore).isEqualTo(2);
-        assertThat(scheduleRepository.sumOverdueBalance(today).subtract(balanceBefore))
+        assertThat(usdOverdue(today).subtract(balanceBefore))
                 .isEqualByComparingTo(expectedOverdue);
 
         // One loan, one bucket: aged by its oldest unsettled instalment (61–90 days).
@@ -157,6 +157,13 @@ class LoanOverdueIT extends AbstractIntegrationTest {
         loanService.approveLoan(loanId, "it");
         loanService.disburseLoan(loanId);
         return loanId;
+    }
+
+    /** The USD overdue balance — the dashboard adds amounts only within one currency (C.2). */
+    private BigDecimal usdOverdue(LocalDate today) {
+        return scheduleRepository.sumOverdueBalanceByCurrency(today).stream()
+                .filter(r -> "USD".equals(r[0])).map(r -> (BigDecimal) r[1])
+                .findFirst().orElse(BigDecimal.ZERO);
     }
 
     private void moveDue(UUID loanId, int installment, LocalDate dueDate) {

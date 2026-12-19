@@ -19195,14 +19195,14 @@
                 "dashboard"
               ]
             },
-            "description": "Returns all 7 KPIs in a single call: totalCustomers, kycPending, activeLoans, loansInArrears, totalDeposits, depositBalance, todayTransactions."
+            "description": "Returns the KPIs in a single call: totalCustomers, kycPending, activeLoans, loansInArrears, totalDeposits, todayTransactions (counts for the whole bank) and depositBalances [{currencyCode, amount, accounts}]. Money is per currency (C.2): one line per currency, the bank's own currency (functional-currency) first, then alphabetically; amounts in different currencies are never added together. Breaking change: depositBalance (a sum across currencies) is gone."
           },
           "response": [
             {
               "name": "200 OK",
               "status": "OK",
               "code": 200,
-              "body": "{\"data\":{\"totalCustomers\":1240,\"kycPending\":18,\"activeLoans\":342,\"loansInArrears\":27,\"totalDeposits\":890,\"depositBalance\":4750000.00,\"todayTransactions\":154},\"meta\":null,\"errors\":[]}"
+              "body": "{\"data\":{\"totalCustomers\":1240,\"kycPending\":18,\"activeLoans\":342,\"loansInArrears\":27,\"totalDeposits\":890,\"depositBalances\":[{\"currencyCode\":\"NGN\",\"amount\":4750000000.0,\"accounts\":862},{\"currencyCode\":\"USD\",\"amount\":2140000.0,\"accounts\":28}],\"todayTransactions\":154},\"meta\":null,\"errors\":[]}"
             }
           ],
           "x-code-samples": [
@@ -19293,6 +19293,66 @@
           ]
         },
         {
+          "name": "Get Deposit Analytics",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/dashboard/analytics/deposits",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dashboard",
+                "analytics",
+                "deposits"
+              ]
+            },
+            "description": "Active deposit accounts by type for the whole bank (savingsCount, checkingCount, fixedDepositCount) and accounts opened this calendar month (newThisMonth); balances [{currencyCode, savings, checking, fixedDeposit, average, accounts}] has the balance per type, the average balance and the account count per currency. Money is per currency (C.2): one line per currency, the bank's own currency (functional-currency) first, then alphabetically; amounts in different currencies are never added together. Breaking change: savingsBalance, checkingBalance, fixedDepositBalance and averageBalance (sums across currencies) are gone."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\"data\":{\"savingsCount\":612,\"checkingCount\":198,\"fixedDepositCount\":80,\"newThisMonth\":34,\"balances\":[{\"currencyCode\":\"NGN\",\"savings\":3200000000.0,\"checking\":980000000.0,\"fixedDeposit\":570000000.0,\"average\":5376161.4,\"accounts\":886},{\"currencyCode\":\"USD\",\"savings\":64000.0,\"checking\":0,\"fixedDeposit\":0,\"average\":16000.0,\"accounts\":4}]},\"meta\":null,\"errors\":[]}"
+            }
+          ],
+          "x-code-samples": [
+            {
+              "lang": "cURL",
+              "source": "curl -X GET '{{baseUrl}}/api/v1/dashboard/analytics/deposits' -H 'Authorization: Bearer {{token}}'"
+            },
+            {
+              "lang": "JavaScript",
+              "source": "const r = await fetch('/api/v1/dashboard/analytics/deposits', { headers: { Authorization: `Bearer ${token}` } });\nconst { data } = await r.json();"
+            },
+            {
+              "lang": "Python",
+              "source": "import requests\nr = requests.get('/api/v1/dashboard/analytics/deposits', headers={'Authorization': f'Bearer {token}'})\nprint(r.json()['data'])"
+            },
+            {
+              "lang": "Java",
+              "source": "ResponseEntity<ApiResponse> r = restTemplate.getForEntity(\"/api/v1/dashboard/analytics/deposits\", ApiResponse.class);"
+            },
+            {
+              "lang": "Go",
+              "source": "req, _ := http.NewRequest(\"GET\", \"/api/v1/dashboard/analytics/deposits\", nil)\nreq.Header.Set(\"Authorization\", \"Bearer \"+token)"
+            },
+            {
+              "lang": "Ruby",
+              "source": "response = Net::HTTP.get(URI('/api/v1/dashboard/analytics/deposits'))"
+            }
+          ]
+        },
+        {
           "name": "Get Repayment Analytics",
           "request": {
             "method": "GET",
@@ -19315,14 +19375,14 @@
                 "repayments"
               ]
             },
-            "description": "Repayment collection for the current month (instalments due this month: count, paid count, amount due, collected, collectionRate %) plus overdueInstallmentCount / overdueBalance across all time: instalments due before today and not settled on ACTIVE/IN_ARREARS loans; balance = sum(totalDue - totalPaid). Derived from the due date (V61) - no instalment is stored as OVERDUE."
+            "description": "Repayment collection for the current calendar month. installmentsDueThisMonth, installmentsPaidThisMonth and overdueInstallmentCount are counts for the whole bank; amounts [{currencyCode, amountDue, amountCollected, collectionRate, overdueBalance}] has one line per currency (a loan's currency is its product's), collectionRate = collected \u00f7 due \u00d7 100 in that currency only, amounts rounded to the currency's minor-unit digits. Money is per currency (C.2): one line per currency, the bank's own currency (functional-currency) first, then alphabetically; amounts in different currencies are never added together. Breaking change: amountDueThisMonth, amountCollectedThisMonth, collectionRate and overdueBalance (sums across currencies) are gone."
           },
           "response": [
             {
               "name": "200 OK",
               "status": "OK",
               "code": 200,
-              "body": "{\"data\":{\"installmentsDueThisMonth\":120,\"installmentsPaidThisMonth\":96,\"amountDueThisMonth\":48250.0,\"amountCollectedThisMonth\":39100.0,\"collectionRate\":81.0,\"overdueInstallmentCount\":39,\"overdueBalance\":18750.0},\"meta\":null,\"errors\":[]}"
+              "body": "{\"data\":{\"installmentsDueThisMonth\":280,\"installmentsPaidThisMonth\":241,\"overdueInstallmentCount\":39,\"amounts\":[{\"currencyCode\":\"NGN\",\"amountDue\":142000000.0,\"amountCollected\":128300000.0,\"collectionRate\":90.4,\"overdueBalance\":18750000.0},{\"currencyCode\":\"USD\",\"amountDue\":18000.0,\"amountCollected\":12600.0,\"collectionRate\":70.0,\"overdueBalance\":5400.0}]},\"meta\":null,\"errors\":[]}"
             }
           ],
           "x-code-samples": [

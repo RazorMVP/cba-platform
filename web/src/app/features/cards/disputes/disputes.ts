@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { CardsService, CardDispute, DisputeStatus, DisputeReason, RaiseDisputeRequest, ResolveDisputeRequest, ChargebackReasonCode } from '../cards.service';
 import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge';
+import { BankCurrencyService } from '../../../core/currency/bank-currency.service';
 
 type V = 'success' | 'warning' | 'error' | 'info' | 'neutral' | 'primary';
 
@@ -16,6 +17,7 @@ type V = 'success' | 'warning' | 'error' | 'info' | 'neutral' | 'primary';
 })
 export class DisputesComponent implements OnInit {
   private readonly svc = inject(CardsService);
+  private readonly bankCurrency = inject(BankCurrencyService);
 
   disputes: CardDispute[] = [];
   reasonCodes: ChargebackReasonCode[] = [];
@@ -24,7 +26,7 @@ export class DisputesComponent implements OnInit {
   selectedDispute: CardDispute | null = null;
 
   showRaiseModal = false;
-  raiseForm: RaiseDisputeRequest = { cardId: '', transactionRef: '', disputeReason: 'UNAUTHORIZED', raisedBy: '', originalAmount: 0, currencyCode: 'USD' };
+  raiseForm: RaiseDisputeRequest = { cardId: '', transactionRef: '', disputeReason: 'UNAUTHORIZED', raisedBy: '', originalAmount: 0, currencyCode: '' };
 
   showResolveModal = false;
   resolveForm: ResolveDisputeRequest = { resolvedBy: '', resolutionFavor: 'ISSUER', notes: '' };
@@ -32,7 +34,11 @@ export class DisputesComponent implements OnInit {
   readonly statuses: DisputeStatus[] = ['RAISED', 'RETRIEVAL_REQUESTED', 'CHARGEBACK_INITIATED', 'REPRESENTMENT', 'PRE_ARBITRATION', 'RESOLVED', 'WITHDRAWN'];
   readonly reasons: DisputeReason[] = ['UNAUTHORIZED', 'GOODS_NOT_RECEIVED', 'DUPLICATE', 'AMOUNT_MISMATCH', 'OTHER'];
 
-  ngOnInit(): void { this.load(); }
+  ngOnInit(): void {
+    this.load();
+    // The card model carries no currency; the bank's is the default, editable (C.1).
+    this.bankCurrency.fillIfEmpty(this.raiseForm, 'currencyCode');
+  }
 
   load(): void {
     this.loading = true;

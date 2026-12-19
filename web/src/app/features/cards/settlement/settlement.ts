@@ -6,6 +6,7 @@ import {
   SchemeReportResult, SchemeSettlementReport, SchemeType, ReconciliationView, UnresolvedHold,
 } from '../cards.service';
 import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge';
+import { BankCurrencyService } from '../../../core/currency/bank-currency.service';
 
 type V = 'success' | 'warning' | 'error' | 'info' | 'neutral' | 'primary';
 type Tab = 'batches' | 'transmissions' | 'reports' | 'reconciliation';
@@ -62,6 +63,7 @@ const RESOLUTIONS: Record<string, string> = {
 })
 export class SettlementComponent implements OnInit {
   private readonly svc = inject(CardsService);
+  private readonly bankCurrency = inject(BankCurrencyService);
 
   batches: SettlementBatch[] = [];
   transmissions: SettlementTransmission[] = [];
@@ -73,7 +75,7 @@ export class SettlementComponent implements OnInit {
   // ── Scheme reports (backlog 15b/15d) ──
   readonly schemes: SchemeType[] = ['VISA', 'MASTERCARD', 'VERVE', 'AFRIGO', 'UNIONPAY'];
   reportForm: { scheme: SchemeType; settlementDate: string; currency: string; netAmount: number | null } =
-    { scheme: 'VISA', settlementDate: yesterday(), currency: 'USD', netAmount: null };
+    { scheme: 'VISA', settlementDate: yesterday(), currency: '', netAmount: null };
   expected: SchemeReportResult | null = null;
   expectedError: string | null = null;
   recordResult: SchemeReportResult | null = null;
@@ -94,7 +96,10 @@ export class SettlementComponent implements OnInit {
   releaseResult: Record<string, string> = {};
   releaseError: Record<string, string> = {};
 
-  ngOnInit(): void { this.load(); }
+  ngOnInit(): void {
+    this.load();
+    this.bankCurrency.fillIfEmpty(this.reportForm, 'currency');
+  }
 
   load(): void {
     this.loading = true;

@@ -7,6 +7,7 @@ import {
   GlAccount,
 } from './accounting.service';
 import { toIsoDate } from '../../shared/ui/form-field/dmy-date';
+import { BankCurrencyService } from '../../core/currency/bank-currency.service';
 
 export interface JournalEntryGroup {
   transactionId: string;
@@ -39,6 +40,7 @@ interface JournalLine {
 })
 export class JournalEntriesComponent implements OnInit {
   private readonly svc = inject(AccountingService);
+  private readonly bankCurrency = inject(BankCurrencyService);
 
   groups:    JournalEntryGroup[] = [];
   loading    = true;
@@ -69,7 +71,7 @@ export class JournalEntriesComponent implements OnInit {
   createError     = '';
 
   entryDate   = '';
-  entryCurrency = 'USD';
+  entryCurrency = '';
   entryRef    = '';
   entryNote   = '';
   debitLines:  JournalLine[] = [this.blankLine(), this.blankLine()];
@@ -175,7 +177,8 @@ export class JournalEntriesComponent implements OnInit {
     this.entryRef        = '';
     this.entryNote       = '';
     this.entryDate       = toIsoDate(new Date());
-    this.entryCurrency   = 'USD';
+    this.entryCurrency   = '';
+    this.bankCurrency.fillIfEmpty(this, 'entryCurrency');
     this.debitLines      = [this.blankLine(), this.blankLine()];
     this.creditLines     = [this.blankLine(), this.blankLine()];
   }

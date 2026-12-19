@@ -3,6 +3,7 @@ import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { ChargesComponent } from './charges';
 import { ProductService, ChargeDefinition } from '../product.service';
+import { provideBankCurrency } from '../../../core/currency/bank-currency.testing';
 
 type Svc = Record<'listCharges' | 'createCharge' | 'updateCharge' | 'deleteCharge', ReturnType<typeof vi.fn>>;
 
@@ -32,7 +33,7 @@ describe('ChargesComponent', () => {
     };
     TestBed.configureTestingModule({
       imports: [ChargesComponent],
-      providers: [provideRouter([]), { provide: ProductService, useValue: svc }],
+      providers: [provideBankCurrency(), provideRouter([]), { provide: ProductService, useValue: svc }],
     });
   });
 
@@ -229,6 +230,23 @@ describe('ChargesComponent', () => {
         .toBe('1,500.00 USD');
       expect(c.amountDisplay(charge({ chargeCalculation: 'PERCENT_OF_AMOUNT', amount: 2.5 })))
         .toBe('2.50%');
+    });
+  });
+
+
+  describe('bank currency (C.1)', () => {
+    it('a new charge starts in the bank currency', () => {
+      const c = make();
+      c.openCreate();
+      expect(c.form.currencyCode).toBe('NGN');
+    });
+
+    it('an empty currency is left out, so the backend applies the bank currency — never USD', () => {
+      const c = make();
+      c.openCreate();
+      c.form = { ...c.form, name: 'Fee', currencyCode: '', chargeAppliesTo: 'LOAN', chargeTimeType: 'DISBURSEMENT', amount: 10 };
+      c.save();
+      expect(svc.createCharge.mock.calls[0][0].currencyCode).toBeUndefined();
     });
   });
 });

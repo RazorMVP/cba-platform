@@ -3,6 +3,7 @@ import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { ShareDetailComponent } from './share-detail';
 import { ProductService, ShareProduct } from '../../product.service';
+import { provideBankCurrency } from '../../../../core/currency/bank-currency.testing';
 
 type Svc = Record<
   'getShareProduct' | 'createShareProduct' | 'updateShareProduct' | 'deactivateShareProduct',
@@ -22,7 +23,7 @@ function product(over: Partial<ShareProduct> = {}): ShareProduct {
 function configure(routeId: string, svc: Svc) {
   TestBed.configureTestingModule({
     imports: [ShareDetailComponent],
-    providers: [
+    providers: [provideBankCurrency(), 
       provideRouter([]),
       { provide: ProductService, useValue: svc },
       { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => routeId } } } },

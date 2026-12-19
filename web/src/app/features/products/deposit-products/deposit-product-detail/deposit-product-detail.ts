@@ -4,6 +4,7 @@ import { RouterLink, ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { StatusBadgeComponent } from '../../../../shared/components/status-badge/status-badge';
 import { ProductService, DepositProduct, DepositProductCreateRequest } from '../../product.service';
+import { BankCurrencyService } from '../../../../core/currency/bank-currency.service';
 
 type DetailSection = 'core' | 'interest' | 'lockin' | 'overdraft' | 'accounting';
 
@@ -19,6 +20,7 @@ export class DepositProductDetailComponent implements OnInit {
   private readonly route  = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly svc    = inject(ProductService);
+  private readonly bankCurrency = inject(BankCurrencyService);
 
   product: DepositProduct | null = null;
   loading = true;
@@ -60,7 +62,7 @@ export class DepositProductDetailComponent implements OnInit {
   enterEditMode(blank = false): void {
     if (blank || !this.product) {
       this.form = {
-        name: '', shortName: '', accountType: 'SAVINGS', currencyCode: 'USD',
+        name: '', shortName: '', accountType: 'SAVINGS', currencyCode: '',
         minimumBalance: 0, interestRate: 0,
         interestCompounding: 'MONTHLY', interestPostingPeriodType: 'MONTHLY',
         daysInYearType: 'ACTUAL', daysInMonthType: 'ACTUAL',
@@ -97,6 +99,7 @@ export class DepositProductDetailComponent implements OnInit {
         chargeIds: p.charges.map(c => c.id),
       };
     }
+    if (blank || !this.product) this.bankCurrency.fillIfEmpty(this.form, 'currencyCode');
     this.editMode = true;
     this.saveError = '';
   }

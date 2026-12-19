@@ -6,6 +6,7 @@ import {
   CardsService, SettlementBatch, SettlementTransmission, SchemeReportResult, SchemeSettlementReport,
   ReconciliationView, UnresolvedHold,
 } from '../cards.service';
+import { provideBankCurrency } from '../../../core/currency/bank-currency.testing';
 
 type Svc = Record<
   'listBatches' | 'listTransmissions' | 'closeBatch' | 'triggerExport'
@@ -86,7 +87,7 @@ describe('SettlementComponent', () => {
     };
     TestBed.configureTestingModule({
       imports: [SettlementComponent],
-      providers: [provideRouter([]), { provide: CardsService, useValue: svc }],
+      providers: [provideBankCurrency(), provideRouter([]), { provide: CardsService, useValue: svc }],
     });
   });
 

@@ -5,6 +5,7 @@ import { TellerDetailComponent } from './teller-detail';
 import {
   TellerService, Teller, Cashier, TellerSession, CashTransaction,
 } from '../teller.service';
+import { provideBankCurrency } from '../../../../core/currency/bank-currency.testing';
 
 type Svc = Record<
   'get' | 'getCashiers' | 'assignCashier' | 'getSessions' | 'openSession' |
@@ -50,7 +51,7 @@ describe('TellerDetailComponent', () => {
     };
     TestBed.configureTestingModule({
       imports: [TellerDetailComponent],
-      providers: [
+      providers: [provideBankCurrency(), 
         provideRouter([]),
         { provide: TellerService, useValue: svc },
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => 't1' } } } },
@@ -252,5 +253,12 @@ describe('TellerDetailComponent', () => {
       expect(c.txnClass(txn({ transactionType: 'CASH_IN' }))).toBe('amount--in');
       expect(c.txnClass(txn({ transactionType: 'CASH_OUT' }))).toBe('amount--out');
     });
+  });
+
+
+  it('a new session starts in the bank currency (C.1)', () => {
+    const c = make();
+    c.openOpenSessionModal();
+    expect(c.openSessionCurrency).toBe('NGN');
   });
 });

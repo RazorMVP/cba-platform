@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { TreasuryInterbankComponent } from './interbank';
 import { TreasuryService, TreasuryInterbankPosition } from './treasury.service';
+import { provideBankCurrency } from '../../core/currency/bank-currency.testing';
 
 type Svc = Record<
   'listPositions' | 'createPosition' | 'updatePosition' | 'commandPosition' | 'deletePosition',
@@ -29,7 +30,7 @@ describe('TreasuryInterbankComponent', () => {
     };
     TestBed.configureTestingModule({
       imports: [TreasuryInterbankComponent],
-      providers: [{ provide: TreasuryService, useValue: svc }],
+      providers: [provideBankCurrency(), { provide: TreasuryService, useValue: svc }],
     });
   });
 

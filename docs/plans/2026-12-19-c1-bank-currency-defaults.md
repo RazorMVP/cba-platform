@@ -1,4 +1,4 @@
-> Status: approved 2026-12-19 ("go C.1"). C.1a built (cont. 122) — see "C.1a as built" at the end; C.1b next. Body below copied verbatim from the plan-mode file.
+> Status: approved 2026-12-19 ("go C.1"). C.1a built (cont. 122), C.1b built (cont. 123) — see "as built" at the end; C.2 and C.3 next. Body below copied verbatim from the plan-mode file.
 
 # C.1 — new things start in the bank's own currency, not USD
 
@@ -124,3 +124,13 @@ As planned, plus what building it found:
 - **FD and RD products had never been creatable** — `updatedAt` null into a NOT NULL column (also on FD/RD accounts and deposit-account transactions). Fixed.
 - **Collateral and guarantor create were a 500** — the lazy `loan` couldn't be serialised. `@JsonIgnore` (the web never read it).
 - **Not fixed here:** FD / RD / share **accounts** still can't be created (`account_number` never set) and their endpoints return the raw entity with its `Customer`. Raised for its own item.
+
+## C.1b as built (cont. 123)
+
+As planned, with these differences:
+- **Commit A's tests are New Charge Definition and New Placement**, not New loan product / New teller session: those two are in the visual suite with fixtures; the loan product and teller session pre-fill is checked in their unit specs.
+- **No currency is ever guessed.** `BankCurrencyService` caches only a successful answer; on failure the field stays empty and the request leaves the code out, so the backend applies the bank's (C.1a). Charges and teller sessions had sent `|| 'USD'`.
+- **A record's own currency wins:** external payment = the source account's (read-only), new account = the product's (read-only), an edited placement keeps its own (added to the list if missing).
+- **Dispute:** the card model carries no currency, so it starts in the bank's, editable.
+- **Liquidity** opens on the bank currency (else the first currency held) and loads nothing without one; `fmt` without a code prints a plain number.
+- **Visual:** no screenshot changed (the fields sit in dialogs); settlement's known a11y findings renamed to the screen's new scope hash.

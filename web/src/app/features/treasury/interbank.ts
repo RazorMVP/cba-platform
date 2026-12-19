@@ -1,7 +1,8 @@
-import { Component, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
+import { Component, inject, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Subject, takeUntil } from 'rxjs';
+import { BankCurrencyService } from '../../core/currency/bank-currency.service';
 import { TreasuryService, TreasuryInterbankPosition, InterbankRequest } from './treasury.service';
 
 @Component({
@@ -28,7 +29,7 @@ export class TreasuryInterbankComponent implements OnInit, OnDestroy {
   formBic = '';
   formDirection = 'LENDING';
   formAmount: number | null = null;
-  formCurrency = 'USD';
+  formCurrency = '';
   formRate: number | null = null;
   formStartDate = '';
   formMaturityDate = '';
@@ -41,12 +42,17 @@ export class TreasuryInterbankComponent implements OnInit, OnDestroy {
   commandVerb = '';
   commandLabel = '';
 
-  readonly currencies = ['USD', 'EUR', 'GBP', 'KES', 'GHS', 'NGN'];
+  /** The bank's currency is put first once known (C.1). */
+  currencies = ['USD', 'EUR', 'GBP', 'KES', 'GHS', 'NGN'];
 
-  constructor(private svc: TreasuryService) {}
+  private readonly svc = inject(TreasuryService);
+  private readonly bankCurrency = inject(BankCurrencyService);
 
   ngOnInit(): void {
     this.load();
+    this.bankCurrency.code().subscribe(c => {
+      if (c) this.currencies = [c, ...this.currencies.filter(x => x !== c)];
+    });
   }
 
   ngOnDestroy(): void {
@@ -65,6 +71,7 @@ export class TreasuryInterbankComponent implements OnInit, OnDestroy {
 
   openCreate(): void {
     this.resetForm();
+    this.bankCurrency.fillIfEmpty(this, 'formCurrency');
     this.editingId = '';
     this.modalError = '';
     this.activeModal = 'create';
@@ -77,6 +84,7 @@ export class TreasuryInterbankComponent implements OnInit, OnDestroy {
     this.formDirection = pos.direction;
     this.formAmount = pos.amount;
     this.formCurrency = pos.currencyCode;
+    if (pos.currencyCode && !this.currencies.includes(pos.currencyCode)) this.currencies = [...this.currencies, pos.currencyCode];
     this.formRate = pos.interestRate;
     this.formStartDate = pos.startDate;
     this.formMaturityDate = pos.maturityDate ?? '';
@@ -173,7 +181,7 @@ export class TreasuryInterbankComponent implements OnInit, OnDestroy {
     this.formBic = '';
     this.formDirection = 'LENDING';
     this.formAmount = null;
-    this.formCurrency = 'USD';
+    this.formCurrency = '';
     this.formRate = null;
     this.formStartDate = '';
     this.formMaturityDate = '';

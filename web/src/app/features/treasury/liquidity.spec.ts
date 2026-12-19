@@ -4,6 +4,8 @@ import { TreasuryLiquidityComponent } from './liquidity';
 import {
   TreasuryService, LiquidityPosition, CashFlowEntry, ReserveRequirement, LiquiditySnapshot,
 } from './treasury.service';
+import { BankCurrencyService } from '../../core/currency/bank-currency.service';
+import { provideBankCurrency } from '../../core/currency/bank-currency.testing';
 
 type Svc = Record<
   'getLiquidityPositions' | 'getCashFlowForecast' | 'listReserveRequirements' |
@@ -48,7 +50,7 @@ describe('TreasuryLiquidityComponent', () => {
     };
     TestBed.configureTestingModule({
       imports: [TreasuryLiquidityComponent],
-      providers: [{ provide: TreasuryService, useValue: svc }],
+      providers: [provideBankCurrency(), { provide: TreasuryService, useValue: svc }],
     });
   });
 
@@ -88,7 +90,7 @@ describe('TreasuryLiquidityComponent', () => {
     it('lazy-loads cash flow on first cashflow visit', () => {
       const c = make();
       c.selectTab('cashflow');
-      expect(svc.getCashFlowForecast).toHaveBeenCalledWith('USD', 30);
+      expect(svc.getCashFlowForecast).toHaveBeenCalledWith('NGN', 30); // the bank currency (C.1), was a hard-coded USD
       expect(c.cashFlow).toHaveLength(2);
       c.selectTab('position');
       c.selectTab('cashflow');
@@ -98,7 +100,7 @@ describe('TreasuryLiquidityComponent', () => {
     it('lazy-loads snapshots on first history visit', () => {
       const c = make();
       c.selectTab('history');
-      expect(svc.getLiquiditySnapshots).toHaveBeenCalledWith('USD');
+      expect(svc.getLiquiditySnapshots).toHaveBeenCalledWith('NGN');
       expect(c.snapshots).toHaveLength(1);
     });
   });
@@ -176,8 +178,10 @@ describe('TreasuryLiquidityComponent', () => {
 
   it('fmt + pct format numbers safely', () => {
     const c = make();
-    expect(c.fmt(undefined)).toBe('—');
+    expect(c.fmt(undefined, 'NGN')).toBe('—');
     expect(c.fmt(1000, 'USD')).toContain('1,000');
+    // No currency known: a plain number, never a USD fallback (C.1)
+    expect(c.fmt(1000, '')).toBe('1,000');
     expect(c.pct(50, 0)).toBe('—');
     expect(c.pct(50, 200)).toBe('25.0%');
   });
@@ -186,5 +190,20 @@ describe('TreasuryLiquidityComponent', () => {
     svc.getLiquidityPositions.mockReturnValue(throwError(() => new Error('x')));
     const c = make();
     expect(c.loadingPositions).toBe(false);
+  });
+
+
+  describe('bank currency (C.1)', () => {
+    it('opens on the bank currency', () => {
+      const c = make();
+      expect(c.selectedCurrency).toBe('NGN');
+      expect(c.snapshotCurrency).toBe('NGN');
+    });
+
+    it('falls back to the first currency held when the bank currency cannot be read', () => {
+      TestBed.overrideProvider(BankCurrencyService, { useValue: { code: () => of(null), fillIfEmpty: () => undefined } });
+      const c = make();
+      expect(c.selectedCurrency).toBe('USD');
+    });
   });
 });

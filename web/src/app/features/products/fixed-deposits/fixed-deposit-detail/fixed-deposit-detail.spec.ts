@@ -3,6 +3,7 @@ import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { FixedDepositDetailComponent } from './fixed-deposit-detail';
 import { ProductService, FixedDepositProduct } from '../../product.service';
+import { provideBankCurrency } from '../../../../core/currency/bank-currency.testing';
 
 type Svc = Record<
   'getFixedDepositProduct' | 'createFixedDepositProduct' | 'updateFixedDepositProduct' | 'deactivateFixedDepositProduct',
@@ -23,7 +24,7 @@ function product(over: Partial<FixedDepositProduct> = {}): FixedDepositProduct {
 function configure(routeId: string, svc: Svc) {
   TestBed.configureTestingModule({
     imports: [FixedDepositDetailComponent],
-    providers: [
+    providers: [provideBankCurrency(), 
       provideRouter([]),
       { provide: ProductService, useValue: svc },
       { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => routeId } } } },

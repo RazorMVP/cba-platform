@@ -3,6 +3,7 @@ import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { InterchangeComponent } from './interchange';
 import { CardsService, InterchangeRate, SchemeFee } from '../cards.service';
+import { provideBankCurrency } from '../../../core/currency/bank-currency.testing';
 
 type Svc = Record<
   'listRates' | 'listSchemeFees' | 'createRate' | 'updateRate' | 'deleteRate',
@@ -33,7 +34,7 @@ describe('InterchangeComponent', () => {
     };
     TestBed.configureTestingModule({
       imports: [InterchangeComponent],
-      providers: [provideRouter([]), { provide: CardsService, useValue: svc }],
+      providers: [provideBankCurrency(), provideRouter([]), { provide: CardsService, useValue: svc }],
     });
   });
 

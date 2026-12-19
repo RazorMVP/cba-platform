@@ -3,6 +3,7 @@ import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { LoanProductDetailComponent } from './loan-product-detail';
 import { ProductService, LoanProduct } from '../../product.service';
+import { provideBankCurrency } from '../../../../core/currency/bank-currency.testing';
 
 type Svc = Record<
   'getLoanProduct' | 'createLoanProduct' | 'updateLoanProduct' | 'deactivateLoanProduct',
@@ -34,7 +35,7 @@ function product(over: Partial<LoanProduct> = {}): LoanProduct {
 function configure(routeId: string, svc: Svc) {
   TestBed.configureTestingModule({
     imports: [LoanProductDetailComponent],
-    providers: [
+    providers: [provideBankCurrency(), 
       provideRouter([]),
       { provide: ProductService, useValue: svc },
       { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => routeId } } } },
@@ -193,5 +194,12 @@ describe('LoanProductDetailComponent', () => {
       expect(c.label(c.repaymentTypeLabels, 'ANNUITY')).toBe('Annuity (EMI)');
       expect(c.label(c.repaymentTypeLabels, 'NOPE')).toBe('NOPE');
     });
+  });
+
+
+  it('a new loan product starts in the bank currency (C.1)', () => {
+    const c = make('new');
+    c.enterEditMode(true);
+    expect(c.form.currencyCode).toBe('NGN');
   });
 });

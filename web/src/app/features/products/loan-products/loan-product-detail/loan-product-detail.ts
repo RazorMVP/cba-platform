@@ -7,6 +7,7 @@ import {
   ProductService, LoanProduct, LoanProductCreateRequest,
   AllowAttributeOverrides,
 } from '../../product.service';
+import { BankCurrencyService } from '../../../../core/currency/bank-currency.service';
 
 type DetailSection = 'principal' | 'interest' | 'schedule' | 'grace' | 'accounting';
 
@@ -29,6 +30,7 @@ export class LoanProductDetailComponent implements OnInit {
   private readonly route  = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly svc    = inject(ProductService);
+  private readonly bankCurrency = inject(BankCurrencyService);
 
   product: LoanProduct | null = null;
   loading = true;
@@ -74,7 +76,7 @@ export class LoanProductDetailComponent implements OnInit {
   enterEditMode(blank = false): void {
     if (blank || !this.product) {
       this.form = {
-        name: '', shortName: '', currencyCode: 'USD',
+        name: '', shortName: '', currencyCode: '',
         minPrincipal: 0, maxPrincipal: 0, defaultPrincipal: undefined,
         minInterestRate: 0, maxInterestRate: 0, defaultInterestRate: 0,
         interestRateFrequencyType: 'PER_YEAR',
@@ -124,6 +126,7 @@ export class LoanProductDetailComponent implements OnInit {
         chargeIds: p.charges.map(c => c.id),
       };
     }
+    if (blank || !this.product) this.bankCurrency.fillIfEmpty(this.form, 'currencyCode');
     this.editMode = true;
     this.saveError = '';
   }

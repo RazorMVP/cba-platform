@@ -43,4 +43,7 @@ public interface LoanRepository extends JpaRepository<Loan, UUID> {
 
     @Query("SELECT COUNT(l) FROM Loan l WHERE l.status = 'IN_ARREARS' AND l.overdueSince < :before")
     long countInArrearsOverdueSinceBefore(LocalDate before);
+
+    /** Whether any record uses this product — its currency can't change after that (C.1). */
+    boolean existsByProductId(java.util.UUID productId);
 }

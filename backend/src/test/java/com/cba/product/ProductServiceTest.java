@@ -41,6 +41,24 @@ class ProductServiceTest {
 
     @InjectMocks ProductService productService;
 
+    @Mock com.cba.account.AccountRepository accountRepository;
+    @Mock com.cba.loan.LoanRepository loanRepository;
+    /** The bank's currency, as FunctionalCurrency.resolve: the request's code, else the record's, else NGN. */
+    @Mock com.cba.accounting.FunctionalCurrency functionalCurrency;
+
+    @org.junit.jupiter.api.BeforeEach
+    void bankCurrencyIsNaira() {
+        lenient().when(functionalCurrency.resolve(any(), any())).thenAnswer(inv -> {
+            String requested = inv.getArgument(0);
+            String current = inv.getArgument(1);
+            if (requested != null && !requested.isBlank()) {
+                return com.cba.common.money.CurrencyCodes.require(requested, "currencyCode");
+            }
+            return current != null ? current : "NGN";
+        });
+    }
+
+
     private UUID loanProductId;
     private UUID depositProductId;
     private LoanProduct loanProduct;
@@ -185,6 +203,19 @@ class ProductServiceTest {
             LoanProductResponse resp = productService.updateLoanProduct(loanProductId, buildValidLoanRequest());
             assertThat(resp).isNotNull();
             verify(auditLogService).log(eq("LoanProduct"), any(), eq("UPDATE"), isNull(), any(AuditValues.class));
+        }
+
+        @Test
+        @DisplayName("refuses another currency once loans use the product: 409 PRODUCT_CURRENCY_IN_USE (C.1)")
+        void updateLoanProduct_currencyInUse() {
+            loanProduct.setCurrencyCode("KES");
+            when(loanProductRepository.findById(loanProductId)).thenReturn(Optional.of(loanProduct));
+            when(loanRepository.existsByProductId(loanProductId)).thenReturn(true);
+
+            assertThatThrownBy(() -> productService.updateLoanProduct(loanProductId, buildValidLoanRequest()))
+                .isInstanceOf(CbaException.class)
+                .extracting("errorCode").isEqualTo("PRODUCT_CURRENCY_IN_USE");
+            verify(loanProductRepository, never()).save(any());
         }
 
         @Test

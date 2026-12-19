@@ -41,6 +41,7 @@ public class ShareService {
     private final ShareAccountTransactionRepository transactionRepository;
     private final EntityManager entityManager;
     private final AuditLogService auditLogService;
+    private final com.cba.accounting.FunctionalCurrency functionalCurrency;
 
     // ── Share Products ────────────────────────────────────────────────
 
@@ -109,6 +110,7 @@ public class ShareService {
         ShareAccount account = new ShareAccount();
         account.setCustomer(customer);
         account.setProduct(product);
+        account.setCurrencyCode(product.getCurrencyCode());
         account.setRequestedShares(req.requestedShares());
         account.setUnitPrice(product.getUnitPrice());
         account.setSubmittedOnDate(LocalDate.now());
@@ -214,7 +216,10 @@ public class ShareService {
         p.setName(req.name());
         p.setShortName(req.shortName());
         p.setDescription(req.description());
-        p.setCurrencyCode(req.currencyCode() != null ? req.currencyCode() : "USD");
+        String currency = functionalCurrency.resolve(req.currencyCode(), p.getCurrencyCode());
+        com.cba.common.money.CurrencyCodes.requireUnchangedWhenInUse(p.getCurrencyCode(), currency,
+                p.getId() != null && accountRepository.existsByProductId(p.getId()), "Share product " + p.getName());
+        p.setCurrencyCode(currency);
         p.setTotalShares(req.totalShares());
         p.setUnitPrice(req.unitPrice());
         p.setNominalShares(req.nominalShares());

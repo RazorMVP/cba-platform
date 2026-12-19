@@ -48,7 +48,7 @@ public class DepositAccountTransaction {
     private BigDecimal runningBalance;
 
     @Column(name = "currency_code", length = 3)
-    private String currencyCode = "USD";
+    private String currencyCode;
 
     @Column(name = "transaction_date", nullable = false)
     private LocalDate transactionDate;
@@ -68,7 +68,7 @@ public class DepositAccountTransaction {
     private OffsetDateTime createdAt = OffsetDateTime.now();
 
     @Column(name = "updated_at")
-    private OffsetDateTime updatedAt;
+    private OffsetDateTime updatedAt = OffsetDateTime.now(); // NOT NULL: null on insert was a 500 on every create
 
     @PreUpdate
     void preUpdate() { updatedAt = OffsetDateTime.now(); }

@@ -38,7 +38,7 @@ public class StandingOrder {
     private BigDecimal amount;
 
     @Column(name = "currency_code", length = 3, nullable = false)
-    private String currencyCode = "USD";
+    private String currencyCode;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)

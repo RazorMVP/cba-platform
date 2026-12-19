@@ -32,7 +32,7 @@ public class ClientCharge {
     private String name;
 
     @Column(name = "currency_code", length = 3)
-    private String currencyCode = "USD";
+    private String currencyCode;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "charge_time_type", nullable = false, length = 30)

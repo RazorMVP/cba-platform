@@ -32,6 +32,7 @@ public class RecurringDepositService {
     private final RecurringDepositProductRepository productRepository;
     private final RecurringDepositAccountRepository accountRepository;
     private final EntityManager entityManager;
+    private final com.cba.accounting.FunctionalCurrency functionalCurrency;
 
     @Transactional(readOnly = true)
     public Page<RecurringDepositProduct> listProducts(Pageable p) {
@@ -68,7 +69,10 @@ public class RecurringDepositService {
         p.setName(req.name());
         p.setShortName(req.shortName());
         p.setDescription(req.description());
-        p.setCurrencyCode(req.currencyCode());
+        String currency = functionalCurrency.resolve(req.currencyCode(), p.getCurrencyCode());
+        com.cba.common.money.CurrencyCodes.requireUnchangedWhenInUse(p.getCurrencyCode(), currency,
+                p.getId() != null && accountRepository.existsByProductId(p.getId()), "Recurring deposit product " + p.getName());
+        p.setCurrencyCode(currency);
         p.setMandatoryRecommendedDepositAmount(req.mandatoryRecommendedDepositAmount());
         p.setMinDepositAmount(req.minDepositAmount());
         p.setMaxDepositAmount(req.maxDepositAmount());
@@ -99,6 +103,7 @@ public class RecurringDepositService {
         RecurringDepositAccount account = new RecurringDepositAccount();
         account.setCustomer(customer);
         account.setProduct(product);
+        account.setCurrencyCode(product.getCurrencyCode());
         account.setMandatoryRecommendedDepositAmount(req.mandatoryRecommendedDepositAmount());
         account.setDepositPeriod(req.depositPeriod());
         account.setDepositPeriodType(req.depositPeriodType());

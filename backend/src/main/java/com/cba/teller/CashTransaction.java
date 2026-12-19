@@ -49,7 +49,7 @@ public class CashTransaction {
     private BigDecimal amount;
 
     @Column(name = "currency_code", nullable = false, length = 3)
-    private String currencyCode = "USD";
+    private String currencyCode;
 
     @Column(columnDefinition = "TEXT")
     private String description;

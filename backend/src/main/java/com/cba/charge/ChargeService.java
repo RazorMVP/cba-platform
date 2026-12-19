@@ -31,6 +31,7 @@ public class ChargeService {
     private final EntityManager entityManager;
     private final LoanGlPosting loanGlPosting;
     private final GlAccountRepository glAccountRepository;
+    private final com.cba.accounting.FunctionalCurrency functionalCurrency;
 
     /** {@code incomeAccountId}: optional INCOME GL account for this charge's revenue. */
     public record CreateChargeRequest(
@@ -72,7 +73,7 @@ public class ChargeService {
     public ChargeDefinition createCharge(CreateChargeRequest req) {
         ChargeDefinition charge = new ChargeDefinition();
         charge.setName(req.name());
-        charge.setCurrencyCode(req.currencyCode());
+        charge.setCurrencyCode(functionalCurrency.resolve(req.currencyCode(), charge.getCurrencyCode()));
         charge.setChargeAppliesTo(req.chargeAppliesTo());
         charge.setChargeTimeType(req.chargeTimeType());
         charge.setChargeCalculation(req.chargeCalculation());
@@ -100,7 +101,7 @@ public class ChargeService {
     public ChargeDefinition updateCharge(UUID id, CreateChargeRequest req) {
         ChargeDefinition charge = getCharge(id);
         charge.setName(req.name());
-        charge.setCurrencyCode(req.currencyCode());
+        charge.setCurrencyCode(functionalCurrency.resolve(req.currencyCode(), charge.getCurrencyCode()));
         charge.setChargeAppliesTo(req.chargeAppliesTo());
         charge.setChargeTimeType(req.chargeTimeType());
         charge.setChargeCalculation(req.chargeCalculation());

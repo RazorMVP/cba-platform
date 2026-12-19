@@ -41,7 +41,7 @@ public class TreasuryInterbankPosition {
     private BigDecimal amount;
 
     @Column(name = "currency_code", nullable = false, length = 10)
-    private String currencyCode = "USD";
+    private String currencyCode;
 
     @Column(name = "interest_rate", nullable = false, precision = 7, scale = 4)
     private BigDecimal interestRate;

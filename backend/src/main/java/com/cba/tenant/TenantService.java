@@ -2,7 +2,6 @@ package com.cba.tenant;
 
 import com.cba.common.exception.CbaException;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -11,7 +10,6 @@ import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
-@Slf4j
 public class TenantService {
 
     private final TenantRepository tenantRepository;
@@ -35,18 +33,5 @@ public class TenantService {
     @Transactional(readOnly = true)
     public Tenant getDefaultTenant() {
         return getTenantByCode(DEFAULT_TENANT_CODE);
-    }
-
-    /**
-     * Returns the base currency for the given tenant code.
-     * Falls back to USD if tenant not found (defensive — should not happen in prod).
-     */
-    public String getBaseCurrency(String tenantCode) {
-        try {
-            return getTenantByCode(tenantCode).getCurrencyCode();
-        } catch (CbaException e) {
-            log.warn("Tenant not found for code '{}', defaulting to USD", tenantCode);
-            return "USD";
-        }
     }
 }

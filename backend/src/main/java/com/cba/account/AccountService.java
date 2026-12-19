@@ -10,7 +10,6 @@ import com.cba.account.dto.*;
 import com.cba.audit.AuditLogService;
 import com.cba.audit.AuditValues;
 import com.cba.common.exception.CbaException;
-import com.cba.common.tenant.TenantContext;
 import com.cba.customer.Customer;
 import com.cba.customer.CustomerRepository;
 import com.cba.customer.KycStatus;
@@ -18,7 +17,6 @@ import com.cba.notification.AccountEvent;
 import com.cba.product.DepositProduct;
 import com.cba.product.DepositProductRepository;
 import com.cba.system.GlobalConfigurationRepository;
-import com.cba.tenant.TenantService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
@@ -55,7 +53,6 @@ public class AccountService {
     private final AuditLogService auditLogService;
     private final com.cba.audit.DecisionReasonService decisionReasons;
     private final ApplicationEventPublisher eventPublisher;
-    private final TenantService tenantService;
     private final GlobalConfigurationRepository globalConfigRepository;
     private final AccountGlPosting accountGlPosting;
 
@@ -77,16 +74,24 @@ public class AccountService {
         account.setCustomer(customer);
         account.setProduct(product);
         account.setAccountType(request.accountType());
-        String resolvedCurrency = request.currencyCode() != null
-            ? request.currencyCode().toUpperCase(Locale.ROOT)
-            : tenantService.getBaseCurrency(TenantContext.getTenant());
-        account.setCurrencyCode(resolvedCurrency);
+        // An account is in its product's currency (C.1, decision D1a): the product's amounts —
+        // minimum balance, overdraft limit, opening balance, fees — are denominated in it. A
+        // foreign-currency (domiciliary) account is a product of its own (CBN FX Manual, Mem. 20).
+        String productCurrency = product.getCurrencyCode();
+        if (request.currencyCode() != null && !request.currencyCode().isBlank()
+                && !com.cba.common.money.CurrencyCodes.require(request.currencyCode(), "currencyCode")
+                        .equals(productCurrency)) {
+            throw CbaException.badRequest("CURRENCY_MISMATCH",
+                    "Product " + product.getName() + " is in " + productCurrency
+                            + "; open the account on a product in " + request.currencyCode().trim().toUpperCase(Locale.ROOT));
+        }
+        account.setCurrencyCode(productCurrency);
 
         Account saved = accountRepository.save(account);
 
         auditLogService.log("ACCOUNT", saved.getId().toString(), "OPENED", null,
                 AuditValues.of("customerId", request.customerId(), "productId", request.productId(),
-                        "accountType", request.accountType(), "currencyCode", request.currencyCode()));
+                        "accountType", request.accountType(), "currencyCode", productCurrency));
         eventPublisher.publishEvent(new AccountEvent(this, saved.getId(), AccountEvent.Type.OPENED));
 
         log.info("Account opened: {} for customer {}", saved.getAccountNumber(), customer.getExternalId());

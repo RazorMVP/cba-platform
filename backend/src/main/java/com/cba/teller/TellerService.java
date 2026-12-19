@@ -35,6 +35,7 @@ public class TellerService {
     private final AccountService accountService;
     private final AccountGlPosting accountGlPosting;
     private final AuditLogService auditLogService;
+    private final com.cba.accounting.FunctionalCurrency functionalCurrency;
 
     // ── Teller CRUD ──────────────────────────────────────────────────
 
@@ -144,7 +145,7 @@ public class TellerService {
         session.setCashier(cashier);
         session.setSessionDate(today);
         session.setOpeningBalance(request.openingBalance());
-        session.setCurrencyCode(request.currencyCode() != null ? request.currencyCode().toUpperCase(Locale.ROOT) : "USD");
+        session.setCurrencyCode(functionalCurrency.resolve(request.currencyCode(), null));
         session.setStatus(SessionStatus.OPEN);
 
         TellerSession saved = sessionRepository.save(session);

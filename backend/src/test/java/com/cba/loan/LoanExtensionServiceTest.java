@@ -141,18 +141,23 @@ class LoanExtensionServiceTest {
         @Test
         @DisplayName("createCollateral saves with default currency when null")
         void createCollateral_defaultCurrency() {
-            Collateral saved = new Collateral();
-            saved.setId(UUID.randomUUID());
-            saved.setCurrencyCode("USD");
+            // C.1: without a currency, collateral is in the currency of the loan it secures (was USD).
+            com.cba.product.LoanProduct product = new com.cba.product.LoanProduct();
+            product.setCurrencyCode("KES");
+            loan.setProduct(product);
 
             when(loanRepository.findById(loanId)).thenReturn(Optional.of(loan));
-            when(collateralRepository.save(any())).thenReturn(saved);
+            when(collateralRepository.save(any())).thenAnswer(inv -> {
+                Collateral c = inv.getArgument(0);
+                c.setId(UUID.randomUUID());
+                return c;
+            });
 
             LoanExtensionService.CreateCollateralRequest req = new LoanExtensionService.CreateCollateralRequest(
                 UUID.randomUUID(), new BigDecimal("50000.00"), "Office equipment", null
             );
             Collateral result = service.createCollateral(loanId, req);
-            assertThat(result.getCurrencyCode()).isEqualTo("USD");
+            assertThat(result.getCurrencyCode()).isEqualTo("KES");
         }
 
         @Test

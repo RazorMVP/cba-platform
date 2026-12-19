@@ -36,6 +36,22 @@ class FixedDepositServiceTest {
 
     @InjectMocks FixedDepositService service;
 
+    /** The bank's currency, as FunctionalCurrency.resolve: the request's code, else the record's, else NGN. */
+    @Mock com.cba.accounting.FunctionalCurrency functionalCurrency;
+
+    @org.junit.jupiter.api.BeforeEach
+    void bankCurrencyIsNaira() {
+        lenient().when(functionalCurrency.resolve(any(), any())).thenAnswer(inv -> {
+            String requested = inv.getArgument(0);
+            String current = inv.getArgument(1);
+            if (requested != null && !requested.isBlank()) {
+                return com.cba.common.money.CurrencyCodes.require(requested, "currencyCode");
+            }
+            return current != null ? current : "NGN";
+        });
+    }
+
+
     private UUID productId;
     private UUID accountId;
     private FixedDepositProduct product;
@@ -182,8 +198,13 @@ class FixedDepositServiceTest {
                 customerId, productId, new BigDecimal("5000.00"),
                 12, "MONTHS", LocalDate.now().plusMonths(1)
             );
+            product.setCurrencyCode("KES");
             FixedDepositAccount result = service.submitApplication(req);
             assertThat(result.getStatus()).isEqualTo(FixedDepositAccount.Status.SUBMITTED);
+            // C.1: the account carries its product's currency (the column's USD default filled it before)
+            org.mockito.ArgumentCaptor<FixedDepositAccount> saved = org.mockito.ArgumentCaptor.forClass(FixedDepositAccount.class);
+            verify(accountRepository).save(saved.capture());
+            assertThat(saved.getValue().getCurrencyCode()).isEqualTo("KES");
         }
 
         @Test

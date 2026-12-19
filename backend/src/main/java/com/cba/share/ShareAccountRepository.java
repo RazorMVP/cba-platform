@@ -9,4 +9,7 @@ import java.util.UUID;
 @Repository
 public interface ShareAccountRepository extends JpaRepository<ShareAccount, UUID> {
     Page<ShareAccount> findByCustomerId(UUID customerId, Pageable pageable);
+
+    /** Whether any record uses this product — its currency can't change after that (C.1). */
+    boolean existsByProductId(java.util.UUID productId);
 }

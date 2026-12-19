@@ -94,18 +94,87 @@ class DashboardIT extends AbstractIntegrationTest {
         var deposits = dashboard.getDepositAnalytics().getBody().data();
         var repayments = dashboard.getRepaymentAnalytics().getBody().data();
 
-        // Today: shillings and dollars are added into one figure.
-        BigDecimal bothBalances = balance(kes.account()).add(balance(usd.account()));
-        assertThat(kpi.depositBalance().subtract(kpiBefore.depositBalance())).isEqualByComparingTo(bothBalances);
-        assertThat(deposits.savingsBalance().subtract(depositsBefore.savingsBalance()))
-                .isEqualByComparingTo(bothBalances);
-        // Repayment amounts are rounded to 2 decimals in the response; instalments hold 4.
-        assertThat(repayments.amountDueThisMonth().subtract(repaymentsBefore.amountDueThisMonth()))
-                .isCloseTo(totalDue(kes.loan(), 1).add(totalDue(usd.loan(), 1)), CENT);
-        assertThat(repayments.amountCollectedThisMonth().subtract(repaymentsBefore.amountCollectedThisMonth()))
-                .isEqualByComparingTo("20.00");
-        assertThat(repayments.overdueBalance().subtract(repaymentsBefore.overdueBalance()))
-                .isCloseTo(totalDue(kes.loan(), 2).add(totalDue(usd.loan(), 2)), CENT);
+        // One line per currency, never a mixed total; the bank's currency (KES here) first.
+        assertThat(kpi.depositBalances()).first().extracting(DashboardController.CurrencyBalance::currencyCode)
+                .isEqualTo("KES");
+        assertThat(kpi.depositBalances().stream().skip(1).map(DashboardController.CurrencyBalance::currencyCode))
+                .isSorted();
+        assertThat(kpiBalance(kpi, "KES").subtract(kpiBalance(kpiBefore, "KES")))
+                .isEqualByComparingTo(balance(kes.account()));
+        assertThat(kpiBalance(kpi, "USD").subtract(kpiBalance(kpiBefore, "USD")))
+                .isEqualByComparingTo(balance(usd.account()));
+        assertThat(kpiAccounts(kpi, "KES") - kpiAccounts(kpiBefore, "KES")).isEqualTo(1);
+
+        assertThat(deposits.balances()).first().extracting(DashboardController.DepositBalances::currencyCode)
+                .isEqualTo("KES");
+        assertThat(savings(deposits, "KES").subtract(savings(depositsBefore, "KES")))
+                .isEqualByComparingTo(balance(kes.account()));
+        assertThat(savings(deposits, "USD").subtract(savings(depositsBefore, "USD")))
+                .isEqualByComparingTo(balance(usd.account()));
+        assertThat(deposits.savingsCount() - depositsBefore.savingsCount()).isEqualTo(2);
+
+        // Repayment amounts per currency, rounded to the currency's digits (KES and USD: 2).
+        assertThat(repayments.amounts()).first().extracting(DashboardController.RepaymentAmounts::currencyCode)
+                .isEqualTo("KES");
+        for (Book b : new Book[]{kes, usd}) {
+            String ccy = b == kes ? "KES" : "USD";
+            var after = amounts(repayments, ccy);
+            var before = amounts(repaymentsBefore, ccy);
+            assertThat(after.amountDue().subtract(before.amountDue())).as(ccy + " due")
+                    .isCloseTo(totalDue(b.loan(), 1), CENT);
+            assertThat(after.amountCollected().subtract(before.amountCollected())).as(ccy + " collected")
+                    .isEqualByComparingTo("10.00");
+            assertThat(after.overdueBalance().subtract(before.overdueBalance())).as(ccy + " overdue")
+                    .isCloseTo(totalDue(b.loan(), 2), CENT);
+            assertThat(after.amountDue().scale()).isEqualTo(2);
+        }
+        assertThat(repayments.overdueInstallmentCount() - repaymentsBefore.overdueInstallmentCount()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("paying a USD instalment moves the USD collection rate and leaves the KES rate alone")
+    void collectionRatePerCurrency() {
+        LocalDate today = LocalDate.now();
+        Book kes = book(KES_SAVINGS_PRODUCT, KES_LOAN_PRODUCT, "KES", new BigDecimal("120000.00"));
+        Book usd = book(USD_SAVINGS_PRODUCT, USD_LOAN_PRODUCT, "USD", new BigDecimal("1200.00"));
+        for (Book b : new Book[]{kes, usd}) {
+            jdbc.update("UPDATE loan_repayment_schedule SET due_date = ? WHERE loan_id = ? AND installment_no = 1",
+                    today, b.loan());
+        }
+        var before = dashboard.getRepaymentAnalytics().getBody().data();
+
+        jdbc.update("UPDATE loan_repayment_schedule SET total_paid = total_due, principal_paid = principal_due, "
+                + "interest_paid = interest_due, status = 'PAID' WHERE loan_id = ? AND installment_no = 1", usd.loan());
+        var after = dashboard.getRepaymentAnalytics().getBody().data();
+
+        assertThat(amounts(after, "KES").collectionRate()).isEqualTo(amounts(before, "KES").collectionRate());
+        assertThat(amounts(after, "USD").collectionRate()).isGreaterThan(amounts(before, "USD").collectionRate());
+        var usdAfter = amounts(after, "USD");
+        assertThat(BigDecimal.valueOf(usdAfter.collectionRate())).isEqualByComparingTo(
+                usdAfter.amountCollected().multiply(BigDecimal.valueOf(100))
+                        .divide(usdAfter.amountDue(), 1, java.math.RoundingMode.HALF_UP));
+    }
+
+    private static BigDecimal kpiBalance(DashboardController.DashboardKpiResponse k, String ccy) {
+        return k.depositBalances().stream().filter(b -> b.currencyCode().equals(ccy))
+                .map(DashboardController.CurrencyBalance::amount).findFirst().orElse(BigDecimal.ZERO);
+    }
+
+    private static long kpiAccounts(DashboardController.DashboardKpiResponse k, String ccy) {
+        return k.depositBalances().stream().filter(b -> b.currencyCode().equals(ccy))
+                .mapToLong(DashboardController.CurrencyBalance::accounts).findFirst().orElse(0);
+    }
+
+    private static BigDecimal savings(DashboardController.DepositAnalyticsResponse d, String ccy) {
+        return d.balances().stream().filter(b -> b.currencyCode().equals(ccy))
+                .map(DashboardController.DepositBalances::savings).findFirst().orElse(BigDecimal.ZERO);
+    }
+
+    private static DashboardController.RepaymentAmounts amounts(
+            DashboardController.RepaymentAnalyticsResponse r, String ccy) {
+        return r.amounts().stream().filter(a -> a.currencyCode().equals(ccy)).findFirst()
+                .orElse(new DashboardController.RepaymentAmounts(ccy, BigDecimal.ZERO, BigDecimal.ZERO, 0,
+                        BigDecimal.ZERO));
     }
 
     // ── helpers ──────────────────────────────────────────────────────────────

@@ -3,7 +3,10 @@
     "totalCustomers": 1284,
     "activeLoans": 342,
     "totalDeposits": 1906,
-    "depositBalance": 4825600000,
+    "depositBalances": [
+      { "currencyCode": "NGN", "amount": 4825600000, "accounts": 1874 },
+      { "currencyCode": "USD", "amount": 2140000, "accounts": 32 }
+    ],
     "todayTransactions": 57,
     "loansInArrears": 18,
     "kycPending": 23

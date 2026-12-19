@@ -21,7 +21,7 @@ describe('DashboardService', () => {
   describe('getKpis', () => {
     it('returns the /dashboard payload directly when available', () => {
       const kpi = {
-        totalCustomers: 5, activeLoans: 2, totalDeposits: 9, depositBalance: 100,
+        totalCustomers: 5, activeLoans: 2, totalDeposits: 9, depositBalances: [],
         todayTransactions: 3, loansInArrears: 1, kycPending: 4,
       };
       api.get.mockReturnValue(of(kpi));

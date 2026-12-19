@@ -1,13 +1,13 @@
 {
   "data": {
     "savingsCount": 1240,
-    "savingsBalance": 1984500000,
     "checkingCount": 590,
-    "checkingBalance": 2116300000,
     "fixedDepositCount": 76,
-    "fixedDepositBalance": 724800000,
     "newThisMonth": 48,
-    "averageBalance": 2531793
+    "balances": [
+      { "currencyCode": "NGN", "savings": 1984500000, "checking": 2116300000, "fixedDeposit": 724800000, "average": 2575026.68, "accounts": 1874 },
+      { "currencyCode": "USD", "savings": 640000, "checking": 1500000, "fixedDeposit": 0, "average": 66875, "accounts": 32 }
+    ]
   },
   "meta": {},
   "errors": []

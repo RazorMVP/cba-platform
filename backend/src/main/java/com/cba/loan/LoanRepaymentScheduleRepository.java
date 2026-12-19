@@ -4,8 +4,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 @Repository
@@ -17,11 +17,15 @@ public interface LoanRepaymentScheduleRepository extends JpaRepository<LoanRepay
     @Query("SELECT COUNT(s) FROM LoanRepaymentSchedule s WHERE s.dueDate >= :start AND s.dueDate <= :end AND s.status IN ('PAID', 'WAIVED')")
     long countPaidBetween(LocalDate start, LocalDate end);
 
-    @Query("SELECT COALESCE(SUM(s.totalDue), 0) FROM LoanRepaymentSchedule s WHERE s.dueDate >= :start AND s.dueDate <= :end")
-    BigDecimal sumDueBetween(LocalDate start, LocalDate end);
-
-    @Query("SELECT COALESCE(SUM(s.totalPaid), 0) FROM LoanRepaymentSchedule s WHERE s.dueDate >= :start AND s.dueDate <= :end")
-    BigDecimal sumCollectedBetween(LocalDate start, LocalDate end);
+    /**
+     * Instalments falling due between the dates as {@code [currencyCode, sum due, sum paid]}, one
+     * row per currency — a loan's currency is its product's. Amounts are added only within one
+     * currency (C.2).
+     */
+    @Query("SELECT s.loan.product.currencyCode, COALESCE(SUM(s.totalDue), 0), COALESCE(SUM(s.totalPaid), 0) "
+            + "FROM LoanRepaymentSchedule s WHERE s.dueDate >= :start AND s.dueDate <= :end "
+            + "GROUP BY s.loan.product.currencyCode")
+    List<Object[]> sumDueAndCollectedByCurrencyBetween(LocalDate start, LocalDate end);
 
     /*
      * Overdue = fallen due before today and not settled (a partly paid instalment is still
@@ -34,7 +38,10 @@ public interface LoanRepaymentScheduleRepository extends JpaRepository<LoanRepay
             + "AND s.status NOT IN ('PAID', 'WAIVED') AND s.loan.status IN ('ACTIVE', 'IN_ARREARS')")
     long countOverdue(LocalDate today);
 
-    @Query("SELECT COALESCE(SUM(s.totalDue - s.totalPaid), 0) FROM LoanRepaymentSchedule s WHERE s.dueDate < :today "
-            + "AND s.status NOT IN ('PAID', 'WAIVED') AND s.loan.status IN ('ACTIVE', 'IN_ARREARS')")
-    BigDecimal sumOverdueBalance(LocalDate today);
+    /** Overdue amount per currency as {@code [currencyCode, sum]} (C.2). */
+    @Query("SELECT s.loan.product.currencyCode, COALESCE(SUM(s.totalDue - s.totalPaid), 0) "
+            + "FROM LoanRepaymentSchedule s WHERE s.dueDate < :today "
+            + "AND s.status NOT IN ('PAID', 'WAIVED') AND s.loan.status IN ('ACTIVE', 'IN_ARREARS') "
+            + "GROUP BY s.loan.product.currencyCode")
+    List<Object[]> sumOverdueBalanceByCurrency(LocalDate today);
 }

@@ -82,7 +82,7 @@
     text-align: left;
     font-size: 11px;
     font-weight: var(--cba-font-weight-semibold);
-    color: var(--cba-color-text-muted);
+    color: var(--cba-color-text-secondary); // C.2: text-muted on grey-50 was below 4.5:1
     text-transform: uppercase;
     letter-spacing: 0.5px;
     padding: 10px var(--cba-space-5);
@@ -196,7 +196,6 @@
 }
 .deposit-type-label   { font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--cba-color-text-muted); font-weight: var(--cba-font-weight-semibold); }
 .deposit-type-count   { font-size: var(--cba-text-xl); font-weight: var(--cba-font-weight-semibold); color: var(--cba-color-text-primary); }
-.deposit-type-balance { font-size: var(--cba-text-xs); }
 
 // Shared analytics stats row
 .analytics-stats {
@@ -242,4 +241,41 @@
     border-color: color-mix(in srgb, var(--cba-color-error-600) 20%, transparent);
     color: var(--cba-color-error-600);
   }
+}
+
+// C.2 — balances and repayments per currency: one row each, never a mixed total.
+.currency-table {
+  margin-top: var(--cba-space-4);
+
+  th,
+  td { padding: var(--cba-space-2) var(--cba-space-3); }
+
+  tr:last-child th { border-bottom: none; }
+
+  tbody th {
+    text-transform: none;
+    letter-spacing: normal;
+    background: none;
+    font-size: var(--cba-text-sm);
+    color: var(--cba-color-text-primary);
+    border-bottom: 1px solid var(--cba-color-divider-faint);
+  }
+
+  .num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }

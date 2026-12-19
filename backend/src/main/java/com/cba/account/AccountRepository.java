@@ -39,9 +39,6 @@ public interface AccountRepository extends JpaRepository<Account, UUID> {
 
     long countByStatus(AccountStatus status);
 
-    @Query("SELECT COALESCE(SUM(a.balance), 0) FROM Account a WHERE a.status = 'ACTIVE'")
-    java.math.BigDecimal sumAllActiveBalances();
-
     /**
      * IDs of ACTIVE accounts with no transactions since the cutoff date. Used by the
      * nightly dormancy CoB job, which snapshots the IDs up front: the job moves each
@@ -54,14 +51,17 @@ public interface AccountRepository extends JpaRepository<Account, UUID> {
 
     // ── Deposit analytics ─────────────────────────────────────────────
 
-    @Query("SELECT a.accountType, COUNT(a), COALESCE(SUM(a.balance), 0) FROM Account a WHERE a.status = 'ACTIVE' GROUP BY a.accountType")
-    java.util.List<Object[]> countAndSumByType();
+    /**
+     * Active accounts as {@code [currencyCode, accountType, count, sum of balances]}, one row per
+     * currency and type. Balances are only ever added within one currency (C.2): a sum of naira
+     * and dollars is not an amount in any currency.
+     */
+    @Query("SELECT a.currencyCode, a.accountType, COUNT(a), COALESCE(SUM(a.balance), 0) FROM Account a "
+            + "WHERE a.status = 'ACTIVE' GROUP BY a.currencyCode, a.accountType")
+    java.util.List<Object[]> countAndSumByCurrencyAndType();
 
     @Query("SELECT COUNT(a) FROM Account a WHERE a.openedDate >= :start AND a.openedDate <= :end")
     long countOpenedBetween(LocalDate start, LocalDate end);
-
-    @Query("SELECT COALESCE(AVG(a.balance), 0) FROM Account a WHERE a.status = 'ACTIVE'")
-    java.math.BigDecimal avgActiveBalance();
 
     /** Whether any record uses this product — its currency can't change after that (C.1). */
     boolean existsByProductId(java.util.UUID productId);

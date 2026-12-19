@@ -1,4 +1,4 @@
-> Status: approved 2026-12-19 ("go C.2"; D1a, D2a — the recommended options). Body below copied verbatim from the plan-mode file.
+> Status: approved 2026-12-19 ("go C.2"; D1a, D2a — the recommended options); built cont. 124 — see "As built" at the end. Body below copied verbatim from the plan-mode file.
 
 # C.2 — the dashboard shows each currency separately, never one mixed total
 
@@ -98,3 +98,12 @@ The response shape changes, and the web is its only consumer. So backend and web
   - Visual suite in Docker (amd64). Only the dashboard screenshots change; read the PNGs.
 - Browser check on the local stack: with an NGN and a USD account, the KPI reads `NGN …` with "Also USD …", and no `$` appears on the dashboard.
 - Gate grep and docs. All 8 required checks green; merge only on "merge N".
+
+## As built (cont. 124)
+
+As planned, with these differences, all found by reading the screenshots or the checks:
+- **KPI:** the code is in the title ("Deposits · NGN") and the value is the number. "NGN 4,825,600,000" wrapped onto two lines.
+- **Deposit table** is account types × currencies (one column per currency). Currencies × types cut off the average column at 1440 px. Both tables scroll in a keyboard-reachable region past 2–4 currencies.
+- **Contrast:** the new subtitle and table headers were below 4.5:1 in `text-muted`. The KPI footer and the dashboard's table headers moved to `text-secondary`, which also cleared 10 existing findings (v1 known 799 → 789).
+- **Also fixed:** the quarter chip read "QQ 2026".
+- **Rounding:** repayment amounts and the average are rounded to each currency's own digits, not a flat 2.

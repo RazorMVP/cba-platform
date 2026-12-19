@@ -41,6 +41,6 @@ Every change that goes through plan mode has its approved plan kept here, one fi
 | 2026-12-17 | [References from database sequences, not the clock or memory (2.1)](2026-12-17-reference-sequences.md) | A #329 · B #330 | `ad6199d` · `c60fc9b` |
 | 2026-12-17 | [Harden every Kubernetes pod — non-root, read-only root filesystem, Pod Security "restricted" (H.1)](2026-12-17-k8s-pod-hardening.md) | A #332 · B #333 | `fb90dbc` · `04874e3` |
 | 2026-12-19 | [New records start in the bank's own currency, not USD; accounts follow their product (C.1)](2026-12-19-c1-bank-currency-defaults.md) | C.1a #376 · C.1b #377 | `c4c6fd0` · `911141a` |
+| 2026-12-19 | [The dashboard shows each currency separately, never one mixed total (C.2)](2026-12-19-c2-dashboard-per-currency.md) | (open) | — |
 
 **Not here:** work done without an approved plan, including the overdue fix (#150, `f3f22fe`) and everything before 2026-10-13. Plans from those sessions weren't kept. `cba-log.md` is the record for them.
-| 2026-12-19 | [The dashboard shows each currency separately, never one mixed total (C.2)](2026-12-19-c2-dashboard-per-currency.md) | (open) | — |

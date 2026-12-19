@@ -4985,13 +4985,44 @@ components:
           format: "int64"
           type: "integer"
       type: "object"
+    DashboardCurrencyBalance:
+      properties:
+        accounts:
+          format: "int64"
+          type: "integer"
+        amount:
+          type: "number"
+        currencyCode:
+          type: "string"
+      type: "object"
+    DashboardDepositBalances:
+      properties:
+        accounts:
+          format: "int64"
+          type: "integer"
+        average:
+          description: "Average balance of the active accounts in this currency"
+          type: "number"
+        checking:
+          type: "number"
+        currencyCode:
+          type: "string"
+        fixedDeposit:
+          type: "number"
+        savings:
+          type: "number"
+      type: "object"
     DashboardKpiResponse:
       properties:
         activeLoans:
           format: "int64"
           type: "integer"
-        depositBalance:
-          type: "number"
+        depositBalances:
+          description: "Active deposit balances, one line per currency, the bank's\
+            \ currency first"
+          items:
+            $ref: "#/components/schemas/DashboardCurrencyBalance"
+          type: "array"
         kycPending:
           format: "int64"
           type: "integer"
@@ -5007,6 +5038,22 @@ components:
         totalDeposits:
           format: "int64"
           type: "integer"
+      type: "object"
+    DashboardRepaymentAmounts:
+      properties:
+        amountCollected:
+          type: "number"
+        amountDue:
+          type: "number"
+        collectionRate:
+          description: "Collected ÷ due in this currency, in percent (0 when nothing\
+            \ was due)"
+          format: "double"
+          type: "number"
+        currencyCode:
+          type: "string"
+        overdueBalance:
+          type: "number"
       type: "object"
     DataTable:
       properties:
@@ -5148,23 +5195,20 @@ components:
       type: "object"
     DepositAnalyticsResponse:
       properties:
-        averageBalance:
-          type: "number"
-        checkingBalance:
-          type: "number"
+        balances:
+          description: "Balances per currency, the bank's currency first"
+          items:
+            $ref: "#/components/schemas/DashboardDepositBalances"
+          type: "array"
         checkingCount:
           format: "int64"
           type: "integer"
-        fixedDepositBalance:
-          type: "number"
         fixedDepositCount:
           format: "int64"
           type: "integer"
         newThisMonth:
           format: "int64"
           type: "integer"
-        savingsBalance:
-          type: "number"
         savingsCount:
           format: "int64"
           type: "integer"
@@ -10714,21 +10758,18 @@ components:
       type: "object"
     RepaymentAnalyticsResponse:
       properties:
-        amountCollectedThisMonth:
-          type: "number"
-        amountDueThisMonth:
-          type: "number"
-        collectionRate:
-          format: "double"
-          type: "number"
+        amounts:
+          description: "Amounts and collection rate per currency, the bank's currency\
+            \ first"
+          items:
+            $ref: "#/components/schemas/DashboardRepaymentAmounts"
+          type: "array"
         installmentsDueThisMonth:
           format: "int64"
           type: "integer"
         installmentsPaidThisMonth:
           format: "int64"
           type: "integer"
-        overdueBalance:
-          type: "number"
         overdueInstallmentCount:
           format: "int64"
           type: "integer"
@@ -15453,7 +15494,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiResponseDashboardKpiResponse"
           description: "OK"
-      summary: "Dashboard KPIs — all counters and totals in a single call"
+      summary: "Dashboard KPIs — counters for the bank, deposit balances per currency"
       tags:
       - "Dashboard"
   /api/v1/dashboard/analytics/deposits:
@@ -15466,7 +15507,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiResponseDepositAnalyticsResponse"
           description: "OK"
-      summary: "Deposit portfolio breakdown by account type with balance totals"
+      summary: "Active deposit accounts by type; balances per currency"
       tags:
       - "Dashboard"
   /api/v1/dashboard/analytics/loans:
@@ -15492,7 +15533,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiResponseRepaymentAnalyticsResponse"
           description: "OK"
-      summary: "Repayment collection performance metrics for the current month"
+      summary: "Repayment collection this month — instalment counts; amounts and collection\
+        \ rate per currency"
       tags:
       - "Dashboard"
   /api/v1/datatables:

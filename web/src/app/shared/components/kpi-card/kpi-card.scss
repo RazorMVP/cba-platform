@@ -45,8 +45,14 @@
     align-items: center;
     gap: var(--cba-space-2);
     font-size: var(--cba-text-sm);
-    color: var(--cba-color-text-muted);
+    // text-secondary, not text-muted (3.5:1 on white, below WCAG's 4.5:1) — C.2 puts the other
+    // currencies' balances here, which must be readable.
+    color: var(--cba-color-text-secondary);
+    flex-wrap: wrap;
   }
+
+  // On its own line under the trend (the dashboard lists the other currencies here).
+  &__subtitle { flex-basis: 100%; }
 
   &__trend {
     display: flex;

@@ -122,6 +122,32 @@ class TermDepositShareAccountsIT extends AbstractIntegrationTest {
                 "depositPeriod", period, "depositPeriodType", type));
     }
 
+    /**
+     * A fixed deposit application as A.1 stored it, built by SQL — the lifecycle commands (approve, reject, 501)
+     * must keep working for any application already submitted, whatever happens to new submissions (A.2).
+     */
+    private String fdApplication(String product) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO fixed_deposit_accounts (id, account_number, customer_id, product_id, currency_code,
+                    deposit_amount, deposit_period, deposit_period_type, nominated_annual_interest_rate, submitted_on_date)
+                VALUES (?, ?, ?, ?::uuid, 'NGN', 50000, 12, 'MONTHS', 12, CURRENT_DATE)""",
+                id, "001-FD-T" + id.toString().substring(0, 8), customer, product);
+        return id.toString();
+    }
+
+    /** A recurring deposit application as A.1 stored it, built by SQL (see {@link #fdApplication}). */
+    private String rdApplication(String product) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO recurring_deposit_accounts (id, account_number, customer_id, product_id, currency_code,
+                    recurring_deposit_amount, deposit_period, deposit_period_type, nominated_annual_interest_rate,
+                    submitted_on_date)
+                VALUES (?, ?, ?, ?::uuid, 'NGN', 5000, 12, 'MONTHS', 10, CURRENT_DATE)""",
+                id, "001-RD-T" + id.toString().substring(0, 8), customer, product);
+        return id.toString();
+    }
+
     /** The customer's personal data must never be in a response (the entity, with its customer, was returned). */
     private static void noCustomerData(ResponseEntity<String> r) {
         assertThat(r.getBody()).doesNotContain("Adaeze", "Okafor", "a1-term@example.com", "+234 000 000 0011",
@@ -166,7 +192,12 @@ class TermDepositShareAccountsIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("a fixed deposit is approved once; activate, mature and prematureClose move money and answer 501")
     void fixedDepositLifecycle() throws Exception {
-        String id = data(submitFd(fdProduct(), 50000, 12, "MONTHS")).get("id").asText();
+        String id = fdApplication(fdProduct());
+
+        ResponseEntity<String> got = send(HttpMethod.GET, "/api/v1/fixeddepositaccounts/" + id, null);
+        assertThat(got.getStatusCode().value()).isEqualTo(200);
+        noCustomerData(got);
+        assertThat(data(got).get("status").asText()).isEqualTo("SUBMITTED");
 
         ResponseEntity<String> approved = command("fixeddepositaccounts", id, "approve");
         assertThat(approved.getStatusCode().value()).as(approved.getBody()).isEqualTo(200);
@@ -193,7 +224,7 @@ class TermDepositShareAccountsIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("a rejected fixed deposit can't be approved")
     void fixedDepositRejected() throws Exception {
-        String id = data(submitFd(fdProduct(), 50000, 12, "MONTHS")).get("id").asText();
+        String id = fdApplication(fdProduct());
         ResponseEntity<String> rejected = command("fixeddepositaccounts", id, "reject");
         assertThat(data(rejected).get("status").asText()).isEqualTo("REJECTED");
         assertThat(data(rejected).get("rejectedOnDate").isNull()).isFalse();
@@ -261,7 +292,26 @@ class TermDepositShareAccountsIT extends AbstractIntegrationTest {
     // ── recurring deposits ───────────────────────────────────────────────────
 
     @Test
-    @DisplayName("a recurring deposit is submitted and approved; its money commands answer 501")
+    @DisplayName("a recurring deposit application is approved; its money commands answer 501")
+    void recurringDepositLifecycle() throws Exception {
+        String id = rdApplication(rdProduct());
+        ResponseEntity<String> got = send(HttpMethod.GET, "/api/v1/recurringdepositaccounts/" + id, null);
+        assertThat(got.getStatusCode().value()).isEqualTo(200);
+        noCustomerData(got);
+        assertThat(data(got).get("mandatoryRecommendedDepositAmount").decimalValue()).isEqualByComparingTo("5000");
+
+        assertThat(data(command("recurringdepositaccounts", id, "approve")).get("status").asText()).isEqualTo("APPROVED");
+        ResponseEntity<String> again = command("recurringdepositaccounts", id, "approve");
+        assertThat(again.getStatusCode().value()).isEqualTo(409);
+        for (String moneyCommand : new String[] {"activate", "mature", "prematureClose"}) {
+            ResponseEntity<String> m = command("recurringdepositaccounts", id, moneyCommand);
+            assertThat(m.getStatusCode().value()).as(moneyCommand).isEqualTo(501);
+            assertThat(errorCode(m)).isEqualTo("NOT_BUILT_YET");
+        }
+    }
+
+    @Test
+    @DisplayName("a recurring deposit is submitted with its own number and the product's rules")
     void recurringDeposit() throws Exception {
         ResponseEntity<String> r = send(HttpMethod.POST, "/api/v1/recurringdepositaccounts", body(
                 "customerId", customer, "productId", rdProduct(), "mandatoryRecommendedDepositAmount", 5000,

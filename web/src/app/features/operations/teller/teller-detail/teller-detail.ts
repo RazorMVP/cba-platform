@@ -7,6 +7,7 @@ import {
   TellerService, Teller, Cashier, TellerSession, CashTransaction,
   OpenSessionRequest, CloseSessionRequest, CashTransactionRequest
 } from '../teller.service';
+import { toIsoDate } from '../../../../shared/ui/form-field/dmy-date';
 
 type ActiveTab = 'overview' | 'cashiers' | 'sessions';
 type ModalType = 'open-session' | 'settle' | 'cash-txn' | 'activate' | 'close-teller' | 'assign-cashier' | null;
@@ -95,7 +96,7 @@ export class TellerDetailComponent implements OnInit {
   openAssignCashierModal(): void {
     this.activeModal      = 'assign-cashier';
     this.assignStaffId    = '';
-    this.assignStartDate  = new Date().toISOString().slice(0, 10);
+    this.assignStartDate  = toIsoDate(new Date());
     this.assignFullDay    = true;
     this.assignDescription = '';
     this.modalWorking = false;

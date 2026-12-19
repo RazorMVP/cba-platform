@@ -6,6 +6,7 @@
     "customerName": "Babatunde Adeyemi",
     "productId": "f1000000-0000-4000-8000-000000000002",
     "productName": "Salary Advance Plus",
+    "currencyCode": "NGN",
     "principalAmount": 3000000,
     "outstandingBalance": 1589007.13,
     "interestRate": 24,

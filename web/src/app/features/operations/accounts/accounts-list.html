@@ -3,18 +3,20 @@
   <div class="page-header">
     <div>
       <h1 class="page-title">Accounts</h1>
-      <p class="page-subtitle">{{ totalElements | number }} total accounts</p>
+      <p class="page-subtitle">
+        @if (pageInfo) { {{ pageInfo.total | number }} total accounts } @else { &nbsp; }
+      </p>
     </div>
     <a routerLink="new" class="btn-primary">
-      <span class="material-icons">add</span> Open Account
+      <span class="material-icons" aria-hidden="true">add</span> Open Account
     </a>
   </div>
 
-  <!-- Type filter tabs -->
   <div class="toolbar">
-    <div class="filter-tabs">
+    <div class="filter-tabs" role="group" aria-label="Account type">
       @for (f of typeFilters; track f.value) {
-        <button class="tab" [class.tab--active]="typeFilter === f.value" (click)="typeFilter = f.value; page = 0; loadPage()">
+        <button type="button" class="tab" [class.tab--active]="typeFilter === f.value"
+                [attr.aria-pressed]="typeFilter === f.value" (click)="onFilter(f.value)">
           {{ f.label }}
         </button>
       }
@@ -22,62 +24,32 @@
   </div>
 
   <div class="card">
-    <div class="table-wrap">
-      <table class="data-table">
-        <thead>
-          <tr>
-            <th>Account Number</th>
-            <th>Customer</th>
-            <th>Type</th>
-            <th>Product</th>
-            <th>Balance</th>
-            <th>Currency</th>
-            <th>Status</th>
-            <th>Opened</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          @if (loading) {
-            @for (i of [1,2,3,4,5]; track i) {
-              <tr><td colspan="9"><div class="skeleton"></div></td></tr>
-            }
-          } @else if (accounts.length === 0) {
-            <tr><td colspan="9" class="empty-row">No accounts found</td></tr>
-          } @else {
-            @for (a of accounts; track a.id) {
-              <tr>
-                <td class="mono">{{ a.accountNumber }}</td>
-                <td>{{ a.customerName ?? '—' }}</td>
-                <td>
-                  <div class="type-cell">
-                    <span class="material-icons type-icon">{{ typeIcon(a.accountType) }}</span>
-                    {{ a.accountType | titlecase }}
-                  </div>
-                </td>
-                <td class="muted">{{ a.productName ?? '—' }}</td>
-                <td class="amount" [class.amount--neg]="a.balance < 0">{{ a.balance | currency:a.currencyCode:'symbol':'1.2-2' }}</td>
-                <td class="muted">{{ a.currencyCode }}</td>
-                <td><app-status-badge [variant]="statusVariant(a.status)" [label]="a.status | titlecase" /></td>
-                <td class="muted">{{ a.openedDate | date:'mediumDate' }}</td>
-                <td><a [routerLink]="a.id" class="action-btn">View →</a></td>
-              </tr>
-            }
-          }
-        </tbody>
-      </table>
-    </div>
-
-    <div class="pagination">
-      <span class="page-info">
-        @if (totalElements > 0) { Showing {{ startRow }}–{{ endRow }} of {{ totalElements | number }} }
-        @else { No results }
-      </span>
-      <div class="page-controls">
-        <button class="page-btn" [disabled]="page === 0" (click)="prevPage()">‹</button>
-        <span class="page-current">{{ page + 1 }} / {{ totalPages }}</span>
-        <button class="page-btn" [disabled]="(page + 1) >= totalPages" (click)="nextPage()">›</button>
-      </div>
-    </div>
+    <app-data-grid
+      label="Accounts"
+      [columns]="columns"
+      [pageSource]="source"
+      [rowId]="rowId"
+      emptyIcon="account_balance"
+      emptyText="No accounts found"
+      errorText="Failed to load accounts."
+      (rowActivated)="open($event)"
+      (pageChange)="onPage($event)"
+    />
   </div>
+
 </div>
+
+<!-- Grid cells (declared outside any @if so they exist when the columns are built). -->
+<ng-template #typeCell let-row>
+  <span class="type-cell">
+    <span class="material-icons type-icon" aria-hidden="true">{{ typeIcon(row.accountType) }}</span>
+    {{ typeLabel(row.accountType) }}
+  </span>
+</ng-template>
+<ng-template #statusCell let-row>
+  <app-status-badge [variant]="statusVariant(row.status)" [label]="statusLabel(row.status)" />
+</ng-template>
+<ng-template #openCell>
+  <!-- Opening is the row's job (click or Enter); the chevron is the visual cue, not a second tab stop. -->
+  <span class="material-icons open-cue" aria-hidden="true">chevron_right</span>
+</ng-template>

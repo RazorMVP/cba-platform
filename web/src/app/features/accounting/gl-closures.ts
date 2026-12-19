@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { AccountingService, GlClosure } from './accounting.service';
 import { AdminService } from '../admin/admin.service';
 import type { Office } from '../admin/admin.service';
+import { toIsoDate } from '../../shared/ui/form-field/dmy-date';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -65,7 +66,7 @@ export class GlClosuresComponent implements OnInit {
   openCreate(): void {
     this.form = {
       officeId:    this.selectedOfficeId,
-      closingDate: new Date().toISOString().slice(0, 10),
+      closingDate: toIsoDate(new Date()),
       comments:    '',
     };
     this.saveError = '';

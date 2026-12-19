@@ -132,7 +132,7 @@
     </div>
     <div class="repayment-caption">
       <span>{{ repaidPct }}% repaid</span>
-      <span>{{ loan.outstandingBalance | currency:'USD':'symbol':'1.2-2' }} outstanding of {{ loan.principalAmount | currency:'USD':'symbol':'1.2-2' }}</span>
+      <span>{{ loan.outstandingBalance | money:loan.currencyCode }} outstanding of {{ loan.principalAmount | money:loan.currencyCode }}</span>
     </div>
 
     <!-- Arrears alert banner -->
@@ -146,7 +146,7 @@
           } @else if (overdueCount > 0) {
             <span>
               {{ overdueCount }} installment{{ overdueCount > 1 ? 's' : '' }} overdue
-              &mdash; {{ overdueTotal | currency:'USD':'symbol':'1.2-2' }} past due.
+              &mdash; {{ overdueTotal | money:loan.currencyCode }} past due.
               Use <em>Record Repayment</em> to collect payment, or <em>Waive Interest</em> / <em>Reschedule</em> for restructuring.
             </span>
           } @else {
@@ -178,8 +178,8 @@
           <div class="card__body">
             <div class="detail-row"><span class="detail-key">Loan Number</span><span class="detail-val mono">{{ loan.loanAccountNumber }}</span></div>
             <div class="detail-row"><span class="detail-key">Product</span><span class="detail-val">{{ loan.productName ?? '—' }}</span></div>
-            <div class="detail-row"><span class="detail-key">Principal Amount</span><span class="detail-val">{{ loan.principalAmount | currency:'USD':'symbol':'1.2-2' }}</span></div>
-            <div class="detail-row"><span class="detail-key">Outstanding Balance</span><span class="detail-val bold">{{ loan.outstandingBalance | currency:'USD':'symbol':'1.2-2' }}</span></div>
+            <div class="detail-row"><span class="detail-key">Principal Amount</span><span class="detail-val">{{ loan.principalAmount | money:loan.currencyCode }}</span></div>
+            <div class="detail-row"><span class="detail-key">Outstanding Balance</span><span class="detail-val bold">{{ loan.outstandingBalance | money:loan.currencyCode }}</span></div>
             <div class="detail-row"><span class="detail-key">Interest Rate</span><span class="detail-val">{{ loan.interestRate / 100 | percent:'1.2-2' }} p.a.</span></div>
             <div class="detail-row"><span class="detail-key">Term</span><span class="detail-val">{{ loan.termMonths }} months</span></div>
             <div class="detail-row"><span class="detail-key">Status</span><span class="detail-val"><app-status-badge [variant]="statusVariant(loan.status)" [label]="statusLabel(loan.status)" /></span></div>
@@ -230,22 +230,22 @@
           <div class="card__body">
             <div class="detail-row"><span class="detail-key">Days Past Due</span><span class="detail-val">{{ loan.daysPastDue ?? 0 }}</span></div>
             <div class="detail-row"><span class="detail-key">IFRS 9 Stage</span><span class="detail-val">{{ eclStageLabel(loan.eclStage) }}</span></div>
-            <div class="detail-row"><span class="detail-key">Loss Allowance (ECL)</span><span class="detail-val">{{ (loan.lossAllowance ?? 0) | currency:'USD':'symbol':'1.2-2' }}</span></div>
-            <div class="detail-row"><span class="detail-key">CBN Prudential Provision</span><span class="detail-val">{{ (loan.prudentialProvision ?? 0) | currency:'USD':'symbol':'1.2-2' }}</span></div>
+            <div class="detail-row"><span class="detail-key">Loss Allowance (ECL)</span><span class="detail-val">{{ (loan.lossAllowance ?? 0) | money:loan.currencyCode }}</span></div>
+            <div class="detail-row"><span class="detail-key">CBN Prudential Provision</span><span class="detail-val">{{ (loan.prudentialProvision ?? 0) | money:loan.currencyCode }}</span></div>
             <div class="detail-row"><span class="detail-key">Non-performing</span><span class="detail-val">{{ loan.nonPerforming ? 'Yes — interest held in suspense' : 'No' }}</span></div>
             @if ((loan.interestInSuspense ?? 0) > 0) {
-              <div class="detail-row"><span class="detail-key">Interest in Suspense</span><span class="detail-val">{{ loan.interestInSuspense | currency:'USD':'symbol':'1.2-2' }}</span></div>
+              <div class="detail-row"><span class="detail-key">Interest in Suspense</span><span class="detail-val">{{ loan.interestInSuspense | money:loan.currencyCode }}</span></div>
             }
             @if ((loan.interestWaived ?? 0) > 0) {
-              <div class="detail-row"><span class="detail-key">Interest Waived</span><span class="detail-val">{{ loan.interestWaived | currency:'USD':'symbol':'1.2-2' }}</span></div>
+              <div class="detail-row"><span class="detail-key">Interest Waived</span><span class="detail-val">{{ loan.interestWaived | money:loan.currencyCode }}</span></div>
             }
             @if ((loan.modificationDiscountRemaining ?? 0) > 0) {
-              <div class="detail-row"><span class="detail-key">Modification Discount (to unwind)</span><span class="detail-val">{{ loan.modificationDiscountRemaining | currency:'USD':'symbol':'1.2-2' }}</span></div>
+              <div class="detail-row"><span class="detail-key">Modification Discount (to unwind)</span><span class="detail-val">{{ loan.modificationDiscountRemaining | money:loan.currencyCode }}</span></div>
             }
             @if (loan.status === 'WRITTEN_OFF') {
-              <div class="detail-row"><span class="detail-key">Written Off</span><span class="detail-val">{{ loan.writtenOffOn | date:'mediumDate' }} — {{ (loan.writtenOffAmount ?? 0) | currency:'USD':'symbol':'1.2-2' }}</span></div>
+              <div class="detail-row"><span class="detail-key">Written Off</span><span class="detail-val">{{ loan.writtenOffOn | date:'mediumDate' }} — {{ (loan.writtenOffAmount ?? 0) | money:loan.currencyCode }}</span></div>
               <div class="detail-row"><span class="detail-key">Approval Reference</span><span class="detail-val mono">{{ loan.writeOffApprovalReference ?? '—' }}</span></div>
-              <div class="detail-row"><span class="detail-key">Recovered</span><span class="detail-val">{{ (loan.recoveredAmount ?? 0) | currency:'USD':'symbol':'1.2-2' }}</span></div>
+              <div class="detail-row"><span class="detail-key">Recovered</span><span class="detail-val">{{ (loan.recoveredAmount ?? 0) | money:loan.currencyCode }}</span></div>
             }
           </div>
         </div>
@@ -288,12 +288,12 @@
                 <tr [class.row--overdue]="isOverdue(inst)" [class.row--paid]="inst.status === 'PAID' || inst.status === 'WAIVED'">
                   <td class="muted">{{ i + 1 }}</td>
                   <td>{{ inst.dueDate | date:'mediumDate' }}</td>
-                  <td>{{ inst.principalDue | currency:'USD':'symbol':'1.2-2' }}</td>
-                  <td>{{ inst.interestDue | currency:'USD':'symbol':'1.2-2' }}</td>
-                  <td class="bold">{{ inst.totalDue | currency:'USD':'symbol':'1.2-2' }}</td>
-                  <td class="amount--paid">{{ inst.principalPaid | currency:'USD':'symbol':'1.2-2' }}</td>
-                  <td class="amount--paid">{{ inst.interestPaid | currency:'USD':'symbol':'1.2-2' }}</td>
-                  <td>{{ ((inst.interestWaived ?? 0) + (inst.interestCancelled ?? 0)) | currency:'USD':'symbol':'1.2-2' }}</td>
+                  <td>{{ inst.principalDue | money:loan.currencyCode }}</td>
+                  <td>{{ inst.interestDue | money:loan.currencyCode }}</td>
+                  <td class="bold">{{ inst.totalDue | money:loan.currencyCode }}</td>
+                  <td class="amount--paid">{{ inst.principalPaid | money:loan.currencyCode }}</td>
+                  <td class="amount--paid">{{ inst.interestPaid | money:loan.currencyCode }}</td>
+                  <td>{{ ((inst.interestWaived ?? 0) + (inst.interestCancelled ?? 0)) | money:loan.currencyCode }}</td>
                   <td><app-status-badge [variant]="installmentVariant(displayStatus(inst))" [label]="displayStatus(inst) | titlecase" /></td>
                 </tr>
               }
@@ -301,12 +301,12 @@
             <tfoot>
               <tr class="schedule-totals">
                 <td colspan="2" class="bold">Totals</td>
-                <td class="bold">{{ sum('principalDue') | currency:'USD':'symbol':'1.2-2' }}</td>
-                <td class="bold">{{ sum('interestDue') | currency:'USD':'symbol':'1.2-2' }}</td>
-                <td class="bold">{{ sum('totalDue') | currency:'USD':'symbol':'1.2-2' }}</td>
-                <td class="amount--paid bold">{{ sum('principalPaid') | currency:'USD':'symbol':'1.2-2' }}</td>
-                <td class="amount--paid bold">{{ sum('interestPaid') | currency:'USD':'symbol':'1.2-2' }}</td>
-                <td class="bold">{{ (sum('interestWaived') + sum('interestCancelled')) | currency:'USD':'symbol':'1.2-2' }}</td>
+                <td class="bold">{{ sum('principalDue') | money:loan.currencyCode }}</td>
+                <td class="bold">{{ sum('interestDue') | money:loan.currencyCode }}</td>
+                <td class="bold">{{ sum('totalDue') | money:loan.currencyCode }}</td>
+                <td class="amount--paid bold">{{ sum('principalPaid') | money:loan.currencyCode }}</td>
+                <td class="amount--paid bold">{{ sum('interestPaid') | money:loan.currencyCode }}</td>
+                <td class="bold">{{ (sum('interestWaived') + sum('interestCancelled')) | money:loan.currencyCode }}</td>
                 <td></td>
               </tr>
             </tfoot>
@@ -348,10 +348,10 @@
                 <tr>
                   <td class="bold">{{ c.name }}</td>
                   <td class="muted">{{ c.chargeTimeType | titlecase }}</td>
-                  <td>{{ c.amount | currency:'USD':'symbol':'1.2-2' }}</td>
-                  <td class="amount--paid">{{ c.amountPaid | currency:'USD':'symbol':'1.2-2' }}</td>
-                  <td class="muted">{{ c.amountWaived | currency:'USD':'symbol':'1.2-2' }}</td>
-                  <td class="bold">{{ c.amountOutstanding | currency:'USD':'symbol':'1.2-2' }}</td>
+                  <td>{{ c.amount | money:c.currencyCode }}</td>
+                  <td class="amount--paid">{{ c.amountPaid | money:c.currencyCode }}</td>
+                  <td class="muted">{{ c.amountWaived | money:c.currencyCode }}</td>
+                  <td class="bold">{{ c.amountOutstanding | money:c.currencyCode }}</td>
                   <td class="muted">{{ c.dueForCollectionAsOfDate ? (c.dueForCollectionAsOfDate | date:'mediumDate') : '—' }}</td>
                   <td><app-status-badge [variant]="chargeVariant(c)" [label]="chargeLabel(c)" /></td>
                   <td class="action-cell">
@@ -762,7 +762,7 @@
           </div>
         }
         <div class="form-group">
-          <label class="form-label">Payment Amount (USD)</label>
+          <label class="form-label">Payment Amount{{ loan?.currencyCode ? ' (' + loan?.currencyCode + ')' : '' }}</label>
           <input type="number" class="form-input" placeholder="0.00" step="0.01" min="0.01"
                  [(ngModel)]="repaymentAmount" />
         </div>
@@ -910,7 +910,7 @@
           </select>
         </div>
         <div class="form-group">
-          <label class="form-label">Amount (USD) <span class="required">*</span></label>
+          <label class="form-label">Amount{{ loan?.currencyCode ? ' (' + loan?.currencyCode + ')' : '' }} <span class="required">*</span></label>
           <input type="number" class="form-input" step="0.01" min="0.01"
                  [(ngModel)]="addChargeAmount" placeholder="0.00" />
           <p class="form-hint">Pre-filled from definition. Adjust if needed.</p>
@@ -945,7 +945,7 @@
       <div class="modal__body">
         <p class="confirm-text">
           Waive <strong>{{ waiveChargeTarget.name }}</strong> with outstanding amount of
-          <strong>{{ waiveChargeTarget.amountOutstanding | currency:'USD':'symbol':'1.2-2' }}</strong>?
+          <strong>{{ waiveChargeTarget.amountOutstanding | money:waiveChargeTarget.currencyCode }}</strong>?
           This will write off the remaining balance and cannot be undone.
         </p>
         @if (waiveError) {
@@ -1152,7 +1152,7 @@
       <div class="modal__body">
         <p class="confirm-text">
           Delete the charge <strong>{{ deleteChargeTarget.name }}</strong>
-          ({{ deleteChargeTarget.amount | currency:'USD':'symbol':'1.2-2' }}) from this loan?
+          ({{ deleteChargeTarget.amount | money:deleteChargeTarget.currencyCode }}) from this loan?
           This action cannot be undone.
         </p>
       </div>

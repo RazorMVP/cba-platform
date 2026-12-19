@@ -2,6 +2,7 @@ import { Component, inject, OnInit, ChangeDetectionStrategy } from '@angular/cor
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AccountingService, TrialBalanceResponse } from './accounting.service';
+import { toIsoDate } from '../../shared/ui/form-field/dmy-date';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -78,7 +79,7 @@ export class TrialBalanceComponent implements OnInit {
   }
 
   private today(): string {
-    return new Date().toISOString().substring(0, 10);
+    return toIsoDate(new Date());
   }
 
   private firstOfMonth(): string {

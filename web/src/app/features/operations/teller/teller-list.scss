@@ -1,146 +1,54 @@
 @use 'assets/styles/design-system' as *;
 
+// Teller desks (restyle 3a-3b). The table, modal, buttons and form styles went with the move to
+// app-data-grid, app-dialog, the shared buttons and Material fields. The dialog is rendered at
+// the end of <body>, but its content is this screen's markup, so these styles reach it.
+
 :host { display: block; }
 
-.page { padding: 2rem; max-width: 1100px; margin: 0 auto; }
+.page { padding: var(--cba-space-6); }
 
-// ── Header ────────────────────────────────────────────────────────────────────
 .page-header {
-  display: flex; align-items: center; justify-content: space-between;
-  margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;
+  display: flex; align-items: flex-start; justify-content: space-between;
+  margin-bottom: var(--cba-space-6);
 }
-.page-header__title {
-  display: flex; align-items: center; gap: 0.6rem;
-  font-size: 1.35rem; font-weight: 700; color: var(--color-text);
-  .material-icons { font-size: 1.6rem; color: var(--color-primary); }
-}
+.page-title    { font-size: var(--cba-text-2xl); font-weight: var(--cba-font-weight-semibold); color: var(--cba-color-text-primary); }
+.page-subtitle { font-size: var(--cba-text-sm); color: var(--cba-color-text-muted); margin-top: 2px; }
 
-// ── Buttons ───────────────────────────────────────────────────────────────────
-.btn-primary, .btn-secondary {
-  display: inline-flex; align-items: center; gap: 0.4rem;
-  padding: 0.55rem 1.1rem; border-radius: 6px; font-size: 0.875rem;
-  font-weight: 500; cursor: pointer; border: none;
-  transition: filter 0.15s;
-  .material-icons { font-size: 1rem; }
-  &:disabled { opacity: 0.5; cursor: not-allowed; }
-  &:not(:disabled):hover { filter: brightness(0.9); }
-}
-.btn-primary   { background: var(--color-primary); color: #fff; }
-.btn-secondary { background: #f1f5f9; color: var(--color-text); }
+.toolbar { display: flex; align-items: center; gap: var(--cba-space-3); margin-bottom: var(--cba-space-4); flex-wrap: wrap; }
+.search-field { flex: 1; max-width: 400px; }
+.status-field { width: 200px; }
+.search-icon { font-size: 18px; color: var(--cba-color-text-muted); padding: 0 var(--cba-space-1) 0 var(--cba-space-3); }
 
-// ── Filter bar ─────────────────────────────────────────────────────────────────
-.filter-bar {
-  display: flex; align-items: center; gap: 0.75rem;
-  margin-bottom: 1.25rem; flex-wrap: wrap;
+.card {
+  background: var(--cba-color-bg-card);
+  border-radius: var(--cba-radius-md);
+  box-shadow: var(--cba-shadow-card);
+  border: 1px solid var(--cba-color-border-default);
+  overflow: hidden;
 }
-.search-wrap {
-  position: relative; flex: 1; min-width: 220px; max-width: 380px;
-}
-.search-icon {
-  position: absolute; left: 0.75rem; top: 50%; transform: translateY(-50%);
-  font-size: 1rem; color: var(--color-muted); pointer-events: none;
-}
-.search-input {
-  width: 100%; padding: 0.55rem 0.875rem 0.55rem 2.25rem;
-  border: 1.5px solid #e5e7eb; border-radius: 6px; font-size: 0.875rem;
-  color: var(--color-text); background: #fff; box-sizing: border-box;
-  &:focus { outline: none; border-color: var(--color-primary); }
-}
-.form-select {
-  padding: 0.55rem 0.875rem; border: 1.5px solid #e5e7eb; border-radius: 6px;
-  font-size: 0.875rem; color: var(--color-text); background: #fff;
-  font-family: inherit;
-  &:focus { outline: none; border-color: var(--color-primary); }
-}
-
-// ── Card ───────────────────────────────────────────────────────────────────────
-.card { background: var(--bg-card); border-radius: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.08); overflow: hidden; }
-.skeleton-card { padding: 1rem; display: flex; flex-direction: column; gap: 0.5rem; }
-
-// ── Skeleton ───────────────────────────────────────────────────────────────────
+.skeleton-card { padding: var(--cba-space-4); display: flex; flex-direction: column; gap: var(--cba-space-2); }
 .skeleton {
-  background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
-  background-size: 200% 100%; animation: shimmer 1.5s infinite; border-radius: 6px;
+  background: linear-gradient(90deg, var(--cba-color-grey-100) 25%, var(--cba-color-grey-50) 50%, var(--cba-color-grey-100) 75%);
+  background-size: 200% 100%; animation: shimmer 1.5s infinite; border-radius: var(--cba-radius-sm);
   &--row { height: 44px; }
 }
+.load-error { margin: 0; padding: var(--cba-space-8) var(--cba-space-5); text-align: center; font-size: var(--cba-text-sm); color: var(--cba-color-error-800); }
 
-// ── Empty state ────────────────────────────────────────────────────────────────
-.empty-state {
-  display: flex; flex-direction: column; align-items: center;
-  padding: 3.5rem 2rem; gap: 1rem; color: var(--color-muted); text-align: center;
-  .material-icons { font-size: 3rem; opacity: 0.3; }
-  p { margin: 0; font-size: 0.9rem; }
-}
-
-// ── Data table ─────────────────────────────────────────────────────────────────
-.data-table {
-  width: 100%; border-collapse: collapse; font-size: 0.875rem;
-  th {
-    padding: 0.75rem 1.25rem; text-align: left; font-size: 0.75rem;
-    font-weight: 600; color: var(--color-muted); text-transform: uppercase;
-    letter-spacing: 0.05em; background: #f9fafb; border-bottom: 1px solid #e5e7eb;
-  }
-  td { padding: 0.875rem 1.25rem; border-bottom: 1px solid #f1f5f9; color: var(--color-text); vertical-align: middle; }
-  tr:last-child td { border-bottom: none; }
-}
-.table-row { cursor: pointer; &:hover td { background: #fafafa; } }
-
-.teller-name {
-  display: flex; align-items: center; gap: 0.75rem; font-weight: 500;
-}
+// Cells: template cells are this screen's markup; cellClass ones are AG Grid's — ::ng-deep.
+.teller-name { display: inline-flex; align-items: center; gap: var(--cba-space-3); font-weight: var(--cba-font-weight-medium); }
 .teller-icon {
-  width: 32px; height: 32px; border-radius: 8px; background: #f1f5f9;
-  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
-  .material-icons { font-size: 1rem; color: var(--color-primary); }
+  width: 28px; height: 28px; border-radius: var(--cba-radius-sm); background: var(--cba-color-neutral-100);
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  .material-icons { font-size: 16px; color: var(--cba-color-primary-800); }
 }
-.mono  { font-family: monospace; }
-.muted { color: var(--color-muted); }
-.chevron-cell { text-align: right; .material-icons { color: var(--color-muted); } }
-.table-footer { padding: 0.75rem 1.25rem; font-size: 0.8rem; color: var(--color-muted); border-top: 1px solid #f1f5f9; }
-
-// ── Modal ─────────────────────────────────────────────────────────────────────
-.modal-backdrop {
-  position: fixed; inset: 0; background: rgba(0,0,0,.45);
-  display: flex; align-items: center; justify-content: center;
-  z-index: 1000; animation: fade-in 0.15s ease;
+.open-cue { display: block; font-size: 20px; color: var(--cba-color-text-muted); }
+:host ::ng-deep {
+  .teller-mono      { font-family: monospace; }
+  .teller-secondary { color: var(--cba-color-text-secondary); }
 }
 
-.modal {
-  background: var(--bg-card); border-radius: 14px; width: 100%; max-width: 480px;
-  box-shadow: 0 8px 32px rgba(0,0,0,.18); overflow: hidden;
-  animation: slide-up 0.2s ease;
-}
-
-.modal__header {
-  display: flex; align-items: center; gap: 0.75rem;
-  padding: 1.25rem 1.5rem; font-size: 1rem; font-weight: 600;
-  color: var(--color-text); border-bottom: 1px solid #f1f5f9;
-}
-.modal__icon { font-size: 1.4rem; color: var(--color-primary); }
-.modal__body { padding: 1.25rem 1.5rem; }
-.modal__footer {
-  display: flex; justify-content: flex-end; gap: 0.75rem;
-  padding: 1rem 1.5rem; border-top: 1px solid #f1f5f9;
-}
-.modal__error {
-  margin-top: 0.75rem; padding: 0.6rem 0.875rem; background: #fee2e2;
-  border-radius: 6px; color: #991b1b; font-size: 0.8rem;
-}
-
-// ── Form ───────────────────────────────────────────────────────────────────────
-.form-field { margin-bottom: 1rem; &:last-child { margin-bottom: 0; } }
-.form-field--half { flex: 1; min-width: 140px; }
-.form-row { display: flex; gap: 1rem; flex-wrap: wrap; }
-.form-label { display: block; font-size: 0.8rem; font-weight: 500; color: var(--color-text); margin-bottom: 0.4rem; }
-.form-hint  { color: var(--color-muted); font-weight: 400; }
-.form-input {
-  width: 100%; padding: 0.55rem 0.875rem; border: 1.5px solid #e5e7eb; border-radius: 6px;
-  font-size: 0.875rem; color: var(--color-text); background: #fff; box-sizing: border-box; font-family: inherit;
-  &:focus { outline: none; border-color: var(--color-primary); }
-}
-.required { color: #dc2626; }
-.spinner {
-  display: inline-block; width: 14px; height: 14px;
-  border: 2px solid rgba(255,255,255,.4); border-top-color: #fff;
-  border-radius: 50%; animation: spin 0.7s linear infinite;
-}
+// Dialog
+.dialog-stack { display: flex; flex-direction: column; gap: var(--cba-space-4); }
+.dialog-stack mat-form-field, .dialog-stack app-date-input { display: block; width: 100%; }
+.dialog-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--cba-space-3); }

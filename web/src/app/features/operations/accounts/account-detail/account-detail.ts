@@ -8,6 +8,7 @@ import { AccountService, Account, Transaction, AccountCreateRequest, AccountHold
 import { CustomerService, ImageMeta } from '../../customers/customer.service';
 import { PageResponse } from '../../../../core/models/api-response.model';
 import { environment } from '../../../../../environments/environment';
+import { toIsoDate } from '../../../../shared/ui/form-field/dmy-date';
 
 type ActiveTab = 'overview' | 'transactions' | 'interest' | 'holds' | 'qr';
 type ModalType = 'approve' | 'activate' | 'reject' | 'freeze' | 'unfreeze' | 'close' | 'deposit' | 'withdraw' | 'statement' | 'placeHold' | 'releaseHold' | 'reactivate' | 'postInterest' | null;
@@ -507,7 +508,7 @@ export class AccountDetailComponent implements OnInit {
   get inLockinPeriod(): boolean {
     const expiry = this.account?.lockinExpiryDate;
     if (!expiry) return false;
-    return new Date().toISOString().slice(0, 10) <= expiry;
+    return toIsoDate(new Date()) <= expiry;
   }
 
   isCredit(t: Transaction): boolean {

@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { TellerListComponent } from './teller-list';
 import { TellerService, Teller } from './teller.service';
@@ -46,9 +46,47 @@ describe('TellerListComponent', () => {
 
   it('clears the loading flag even when the list errors', () => {
     svc.list.mockReturnValue(throwError(() => new Error('boom')));
-    const c = make();
+    const fixture = TestBed.createComponent(TellerListComponent);
+    fixture.detectChanges();
+    const c = fixture.componentInstance;
     expect(c.loading).toBe(false);
     expect(c.tellers).toHaveLength(0);
+    // A failed load says so; it used to show "No teller desks configured yet."
+    expect(c.loadFailed).toBe(true);
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain('Failed to load tellers');
+    expect(el.querySelector('app-data-grid')).toBeNull();
+  });
+
+  it('builds the columns; the whole list is loaded, so they sort in the browser', () => {
+    const c = make();
+    expect(c.columns.map(x => x.colId)).toEqual(['name', 'branchCode', 'startDate', 'endDate', 'status', 'open']);
+    expect(c.columns.filter(x => x.sortable).map(x => x.colId)).toEqual(['name', 'branchCode', 'startDate', 'endDate', 'status']);
+  });
+
+  it('the search and status filters are labelled fields', () => {
+    const fixture = TestBed.createComponent(TellerListComponent);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const input = el.querySelector('input[matInput]') as HTMLInputElement;
+    expect(el.querySelector(`label[for="${input.id}"]`)?.textContent).toContain('Search by name or branch');
+    const select = el.querySelector('mat-select') as HTMLElement;
+    expect(select.getAttribute('aria-labelledby')).toBeTruthy();
+    expect(el.querySelector('select')).toBeNull();
+  });
+
+  it('the empty text says whether a filter hides everything or there is nothing yet', () => {
+    const c = make();
+    expect(c.emptyText).toBe('No teller desks configured yet.');
+    c.statusFilter = 'CLOSED';
+    expect(c.emptyText).toBe('No tellers match your filter.');
+  });
+
+  it('opening a row goes to the teller, relative to the list', () => {
+    const c = make();
+    const nav = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    c.open(teller({ id: 't9' }));
+    expect(nav).toHaveBeenCalledWith(['t9'], { relativeTo: TestBed.inject(ActivatedRoute) });
   });
 
   describe('filtering', () => {
@@ -87,6 +125,36 @@ describe('TellerListComponent', () => {
       expect(c.form.name).toBe('');
       expect(c.form.branchCode).toBe('');
       expect(c.form.startDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    });
+
+    it('the start date is today in Lagos even at 00:30 (it was the UTC date, a day early)', () => {
+      const env = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env;
+      const tz = env['TZ'];
+      env['TZ'] = 'Africa/Lagos';
+      vi.useFakeTimers({ toFake: ['Date'] });
+      try {
+        vi.setSystemTime(new Date('2026-12-14T23:30:00Z')); // 00:30 on 15 Dec in Lagos
+        const c = make();
+        c.openCreateModal();
+        expect(c.form.startDate).toBe('2026-12-15');
+      } finally {
+        vi.useRealTimers();
+        if (tz === undefined) delete env['TZ']; else env['TZ'] = tz;
+      }
+    });
+
+    it('the dialog is app-dialog with labelled Material fields and a DD/MM/YYYY start date', () => {
+      const fixture = TestBed.createComponent(TellerListComponent);
+      fixture.detectChanges();
+      fixture.componentInstance.openCreateModal();
+      fixture.detectChanges();
+      const dialog = document.querySelector('[role="dialog"]') as HTMLElement;
+      expect(dialog).toBeTruthy();
+      const labels = Array.from(dialog.querySelectorAll('mat-label')).map(l => l.textContent?.trim());
+      expect(labels).toEqual(expect.arrayContaining(['Name', 'Branch Code', 'Start Date', 'Description (optional)']));
+      expect(dialog.querySelector('input[type="date"]')).toBeNull();
+      expect(dialog.querySelector('app-date-input')).toBeTruthy();
+      document.querySelectorAll('.cdk-overlay-container').forEach(n => (n.innerHTML = ''));
     });
 
     it('submitCreate is a no-op when required fields are missing', () => {
@@ -135,5 +203,7 @@ describe('TellerListComponent', () => {
     expect(c.statusVariant('ACTIVE')).toBe('success');
     expect(c.statusVariant('INACTIVE')).toBe('warning');
     expect(c.statusVariant('CLOSED')).toBe('neutral');
+    expect(c.statusLabel('ACTIVE')).toBe('Active');
+    expect(c.statusLabel('')).toBe('All statuses');
   });
 });

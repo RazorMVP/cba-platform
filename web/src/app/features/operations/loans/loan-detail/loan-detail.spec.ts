@@ -424,4 +424,58 @@ describe('LoanDetailComponent', () => {
     expect(svc.create).toHaveBeenCalledWith(c.newForm);
     expect(navSpy).toHaveBeenCalled();
   });
+
+  describe('amounts are in the loan\'s own currency (they were always dollars)', () => {
+    function render(currencyCode: string | undefined) {
+      svc.get.mockReturnValue(of(loan({ currencyCode, principalAmount: 125000 })));
+      const fixture = TestBed.createComponent(LoanDetailComponent);
+      fixture.detectChanges();
+      fixture.componentInstance.showRepaymentModal = true;
+      fixture.detectChanges();
+      const el = fixture.nativeElement as HTMLElement;
+      const labels = Array.from(el.querySelectorAll('label.form-label')).map(l => l.textContent?.trim());
+      return { text: el.textContent ?? '', labels };
+    }
+
+    it('a GBP loan shows pounds and asks for the repayment in GBP', () => {
+      const { text, labels } = render('GBP');
+      expect(text).toContain('GBP 125,000.00');
+      expect(labels).toContain('Payment Amount (GBP)');
+      expect(text).not.toContain('$');
+      expect(text).not.toContain('USD');
+    });
+
+    it('a loan without a currency shows plain numbers, never dollars', () => {
+      const { text, labels } = render(undefined);
+      expect(text).toContain('125,000.00');
+      expect(labels).toContain('Payment Amount');
+      expect(text).not.toContain('$');
+      expect(text).not.toContain('USD');
+    });
+  });
+
+  describe('default dates are today in Lagos, not in UTC', () => {
+    // `process` isn't in the spec typings (types: vitest/globals); Node re-reads TZ when it changes.
+    const env = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env;
+    let tz: string | undefined;
+
+    beforeEach(() => {
+      tz = env['TZ'];
+      env['TZ'] = 'Africa/Lagos';
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-12-14T23:30:00Z')); // 00:30 on 15 Dec in Lagos
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      if (tz === undefined) delete env['TZ']; else env['TZ'] = tz;
+    });
+
+    it('repayment, write-off and foreclosure default to 15 Dec at 00:30 Lagos time', () => {
+      const c = make();
+      // toISOString().slice(0, 10) gave 2026-12-14 here: a back-dated posting.
+      expect(c.repaymentDate).toBe('2026-12-15');
+      expect(c.writeOffDate).toBe('2026-12-15');
+      expect(c.forecloseDate).toBe('2026-12-15');
+    });
+  });
 });

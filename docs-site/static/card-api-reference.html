@@ -210,7 +210,7 @@ It works alongside the <strong>fep-service</strong> (ISO 8583 TCP server on port
   <tr><td><span class="badge badge-post">POST</span></td><td><code>/api/v1/cards</code></td><td>ADMIN/TELLER</td><td>Issue card (bureau PAN: <code>pan</code>, <code>expiryDate</code>, <code>currencyCode</code>; no <code>cvv</code>)</td></tr>
   <tr><td><span class="badge badge-get">GET</span></td><td><code>/api/v1/cards/{id}</code></td><td>ADMIN/TELLER/CARD_READER</td><td>Card details</td></tr>
   <tr><td><span class="badge badge-post">POST</span></td><td><code>/api/v1/cards/{id}?command=</code></td><td>ADMIN/TELLER</td><td>Lifecycle command (block/unblock/cancel/activate/replace)</td></tr>
-  <tr><td><span class="badge badge-get">GET</span></td><td><code>/api/v1/cards/{id}/balance</code></td><td>ADMIN/TELLER/CARD_READER</td><td>Available balance (debit/prepaid/credit)</td></tr>
+  <tr><td><span class="badge badge-get">GET</span></td><td><code>/api/v1/cards/{id}/balance</code></td><td>ADMIN/TELLER/CARD_READER</td><td>Available balance and its currency (ISO alphabetic, major units; debit/prepaid/credit)</td></tr>
   <tr><td><span class="badge badge-get">GET</span></td><td><code>/api/v1/cards/{id}/wallet</code></td><td>ADMIN/TELLER</td><td>Prepaid wallet balance, load limits (<code>limits</code>) + last 50 loads/unloads</td></tr>
   <tr><td><span class="badge badge-post">POST</span></td><td><code>/api/v1/cards/{id}/wallet/loads</code></td><td>ADMIN/TELLER</td><td>Load the wallet from the customer's account (201 / 202 PENDING / 400 reason, <code>WALLET_BALANCE_LIMIT</code>, <code>DAILY_LOAD_LIMIT</code>)</td></tr>
   <tr><td><span class="badge badge-post">POST</span></td><td><code>/api/v1/cards/{id}/wallet/unloads</code></td><td>ADMIN/TELLER</td><td>Redeem the wallet to the customer's account</td></tr>
@@ -348,9 +348,15 @@ It works alongside the <strong>fep-service</strong> (ISO 8583 TCP server on port
     <span class="endpoint-summary">Available balance for a card</span>
   </summary>
   <div class="endpoint-body">
-    <p>Returns available balance in minor units. Debit/prepaid reads wallet balance; credit reads <code>creditLimit − outstandingBalance</code>.</p>
+    <p>ADMIN, TELLER, CARD_READER (the backend's Open Banking layer). <code>availableBalance</code> is in <strong>major units</strong> of <code>currencyCode</code>, an ISO 4217 <strong>alphabetic</strong> code (C.3):</p>
+    <ul>
+      <li><strong>DEBIT</strong> — what the linked backend account may spend (balance − holds − floor) in that account's currency. Both <code>null</code> when the backend can't be reached — never a made-up zero.</li>
+      <li><strong>PREPAID</strong> — the wallet's balance and currency; <code>0</code> in the card's issue currency (<code>card_limits</code>) before the first load.</li>
+      <li><strong>CREDIT</strong> — <code>null</code> (no revolving credit line in the backend yet), the card's issue currency.</li>
+    </ul>
+    <p>Until C.3 the response had no currency, so the backend's Open Banking layer reported every card balance as <code>"840"</code> (this page also wrongly said minor units).</p>
     <h4>Response (200)</h4>
-    <pre><code>{ "data": { "availableBalance": 250000, "cardType": "DEBIT", "currency": "840" }, "errors": [] }</code></pre>
+    <pre><code>{ "data": { "availableBalance": 2500.00, "cardType": "DEBIT", "currencyCode": "NGN" }, "errors": [] }</code></pre>
   </div>
 </details>
 

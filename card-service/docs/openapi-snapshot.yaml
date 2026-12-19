@@ -4076,6 +4076,8 @@ components:
           type: number
         cardType:
           type: string
+        currencyCode:
+          type: string
     ApiResponseMapStringBigDecimal:
       type: object
       properties:

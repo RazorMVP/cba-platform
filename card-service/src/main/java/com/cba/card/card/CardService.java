@@ -211,6 +211,15 @@ public class CardService {
         return binService.issuingCountry(card.getPanPrefix());
     }
 
+    /**
+     * The currency the card was issued in ({@code card_limits.currency_code}, required at issue), as recorded —
+     * numeric or alphabetic ISO 4217 — or null when the card has no limits row.
+     */
+    @Transactional(readOnly = true)
+    public String issueCurrency(Card card) {
+        return cardLimitRepository.findByCardId(card.getId()).map(CardLimit::getCurrencyCode).orElse(null);
+    }
+
     private void block(Card card) {
         if (card.getStatus() != CardStatus.ACTIVE) {
             throw CbaException.badRequest("INVALID_STATE", "Only ACTIVE cards can be blocked");

@@ -4,6 +4,7 @@ import com.cba.common.exception.CbaException;
 
 import java.util.Currency;
 import java.util.Locale;
+import java.util.Optional;
 
 /**
  * ISO 4217 alphabetic currency codes as the platform stores them: three upper-case letters
@@ -29,6 +30,32 @@ public final class CurrencyCodes {
         }
         throw CbaException.badRequest("INVALID_CURRENCY",
                 field + " must be an ISO 4217 currency code (three letters, e.g. NGN)");
+    }
+
+    /**
+     * A currency from a code as card networks and card-service record it: ISO 4217 numeric (DE49 / DE51,
+     * {@code "566"}) or alphabetic ({@code "NGN"}, any case). Empty when it is neither — the caller must not
+     * guess one. For codes a client sends to the ledger use {@link #require}, which refuses numeric codes.
+     */
+    public static Optional<Currency> parse(String code) {
+        String c = code == null ? "" : code.trim();
+        if (c.length() == 3 && c.chars().allMatch(Character::isDigit)) {
+            int numeric = Integer.parseInt(c);
+            // A few JDK currencies have no ISO number and report 0 (or -1): "000" is never a currency. Two numbers are
+            // shared by an old and a new code (532 ANG/XCG, 891): take the alphabetically first so the answer never
+            // depends on set order — each pair has the same number of decimals.
+            if (numeric <= 0) return Optional.empty();
+            return Currency.getAvailableCurrencies().stream().filter(cur -> cur.getNumericCode() == numeric)
+                    .min(java.util.Comparator.comparing(Currency::getCurrencyCode));
+        }
+        if (c.length() == 3 && c.chars().allMatch(Character::isLetter)) {
+            try {
+                return Optional.of(Currency.getInstance(c.toUpperCase(Locale.ROOT)));
+            } catch (IllegalArgumentException notIso) {
+                return Optional.empty();
+            }
+        }
+        return Optional.empty();
     }
 
     /**

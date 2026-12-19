@@ -48,7 +48,7 @@
       </div>
       <div class="kpi-card">
         <span class="kpi-label">Available Balance</span>
-        <span class="kpi-value">{{ balance ? (balance.availableBalance | number:'1.2-2') : '—' }}</span>
+        <span class="kpi-value">{{ balance && balance.availableBalance !== null && balance.availableBalance !== undefined ? (balance.availableBalance | money:balance.currencyCode) : '—' }}</span>
       </div>
       <div class="kpi-card">
         <span class="kpi-label">Virtual</span>

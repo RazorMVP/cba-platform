@@ -7,6 +7,7 @@ import com.cba.common.exception.CbaException;
 import com.cba.config.CustomerAccess;
 import com.cba.customer.Customer;
 import com.cba.customer.CustomerRepository;
+import com.cba.openbanking.card.CardAccountAdapter;
 import com.cba.openbanking.card.CardServiceClient;
 import com.cba.openbanking.dto.*;
 import com.cba.partner.PartnerSecurity;
@@ -17,6 +18,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -50,6 +52,7 @@ public class ConsentService {
     private final PartnerWebhookDeliveryService webhookDelivery;
     private final CustomerAccess       customerAccess;
     private final PaymentRepository    paymentRepository;
+    private final com.cba.account.AccountService accountService;
 
     // ── Consent lifecycle ────────────────────────────────────────────
 
@@ -341,13 +344,16 @@ public class ConsentService {
     public FundsConfirmationResponse confirmFunds(FundsConfirmationRequest request) {
         UsableConsent consent = requireUsableConsent(request.consentId(), ConsentScope.FUNDS_CONFIRMATION);
 
-        // 1. Bank account (monolith)
+        // 1. Bank account (monolith): asked in the account's currency (D1), answered from what may be spent — balance
+        //    − active holds − floor, 0 when the account can't be debited (D2) — never the bare ledger balance.
         var accountOpt = accountRepository.findById(request.accountId());
         if (accountOpt.isPresent()) {
             if (!consent.customerId().equals(accountOpt.get().getCustomer().getId())) {
                 throw CbaException.notFound("Account", request.accountId());
             }
-            boolean fundsAvailable = accountOpt.get().getBalance().compareTo(request.amount()) >= 0;
+            requireSameCurrency(request, accountOpt.get().getCurrencyCode());
+            BigDecimal available = accountService.cardFunds(request.accountId()).availableBalance();
+            boolean fundsAvailable = available.compareTo(request.amount()) >= 0;
             publishFundsConfirmed(consent, request, fundsAvailable);
             return buildFundsConfirmationResponse(request, fundsAvailable);
         }
@@ -359,15 +365,37 @@ public class ConsentService {
                 throw CbaException.forbidden("CONSENT_SCOPE_MISSING", "Consent " + consent.consentId()
                         + " grants neither 'card_read' nor 'card_balances_read'");
             }
-            var balOpt = cardServiceClient.getCardBalance(request.accountId());
-            if (balOpt.isPresent() && balOpt.get().availableBalance() != null) {
-                boolean fundsAvailable = balOpt.get().availableBalance().compareTo(request.amount()) >= 0;
-                publishFundsConfirmed(consent, request, fundsAvailable);
-                return buildFundsConfirmationResponse(request, fundsAvailable);
+            // The card's own currency and figure, or 503 — never an answer from a balance nobody could read.
+            var balance = cardServiceClient.getCardBalance(request.accountId())
+                    .orElseThrow(() -> CardAccountAdapter.balanceUnavailable(request.accountId()));
+            if (balance.currencyCode() == null) throw CardAccountAdapter.balanceUnavailable(request.accountId());
+            requireSameCurrency(request, balance.currencyCode());
+            BigDecimal available;
+            if (balance.availableBalance() != null) {
+                available = balance.availableBalance();
+            } else if ("CREDIT".equals(balance.cardType())) {
+                available = BigDecimal.ZERO;   // no credit line yet: nothing can be spent
+            } else {
+                throw CardAccountAdapter.balanceUnavailable(request.accountId());
             }
+            boolean fundsAvailable = available.compareTo(request.amount()) >= 0;
+            publishFundsConfirmed(consent, request, fundsAvailable);
+            return buildFundsConfirmationResponse(request, fundsAvailable);
         }
 
         throw CbaException.notFound("Account", request.accountId());
+    }
+
+    /**
+     * CBPII (C.3, D1): "are these funds available" is answered only in the account's own currency — another
+     * currency would need a rate, and an answer from the wrong figure is worse than none. Same code as PISP.
+     */
+    private static void requireSameCurrency(FundsConfirmationRequest request, String accountCurrency) {
+        String asked = request.currency() == null ? "" : request.currency().trim().toUpperCase(java.util.Locale.ROOT);
+        if (!asked.equals(accountCurrency)) {
+            throw CbaException.badRequest("CURRENCY_MISMATCH", "Account " + request.accountId() + " is in "
+                    + accountCurrency + "; funds can be confirmed only in " + accountCurrency);
+        }
     }
 
     private void publishFundsConfirmed(UsableConsent consent, FundsConfirmationRequest request,

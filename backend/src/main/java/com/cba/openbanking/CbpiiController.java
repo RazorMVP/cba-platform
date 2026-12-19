@@ -29,7 +29,10 @@ public class CbpiiController {
     @PreAuthorize("hasRole('API_CLIENT')")
     @Operation(summary = "Confirm funds availability for a given account and amount (CBPII)",
             description = "Partner API key only. Needs the caller's own AUTHORISED consent with 'fundsconfirmation'; "
-                    + "the account or card must belong to the consent's customer (404 otherwise).")
+                    + "the account or card must belong to the consent's customer (404 otherwise). Answered only in the "
+                    + "account's or card's own currency (400 CURRENCY_MISMATCH otherwise), from what may be spent: "
+                    + "balance − active holds − minimum balance (or + overdraft), 0 when the account can't be debited; "
+                    + "a card balance that can't be read is 503 CARD_BALANCE_UNAVAILABLE.")
     public ResponseEntity<FundsConfirmationResponse> confirmFunds(
             @RequestHeader(value = "x-fapi-interaction-id", required = false) String interactionId,
             @Valid @RequestBody FundsConfirmationRequest request) {

@@ -2,8 +2,10 @@ package com.cba.openbanking;
 
 import com.cba.account.Account;
 import com.cba.account.AccountRepository;
+import com.cba.account.AccountService;
 import com.cba.account.TransactionRepository;
 import com.cba.common.exception.CbaException;
+import com.cba.common.money.CurrencyCodes;
 import com.cba.config.CustomerAccess;
 import com.cba.openbanking.card.CardAccountAdapter;
 import com.cba.openbanking.card.CardServiceClient;
@@ -19,9 +21,11 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.Currency;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -51,6 +55,7 @@ public class AccountInfoController {
     private final CardServiceClient     cardServiceClient;
     private final CustomerAccess        customerAccess;
     private final ConsentService        consentService;
+    private final AccountService        accountService;
 
     static final String CONSENT_HEADER = "x-consent-id";
     static final int TRANSACTIONS_PAGE_SIZE = 100;
@@ -90,7 +95,7 @@ public class AccountInfoController {
                 : List.of();
         cards.stream()
                 .filter(c -> "ACTIVE".equals(c.status()) || "ISSUED".equals(c.status()))
-                .map(CardAccountAdapter::toObAccount)
+                .map(c -> CardAccountAdapter.toObAccount(c, cardCurrency(c)))
                 .forEach(accountData::add);
 
         return ResponseEntity.ok(Map.of(
@@ -103,7 +108,11 @@ public class AccountInfoController {
 
     @GetMapping("/accounts/{accountId}/balances")
     @PreAuthorize("hasAnyRole('CUSTOMER', 'API_CLIENT')")
-    @Operation(summary = "Get balance for an account or card (AISP)")
+    @Operation(summary = "Get balance for an account or card (AISP)",
+            description = "Amounts are ISO 4217 alphabetic codes with major units, unsigned; the sign is "
+                    + "CreditDebitIndicator. A bank account has two: InterimBooked (ledger) and InterimAvailable "
+                    + "(balance − active holds − floor). A card has one in its own currency (InterimAvailable, or "
+                    + "CreditLine for a credit card); 503 CARD_BALANCE_UNAVAILABLE when it can't be read.")
     public ResponseEntity<Map<String, Object>> getBalances(
             @PathVariable UUID accountId,
             @RequestHeader(value = "x-fapi-interaction-id", required = false) String interactionId,
@@ -118,15 +127,15 @@ public class AccountInfoController {
             Account account = bankAccount.get();
             enforceOwnership(account.getCustomer().getId(), customerId, accountId);
             reader.require(ConsentScope.BALANCES_READ);
-            Map<String, Object> balance = Map.of(
-                    "AccountId",            accountId.toString(),
-                    "Amount",               Map.of("Amount", account.getBalance().toPlainString(),
-                                                   "Currency", account.getCurrencyCode()),
-                    "CreditDebitIndicator", "Credit",
-                    "Type",                 "ClosingAvailable",
-                    "DateTime",             Instant.now().toString()
-            );
-            return ResponseEntity.ok(wrapBalance(accountId, balance));
+            // C.3 (D4): the ledger balance (InterimBooked) and what may be spent (InterimAvailable: balance − holds
+            // − floor, 0 when the account can't be debited), each unsigned with the sign in CreditDebitIndicator.
+            Currency currency = CurrencyCodes.parse(account.getCurrencyCode()).orElseThrow(() ->
+                    new IllegalStateException("Account " + accountId + " has no ISO 4217 currency"));
+            String now = Instant.now().toString();
+            return ResponseEntity.ok(wrapBalance(accountId, List.of(
+                    bankBalance(accountId, "InterimBooked", account.getBalance(), currency, now),
+                    bankBalance(accountId, "InterimAvailable",
+                            accountService.cardFunds(accountId).availableBalance(), currency, now))));
         }
 
         // Fall back to card account
@@ -135,16 +144,10 @@ public class AccountInfoController {
             CardServiceClient.CardDto card = cardOpt.get();
             enforceCardOwnership(card.customerId(), customerId, accountId);
             reader.require(ConsentScope.CARD_BALANCES_READ);
-            var balOpt = cardServiceClient.getCardBalance(accountId);
-            String ccy = deriveCurrency(card);
-            Map<String, Object> balance = balOpt.isPresent()
-                    ? CardAccountAdapter.toObBalance(accountId.toString(), balOpt.get(), ccy)
-                    : Map.of("AccountId", accountId.toString(),
-                             "Amount", Map.of("Amount", "0.00", "Currency", ccy),
-                             "CreditDebitIndicator", "Credit",
-                             "Type", "ClosingAvailable",
-                             "DateTime", Instant.now().toString());
-            return ResponseEntity.ok(wrapBalance(accountId, balance));
+            // C.3 (D3): the card's own figure and currency, or 503 — never a made-up zero in an assumed currency.
+            CardServiceClient.CardBalanceDto balance = cardServiceClient.getCardBalance(accountId)
+                    .orElseThrow(() -> CardAccountAdapter.balanceUnavailable(accountId));
+            return ResponseEntity.ok(wrapBalance(accountId, List.of(CardAccountAdapter.toObBalance(accountId, balance))));
         }
 
         throw CbaException.notFound("Account", accountId);
@@ -154,7 +157,10 @@ public class AccountInfoController {
 
     @GetMapping("/accounts/{accountId}/transactions")
     @PreAuthorize("hasAnyRole('CUSTOMER', 'API_CLIENT')")
-    @Operation(summary = "Get transactions or authorizations for an account or card (AISP)")
+    @Operation(summary = "Get transactions or authorizations for an account or card (AISP)",
+            description = "Card transactions: Amount is what the card was charged (cardholder billing amount when the "
+                    + "scheme sent one), in the card's currency and major units; when the merchant's currency differs, "
+                    + "CurrencyExchange carries the merchant's amount (InstructedAmount) and the rate.")
     public ResponseEntity<Map<String, Object>> getTransactions(
             @PathVariable UUID accountId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
@@ -209,7 +215,7 @@ public class AccountInfoController {
             reader.require(ConsentScope.CARD_TRANSACTIONS_READ);
             List<Map<String, Object>> txData = cardServiceClient
                     .getCardAuthorizations(accountId).stream()
-                    .map(auth -> CardAccountAdapter.toObTransaction(accountId.toString(), auth))
+                    .flatMap(auth -> CardAccountAdapter.toObTransaction(accountId.toString(), auth).stream())
                     .toList();
             // card-service returns the card's history in one list: one page, no date filter.
             return ResponseEntity.ok(wrapTransactions(accountId, txData, 1, 0, null, null));
@@ -272,9 +278,28 @@ public class AccountInfoController {
         return "****" + number.substring(number.length() - 4);
     }
 
-    private String deriveCurrency(CardServiceClient.CardDto card) {
-        // Prefer card's own currency if available — fall back to USD (ISO numeric "840")
-        return "840";
+    /**
+     * A card's currency for the accounts list (C.3): a debit card spends its linked account, whose currency the
+     * ledger has here; a prepaid or credit card's comes from card-service (wallet, else the issue currency).
+     * Null when neither can be read — the card is then listed without Currency, never with a guessed one.
+     */
+    private String cardCurrency(CardServiceClient.CardDto card) {
+        if ("DEBIT".equals(card.cardType()) && card.linkedEntityId() != null) {
+            return accountRepository.findById(card.linkedEntityId()).map(Account::getCurrencyCode).orElse(null);
+        }
+        return cardServiceClient.getCardBalance(card.id())
+                .map(CardServiceClient.CardBalanceDto::currencyCode).orElse(null);
+    }
+
+    private static Map<String, Object> bankBalance(UUID accountId, String type, BigDecimal amount,
+                                                   Currency currency, String dateTime) {
+        Map<String, Object> balance = new LinkedHashMap<>();
+        balance.put("AccountId",            accountId.toString());
+        balance.put("Amount",               CardAccountAdapter.amount(amount.abs(), currency));
+        balance.put("CreditDebitIndicator", amount.signum() < 0 ? "Debit" : "Credit");
+        balance.put("Type",                 type);
+        balance.put("DateTime",             dateTime);
+        return balance;
     }
 
     private boolean isCredit(com.cba.account.TransactionType type) {
@@ -284,9 +309,9 @@ public class AccountInfoController {
         };
     }
 
-    private Map<String, Object> wrapBalance(UUID accountId, Map<String, Object> balance) {
+    private Map<String, Object> wrapBalance(UUID accountId, List<Map<String, Object>> balances) {
         return Map.of(
-                "Data",  Map.of("Balance", List.of(balance)),
+                "Data",  Map.of("Balance", balances),
                 "Meta",  Map.of("TotalPages", 1),
                 "Links", Map.of("Self", "/open-banking/v3.1/aisp/accounts/" + accountId + "/balances"));
     }

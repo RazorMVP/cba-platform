@@ -2,6 +2,8 @@ package com.cba.openbanking;
 
 import com.cba.account.Account;
 import com.cba.account.AccountRepository;
+import com.cba.account.AccountService;
+import com.cba.account.dto.CardFunds;
 import com.cba.account.TransactionRepository;
 import com.cba.common.exception.CbaException;
 import com.cba.config.CustomerAccess;
@@ -43,6 +45,7 @@ class AccountInfoControllerTest {
     @Mock CardServiceClient cardServiceClient;
     @Mock CustomerAccess customerAccess;
     @Mock ConsentService consentService;
+    @Mock AccountService accountService;
     @InjectMocks AccountInfoController controller;
 
     static final String KEYCLOAK_SUB = "8f6c1a52-0000-0000-0000-00000000000a";
@@ -205,8 +208,13 @@ class AccountInfoControllerTest {
         consentWith("balances_read");
         UUID accountId = UUID.randomUUID();
         when(accountRepository.findById(accountId)).thenReturn(Optional.of(account(CUSTOMER_ID)));
+        when(accountService.cardFunds(accountId)).thenReturn(funds(accountId, "12.00"));
 
         assertThat(controller.getBalances(accountId, null, CONSENT).getStatusCode().value()).isEqualTo(200);
+    }
+
+    private static CardFunds funds(UUID accountId, String available) {
+        return new CardFunds(accountId, "USD", new BigDecimal(available), true, null);
     }
 
     @Test
@@ -243,7 +251,7 @@ class AccountInfoControllerTest {
         assertThat(middle.get("Prev")).isEqualTo("/open-banking/v3.1/aisp/accounts/" + id + "/transactions?page=0");
     }
 
-    // ── C.3 commit A: what Open Banking reports for cards today (wrong) ─────────
+    // ── C.3: Open Banking reports cards (and bank balances) in their own currency, in major units ──
 
     private UUID ownCard(String type) {
         UUID cardId = UUID.randomUUID();
@@ -254,51 +262,166 @@ class AccountInfoControllerTest {
     }
 
     @SuppressWarnings("unchecked")
-    private static Map<String, Object> first(Map<String, Object> body, String list) {
+    private static List<Map<String, Object>> list(Map<String, Object> body, String list) {
         Map<String, Object> data = (Map<String, Object>) body.get("Data");
-        return ((List<Map<String, Object>>) data.get(list)).get(0);
+        return (List<Map<String, Object>>) data.get(list);
+    }
+
+    private static Map<String, Object> first(Map<String, Object> body, String list) {
+        return list(body, list).get(0);
+    }
+
+    private Map<String, Object> cardBalance(String type, String available, String currency) {
+        loginTpp();
+        consentWith("card_balances_read");
+        UUID cardId = ownCard(type);
+        when(cardServiceClient.getCardBalance(cardId)).thenReturn(Optional.of(new CardServiceClient.CardBalanceDto(
+                available == null ? null : new BigDecimal(available), type, currency)));
+        return first(controller.getBalances(cardId, null, CONSENT).getBody(), "Balance");
     }
 
     @Test
-    @DisplayName("C.3 before: a card balance is always reported in \"840\"")
-    void before_cardBalance_always840() {
+    @DisplayName("C.3 card balance: the card's own currency and figure (it was always \"840\")")
+    void cardBalance_ownCurrency() {
+        Map<String, Object> balance = cardBalance("PREPAID", "120.5000", "NGN");
+
+        assertThat(balance.get("Amount")).isEqualTo(Map.of("Amount", "120.50", "Currency", "NGN"));
+        assertThat(balance.get("Type")).isEqualTo("InterimAvailable");
+    }
+
+    @Test
+    @DisplayName("C.3 card balance: a credit card with no credit line is CreditLine 0 in its currency")
+    void cardBalance_creditNoLine_zero() {
+        Map<String, Object> balance = cardBalance("CREDIT", null, "USD");
+
+        assertThat(balance.get("Amount")).isEqualTo(Map.of("Amount", "0.00", "Currency", "USD"));
+        assertThat(balance.get("Type")).isEqualTo("CreditLine");
+    }
+
+    @Test
+    @DisplayName("C.3 card balance: a debit card whose figure can't be read is 503, never a made-up 0.00")
+    void cardBalance_noFigure_unavailable() {
+        assertThatThrownBy(() -> cardBalance("DEBIT", null, null))
+                .hasFieldOrPropertyWithValue("errorCode", "CARD_BALANCE_UNAVAILABLE")
+                .hasFieldOrPropertyWithValue("httpStatus", org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE);
+    }
+
+    @Test
+    @DisplayName("C.3 card balance: card-service unreachable is 503")
+    void cardBalance_cardServiceDown_unavailable() {
         loginTpp();
         consentWith("card_balances_read");
         UUID cardId = ownCard("PREPAID");
-        when(cardServiceClient.getCardBalance(cardId)).thenReturn(Optional.of(
-                new CardServiceClient.CardBalanceDto(new BigDecimal("120.50"), "PREPAID")));
+        when(cardServiceClient.getCardBalance(cardId)).thenReturn(Optional.empty());
 
-        Map<String, Object> balance = first(controller.getBalances(cardId, null, CONSENT).getBody(), "Balance");
-
-        assertThat(balance.get("Amount")).isEqualTo(Map.of("Amount", "120.50", "Currency", "840"));
+        assertThatThrownBy(() -> controller.getBalances(cardId, null, CONSENT))
+                .hasFieldOrPropertyWithValue("errorCode", "CARD_BALANCE_UNAVAILABLE");
     }
 
-    @Test
-    @DisplayName("C.3 before: a card transaction is DE4 minor units with the numeric DE49 code")
-    void before_cardTransaction_minorUnitsNumericCode() {
+    private List<Map<String, Object>> cardTransactions(CardServiceClient.CardAuthDto... auths) {
         loginTpp();
         consentWith("card_transactions_read");
         UUID cardId = ownCard("DEBIT");
-        when(cardServiceClient.getCardAuthorizations(cardId)).thenReturn(List.of(new CardServiceClient.CardAuthDto(
-                UUID.randomUUID(), "000123", "R1", new BigDecimal("2500.0000"), "566", "00", "Shop", "M1",
-                "5411", true, java.time.Instant.parse("2026-12-19T10:00:00Z"))));
+        when(cardServiceClient.getCardAuthorizations(cardId)).thenReturn(List.of(auths));
+        return list(controller.getTransactions(cardId, null, null, 0, null, CONSENT).getBody(), "Transaction");
+    }
 
-        Map<String, Object> tx = first(controller.getTransactions(cardId, null, null, 0, null, CONSENT).getBody(),
-                "Transaction");
-
-        assertThat(tx.get("Amount")).isEqualTo(Map.of("Amount", "2500.0000", "Currency", "566"));
+    private static CardServiceClient.CardAuthDto auth(String amountMinor, String de49) {
+        return new CardServiceClient.CardAuthDto(UUID.randomUUID(), "000123", "R1", new BigDecimal(amountMinor), de49,
+                "00", "Shop", "M1", "5411", true, java.time.Instant.parse("2026-12-19T10:00:00Z"));
     }
 
     @Test
-    @DisplayName("C.3 before: a card in the accounts list has no Currency")
-    void before_cardAccount_noCurrency() {
+    @DisplayName("C.3 card transaction: DE4 minor units → major units, DE49 numeric → alphabetic (was \"2500.0000\" / \"566\")")
+    void cardTransaction_majorUnitsAlphabetic() {
+        Map<String, Object> tx = cardTransactions(auth("2500.0000", "566")).get(0);
+
+        assertThat(tx.get("Amount")).isEqualTo(Map.of("Amount", "25.00", "Currency", "NGN"));
+        assertThat(tx).doesNotContainKey("CurrencyExchange");
+    }
+
+    @Test
+    @DisplayName("C.3 card transaction: each currency's own decimals — JPY 0, KWD 3")
+    void cardTransaction_currencyDecimals() {
+        List<Map<String, Object>> txs = cardTransactions(auth("2500", "392"), auth("12345", "414"));
+
+        assertThat(txs.get(0).get("Amount")).isEqualTo(Map.of("Amount", "2500", "Currency", "JPY"));
+        assertThat(txs.get(1).get("Amount")).isEqualTo(Map.of("Amount", "12.345", "Currency", "KWD"));
+    }
+
+    @Test
+    @DisplayName("C.3 card transaction: billed in another currency — Amount is what the card paid, CurrencyExchange the merchant's")
+    void cardTransaction_billedInCardCurrency_currencyExchange() {
+        CardServiceClient.CardAuthDto usdAtNgnCard = new CardServiceClient.CardAuthDto(UUID.randomUUID(), "000124",
+                "R2", new BigDecimal("1000"), "840", "00", "Shop", "M1", "5411", true,
+                java.time.Instant.parse("2026-12-19T10:00:00Z"), new BigDecimal("1550000"), "566", "31550000");
+
+        Map<String, Object> tx = cardTransactions(usdAtNgnCard).get(0);
+
+        assertThat(tx.get("Amount")).isEqualTo(Map.of("Amount", "15500.00", "Currency", "NGN"));
+        assertThat(tx.get("CurrencyExchange")).isEqualTo(Map.of(
+                "SourceCurrency", "USD", "TargetCurrency", "NGN", "UnitCurrency", "USD",
+                "ExchangeRate", "1550",
+                "InstructedAmount", Map.of("Amount", "10.00", "Currency", "USD")));
+    }
+
+    @Test
+    @DisplayName("C.3 card transaction: a currency that isn't ISO 4217 is left out, never shown in a guessed one")
+    void cardTransaction_unreadableCurrency_leftOut() {
+        List<Map<String, Object>> txs = cardTransactions(auth("100", "ABC"), auth("100", null), auth("2500", "566"));
+
+        assertThat(txs).singleElement()
+                .satisfies(tx -> assertThat(tx.get("Amount")).isEqualTo(Map.of("Amount", "25.00", "Currency", "NGN")));
+    }
+
+    @Test
+    @DisplayName("C.3 accounts list: a card carries its Currency — debit from its linked account, prepaid from card-service")
+    void cardAccount_currency() {
         loginTpp();
         consentWith("card_read");
-        when(cardServiceClient.getCardsForCustomer(CUSTOMER_ID)).thenReturn(List.of(new CardServiceClient.CardDto(
-                UUID.randomUUID(), "PREPAID", "ACTIVE", "411111", "1111", "2812", CUSTOMER_ID, null, "Card")));
+        UUID linked = UUID.randomUUID();
+        Account linkedAccount = account(CUSTOMER_ID);
+        linkedAccount.setCurrencyCode("KES");
+        when(accountRepository.findById(linked)).thenReturn(Optional.of(linkedAccount));
+        UUID prepaid = UUID.randomUUID();
+        UUID unknown = UUID.randomUUID();
+        when(cardServiceClient.getCardsForCustomer(CUSTOMER_ID)).thenReturn(List.of(
+                new CardServiceClient.CardDto(UUID.randomUUID(), "DEBIT", "ACTIVE", "411111", "1111", "2812",
+                        CUSTOMER_ID, linked, "Debit"),
+                new CardServiceClient.CardDto(prepaid, "PREPAID", "ACTIVE", "411111", "2222", "2812",
+                        CUSTOMER_ID, null, "Prepaid"),
+                new CardServiceClient.CardDto(unknown, "PREPAID", "ACTIVE", "411111", "3333", "2812",
+                        CUSTOMER_ID, null, "Prepaid")));
+        when(cardServiceClient.getCardBalance(prepaid)).thenReturn(Optional.of(
+                new CardServiceClient.CardBalanceDto(BigDecimal.TEN, "PREPAID", "NGN")));
+        when(cardServiceClient.getCardBalance(unknown)).thenReturn(Optional.empty());
 
-        Map<String, Object> card = first(controller.getAccounts(null, CONSENT).getBody(), "Account");
+        List<Map<String, Object>> cards = list(controller.getAccounts(null, CONSENT).getBody(), "Account");
 
-        assertThat(card).doesNotContainKey("Currency");
+        assertThat(cards.get(0).get("Currency")).isEqualTo("KES");
+        assertThat(cards.get(1).get("Currency")).isEqualTo("NGN");
+        assertThat(cards.get(2)).as("unreadable: left out, not guessed").doesNotContainKey("Currency");
+    }
+
+    @Test
+    @DisplayName("C.3 bank balance: booked and available, unsigned with Debit when overdrawn (was one signed ClosingAvailable)")
+    void bankBalance_bookedAndAvailable_overdrawn() {
+        loginTpp();
+        consentWith("balances_read");
+        UUID accountId = UUID.randomUUID();
+        Account overdrawn = account(CUSTOMER_ID);
+        overdrawn.setBalance(new BigDecimal("-500.0000"));
+        overdrawn.setCurrencyCode("NGN");
+        when(accountRepository.findById(accountId)).thenReturn(Optional.of(overdrawn));
+        when(accountService.cardFunds(accountId)).thenReturn(funds(accountId, "250.1234"));
+
+        List<Map<String, Object>> balances = list(controller.getBalances(accountId, null, CONSENT).getBody(), "Balance");
+
+        assertThat(balances).extracting(b -> b.get("Type")).containsExactly("InterimBooked", "InterimAvailable");
+        assertThat(balances.get(0).get("Amount")).isEqualTo(Map.of("Amount", "500.00", "Currency", "NGN"));
+        assertThat(balances.get(0).get("CreditDebitIndicator")).isEqualTo("Debit");
+        assertThat(balances.get(1).get("Amount")).as("4-decimal ledger figures shown exactly, not rounded")
+                .isEqualTo(Map.of("Amount", "250.1234", "Currency", "NGN"));
+        assertThat(balances.get(1).get("CreditDebitIndicator")).isEqualTo("Credit");
     }
 }

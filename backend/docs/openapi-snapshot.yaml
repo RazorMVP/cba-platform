@@ -23772,6 +23772,11 @@ paths:
       - "Open Banking — AISP"
   /open-banking/v3.1/aisp/accounts/{accountId}/balances:
     get:
+      description: "Amounts are ISO 4217 alphabetic codes with major units, unsigned;\
+        \ the sign is CreditDebitIndicator. A bank account has two: InterimBooked\
+        \ (ledger) and InterimAvailable (balance − active holds − floor). A card has\
+        \ one in its own currency (InterimAvailable, or CreditLine for a credit card);\
+        \ 503 CARD_BALANCE_UNAVAILABLE when it can't be read."
       operationId: "getBalances"
       parameters:
       - in: "path"
@@ -23805,6 +23810,10 @@ paths:
       - "Open Banking — AISP"
   /open-banking/v3.1/aisp/accounts/{accountId}/transactions:
     get:
+      description: "Card transactions: Amount is what the card was charged (cardholder\
+        \ billing amount when the scheme sent one), in the card's currency and major\
+        \ units; when the merchant's currency differs, CurrencyExchange carries the\
+        \ merchant's amount (InstructedAmount) and the rate."
       operationId: "getTransactions"
       parameters:
       - in: "path"
@@ -23859,7 +23868,10 @@ paths:
     post:
       description: "Partner API key only. Needs the caller's own AUTHORISED consent\
         \ with 'fundsconfirmation'; the account or card must belong to the consent's\
-        \ customer (404 otherwise)."
+        \ customer (404 otherwise). Answered only in the account's or card's own currency\
+        \ (400 CURRENCY_MISMATCH otherwise), from what may be spent: balance − active\
+        \ holds − minimum balance (or + overdraft), 0 when the account can't be debited;\
+        \ a card balance that can't be read is 503 CARD_BALANCE_UNAVAILABLE."
       operationId: "confirmFunds"
       parameters:
       - in: "header"

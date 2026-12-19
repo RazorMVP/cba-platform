@@ -57,6 +57,70 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 125) — 2026-12-19
+**C.3 — Open Banking reports every card amount in the card's real currency.**
+
+What was wrong:
+- Card balances were always `"Currency": "840"`, and a made-up `"0.00"` when card-service was down.
+- Card transactions were ISO 8583 minor units with the numeric code: ₦25.00 read `"2500.0000"` / `"566"`.
+- Card accounts had no `Currency`.
+- CBPII compared an amount in any currency against the **ledger** balance, ignoring holds and the floor.
+- A bank balance was one signed figure labelled `ClosingAvailable`.
+
+Every OB amount is now an ISO 4217 alphabetic code in major units, unsigned, with the sign in `CreditDebitIndicator`.
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `backend/.../openbanking/AccountInfoControllerTest.java`, `ConsentServiceTest.java` | Commit A, passing on the old code: card balance `"840"`, card transaction `"2500.0000"` / `"566"`, card account without `Currency`, CBPII USD 100 against NGN 150 → `true`. Commit B flips them and adds cases: credit card with no line, 503s, JPY/KWD decimals, DE6/DE51 with `CurrencyExchange`, unreadable code left out, card `Currency` (debit from its linked account, prepaid from card-service), overdrawn bank balance, CBPII mismatch / holds / card paths |
+| `card-service/.../auth/CardAuthorizationService.java` | `BalanceResult(availableBalance, cardType, currencyCode)`, alphabetic. Debit: the backend's funds and currency, both null when unreachable. Prepaid: the wallet, or 0 in the issue currency before the first load. Credit: null, issue currency. `currency()`: `"000"` refused, and a shared number (532, 891) resolves to the alphabetically first. The unused `getPrepaidBalance` was removed |
+| `card-service/.../card/CardService.java` | NEW `issueCurrency(card)`, which reads `card_limits.currency_code` as recorded |
+| `card-service/.../CardAuthorizationServiceTest.java` | 5 balance cases; `currency("000")` and `"532"` |
+| `card-service/docs/openapi-snapshot.yaml` | `+currencyCode` on `BalanceResult` only |
+| `backend/.../common/money/CurrencyCodes.java` (+ test) | NEW `parse(code)`: numeric or alphabetic card codes; `"000"` and non-ISO codes give empty; deterministic for shared numbers |
+| `backend/.../openbanking/card/CardServiceClient.java` | `CardBalanceDto.currencyCode`; `CardAuthDto` gains `billingAmount`, `billingCurrencyCode`, `conversionRate` (11-arg constructor kept) |
+| `backend/.../openbanking/card/CardAccountAdapter.java` | Rewritten. Major units in each currency's decimals. `amount()` never rounds. Card side DE6/DE51. `CurrencyExchange` comes from DE10, else DE6 ÷ DE4. An unreadable code means the transaction is left out and logged. Card `Currency` is never guessed. `balanceUnavailable` → `503 CARD_BALANCE_UNAVAILABLE` |
+| `backend/.../openbanking/AccountInfoController.java` | `deriveCurrency` deleted. Bank balance = `InterimBooked` + `InterimAvailable` (`AccountService.cardFunds`). Card balance: its own currency, or 503. Transactions use `flatMap`. `@Operation` descriptions added |
+| `backend/.../openbanking/ConsentService.java`, `CbpiiController.java` | CBPII answers only in the account's or card's currency (`400 CURRENCY_MISMATCH`, any case accepted), from `cardFunds` (spendable). The card path gives 503 when unreadable (was 404); a credit card with no line answers `false` |
+| `backend/.../integration/OpenBankingCurrencyIT.java` | NEW: real HTTP and Postgres, KES 1,000 with a real 900 hold. `InterimBooked` 1000.00, `InterimAvailable` 100.00. CBPII 150 → false, 100 → true, USD → 400 |
+| `backend/.../integration/CardServiceClientIntegrationTest.java` | stubs carry and assert the new fields |
+| `backend/docs/openapi-snapshot.yaml` | the 3 OB endpoint descriptions only |
+| `web/.../cards/card-detail/*`, `cards.service.ts` | `CardBalance.currencyCode`; the Available Balance tile uses `money` with the card's currency, "—" without a figure (+2 DOM tests) |
+| `docs/api-reference.html`, `docs/card-api-reference.html`, `docs/cba-postman-collection-v2.json` (+ `docs-site/static/` copies) | AISP "Amounts and currencies" section, CBPII rules, matrix rows, card `/balance` (the page also wrongly said minor units and `"currency": "840"`). Postman: descriptions, a two-balance example, card balance / card FX transaction / 400 / 503 examples, a card balance example. Breaking change noted |
+| `CLAUDE.md` | Open Banking "OB amounts" rule; Multi-Currency note (C.3 done, C.4 raised); last-commit rows (backend, web, card-service) |
+| `docs/plans/2026-12-19-c3-open-banking-card-currency.md` (+ index) | the approved plan, with "As built"; C.2 row filled (#378 `b3a21e0`) |
+
+#### Key Patterns / Decisions
+- **D1a — CBPII in another currency is `400 CURRENCY_MISMATCH`.** Answering "are USD 100 available" from an NGN balance needs a rate; `false` would read as "insufficient". It is the same code PISP uses (cont. 56).
+- **D2a — CBPII answers from what may be spent:** `AccountService.cardFunds`, which is balance − active holds − floor (or + overdraft), and 0 when the account can't be debited. These are the same rules as a card authorization or a transfer. UK OB CBPII asks whether funds are *available*, and money on hold is not.
+- **D3a — a card balance that can't be read is `503 CARD_BALANCE_UNAVAILABLE`, never a made-up zero.** A known zero stays zero: a never-loaded prepaid wallet in its issue currency, and a credit card with no credit line (`CreditLine` 0).
+- **D4a — bank balance = two OB entries:**
+  - `InterimBooked` (ledger) and `InterimAvailable` (spendable), both unsigned, `Debit` when negative.
+  - `ClosingAvailable` is an end-of-day figure, wrong for a live balance, and so is a signed amount.
+  - Card balances moved to `InterimAvailable` for the same reason.
+- **Card transaction `Amount` is the card side** (DE6/DE51 when sent, cont. 57). That is what the cardholder's account moved. The merchant's figure is `CurrencyExchange.InstructedAmount`, matching UK OB `OBTransaction6`.
+- **Two card codes, two helpers.** `CurrencyCodes.require` (ledger input, alphabetic only) stays strict. `CurrencyCodes.parse` reads card data (numeric or alphabetic) and returns empty instead of guessing.
+- **Found while building, fixed:**
+  - `"000"` resolved to a currency: the JDK reports numeric 0 for its codes without an ISO number (XFU, XFO).
+  - Numbers two codes share (532 ANG/XCG, 891) gave a set-order answer.
+  - Both are fixed in the backend and in card-service's `currency()`.
+- **Raised as C.4** (card-service's "no silent USD" pass, after Z.1): `prepaid_wallets.currency_code` and `card_limits` still default `'USD'`, and the `PrepaidWallet` initializer `= "USD"` is never reached.
+
+#### Build Verification
+- Commit A on the old code: 4 new tests pass, pinning `"840"`, `"2500.0000"` / `"566"`, no `Currency`, USD-on-NGN → `true`.
+- backend `./mvnw clean verify -Pfull-integration`:
+  - **1313/1313**; JaCoCo "All coverage checks have been met"; SpotBugs clean.
+  - `OpenApiSnapshotTest` diff: the three OB descriptions only.
+- card-service `./mvnw clean verify -Pfull-integration`: **418/418**; snapshot diff `+currencyCode` only.
+- web:
+  - `ng test` **1361/1361** (+2); production build OK (initial 488.55 kB, unchanged).
+  - Eager check OK (103); `tokens:check` OK (ratchet 1,758, none added); lint 7 errors / 57 warnings (unchanged).
+  - Card detail is not in the visual suite.
+
+#### Gate
+- The gate grep shows no endpoint or parameter change.
+- Response shapes changed (OB balances, transactions, card accounts, CBPII errors, card-service `/balance`). They are documented in `api-reference.html` (AISP section, CBPII, matrix), `card-api-reference.html`, and Postman (descriptions and examples). The `docs-site/static/` copies are synced.
+
 ### Session 125 (cont. 124) — 2026-12-19
 **C.2 — the dashboard shows each currency separately. `GET /api/v1/dashboard` and `/analytics/deposits|repayments` added naira and dollars into one figure, and the web printed it as dollars; every amount is now a list with one line per currency, the bank's own currency first. Counts stay bank-wide.**
 

@@ -5,6 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { CardsService, Card, CardBalance, CardLimit, AuthorizationLog, UpdateLimitsRequest, WalletView } from '../cards.service';
 import { AccountService, Account } from '../../operations/accounts/account.service';
 import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge';
+import { MoneyPipe } from '../../../shared/ui/money';
 
 type V = 'success' | 'warning' | 'error' | 'info' | 'neutral' | 'primary';
 
@@ -12,7 +13,7 @@ type V = 'success' | 'warning' | 'error' | 'info' | 'neutral' | 'primary';
   changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-card-detail',
   standalone: true,
-  imports: [CommonModule, FormsModule, StatusBadgeComponent],
+  imports: [CommonModule, FormsModule, StatusBadgeComponent, MoneyPipe],
   templateUrl: './card-detail.html',
   styleUrl: './card-detail.scss',
 })

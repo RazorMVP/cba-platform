@@ -52,11 +52,23 @@ public class CardServiceClient {
             String productName
     ) {}
 
+    /**
+     * {@code availableBalance} in major units of {@code currencyCode} (ISO 4217 alphabetic, C.3). Both null when
+     * card-service can't read it (a debit card whose backend account is unreachable); a credit card with no credit
+     * line has a currency and no balance.
+     */
     public record CardBalanceDto(
             BigDecimal availableBalance,
-            String cardType
+            String cardType,
+            String currencyCode
     ) {}
 
+    /**
+     * card-service's {@code authorization_log} row. {@code amount} is DE4 in <b>minor units</b> of
+     * {@code currencyCode} (DE49, ISO numeric) — the merchant's transaction. When the scheme sent the cardholder
+     * billing amount, {@code billingAmount} / {@code billingCurrencyCode} (DE6 / DE51, minor units, numeric) are what
+     * the card was charged and {@code conversionRate} is DE10.
+     */
     public record CardAuthDto(
             UUID id,
             String stan,
@@ -68,8 +80,19 @@ public class CardServiceClient {
             String merchantId,
             String mcc,
             boolean financial,
-            Instant createdAt
-    ) {}
+            Instant createdAt,
+            BigDecimal billingAmount,
+            String billingCurrencyCode,
+            String conversionRate
+    ) {
+        /** A transaction in the merchant's currency only (no DE6/DE51). */
+        public CardAuthDto(UUID id, String stan, String rrn, BigDecimal amount, String currencyCode,
+                           String responseCode, String merchantName, String merchantId, String mcc,
+                           boolean financial, Instant createdAt) {
+            this(id, stan, rrn, amount, currencyCode, responseCode, merchantName, merchantId, mcc, financial,
+                    createdAt, null, null, null);
+        }
+    }
 
     // ── Query methods ─────────────────────────────────────────────────────────
 
@@ -217,7 +240,8 @@ public class CardServiceClient {
             if (type == CardBalanceDto.class) {
                 return type.cast(new CardBalanceDto(
                         toBigDecimal(m.get("availableBalance")),
-                        str(m.get("cardType"))
+                        str(m.get("cardType")),
+                        str(m.get("currencyCode"))
                 ));
             }
             if (type == CardAuthDto.class) {
@@ -232,7 +256,10 @@ public class CardServiceClient {
                         str(m.get("merchantId")),
                         str(m.get("mcc")),
                         Boolean.TRUE.equals(m.get("financial")),
-                        toInstant(m.get("createdAt"))
+                        toInstant(m.get("createdAt")),
+                        toBigDecimal(m.get("billingAmount")),
+                        str(m.get("billingCurrencyCode")),
+                        str(m.get("conversionRate"))
                 ));
             }
         } catch (Exception e) {

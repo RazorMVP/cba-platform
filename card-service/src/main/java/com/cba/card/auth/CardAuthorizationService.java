@@ -335,25 +335,41 @@ public class CardAuthorizationService {
     }
 
     /**
-     * Returns the available balance for a card — used by the backend monolith's Open Banking layer.
-     * Routes to the appropriate balance source by card type.
+     * The available balance for a card and its currency (ISO 4217 alphabetic) — the backend's Open Banking layer
+     * (C.3). Debit: what the linked backend account may spend, in that account's currency; both null when the
+     * backend can't be reached — never a made-up zero. Prepaid: the wallet, or zero in the card's issue currency
+     * before the first load. Credit: no credit line yet (null balance), issue currency.
      */
     @Transactional(readOnly = true)
     public BalanceResult getAvailableBalance(UUID cardId) {
         Card card = cardService.findById(cardId);
-        BigDecimal balance = switch (card.getCardType()) {
-            case DEBIT   -> {
+        String type = card.getCardType().name();
+        return switch (card.getCardType()) {
+            case DEBIT -> {
                 BackendFunds funds = getDebitFunds(card);
-                yield funds != null ? funds.availableBalance() : null;
+                yield funds == null || funds.availableBalance() == null
+                        ? new BalanceResult(null, type, null)
+                        : new BalanceResult(funds.availableBalance(), type, alphabetic(funds.currencyCode()));
             }
-            case PREPAID -> getPrepaidBalance(card);
-            case CREDIT  -> null; // no credit line in the backend yet
+            case PREPAID -> walletRepository.findByCardId(card.getId())
+                    .map(w -> new BalanceResult(w.getBalance(), type, alphabetic(w.getCurrencyCode())))
+                    .orElseGet(() -> new BalanceResult(BigDecimal.ZERO, type,
+                            alphabetic(cardService.issueCurrency(card))));
+            case CREDIT -> new BalanceResult(null, type, alphabetic(cardService.issueCurrency(card)));
         };
-        return new BalanceResult(balance, card.getCardType().name());
     }
 
-    /** Lightweight DTO returned by the balance endpoint. */
-    public record BalanceResult(BigDecimal availableBalance, String cardType) {}
+    /** An ISO 4217 code (numeric or alphabetic) as its alphabetic form; null when it isn't one. */
+    private static String alphabetic(String code) {
+        java.util.Currency c = currency(code);
+        return c == null ? null : c.getCurrencyCode();
+    }
+
+    /**
+     * Lightweight DTO returned by the balance endpoint. {@code availableBalance} in major units of
+     * {@code currencyCode} (ISO 4217 alphabetic); both null when the balance can't be read.
+     */
+    public record BalanceResult(BigDecimal availableBalance, String cardType, String currencyCode) {}
 
     @Transactional
     public CardAuthResponse recordAdvice(String pan, BigDecimal amount, String stan) {
@@ -905,8 +921,12 @@ public class CardAuthorizationService {
         String c = code.trim();
         if (c.chars().allMatch(Character::isDigit)) {
             int numeric = Integer.parseInt(c);
+            // "000" is no currency (JDK reports 0 for codes without an ISO number); a number shared by an old and a
+            // new code (532 ANG/XCG, 891) takes the alphabetically first, so the answer never depends on set order.
+            if (numeric <= 0) return null;
             return java.util.Currency.getAvailableCurrencies().stream()
-                    .filter(cur -> cur.getNumericCode() == numeric).findFirst().orElse(null);
+                    .filter(cur -> cur.getNumericCode() == numeric)
+                    .min(java.util.Comparator.comparing(java.util.Currency::getCurrencyCode)).orElse(null);
         }
         try {
             return java.util.Currency.getInstance(c.toUpperCase(java.util.Locale.ROOT));
@@ -918,12 +938,6 @@ public class CardAuthorizationService {
     /** DE4 minor units → major units of the currency (2 decimals for USD, 0 for JPY, 3 for KWD). */
     public static BigDecimal toMajorUnits(BigDecimal minorUnits, java.util.Currency currency) {
         return minorUnits.movePointLeft(Math.max(currency.getDefaultFractionDigits(), 0));
-    }
-
-    private BigDecimal getPrepaidBalance(Card card) {
-        return walletRepository.findByCardId(card.getId())
-                .map(PrepaidWallet::getBalance)
-                .orElse(null);
     }
 
     // ── Logging ───────────────────────────────────────────────────────────────

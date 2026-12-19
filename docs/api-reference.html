@@ -2035,6 +2035,20 @@ difference = actual_cash - closing_balance</pre>
 <h3>AISP — Account Information</h3>
 <p><code>GET /open-banking/v3.1/aisp/accounts</code> — returns bank accounts <em>and</em> card accounts (card-service) merged in a single response. Card accounts have <code>"AccountType": "Card"</code> and <code>"AccountSubType": "DebitCard" | "CreditCard" | "PrepaidCard"</code>. If card-service is unavailable, only bank accounts are returned (graceful degradation). Every bank account of the consent's customer is listed, in account-number order, and <code>Meta.TotalCount</code> is the real count (until cont. 120 the list stopped at 100, in no fixed order).</p>
 <p><code>GET /open-banking/v3.1/aisp/accounts/{id}/balances</code> and <code>/transactions</code> — the <code>{id}</code> may be either a bank account UUID (monolith) or a card UUID (card-service). The controller tries local first; falls back to card-service if not found. For card transactions, the authorization log is returned as OB transaction objects.</p>
+<p><strong>Amounts and currencies (C.3, breaking change for TPPs).</strong> Every OB amount is an ISO 4217 <strong>alphabetic</strong> code with the amount in <strong>major units</strong>, using the currency's own decimals (JPY 0, NGN 2, KWD 3; a ledger figure with more decimals is shown exactly, never rounded), always unsigned — the sign is <code>CreditDebitIndicator</code>.</p>
+<ul>
+<li><strong>Bank account balance</strong> — two entries: <code>InterimBooked</code> (the ledger balance) and <code>InterimAvailable</code> (balance − active holds − minimum balance, or + overdraft limit; 0 when the account can't be debited). Until C.3 one signed ledger figure was labelled <code>ClosingAvailable</code>, and an overdrawn account read <code>"-500.00"</code> with <code>"Credit"</code>.</li>
+<li><strong>Card balance</strong> — one entry in the card's own currency: a debit card's linked account, a prepaid card's wallet (0 in its issue currency before the first load). <code>InterimAvailable</code>, or <code>CreditLine</code> 0 for a credit card (no credit line yet). When the figure can't be read (card-service, or a debit card's account, unreachable) → <code>503 CARD_BALANCE_UNAVAILABLE</code>; until C.3 it was always <code>"Currency": "840"</code> and a made-up <code>"0.00"</code> when unreachable.</li>
+<li><strong>Card transactions</strong> — <code>Amount</code> is what the card was charged: the cardholder billing amount (DE6/DE51) when the scheme sent one, else the transaction amount (DE4/DE49). When the merchant's currency differs, <code>CurrencyExchange {SourceCurrency, TargetCurrency, UnitCurrency, ExchangeRate, InstructedAmount}</code> carries the merchant's amount and the rate (DE10). Until C.3 the amount was ISO 8583 minor units with the numeric code — ₦25.00 read <code>"2500.0000"</code> / <code>"566"</code>. A transaction whose currency isn't ISO 4217 is left out (and logged), never shown in a guessed currency.</li>
+<li><strong>Card accounts</strong> in <code>/accounts</code> carry <code>Currency</code> (debit: the linked account's; prepaid/credit: card-service's). When it can't be read the field is left out — never guessed.</li>
+</ul>
+<pre>{ "Data": { "Balance": [
+    { "AccountId": "…", "Amount": { "Amount": "1000.00", "Currency": "KES" }, "CreditDebitIndicator": "Credit", "Type": "InterimBooked",    "DateTime": "2026-12-19T10:00:00Z" },
+    { "AccountId": "…", "Amount": { "Amount": "100.00",  "Currency": "KES" }, "CreditDebitIndicator": "Credit", "Type": "InterimAvailable", "DateTime": "2026-12-19T10:00:00Z" } ] } }
+
+{ "TransactionId": "…", "Amount": { "Amount": "15500.00", "Currency": "NGN" },
+  "CurrencyExchange": { "SourceCurrency": "USD", "TargetCurrency": "NGN", "UnitCurrency": "USD",
+                        "ExchangeRate": "1550", "InstructedAmount": { "Amount": "10.00", "Currency": "USD" } }, … }</pre>
 <p><code>GET /open-banking/v3.1/aisp/accounts/{id}/transactions</code> pages bank transactions the UK Open Banking v3.1 way: <strong>newest first, 100 a page</strong>, <code>?page=</code> (0-based; below 0 → <code>400 INVALID_PARAMETER</code>), a real <code>Meta.TotalPages</code>, and <code>Links</code> with <code>Self</code>, <code>First</code>, <code>Last</code> and, where they exist, <code>Prev</code> / <code>Next</code>. <code>fromBookingDateTime</code> / <code>toBookingDateTime</code> (ISO 8601, both inclusive) are applied and kept in every link; from after to → <code>400 INVALID_PARAMETER</code>. A card's authorizations are one page. Until cont. 120 the range was ignored and 100 transactions came back in no order.</p>
 <p><strong>Who is read (cont. 33, cont. 55).</strong> For a <code>CUSTOMER</code> token the customer is the one whose <code>keycloak_id</code> is the token <code>sub</code>; no such customer → <code>404 CUSTOMER_NOT_FOUND</code>; no consent involved. A TPP (API key) must send header <code>x-consent-id: &lt;consentId&gt;</code> (missing → <code>400 CONSENT_ID_REQUIRED</code>); the customer is the consent's. Scopes per endpoint: <code>/accounts</code> lists bank accounts with <code>accounts_read</code> and cards with <code>card_read</code> (neither → 403); <code>/balances</code> needs <code>balances_read</code> (bank) or <code>card_balances_read</code> (card); <code>/transactions</code> needs <code>transactions_read</code> or <code>card_transactions_read</code>. Until cont. 55 a TPP call failed with <code>500</code> (the controller read a JWT an API key doesn't have). Card data comes from card-service with the backend's service token (Keycloak client <code>cba-backend-service</code>, role <code>CARD_READER</code>, env <code>CBA_BACKEND_SERVICE_SECRET</code>); without it card-service refuses and card accounts are omitted.</p>
 
@@ -2087,6 +2101,7 @@ difference = actual_cash - closing_balance</pre>
   <div class="endpoint-body">
     <pre>{ "consentId": "ob-a3f8c12e9b4d...", "accountId": "...", "amount": "75.00", "currency": "USD" }</pre>
     <p>API_CLIENT only. Caller's own AUTHORISED consent with <code>fundsconfirmation</code>; the account or card must belong to the consent's customer (<code>404 ACCOUNT_NOT_FOUND</code>). A card also needs <code>card_read</code> or <code>card_balances_read</code> (<code>403 CONSENT_SCOPE_MISSING</code>).</p>
+    <p><strong>C.3:</strong> answered only in the account's or card's own currency — another → <code>400 CURRENCY_MISMATCH</code> (naming the account currency; any case accepted). A bank account answers from what may be <em>spent</em>: balance − active holds − minimum balance (or + overdraft), 0 when it can't be debited — until C.3 the ledger balance, so money on hold counted as available, and any currency was compared as if it were the account's. A card answers from its card-service balance (a credit card with no credit line: <code>false</code>); a balance that can't be read → <code>503 CARD_BALANCE_UNAVAILABLE</code> (was <code>404</code>).</p>
   </div>
 </details>
 
@@ -3341,7 +3356,7 @@ V59 seeds placeholders: stage 1 0–30 days 2%, stage 2 31–90 20%, stage 3 91+
 <tr><td><span class="method post">POST</span></td><td><code>/api/v1/cards/{id}?command=cancel</code></td><td>Cancel card permanently (terminal state)</td><td>ADMIN</td></tr>
 <tr><td><span class="method post">POST</span></td><td><code>/api/v1/cards/{id}?command=activate</code></td><td>Activate physical card from ACTIVATION_PENDING state (for cards received from bureau)</td><td>ADMIN, TELLER</td></tr>
 <tr><td><span class="method post">POST</span></td><td><code>/api/v1/cards/{id}?command=replace</code></td><td>Replace card — cancels current, issues new card against same linked entity</td><td>ADMIN, TELLER</td></tr>
-<tr><td><span class="method get">GET</span></td><td><code>/api/v1/cards/{id}/balance</code></td><td>Available balance routed by card type: DEBIT → linked account in monolith; PREPAID → internal wallet; CREDIT → revolving credit line. Returns <code>null</code> balance on graceful degradation.</td><td>ADMIN, TELLER</td></tr>
+<tr><td><span class="method get">GET</span></td><td><code>/api/v1/cards/{id}/balance</code></td><td><code>{availableBalance, cardType, currencyCode}</code> — major units, ISO 4217 alphabetic (C.3). DEBIT → the linked backend account and its currency (both null when unreachable); PREPAID → the wallet (0 in the card's issue currency before the first load); CREDIT → null (no credit line yet), issue currency.</td><td>ADMIN, TELLER, CARD_READER</td></tr>
 </table>
 <h4>Card Limits</h4>
 <table>
@@ -3766,11 +3781,11 @@ V59 seeds placeholders: stage 1 0–30 days 2%, stage 2 31–90 20%, stage 3 91+
 <tr><td>PUT</td><td>/open-banking/v3.1/consents/{id}/authorise</td><td>Authorise consent (its customer only)</td><td>CUSTOMER</td></tr>
 <tr><td>DELETE</td><td>/open-banking/v3.1/consents/{id}</td><td>Revoke consent (its TPP or customer)</td><td>API_CLIENT, CUSTOMER</td></tr>
 <tr><td>GET</td><td>/open-banking/v3.1/aisp/accounts</td><td>AISP accounts + cards (TPP: <code>x-consent-id</code>)</td><td>API_CLIENT, CUSTOMER</td></tr>
-<tr><td>GET</td><td>/open-banking/v3.1/aisp/accounts/{id}/balances</td><td>AISP balance (TPP: <code>x-consent-id</code>)</td><td>API_CLIENT, CUSTOMER</td></tr>
+<tr><td>GET</td><td>/open-banking/v3.1/aisp/accounts/{id}/balances</td><td>AISP balance in the account's/card's own currency, major units — bank: <code>InterimBooked</code> + <code>InterimAvailable</code>; card: one, <code>503 CARD_BALANCE_UNAVAILABLE</code> when unreadable (C.3) (TPP: <code>x-consent-id</code>)</td><td>API_CLIENT, CUSTOMER</td></tr>
 <tr><td>GET</td><td>/open-banking/v3.1/aisp/accounts/{id}/transactions</td><td>AISP transactions, newest first, 100 a page (<code>?page=</code>, <code>fromBookingDateTime</code>, <code>toBookingDateTime</code>; TPP: <code>x-consent-id</code>)</td><td>API_CLIENT, CUSTOMER</td></tr>
 <tr><td>POST</td><td>/open-banking/v3.1/pisp/domestic-payments</td><td>PISP payment</td><td>API_CLIENT</td></tr>
 <tr><td>GET</td><td>/open-banking/v3.1/pisp/domestic-payments/{id}</td><td>PISP payment status (own consents only)</td><td>API_CLIENT</td></tr>
-<tr><td>POST</td><td>/open-banking/v3.1/cbpii/funds-confirmations</td><td>CBPII check</td><td>API_CLIENT</td></tr>
+<tr><td>POST</td><td>/open-banking/v3.1/cbpii/funds-confirmations</td><td>CBPII check — the account's own currency only (<code>400 CURRENCY_MISMATCH</code>), from spendable funds (C.3)</td><td>API_CLIENT</td></tr>
 <tr><td>GET</td><td>/api/v1/open-banking/consents</td><td>Staff consent list (filters, paged)</td><td>ADMIN, TELLER</td></tr>
 <tr><td>GET</td><td>/api/v1/open-banking/consents/{consentId}</td><td>Staff consent detail</td><td>ADMIN, TELLER</td></tr>
 <tr><td>POST</td><td>/api/v1/open-banking/consents/{consentId}/revoke</td><td>Revoke for the customer (reason)</td><td>ADMIN, TELLER</td></tr>
@@ -4085,7 +4100,7 @@ V59 seeds placeholders: stage 1 0–30 days 2%, stage 2 31–90 20%, stage 3 91+
 <tr><td>POST</td><td>/api/v1/cards/{id}?command=cancel</td><td>Cancel card (terminal)</td><td>ADMIN</td></tr>
 <tr><td>POST</td><td>/api/v1/cards/{id}?command=activate</td><td>Activate physical card</td><td>ADMIN, TELLER</td></tr>
 <tr><td>POST</td><td>/api/v1/cards/{id}?command=replace</td><td>Replace card</td><td>ADMIN, TELLER</td></tr>
-<tr><td>GET</td><td>/api/v1/cards/{id}/balance</td><td>Available balance (by card type)</td><td>ADMIN, TELLER</td></tr>
+<tr><td>GET</td><td>/api/v1/cards/{id}/balance</td><td>Available balance and its currency (by card type)</td><td>ADMIN, TELLER, CARD_READER</td></tr>
 <tr><td>GET</td><td>/api/v1/cards/{id}/limits</td><td>Get card spending limits</td><td>ADMIN, TELLER</td></tr>
 <tr><td>PUT</td><td>/api/v1/cards/{id}/limits</td><td>Update card limits</td><td>ADMIN, TELLER</td></tr>
 <tr><td>POST</td><td>/api/v1/cards/authorize</td><td>Card authorization (internal — FEP only)</td><td>ADMIN</td></tr>

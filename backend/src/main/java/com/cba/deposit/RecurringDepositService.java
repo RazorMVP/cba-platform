@@ -1,6 +1,10 @@
 package com.cba.deposit;
 
+import com.cba.audit.AuditLogService;
+import com.cba.audit.AuditValues;
 import com.cba.common.exception.CbaException;
+import com.cba.common.reference.ReferenceKind;
+import com.cba.common.reference.ReferenceNumbers;
 import com.cba.customer.Customer;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -9,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import jakarta.persistence.EntityManager;
+import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.UUID;
@@ -25,14 +30,16 @@ public class RecurringDepositService {
     ) {}
 
     public record SubmitRdRequest(
-        UUID customerId, UUID productId, BigDecimal mandatoryRecommendedDepositAmount,
-        int depositPeriod, String depositPeriodType, LocalDate expectedFirstDepositOnDate
+        @NotNull UUID customerId, @NotNull UUID productId, @NotNull BigDecimal mandatoryRecommendedDepositAmount,
+        int depositPeriod, @NotNull RecurringDepositProduct.TermType depositPeriodType, LocalDate expectedFirstDepositOnDate
     ) {}
 
     private final RecurringDepositProductRepository productRepository;
     private final RecurringDepositAccountRepository accountRepository;
     private final EntityManager entityManager;
     private final com.cba.accounting.FunctionalCurrency functionalCurrency;
+    private final ReferenceNumbers referenceNumbers;
+    private final AuditLogService auditLogService;
 
     @Transactional(readOnly = true)
     public Page<RecurringDepositProduct> listProducts(Pageable p) {
@@ -84,23 +91,42 @@ public class RecurringDepositService {
     }
 
     @Transactional(readOnly = true)
-    public Page<RecurringDepositAccount> listAccounts(UUID customerId, Pageable p) {
-        if (customerId == null) return accountRepository.findAll(p);
-        return accountRepository.findByCustomerId(customerId, p);
+    public Page<RecurringDepositAccountResponse> listAccounts(UUID customerId, Pageable p) {
+        Page<RecurringDepositAccount> page = customerId == null
+                ? accountRepository.findAll(p) : accountRepository.findByCustomerId(customerId, p);
+        return page.map(RecurringDepositAccountResponse::of);
     }
 
     @Transactional(readOnly = true)
-    public RecurringDepositAccount getAccount(UUID id) {
+    public RecurringDepositAccountResponse getAccountResponse(UUID id) {
+        return RecurringDepositAccountResponse.of(getAccount(id));
+    }
+
+    private RecurringDepositAccount getAccount(UUID id) {
         return accountRepository.findById(id)
             .orElseThrow(() -> CbaException.notFound("RecurringDepositAccount", id.toString()));
     }
 
+    /**
+     * A.1, D3a: the customer has completed KYC, the product is active, the instalment is within the product's
+     * deposit amounts and the term within its terms.
+     */
     @Transactional
-    public RecurringDepositAccount submitApplication(SubmitRdRequest req) {
+    public RecurringDepositAccountResponse submitApplication(SubmitRdRequest req) {
         Customer customer = entityManager.find(Customer.class, req.customerId());
         if (customer == null) throw CbaException.notFound("Customer", req.customerId().toString());
+        AccountApplicationRules.requireKycActive(customer);
         RecurringDepositProduct product = getProduct(req.productId());
+        AccountApplicationRules.requireProductActive(product.isActive(), "Recurring deposit product " + product.getName());
+        AccountApplicationRules.requireAmountWithin(req.mandatoryRecommendedDepositAmount(),
+                product.getMinDepositAmount(), product.getMaxDepositAmount(), "mandatoryRecommendedDepositAmount");
+        LocalDate today = LocalDate.now();
+        AccountApplicationRules.requireTermWithin(today, req.depositPeriod(), req.depositPeriodType(),
+                product.getMinDepositTerm(), product.getMinDepositTermType(),
+                product.getMaxDepositTerm(), product.getMaxDepositTermType());
+
         RecurringDepositAccount account = new RecurringDepositAccount();
+        account.setAccountNumber(referenceNumbers.next(ReferenceKind.RECURRING_DEPOSIT));
         account.setCustomer(customer);
         account.setProduct(product);
         account.setCurrencyCode(product.getCurrencyCode());
@@ -108,57 +134,50 @@ public class RecurringDepositService {
         account.setDepositPeriod(req.depositPeriod());
         account.setDepositPeriodType(req.depositPeriodType());
         account.setExpectedFirstDepositOnDate(req.expectedFirstDepositOnDate());
-        account.setSubmittedOnDate(LocalDate.now());
+        account.setSubmittedOnDate(today);
         account.setNominalAnnualInterestRate(product.getNominalAnnualInterestRate());
         account.setStatus(RecurringDepositAccount.Status.SUBMITTED);
-        return accountRepository.save(account);
+        RecurringDepositAccount saved = accountRepository.save(account);
+        auditLogService.log("RecurringDepositAccount", saved.getId().toString(), "SUBMIT", null, auditOf(saved));
+        return RecurringDepositAccountResponse.of(saved);
     }
 
+    /** {@code ?command=}: approve | reject decide the application; activate | prematureClose | mature move money (D1a: not built yet). */
     @Transactional
-    public RecurringDepositAccount approveAccount(UUID id) {
+    public RecurringDepositAccountResponse command(UUID id, String command) {
         RecurringDepositAccount account = getAccount(id);
-        account.setStatus(RecurringDepositAccount.Status.APPROVED);
-        account.setApprovedOnDate(LocalDate.now());
-        return accountRepository.save(account);
-    }
-
-    @Transactional
-    public RecurringDepositAccount activateAccount(UUID id) {
-        RecurringDepositAccount account = getAccount(id);
-        account.setStatus(RecurringDepositAccount.Status.ACTIVE);
-        account.setActivatedOnDate(LocalDate.now());
-        return accountRepository.save(account);
-    }
-
-    @Transactional
-    public RecurringDepositAccount rejectAccount(UUID id) {
-        RecurringDepositAccount account = getAccount(id);
-        account.setStatus(RecurringDepositAccount.Status.REJECTED);
-        return accountRepository.save(account);
-    }
-
-    @Transactional
-    public RecurringDepositAccount prematureClose(UUID id) {
-        RecurringDepositAccount account = getAccount(id);
-        RecurringDepositProduct product = account.getProduct();
-        if (product.isPrePenaltyApplicable() && product.getPrePenaltyInterest() != null
-                && account.getDepositAmount() != null) {
-            BigDecimal penalty = account.getDepositAmount()
-                .multiply(product.getPrePenaltyInterest())
-                .divide(BigDecimal.valueOf(100));
-            BigDecimal adjusted = account.getDepositAmount().subtract(penalty);
-            account.setMaturityAmount(adjusted.compareTo(BigDecimal.ZERO) > 0 ? adjusted : BigDecimal.ZERO);
+        String name = "recurring deposit " + account.getAccountNumber();
+        switch (command) {
+            case "approve" -> {
+                AccountApplicationRules.requireSubmitted(account.getStatus(), name, command);
+                account.setStatus(RecurringDepositAccount.Status.APPROVED);
+                account.setApprovedOnDate(LocalDate.now());
+            }
+            case "reject" -> {
+                AccountApplicationRules.requireSubmitted(account.getStatus(), name, command);
+                account.setStatus(RecurringDepositAccount.Status.REJECTED);
+                account.setRejectedOnDate(LocalDate.now());
+            }
+            case "activate", "prematureClose", "mature" -> throw AccountApplicationRules.notBuiltYet(command, name);
+            default -> throw AccountApplicationRules.unknownCommand(command, "approve | reject | activate | prematureClose | mature");
         }
-        account.setStatus(RecurringDepositAccount.Status.PREMATURE_CLOSURE);
-        account.setClosedOnDate(LocalDate.now());
-        return accountRepository.save(account);
+        RecurringDepositAccount saved = accountRepository.save(account);
+        auditLogService.log("RecurringDepositAccount", id.toString(), command.toUpperCase(), null, auditOf(saved));
+        return RecurringDepositAccountResponse.of(saved);
     }
 
-    @Transactional
-    public RecurringDepositAccount matureAccount(UUID id) {
-        RecurringDepositAccount account = getAccount(id);
-        account.setStatus(RecurringDepositAccount.Status.MATURED);
-        account.setMaturityDate(LocalDate.now());
-        return accountRepository.save(account);
+    /** Audit values: facts only, never the entity (audit_log is append-only). */
+    private static AuditValues auditOf(RecurringDepositAccount a) {
+        return AuditValues.builder()
+                .put("accountNumber", a.getAccountNumber())
+                .put("customerId", a.getCustomer().getId())
+                .put("productId", a.getProduct().getId())
+                .put("status", a.getStatus())
+                .put("currencyCode", a.getCurrencyCode())
+                .put("mandatoryRecommendedDepositAmount", a.getMandatoryRecommendedDepositAmount())
+                .put("depositPeriod", a.getDepositPeriod())
+                .put("depositPeriodType", a.getDepositPeriodType())
+                .put("nominalAnnualInterestRate", a.getNominalAnnualInterestRate())
+                .build();
     }
 }

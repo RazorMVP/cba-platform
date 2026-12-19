@@ -32,7 +32,8 @@ public class ShareAccountTransaction {
     @Column(name = "unit_price", nullable = false, precision = 19, scale = 4)
     private BigDecimal unitPrice;
 
-    @Column(name = "total_amount", nullable = false, precision = 19, scale = 4)
+    /** V13 column {@code amount} (A.1: V29's duplicate {@code total_amount} is gone). */
+    @Column(name = "amount", nullable = false, precision = 19, scale = 4)
     private BigDecimal totalAmount;
 
     @Column(name = "transaction_date", nullable = false)

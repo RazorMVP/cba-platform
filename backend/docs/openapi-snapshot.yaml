@@ -760,10 +760,10 @@ components:
         meta:
           $ref: "#/components/schemas/PageMeta"
       type: "object"
-    ApiResponseFixedDepositAccount:
+    ApiResponseFixedDepositAccountResponse:
       properties:
         data:
-          $ref: "#/components/schemas/FixedDepositAccount"
+          $ref: "#/components/schemas/FixedDepositAccountResponse"
         errors:
           items:
             $ref: "#/components/schemas/ApiError"
@@ -2072,10 +2072,10 @@ components:
         meta:
           $ref: "#/components/schemas/PageMeta"
       type: "object"
-    ApiResponsePageFixedDepositAccount:
+    ApiResponsePageFixedDepositAccountResponse:
       properties:
         data:
-          $ref: "#/components/schemas/PageFixedDepositAccount"
+          $ref: "#/components/schemas/PageFixedDepositAccountResponse"
         errors:
           items:
             $ref: "#/components/schemas/ApiError"
@@ -2314,10 +2314,10 @@ components:
         meta:
           $ref: "#/components/schemas/PageMeta"
       type: "object"
-    ApiResponsePageRecurringDepositAccount:
+    ApiResponsePageRecurringDepositAccountResponse:
       properties:
         data:
-          $ref: "#/components/schemas/PageRecurringDepositAccount"
+          $ref: "#/components/schemas/PageRecurringDepositAccountResponse"
         errors:
           items:
             $ref: "#/components/schemas/ApiError"
@@ -2358,21 +2358,10 @@ components:
         meta:
           $ref: "#/components/schemas/PageMeta"
       type: "object"
-    ApiResponsePageShareAccount:
+    ApiResponsePageShareAccountResponse:
       properties:
         data:
-          $ref: "#/components/schemas/PageShareAccount"
-        errors:
-          items:
-            $ref: "#/components/schemas/ApiError"
-          type: "array"
-        meta:
-          $ref: "#/components/schemas/PageMeta"
-      type: "object"
-    ApiResponsePageShareAccountTransaction:
-      properties:
-        data:
-          $ref: "#/components/schemas/PageShareAccountTransaction"
+          $ref: "#/components/schemas/PageShareAccountResponse"
         errors:
           items:
             $ref: "#/components/schemas/ApiError"
@@ -2384,6 +2373,17 @@ components:
       properties:
         data:
           $ref: "#/components/schemas/PageShareProduct"
+        errors:
+          items:
+            $ref: "#/components/schemas/ApiError"
+          type: "array"
+        meta:
+          $ref: "#/components/schemas/PageMeta"
+      type: "object"
+    ApiResponsePageShareTransactionResponse:
+      properties:
+        data:
+          $ref: "#/components/schemas/PageShareTransactionResponse"
         errors:
           items:
             $ref: "#/components/schemas/ApiError"
@@ -2567,10 +2567,10 @@ components:
         meta:
           $ref: "#/components/schemas/PageMeta"
       type: "object"
-    ApiResponseRecurringDepositAccount:
+    ApiResponseRecurringDepositAccountResponse:
       properties:
         data:
-          $ref: "#/components/schemas/RecurringDepositAccount"
+          $ref: "#/components/schemas/RecurringDepositAccountResponse"
         errors:
           items:
             $ref: "#/components/schemas/ApiError"
@@ -2666,21 +2666,10 @@ components:
         meta:
           $ref: "#/components/schemas/PageMeta"
       type: "object"
-    ApiResponseShareAccount:
+    ApiResponseShareAccountResponse:
       properties:
         data:
-          $ref: "#/components/schemas/ShareAccount"
-        errors:
-          items:
-            $ref: "#/components/schemas/ApiError"
-          type: "array"
-        meta:
-          $ref: "#/components/schemas/PageMeta"
-      type: "object"
-    ApiResponseShareAccountTransaction:
-      properties:
-        data:
-          $ref: "#/components/schemas/ShareAccountTransaction"
+          $ref: "#/components/schemas/ShareAccountResponse"
         errors:
           items:
             $ref: "#/components/schemas/ApiError"
@@ -2692,6 +2681,17 @@ components:
       properties:
         data:
           $ref: "#/components/schemas/ShareProduct"
+        errors:
+          items:
+            $ref: "#/components/schemas/ApiError"
+          type: "array"
+        meta:
+          $ref: "#/components/schemas/PageMeta"
+      type: "object"
+    ApiResponseShareTransactionResponse:
+      properties:
+        data:
+          $ref: "#/components/schemas/ShareTransactionResponse"
         errors:
           items:
             $ref: "#/components/schemas/ApiError"
@@ -2951,6 +2951,10 @@ components:
         requestedShares:
           format: "int64"
           type: "integer"
+      required:
+      - "customerId"
+      - "productId"
+      - "requestedShares"
       type: "object"
     AuditLog:
       properties:
@@ -5857,7 +5861,7 @@ components:
           format: "uuid"
           type: "string"
       type: "object"
-    FixedDepositAccount:
+    FixedDepositAccountResponse:
       properties:
         accountNumber:
           type: "string"
@@ -5870,19 +5874,22 @@ components:
         closedOnDate:
           format: "date"
           type: "string"
-        createdAt:
-          format: "date-time"
-          type: "string"
         currencyCode:
           type: "string"
-        customer:
-          $ref: "#/components/schemas/Customer"
+        customerId:
+          format: "uuid"
+          type: "string"
         depositAmount:
           type: "number"
         depositPeriod:
           format: "int32"
           type: "integer"
         depositPeriodType:
+          enum:
+          - "DAYS"
+          - "WEEKS"
+          - "MONTHS"
+          - "YEARS"
           type: "string"
         expectedFirstDepositOnDate:
           format: "date"
@@ -5902,8 +5909,14 @@ components:
           type: "string"
         nominalAnnualInterestRate:
           type: "number"
-        product:
-          $ref: "#/components/schemas/FixedDepositProduct"
+        productId:
+          format: "uuid"
+          type: "string"
+        productName:
+          type: "string"
+        rejectedOnDate:
+          format: "date"
+          type: "string"
         status:
           enum:
           - "SUBMITTED"
@@ -5918,15 +5931,6 @@ components:
         submittedOnDate:
           format: "date"
           type: "string"
-        tenantId:
-          format: "uuid"
-          type: "string"
-        updatedAt:
-          format: "date-time"
-          type: "string"
-        version:
-          format: "int64"
-          type: "integer"
       type: "object"
     FixedDepositProduct:
       properties:
@@ -8758,11 +8762,11 @@ components:
           format: "int32"
           type: "integer"
       type: "object"
-    PageFixedDepositAccount:
+    PageFixedDepositAccountResponse:
       properties:
         content:
           items:
-            $ref: "#/components/schemas/FixedDepositAccount"
+            $ref: "#/components/schemas/FixedDepositAccountResponse"
           type: "array"
         empty:
           type: "boolean"
@@ -9477,11 +9481,11 @@ components:
           format: "int32"
           type: "integer"
       type: "object"
-    PageRecurringDepositAccount:
+    PageRecurringDepositAccountResponse:
       properties:
         content:
           items:
-            $ref: "#/components/schemas/RecurringDepositAccount"
+            $ref: "#/components/schemas/RecurringDepositAccountResponse"
           type: "array"
         empty:
           type: "boolean"
@@ -9605,43 +9609,11 @@ components:
           format: "int32"
           type: "integer"
       type: "object"
-    PageShareAccount:
+    PageShareAccountResponse:
       properties:
         content:
           items:
-            $ref: "#/components/schemas/ShareAccount"
-          type: "array"
-        empty:
-          type: "boolean"
-        first:
-          type: "boolean"
-        last:
-          type: "boolean"
-        number:
-          format: "int32"
-          type: "integer"
-        numberOfElements:
-          format: "int32"
-          type: "integer"
-        pageable:
-          $ref: "#/components/schemas/PageableObject"
-        size:
-          format: "int32"
-          type: "integer"
-        sort:
-          $ref: "#/components/schemas/SortObject"
-        totalElements:
-          format: "int64"
-          type: "integer"
-        totalPages:
-          format: "int32"
-          type: "integer"
-      type: "object"
-    PageShareAccountTransaction:
-      properties:
-        content:
-          items:
-            $ref: "#/components/schemas/ShareAccountTransaction"
+            $ref: "#/components/schemas/ShareAccountResponse"
           type: "array"
         empty:
           type: "boolean"
@@ -9674,6 +9646,38 @@ components:
         content:
           items:
             $ref: "#/components/schemas/ShareProduct"
+          type: "array"
+        empty:
+          type: "boolean"
+        first:
+          type: "boolean"
+        last:
+          type: "boolean"
+        number:
+          format: "int32"
+          type: "integer"
+        numberOfElements:
+          format: "int32"
+          type: "integer"
+        pageable:
+          $ref: "#/components/schemas/PageableObject"
+        size:
+          format: "int32"
+          type: "integer"
+        sort:
+          $ref: "#/components/schemas/SortObject"
+        totalElements:
+          format: "int64"
+          type: "integer"
+        totalPages:
+          format: "int32"
+          type: "integer"
+      type: "object"
+    PageShareTransactionResponse:
+      properties:
+        content:
+          items:
+            $ref: "#/components/schemas/ShareTransactionResponse"
           type: "array"
         empty:
           type: "boolean"
@@ -10538,7 +10542,7 @@ components:
       required:
       - "status"
       type: "object"
-    RecurringDepositAccount:
+    RecurringDepositAccountResponse:
       properties:
         accountNumber:
           type: "string"
@@ -10551,19 +10555,20 @@ components:
         closedOnDate:
           format: "date"
           type: "string"
-        createdAt:
-          format: "date-time"
-          type: "string"
         currencyCode:
           type: "string"
-        customer:
-          $ref: "#/components/schemas/Customer"
-        depositAmount:
-          type: "number"
+        customerId:
+          format: "uuid"
+          type: "string"
         depositPeriod:
           format: "int32"
           type: "integer"
         depositPeriodType:
+          enum:
+          - "DAYS"
+          - "WEEKS"
+          - "MONTHS"
+          - "YEARS"
           type: "string"
         expectedFirstDepositOnDate:
           format: "date"
@@ -10585,8 +10590,14 @@ components:
           type: "string"
         nominalAnnualInterestRate:
           type: "number"
-        product:
-          $ref: "#/components/schemas/RecurringDepositProduct"
+        productId:
+          format: "uuid"
+          type: "string"
+        productName:
+          type: "string"
+        rejectedOnDate:
+          format: "date"
+          type: "string"
         status:
           enum:
           - "SUBMITTED"
@@ -10601,15 +10612,6 @@ components:
         submittedOnDate:
           format: "date"
           type: "string"
-        tenantId:
-          format: "uuid"
-          type: "string"
-        updatedAt:
-          format: "date-time"
-          type: "string"
-        version:
-          format: "int64"
-          type: "integer"
       type: "object"
     RecurringDepositProduct:
       properties:
@@ -11266,8 +11268,10 @@ components:
           format: "uuid"
           type: "string"
       type: "object"
-    ShareAccount:
+    ShareAccountResponse:
       properties:
+        accountNumber:
+          type: "string"
         activatedOnDate:
           format: "date"
           type: "string"
@@ -11280,18 +11284,22 @@ components:
         closedOnDate:
           format: "date"
           type: "string"
-        createdAt:
-          format: "date-time"
-          type: "string"
         currencyCode:
           type: "string"
-        customer:
-          $ref: "#/components/schemas/Customer"
+        customerId:
+          format: "uuid"
+          type: "string"
         id:
           format: "uuid"
           type: "string"
-        product:
-          $ref: "#/components/schemas/ShareProduct"
+        productId:
+          format: "uuid"
+          type: "string"
+        productName:
+          type: "string"
+        rejectedOnDate:
+          format: "date"
+          type: "string"
         requestedShares:
           format: "int64"
           type: "integer"
@@ -11306,45 +11314,9 @@ components:
         submittedOnDate:
           format: "date"
           type: "string"
-        tenantId:
-          format: "uuid"
-          type: "string"
         totalSharesHeld:
           format: "int64"
           type: "integer"
-        unitPrice:
-          type: "number"
-        updatedAt:
-          format: "date-time"
-          type: "string"
-        version:
-          format: "int64"
-          type: "integer"
-      type: "object"
-    ShareAccountTransaction:
-      properties:
-        createdAt:
-          format: "date-time"
-          type: "string"
-        id:
-          format: "uuid"
-          type: "string"
-        numberOfShares:
-          format: "int64"
-          type: "integer"
-        shareAccount:
-          $ref: "#/components/schemas/ShareAccount"
-        totalAmount:
-          type: "number"
-        transactionDate:
-          format: "date"
-          type: "string"
-        transactionType:
-          enum:
-          - "PURCHASE"
-          - "REDEEM"
-          - "DIVIDEND"
-          type: "string"
         unitPrice:
           type: "number"
       type: "object"
@@ -11412,6 +11384,31 @@ components:
           type: "integer"
         transactionDate:
           format: "date"
+          type: "string"
+        unitPrice:
+          type: "number"
+      type: "object"
+    ShareTransactionResponse:
+      properties:
+        id:
+          format: "uuid"
+          type: "string"
+        numberOfShares:
+          format: "int64"
+          type: "integer"
+        shareAccountId:
+          format: "uuid"
+          type: "string"
+        totalAmount:
+          type: "number"
+        transactionDate:
+          format: "date"
+          type: "string"
+        transactionType:
+          enum:
+          - "PURCHASE"
+          - "REDEEM"
+          - "DIVIDEND"
           type: "string"
         unitPrice:
           type: "number"
@@ -11856,6 +11853,11 @@ components:
           format: "int32"
           type: "integer"
         depositPeriodType:
+          enum:
+          - "DAYS"
+          - "WEEKS"
+          - "MONTHS"
+          - "YEARS"
           type: "string"
         expectedFirstDepositOnDate:
           format: "date"
@@ -11863,6 +11865,11 @@ components:
         productId:
           format: "uuid"
           type: "string"
+      required:
+      - "customerId"
+      - "depositAmount"
+      - "depositPeriodType"
+      - "productId"
       type: "object"
     SubmitRdRequest:
       properties:
@@ -11873,6 +11880,11 @@ components:
           format: "int32"
           type: "integer"
         depositPeriodType:
+          enum:
+          - "DAYS"
+          - "WEEKS"
+          - "MONTHS"
+          - "YEARS"
           type: "string"
         expectedFirstDepositOnDate:
           format: "date"
@@ -11882,6 +11894,11 @@ components:
         productId:
           format: "uuid"
           type: "string"
+      required:
+      - "customerId"
+      - "depositPeriodType"
+      - "mandatoryRecommendedDepositAmount"
+      - "productId"
       type: "object"
     SubmitScorecardRequest:
       properties:
@@ -16174,7 +16191,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponsePageFixedDepositAccount"
+                $ref: "#/components/schemas/ApiResponsePageFixedDepositAccountResponse"
           description: "OK"
       summary: "List fixed deposit accounts (optionally filtered by ?customerId=)"
       tags:
@@ -16192,7 +16209,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseFixedDepositAccount"
+                $ref: "#/components/schemas/ApiResponseFixedDepositAccountResponse"
           description: "Created"
       summary: "Submit a new fixed deposit application"
       tags:
@@ -16212,12 +16229,16 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseFixedDepositAccount"
+                $ref: "#/components/schemas/ApiResponseFixedDepositAccountResponse"
           description: "OK"
       summary: "Get a fixed deposit account by ID"
       tags:
       - "Fixed Deposit Accounts"
     post:
+      description: "approve and reject need a SUBMITTED application (else 409 INVALID_ACCOUNT_STATE).\
+        \ activate, prematureClose and mature move money and answer 501 NOT_BUILT_YET\
+        \ until the cash and its journal are built (GL posting PR 3). Any other command\
+        \ is 400 UNKNOWN_COMMAND."
       operationId: "command_8"
       parameters:
       - in: "path"
@@ -16236,9 +16257,9 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseFixedDepositAccount"
+                $ref: "#/components/schemas/ApiResponseFixedDepositAccountResponse"
           description: "OK"
-      summary: "Execute a lifecycle command (?command=approve|activate|reject|prematureClose|mature)"
+      summary: "Decide an application (?command=approve|reject)"
       tags:
       - "Fixed Deposit Accounts"
   /api/v1/fixeddepositproducts:
@@ -20497,7 +20518,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponsePageRecurringDepositAccount"
+                $ref: "#/components/schemas/ApiResponsePageRecurringDepositAccountResponse"
           description: "OK"
       summary: "List recurring deposit accounts (optionally filtered by ?customerId=)"
       tags:
@@ -20515,7 +20536,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseRecurringDepositAccount"
+                $ref: "#/components/schemas/ApiResponseRecurringDepositAccountResponse"
           description: "Created"
       summary: "Submit a new recurring deposit application"
       tags:
@@ -20535,12 +20556,16 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseRecurringDepositAccount"
+                $ref: "#/components/schemas/ApiResponseRecurringDepositAccountResponse"
           description: "OK"
       summary: "Get a recurring deposit account by ID"
       tags:
       - "Recurring Deposit Accounts"
     post:
+      description: "approve and reject need a SUBMITTED application (else 409 INVALID_ACCOUNT_STATE).\
+        \ activate, prematureClose and mature move money and answer 501 NOT_BUILT_YET\
+        \ until the cash and its journal are built (GL posting PR 3). Any other command\
+        \ is 400 UNKNOWN_COMMAND."
       operationId: "command_5"
       parameters:
       - in: "path"
@@ -20559,9 +20584,9 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseRecurringDepositAccount"
+                $ref: "#/components/schemas/ApiResponseRecurringDepositAccountResponse"
           description: "OK"
-      summary: "Execute a lifecycle command (?command=approve|activate|reject|prematureClose|mature)"
+      summary: "Decide an application (?command=approve|reject)"
       tags:
       - "Recurring Deposit Accounts"
   /api/v1/recurringdepositproducts:
@@ -21472,7 +21497,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponsePageShareAccount"
+                $ref: "#/components/schemas/ApiResponsePageShareAccountResponse"
           description: "OK"
       summary: "List share accounts, optionally filtered by ?customerId="
       tags:
@@ -21490,7 +21515,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseShareAccount"
+                $ref: "#/components/schemas/ApiResponseShareAccountResponse"
           description: "Created"
       summary: "Submit a new share account application"
       tags:
@@ -21510,12 +21535,16 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseShareAccount"
+                $ref: "#/components/schemas/ApiResponseShareAccountResponse"
           description: "OK"
       summary: "Get a share account by ID"
       tags:
       - "Share Accounts"
     post:
+      description: "approve and reject need a SUBMITTED application (else 409 INVALID_ACCOUNT_STATE).\
+        \ activate (issues the shares) and close (pays their value out) move money\
+        \ and answer 501 NOT_BUILT_YET until the cash and its journal are built (GL\
+        \ posting PR 3). Any other command is 400 UNKNOWN_COMMAND."
       operationId: "command_4"
       parameters:
       - in: "path"
@@ -21534,9 +21563,9 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseShareAccount"
+                $ref: "#/components/schemas/ApiResponseShareAccountResponse"
           description: "OK"
-      summary: "Execute a lifecycle command (?command=approve|activate|reject|close)"
+      summary: "Decide an application (?command=approve|reject)"
       tags:
       - "Share Accounts"
   /api/v1/shareaccounts/{id}/transactions:
@@ -21559,12 +21588,15 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponsePageShareAccountTransaction"
+                $ref: "#/components/schemas/ApiResponsePageShareTransactionResponse"
           description: "OK"
       summary: "List share transactions for an account"
       tags:
       - "Share Accounts"
     post:
+      description: "Purchase and redeem move money for the shares' price and answer\
+        \ 501 NOT_BUILT_YET until the cash and its journal are built (GL posting PR\
+        \ 3)."
       operationId: "purchase"
       parameters:
       - in: "path"
@@ -21590,7 +21622,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseShareAccountTransaction"
+                $ref: "#/components/schemas/ApiResponseShareTransactionResponse"
           description: "Created"
       summary: "Post a share transaction (?type=purchase|redeem)"
       tags:

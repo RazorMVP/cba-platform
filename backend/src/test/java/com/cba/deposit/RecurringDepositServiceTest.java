@@ -33,6 +33,8 @@ class RecurringDepositServiceTest {
     @Mock RecurringDepositProductRepository productRepository;
     @Mock RecurringDepositAccountRepository accountRepository;
     @Mock EntityManager entityManager;
+    @Mock com.cba.common.reference.ReferenceNumbers referenceNumbers;
+    @Mock com.cba.audit.AuditLogService auditLogService;
 
     @InjectMocks RecurringDepositService service;
 
@@ -56,6 +58,7 @@ class RecurringDepositServiceTest {
     private UUID accountId;
     private RecurringDepositProduct product;
     private RecurringDepositAccount account;
+    private Customer customer;
 
     @BeforeEach
     void setUp() {
@@ -69,11 +72,18 @@ class RecurringDepositServiceTest {
         product.setCurrencyCode("USD");
         product.setNominalAnnualInterestRate(new BigDecimal("7.00"));
         product.setMandatoryRecommendedDepositAmount(new BigDecimal("500.00"));
+        product.setMinDepositAmount(new BigDecimal("1000.00"));
         product.setMinDepositTerm(12);
         product.setPrePenaltyApplicable(false);
 
+        customer = new Customer();
+        customer.setId(UUID.randomUUID());
+        customer.setKycStatus(com.cba.customer.KycStatus.ACTIVE);
+
         account = new RecurringDepositAccount();
         account.setId(accountId);
+        account.setAccountNumber("001-XX-0000001");
+        account.setCustomer(customer);
         account.setProduct(product);
         account.setMandatoryRecommendedDepositAmount(new BigDecimal("500.00"));
         account.setStatus(RecurringDepositAccount.Status.SUBMITTED);
@@ -148,155 +158,124 @@ class RecurringDepositServiceTest {
     }
 
     @Nested
-    @DisplayName("Account Lifecycle")
-    class AccountLifecycle {
+    @DisplayName("Accounts (A.1)")
+    class Accounts {
 
-        @Test
-        @DisplayName("listAccounts with no customerId returns all")
-        void listAccounts_noFilter() {
-            when(accountRepository.findAll(any(Pageable.class)))
-                .thenReturn(new PageImpl<>(List.of(account)));
-            assertThat(service.listAccounts(null, Pageable.unpaged()).getContent()).hasSize(1);
+        private RecurringDepositService.SubmitRdRequest request(BigDecimal amount, int period, RecurringDepositProduct.TermType type) {
+            return new RecurringDepositService.SubmitRdRequest(customer.getId(), productId, amount, period, type, null);
         }
 
-        @Test
-        @DisplayName("listAccounts with customerId filters by customer")
-        void listAccounts_withCustomerId() {
-            UUID customerId = UUID.randomUUID();
-            when(accountRepository.findByCustomerId(eq(customerId), any(Pageable.class)))
-                .thenReturn(new PageImpl<>(List.of(account)));
-            assertThat(service.listAccounts(customerId, Pageable.unpaged()).getContent()).hasSize(1);
-        }
-
-        @Test
-        @DisplayName("getAccount returns account when found")
-        void getAccount_found() {
-            when(accountRepository.findById(accountId)).thenReturn(Optional.of(account));
-            assertThat(service.getAccount(accountId).getStatus()).isEqualTo(RecurringDepositAccount.Status.SUBMITTED);
-        }
-
-        @Test
-        @DisplayName("getAccount throws when not found")
-        void getAccount_notFound_throws() {
-            when(accountRepository.findById(accountId)).thenReturn(Optional.empty());
-            assertThatThrownBy(() -> service.getAccount(accountId))
-                .isInstanceOf(CbaException.class);
-        }
-
-        @Test
-        @DisplayName("submitApplication creates SUBMITTED account")
-        void submitApplication_success() {
-            UUID customerId = UUID.randomUUID();
-            Customer customer = new Customer();
-            customer.setId(customerId);
-
-            when(entityManager.find(Customer.class, customerId)).thenReturn(customer);
+        private void submittable() {
+            when(entityManager.find(Customer.class, customer.getId())).thenReturn(customer);
             when(productRepository.findById(productId)).thenReturn(Optional.of(product));
-            when(accountRepository.save(any())).thenReturn(account);
-
-            RecurringDepositService.SubmitRdRequest req = new RecurringDepositService.SubmitRdRequest(
-                customerId, productId, new BigDecimal("500.00"),
-                12, "MONTHS", LocalDate.now().plusMonths(1)
-            );
-            product.setCurrencyCode("NGN");
-            RecurringDepositAccount result = service.submitApplication(req);
-            assertThat(result.getStatus()).isEqualTo(RecurringDepositAccount.Status.SUBMITTED);
-            // C.1: the account carries its product's currency (the column's USD default filled it before)
-            org.mockito.ArgumentCaptor<RecurringDepositAccount> saved = org.mockito.ArgumentCaptor.forClass(RecurringDepositAccount.class);
-            verify(accountRepository).save(saved.capture());
-            assertThat(saved.getValue().getCurrencyCode()).isEqualTo("NGN");
         }
 
         @Test
-        @DisplayName("submitApplication throws when customer not found")
-        void submitApplication_customerNotFound_throws() {
-            UUID customerId = UUID.randomUUID();
-            when(entityManager.find(Customer.class, customerId)).thenReturn(null);
+        @DisplayName("listAccounts maps each account to the response — ids, never the customer")
+        void listAccounts() {
+            when(accountRepository.findAll(any(Pageable.class))).thenReturn(new PageImpl<>(List.of(account)));
+            RecurringDepositAccountResponse r = service.listAccounts(null, Pageable.unpaged()).getContent().get(0);
+            assertThat(r.customerId()).isEqualTo(customer.getId());
+            assertThat(r.productName()).isEqualTo(product.getName());
 
-            RecurringDepositService.SubmitRdRequest req = new RecurringDepositService.SubmitRdRequest(
-                customerId, productId, new BigDecimal("500.00"), 12, "MONTHS", null
-            );
-            assertThatThrownBy(() -> service.submitApplication(req))
-                .isInstanceOf(CbaException.class);
+            UUID other = UUID.randomUUID();
+            when(accountRepository.findByCustomerId(eq(other), any(Pageable.class))).thenReturn(new PageImpl<>(List.of()));
+            assertThat(service.listAccounts(other, Pageable.unpaged()).getContent()).isEmpty();
         }
 
         @Test
-        @DisplayName("approveAccount sets APPROVED status")
-        void approveAccount_success() {
+        @DisplayName("getAccountResponse: found, or 404")
+        void getAccount() {
             when(accountRepository.findById(accountId)).thenReturn(Optional.of(account));
-            when(accountRepository.save(any())).thenReturn(account);
-
-            RecurringDepositAccount result = service.approveAccount(accountId);
-            assertThat(result.getStatus()).isEqualTo(RecurringDepositAccount.Status.APPROVED);
+            assertThat(service.getAccountResponse(accountId).accountNumber()).isEqualTo("001-XX-0000001");
+            UUID missing = UUID.randomUUID();
+            when(accountRepository.findById(missing)).thenReturn(Optional.empty());
+            assertThatThrownBy(() -> service.getAccountResponse(missing)).isInstanceOf(CbaException.class);
         }
 
         @Test
-        @DisplayName("activateAccount sets ACTIVE status")
-        void activateAccount_success() {
-            when(accountRepository.findById(accountId)).thenReturn(Optional.of(account));
-            when(accountRepository.save(any())).thenReturn(account);
+        @DisplayName("submitApplication: number from the sequence, the product's currency and rate, audited")
+        void submit() {
+            submittable();
+            product.setCurrencyCode("KES");
+            when(referenceNumbers.next(com.cba.common.reference.ReferenceKind.RECURRING_DEPOSIT))
+                    .thenReturn("001-RD-0000042");
+            when(accountRepository.save(any())).thenAnswer(inv -> {
+                RecurringDepositAccount a = inv.getArgument(0);
+                a.setId(accountId);
+                return a;
+            });
 
-            RecurringDepositAccount result = service.activateAccount(accountId);
-            assertThat(result.getStatus()).isEqualTo(RecurringDepositAccount.Status.ACTIVE);
+            RecurringDepositAccountResponse r = service.submitApplication(request(new BigDecimal("5000.00"), 12, RecurringDepositProduct.TermType.MONTHS));
+
+            assertThat(r.accountNumber()).isEqualTo("001-RD-0000042");
+            assertThat(r.status()).isEqualTo(RecurringDepositAccount.Status.SUBMITTED);
+            assertThat(r.currencyCode()).isEqualTo("KES");
+            assertThat(r.nominalAnnualInterestRate()).isEqualByComparingTo(product.getNominalAnnualInterestRate());
+            assertThat(r.maturityInstruction()).isEqualTo(RecurringDepositAccount.MaturityInstruction.HOLD_AMOUNT_IN_SAVINGS);
+            verify(auditLogService).log(eq("RecurringDepositAccount"), eq(accountId.toString()), eq("SUBMIT"),
+                    isNull(com.cba.audit.AuditValues.class), any(com.cba.audit.AuditValues.class));
         }
 
         @Test
-        @DisplayName("rejectAccount sets REJECTED status")
-        void rejectAccount_success() {
-            when(accountRepository.findById(accountId)).thenReturn(Optional.of(account));
-            when(accountRepository.save(any())).thenReturn(account);
+        @DisplayName("submitApplication refuses: unknown customer, KYC not done, inactive product, amount or term out of range")
+        void submitRefusals() {
+            when(entityManager.find(Customer.class, customer.getId())).thenReturn(null);
+            assertThatThrownBy(() -> service.submitApplication(request(new BigDecimal("5000.00"), 12, RecurringDepositProduct.TermType.MONTHS)))
+                    .isInstanceOf(CbaException.class);
 
-            RecurringDepositAccount result = service.rejectAccount(accountId);
-            assertThat(result.getStatus()).isEqualTo(RecurringDepositAccount.Status.REJECTED);
+            submittable();
+            customer.setKycStatus(com.cba.customer.KycStatus.PENDING_KYC);
+            assertCode(() -> service.submitApplication(request(new BigDecimal("5000.00"), 12, RecurringDepositProduct.TermType.MONTHS)), "CUSTOMER_NOT_KYC_ACTIVE");
+            customer.setKycStatus(com.cba.customer.KycStatus.ACTIVE);
+
+            product.setActive(false);
+            assertCode(() -> service.submitApplication(request(new BigDecimal("5000.00"), 12, RecurringDepositProduct.TermType.MONTHS)), "PRODUCT_INACTIVE");
+            product.setActive(true);
+
+            assertCode(() -> service.submitApplication(request(new BigDecimal("999.99"), 12, RecurringDepositProduct.TermType.MONTHS)), "AMOUNT_OUT_OF_RANGE");
+            assertCode(() -> service.submitApplication(request(new BigDecimal("5000.00"), 11, RecurringDepositProduct.TermType.MONTHS)), "TERM_OUT_OF_RANGE");
+            assertCode(() -> service.submitApplication(request(new BigDecimal("5000.00"), 0, RecurringDepositProduct.TermType.MONTHS)), "TERM_OUT_OF_RANGE");
+            verify(accountRepository, never()).save(any());
+            verifyNoInteractions(referenceNumbers);
         }
 
         @Test
-        @DisplayName("matureAccount sets MATURED status")
-        void matureAccount_success() {
-            when(accountRepository.findById(accountId)).thenReturn(Optional.of(account));
-            when(accountRepository.save(any())).thenReturn(account);
-
-            RecurringDepositAccount result = service.matureAccount(accountId);
-            assertThat(result.getStatus()).isEqualTo(RecurringDepositAccount.Status.MATURED);
-        }
-
-        @Test
-        @DisplayName("prematureClose with no penalty sets PREMATURE_CLOSURE")
-        void prematureClose_noPenalty() {
-            product.setPrePenaltyApplicable(false);
-            when(accountRepository.findById(accountId)).thenReturn(Optional.of(account));
-            when(accountRepository.save(any())).thenReturn(account);
-
-            RecurringDepositAccount result = service.prematureClose(accountId);
-            assertThat(result.getStatus()).isEqualTo(RecurringDepositAccount.Status.PREMATURE_CLOSURE);
-        }
-
-        @Test
-        @DisplayName("prematureClose skips penalty when depositAmount is null")
-        void prematureClose_nullDepositAmount() {
-            product.setPrePenaltyApplicable(true);
-            product.setPrePenaltyInterest(new BigDecimal("10.00"));
-            account.setDepositAmount(null); // no deposit amount set
+        @DisplayName("approve and reject decide a SUBMITTED application only")
+        void decide() {
             when(accountRepository.findById(accountId)).thenReturn(Optional.of(account));
             when(accountRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-            RecurringDepositAccount result = service.prematureClose(accountId);
-            assertThat(result.getStatus()).isEqualTo(RecurringDepositAccount.Status.PREMATURE_CLOSURE);
-            assertThat(result.getMaturityAmount()).isNull();
+            assertThat(service.command(accountId, "approve").status()).isEqualTo(RecurringDepositAccount.Status.APPROVED);
+            assertThat(account.getApprovedOnDate()).isNotNull();
+            assertCode(() -> service.command(accountId, "approve"), "INVALID_ACCOUNT_STATE");
+            assertCode(() -> service.command(accountId, "reject"), "INVALID_ACCOUNT_STATE");
+
+            account.setStatus(RecurringDepositAccount.Status.SUBMITTED);
+            assertThat(service.command(accountId, "reject").status()).isEqualTo(RecurringDepositAccount.Status.REJECTED);
+            assertThat(account.getRejectedOnDate()).isNotNull();
         }
 
         @Test
-        @DisplayName("prematureClose with penalty deducts from deposit amount")
-        void prematureClose_withPenalty() {
-            product.setPrePenaltyApplicable(true);
-            product.setPrePenaltyInterest(new BigDecimal("10.00"));
-            account.setDepositAmount(new BigDecimal("6000.00")); // penalty = 600, maturity = 5400
+        @DisplayName("activate, mature and prematureClose move money: 501, nothing saved; an unknown command is 400")
+        void moneyCommandsNotBuilt() {
             when(accountRepository.findById(accountId)).thenReturn(Optional.of(account));
-            when(accountRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-
-            RecurringDepositAccount result = service.prematureClose(accountId);
-            assertThat(result.getStatus()).isEqualTo(RecurringDepositAccount.Status.PREMATURE_CLOSURE);
-            assertThat(result.getMaturityAmount()).isEqualByComparingTo(new BigDecimal("5400.00"));
+            account.setStatus(RecurringDepositAccount.Status.APPROVED);
+            for (String command : List.of("activate", "mature", "prematureClose")) {
+                assertThatThrownBy(() -> service.command(accountId, command))
+                        .isInstanceOfSatisfying(CbaException.class, e -> {
+                            assertThat(e.getErrorCode()).isEqualTo("NOT_BUILT_YET");
+                            assertThat(e.getHttpStatus().value()).isEqualTo(501);
+                        });
+            }
+            assertCode(() -> service.command(accountId, "explode"), "UNKNOWN_COMMAND");
+            assertThat(account.getStatus()).isEqualTo(RecurringDepositAccount.Status.APPROVED);
+            verify(accountRepository, never()).save(any());
+            verifyNoInteractions(auditLogService);
         }
+    }
+
+    private static void assertCode(org.assertj.core.api.ThrowableAssert.ThrowingCallable call, String code) {
+        assertThatThrownBy(call).isInstanceOfSatisfying(CbaException.class, e -> assertThat(e.getErrorCode()).isEqualTo(code));
     }
 }

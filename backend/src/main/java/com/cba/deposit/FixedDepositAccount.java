@@ -56,10 +56,12 @@ public class FixedDepositAccount {
     @Column(name = "deposit_period")
     private int depositPeriod;
 
-    @Column(name = "deposit_period_type", length = 10)
-    private String depositPeriodType;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "deposit_period_type", length = 20)
+    private FixedDepositProduct.TermType depositPeriodType;
 
-    @Column(name = "nominal_annual_interest_rate", precision = 19, scale = 4)
+    /** The product's rate at submission; V13 column (A.1: V29's duplicate column is gone). */
+    @Column(name = "nominated_annual_interest_rate", nullable = false, precision = 19, scale = 4)
     private BigDecimal nominalAnnualInterestRate;
 
     @Column(name = "expected_first_deposit_on_date")
@@ -77,12 +79,15 @@ public class FixedDepositAccount {
     @Column(name = "maturity_date")
     private LocalDate maturityDate;
 
+    @Column(name = "rejected_on_date")
+    private LocalDate rejectedOnDate;
+
     @Column(name = "closed_on_date")
     private LocalDate closedOnDate;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "maturity_instruction", length = 30)
-    private MaturityInstruction maturityInstruction;
+    private MaturityInstruction maturityInstruction = MaturityInstruction.HOLD_AMOUNT_IN_SAVINGS;
 
     @Version
     private Long version;

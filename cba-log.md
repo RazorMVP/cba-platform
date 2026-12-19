@@ -57,6 +57,56 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 126) — 2026-12-19
+**A.1 — fixed deposit, recurring deposit and share accounts can be opened, and are answered safely.**
+
+What was wrong (none had ever worked; no web screen, test or demo row used them):
+- Every submission was a 500. `account_number` (NOT NULL) was never set. V29 had added `nominal_annual_interest_rate`, `mandatory_recommended_deposit_amount` and `total_amount` next to the V13 NOT NULL columns `nominated_annual_interest_rate`, `recurring_deposit_amount` and `amount`. The entities wrote the V29 duplicates, so the V13 columns stayed null. A share application also wrote `approved_shares` as null.
+- The endpoints returned the entity itself with its lazy `Customer`: a Hibernate proxy Jackson can't write, or with open-in-view the customer's decrypted name, email, phone and national ID. The OpenAPI spec even documented `Customer` inside the account schema.
+- There were no submission rules: KYC, product active, amount and term were all unchecked.
+- There were no state guards: approving a rejected account worked, and an unknown `?command=` was a 500.
+- FD/RD wrote no audit entry.
+- The money commands changed a status or a share count with no money and no journal.
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `backend/src/main/resources/db/migration/V76__term_deposit_share_accounts.sql` | NEW — sequences `fixed_deposit_number_seq`, `recurring_deposit_number_seq`, `share_account_number_seq`; merges each V29 duplicate into its V13 column and drops it |
+| `common/reference/ReferenceKind.java` | + `FIXED_DEPOSIT` `001-FD-`, `RECURRING_DEPOSIT` `001-RD-`, `SHARE_ACCOUNT` `001-SH-` (7 digits) |
+| `deposit/FixedDepositAccount.java`, `RecurringDepositAccount.java` | map the V13 columns; `depositPeriodType` is the product's `TermType` enum; `maturityInstruction` defaults to `HOLD_AMOUNT_IN_SAVINGS`; `rejectedOnDate` |
+| `share/ShareAccount.java`, `ShareAccountTransaction.java` | `accountNumber` mapped; `approvedShares` defaults to 0; `rejectedOnDate`; `totalAmount` → column `amount` |
+| NEW `deposit/AccountApplicationRules.java` | KYC, product active, amount range, term range (compared by end date), SUBMITTED guard, `501 NOT_BUILT_YET`, `400 UNKNOWN_COMMAND` |
+| NEW `FixedDepositAccountResponse`, `RecurringDepositAccountResponse`, `ShareAccountResponse`, `ShareTransactionResponse` | ids, number, product name, status, currency, amounts and dates; no customer fields |
+| `FixedDepositService`, `RecurringDepositService`, `ShareService` + the three account controllers | number from `ReferenceNumbers`; rules; one `command(id, command)`; DTOs; audit via `AuditValues`; `@Valid` + `@NotNull` request fields |
+| `TermDepositShareAccountsIT` | NEW (commit A pinned the 500s on main): 9 tests over HTTP and Postgres |
+| `AccountApplicationRulesTest` | NEW — terms across units (30 DAYS vs 1 MONTH from 1 Jan / 1 Feb; 52 WEEKS < 12 MONTHS), amounts, 501 |
+| `FixedDepositServiceTest`, `RecurringDepositServiceTest`, `ShareServiceTest` | account sections rewritten. They had pinned activate → ACTIVE, mature → MATURED and the "penalty" maths |
+| `ReferenceKindTest` | + the three formats |
+| `backend/docs/openapi-snapshot.yaml` | account / transaction / page schemas are now the DTOs; `Customer` is no longer referenced from them |
+| `docs/api-reference.html`, `docs/cba-postman-collection-v2.json` (+ `docs-site/static/` copies) | three sections and the matrix; 20 Postman items with descriptions and 201/400/409/501 examples. The old submit bodies sent `clientId`, which the API never read |
+
+#### Key Patterns / Decisions
+- **D1a — the money commands answer `501 NOT_BUILT_YET`** until GL posting PR 3 builds the cash and journal: FD/RD `activate`/`mature`/`prematureClose`; share `activate`/`close`/`purchase`/`redeem`. Per IFRS 9 §3.1.1, the liability exists once the bank is party to the contract and has the funds; an ACTIVE deposit with no money behind it is one the ledger doesn't hold. The old premature-close "penalty" (deposit − deposit × penalty %) is removed with it. A pre-closure penalty reduces the interest rate, not the principal.
+- **D2a — account numbers come from database sequences**, as for loans. Not NUBAN: these accounts don't receive transfers.
+- **D3a — submission rules.**
+  - Terms in different units are compared by **the date they end on**: 30 DAYS from 1 January is shorter than 1 MONTH, and from 1 February longer.
+  - `TermType` names are `ChronoUnit` names.
+  - The RD instalment must be within the product's min/max deposit amount. The plan said only "> 0"; the product's own range is the Mifos rule.
+- Share `close` is refused too: it pays the shares' value out.
+- **Raised:** there are two fixed-deposit models — `accounts` rows of `account_type FIXED_DEPOSIT` (`001-FXD-`) and this module. Which one is the bank's term deposit is a product decision before PR 3.
+
+#### Build Verification
+- Commit A (`6f18444`): `TermDepositShareAccountsIT` 3/3 on main — 500, `account_number` null, nothing stored.
+- `./mvnw clean verify -Pfull-integration -Dupdate.api.snapshot=true`: **1307/1307**, "All coverage checks have been met", SpotBugs `BugInstance size is 0`, BUILD SUCCESS.
+  - The count is down from 1313: the old account tests pinned the status flips and were replaced by fewer, wider tests plus the IT.
+  - With `-Dtest=` the `@Nested` service tests show 0 in the `.txt` summary; the XML has 12 cases each, all green.
+- Postman: exactly 20 items changed (checked item by item against `HEAD`); JSON round-trips.
+
+#### Gate
+- Gate grep: only the `get(@PathVariable)` response types changed. They are documented: api-reference sections and matrix, Postman descriptions and examples, OpenAPI snapshot.
+- CLAUDE.md: backend version row; modules 19/20/21 plus the "Term deposit and share accounts (A.1)" bullet.
+- Plan copied to `docs/plans/2026-12-19-a1-term-deposit-share-accounts.md` and indexed; the C.3 index row filled (`#379 | 5eb9f25`).
+
 ### Session 125 (cont. 125) — 2026-12-19
 **C.3 — Open Banking reports every card amount in the card's real currency.**
 

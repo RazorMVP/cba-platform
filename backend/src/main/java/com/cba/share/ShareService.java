@@ -3,8 +3,12 @@ package com.cba.share;
 import com.cba.audit.AuditLogService;
 import com.cba.audit.AuditValues;
 import com.cba.common.exception.CbaException;
+import com.cba.common.reference.ReferenceKind;
+import com.cba.common.reference.ReferenceNumbers;
+import com.cba.deposit.AccountApplicationRules;
 import com.cba.customer.Customer;
 import jakarta.persistence.EntityManager;
+import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -29,7 +33,7 @@ public class ShareService {
     ) {}
 
     public record ApplySharesRequest(
-        UUID customerId, UUID productId, Long requestedShares
+        @NotNull UUID customerId, @NotNull UUID productId, @NotNull Long requestedShares
     ) {}
 
     public record ShareTransactionRequest(
@@ -42,6 +46,7 @@ public class ShareService {
     private final EntityManager entityManager;
     private final AuditLogService auditLogService;
     private final com.cba.accounting.FunctionalCurrency functionalCurrency;
+    private final ReferenceNumbers referenceNumbers;
 
     // ── Share Products ────────────────────────────────────────────────
 
@@ -90,24 +95,37 @@ public class ShareService {
     // ── Share Accounts ────────────────────────────────────────────────
 
     @Transactional(readOnly = true)
-    public Page<ShareAccount> listAccounts(UUID customerId, Pageable p) {
-        if (customerId == null) return accountRepository.findAll(p);
-        return accountRepository.findByCustomerId(customerId, p);
+    public Page<ShareAccountResponse> listAccounts(UUID customerId, Pageable p) {
+        Page<ShareAccount> page = customerId == null
+                ? accountRepository.findAll(p) : accountRepository.findByCustomerId(customerId, p);
+        return page.map(ShareAccountResponse::of);
     }
 
     @Transactional(readOnly = true)
-    public ShareAccount getAccount(UUID id) {
+    public ShareAccountResponse getAccountResponse(UUID id) {
+        return ShareAccountResponse.of(getAccount(id));
+    }
+
+    private ShareAccount getAccount(UUID id) {
         return accountRepository.findById(id)
             .orElseThrow(() -> CbaException.notFound("ShareAccount", id.toString()));
     }
 
+    /**
+     * A.1, D3a: the customer has completed KYC, the product is active, and the shares asked for are within the
+     * product's minimum and maximum and no more than it has left to issue.
+     */
     @Transactional
-    public ShareAccount applyForShares(ApplySharesRequest req) {
+    public ShareAccountResponse applyForShares(ApplySharesRequest req) {
         Customer customer = entityManager.find(Customer.class, req.customerId());
         if (customer == null) throw CbaException.notFound("Customer", req.customerId().toString());
+        AccountApplicationRules.requireKycActive(customer);
         ShareProduct product = getProduct(req.productId());
+        AccountApplicationRules.requireProductActive(product.isActive(), "Share product " + product.getName());
+        requireSharesWithin(req.requestedShares(), product);
 
         ShareAccount account = new ShareAccount();
+        account.setAccountNumber(referenceNumbers.next(ReferenceKind.SHARE_ACCOUNT));
         account.setCustomer(customer);
         account.setProduct(product);
         account.setCurrencyCode(product.getCurrencyCode());
@@ -117,97 +135,75 @@ public class ShareService {
         account.setStatus(ShareAccount.Status.SUBMITTED);
         ShareAccount saved = accountRepository.save(account);
         auditLogService.log("ShareAccount", saved.getId().toString(), "SUBMIT", null, auditOf(saved));
-        return saved;
+        return ShareAccountResponse.of(saved);
     }
 
-    @Transactional
-    public ShareAccount approveAccount(UUID id) {
-        ShareAccount account = getAccount(id);
-        account.setStatus(ShareAccount.Status.APPROVED);
-        account.setApprovedShares(account.getRequestedShares());
-        account.setApprovedOnDate(LocalDate.now());
-        ShareAccount saved = accountRepository.save(account);
-        auditLogService.log("ShareAccount", id.toString(), "APPROVE", null, auditOf(saved));
-        return saved;
+    static void requireSharesWithin(Long requested, ShareProduct product) {
+        if (requested == null || requested <= 0) {
+            throw CbaException.badRequest("SHARES_OUT_OF_RANGE", "requestedShares must be greater than zero");
+        }
+        if (product.getMinimumShares() != null && requested < product.getMinimumShares()) {
+            throw CbaException.badRequest("SHARES_OUT_OF_RANGE",
+                    "requestedShares is below the product's minimum of " + product.getMinimumShares());
+        }
+        if (product.getMaximumShares() != null && requested > product.getMaximumShares()) {
+            throw CbaException.badRequest("SHARES_OUT_OF_RANGE",
+                    "requestedShares is above the product's maximum of " + product.getMaximumShares());
+        }
+        if (product.getTotalShares() != null) {
+            long left = product.getTotalShares() - (product.getSharesIssued() == null ? 0 : product.getSharesIssued());
+            if (requested > left) {
+                throw CbaException.badRequest("SHARES_OUT_OF_RANGE",
+                        "requestedShares is more than the " + left + " shares the product has left to issue");
+            }
+        }
     }
 
+    /**
+     * {@code ?command=}: approve | reject decide the application; activate (issues the shares against their
+     * price) and close (pays their value out) move money — D1a: not built yet.
+     */
     @Transactional
-    public ShareAccount activateAccount(UUID id) {
+    public ShareAccountResponse command(UUID id, String command) {
         ShareAccount account = getAccount(id);
-        account.setStatus(ShareAccount.Status.ACTIVE);
-        account.setActivatedOnDate(LocalDate.now());
-        // Issue approved shares to product
-        ShareProduct product = account.getProduct();
-        if (account.getApprovedShares() != null) {
-            product.setSharesIssued(product.getSharesIssued() + account.getApprovedShares());
-            account.setTotalSharesHeld(account.getApprovedShares());
-            productRepository.save(product);
+        String name = "share account " + account.getAccountNumber();
+        switch (command) {
+            case "approve" -> {
+                AccountApplicationRules.requireSubmitted(account.getStatus(), name, command);
+                account.setStatus(ShareAccount.Status.APPROVED);
+                account.setApprovedShares(account.getRequestedShares());
+                account.setApprovedOnDate(LocalDate.now());
+            }
+            case "reject" -> {
+                AccountApplicationRules.requireSubmitted(account.getStatus(), name, command);
+                account.setStatus(ShareAccount.Status.REJECTED);
+                account.setRejectedOnDate(LocalDate.now());
+            }
+            case "activate", "close" -> throw AccountApplicationRules.notBuiltYet(command, name);
+            default -> throw AccountApplicationRules.unknownCommand(command, "approve | reject | activate | close");
         }
         ShareAccount saved = accountRepository.save(account);
-        auditLogService.log("ShareAccount", id.toString(), "ACTIVATE", null, auditOf(saved));
-        return saved;
-    }
-
-    @Transactional
-    public ShareAccount rejectAccount(UUID id) {
-        ShareAccount account = getAccount(id);
-        account.setStatus(ShareAccount.Status.REJECTED);
-        ShareAccount saved = accountRepository.save(account);
-        auditLogService.log("ShareAccount", id.toString(), "REJECT", null, auditOf(saved));
-        return saved;
-    }
-
-    @Transactional
-    public ShareAccount closeAccount(UUID id) {
-        ShareAccount account = getAccount(id);
-        account.setStatus(ShareAccount.Status.CLOSED);
-        account.setClosedOnDate(LocalDate.now());
-        ShareAccount saved = accountRepository.save(account);
-        auditLogService.log("ShareAccount", id.toString(), "CLOSE", null, auditOf(saved));
-        return saved;
+        auditLogService.log("ShareAccount", id.toString(), command.toUpperCase(), null, auditOf(saved));
+        return ShareAccountResponse.of(saved);
     }
 
     // ── Share Transactions ────────────────────────────────────────────
 
     @Transactional(readOnly = true)
-    public Page<ShareAccountTransaction> getTransactions(UUID accountId, Pageable p) {
+    public Page<ShareTransactionResponse> getTransactions(UUID accountId, Pageable p) {
         getAccount(accountId);
-        return transactionRepository.findByShareAccountId(accountId, p);
+        return transactionRepository.findByShareAccountId(accountId, p).map(ShareTransactionResponse::of);
     }
 
-    @Transactional
-    public ShareAccountTransaction purchaseShares(UUID accountId, ShareTransactionRequest req) {
+    /** Purchase and redeem move money for the shares' price — D1a: not built yet (GL posting PR 3). */
+    @Transactional(readOnly = true)
+    public ShareTransactionResponse transaction(UUID accountId, String type) {
         ShareAccount account = getAccount(accountId);
-        ShareAccountTransaction tx = new ShareAccountTransaction();
-        tx.setShareAccount(account);
-        tx.setTransactionType(ShareAccountTransaction.TransactionType.PURCHASE);
-        tx.setNumberOfShares(req.numberOfShares());
-        tx.setUnitPrice(req.unitPrice() != null ? req.unitPrice() : account.getUnitPrice());
-        tx.setTransactionDate(req.transactionDate() != null ? req.transactionDate() : LocalDate.now());
-        ShareAccountTransaction saved = transactionRepository.save(tx);
-        account.setTotalSharesHeld(account.getTotalSharesHeld() + req.numberOfShares());
-        accountRepository.save(account);
-        auditLogService.log("ShareTransaction", saved.getId().toString(), "PURCHASE", null, auditOf(saved));
-        return saved;
-    }
-
-    @Transactional
-    public ShareAccountTransaction redeemShares(UUID accountId, ShareTransactionRequest req) {
-        ShareAccount account = getAccount(accountId);
-        if (account.getTotalSharesHeld() < req.numberOfShares()) {
-            throw CbaException.badRequest("INSUFFICIENT_SHARES", "Not enough shares to redeem");
+        String name = "share account " + account.getAccountNumber();
+        if ("purchase".equals(type) || "redeem".equals(type)) {
+            throw AccountApplicationRules.notBuiltYet(type, name);
         }
-        ShareAccountTransaction tx = new ShareAccountTransaction();
-        tx.setShareAccount(account);
-        tx.setTransactionType(ShareAccountTransaction.TransactionType.REDEEM);
-        tx.setNumberOfShares(req.numberOfShares());
-        tx.setUnitPrice(req.unitPrice() != null ? req.unitPrice() : account.getUnitPrice());
-        tx.setTransactionDate(req.transactionDate() != null ? req.transactionDate() : LocalDate.now());
-        ShareAccountTransaction saved = transactionRepository.save(tx);
-        account.setTotalSharesHeld(account.getTotalSharesHeld() - req.numberOfShares());
-        accountRepository.save(account);
-        auditLogService.log("ShareTransaction", saved.getId().toString(), "REDEEM", null, auditOf(saved));
-        return saved;
+        throw CbaException.badRequest("UNKNOWN_TRANSACTION_TYPE", "Unknown transaction type: " + type + " (purchase | redeem)");
     }
 
     // ── Helpers ───────────────────────────────────────────────────────
@@ -236,6 +232,7 @@ public class ShareService {
 
     private static AuditValues auditOf(ShareAccount e) {
         return AuditValues.builder()
+                .put("accountNumber", e.getAccountNumber())
                 .put("customerId", e.getCustomer() == null ? null : e.getCustomer().getId())
                 .put("productId", e.getProduct() == null ? null : e.getProduct().getId())
                 .put("status", e.getStatus())
@@ -245,19 +242,9 @@ public class ShareService {
                 .put("unitPrice", e.getUnitPrice())
                 .put("submittedOnDate", e.getSubmittedOnDate())
                 .put("approvedOnDate", e.getApprovedOnDate())
+                .put("rejectedOnDate", e.getRejectedOnDate())
                 .put("activatedOnDate", e.getActivatedOnDate())
                 .put("closedOnDate", e.getClosedOnDate())
-                .build();
-    }
-
-    private static AuditValues auditOf(ShareAccountTransaction e) {
-        return AuditValues.builder()
-                .put("shareAccountId", e.getShareAccount() == null ? null : e.getShareAccount().getId())
-                .put("transactionType", e.getTransactionType())
-                .put("numberOfShares", e.getNumberOfShares())
-                .put("unitPrice", e.getUnitPrice())
-                .put("totalAmount", e.getTotalAmount())
-                .put("transactionDate", e.getTransactionDate())
                 .build();
     }
 

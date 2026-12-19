@@ -36,6 +36,7 @@ class ShareServiceTest {
     @Mock ShareAccountTransactionRepository transactionRepository;
     @Mock EntityManager entityManager;
     @Mock AuditLogService auditLogService;
+    @Mock com.cba.common.reference.ReferenceNumbers referenceNumbers;
 
     @InjectMocks ShareService shareService;
 
@@ -59,6 +60,7 @@ class ShareServiceTest {
     private UUID accountId;
     private ShareProduct product;
     private ShareAccount account;
+    private Customer customer;
 
     @BeforeEach
     void setUp() {
@@ -73,8 +75,18 @@ class ShareServiceTest {
         product.setUnitPrice(new BigDecimal("10.00"));
         product.setSharesIssued(0L);
 
+        product.setTotalShares(1000L);
+        product.setMinimumShares(10L);
+        product.setMaximumShares(500L);
+
+        customer = new Customer();
+        customer.setId(UUID.randomUUID());
+        customer.setKycStatus(com.cba.customer.KycStatus.ACTIVE);
+
         account = new ShareAccount();
         account.setId(accountId);
+        account.setAccountNumber("001-SH-0000001");
+        account.setCustomer(customer);
         account.setProduct(product);
         account.setStatus(ShareAccount.Status.SUBMITTED);
         account.setRequestedShares(100L);
@@ -172,152 +184,118 @@ class ShareServiceTest {
     }
 
     @Nested
-    @DisplayName("Share Accounts")
+    @DisplayName("Share accounts (A.1)")
     class ShareAccounts {
 
-        @Test
-        @DisplayName("applyForShares creates SUBMITTED account")
-        void applyForShares_success() {
-            UUID customerId = UUID.randomUUID();
-            Customer customer = new Customer();
-            customer.setId(customerId);
+        private ShareService.ApplySharesRequest request(long shares) {
+            return new ShareService.ApplySharesRequest(customer.getId(), productId, shares);
+        }
 
-            when(entityManager.find(Customer.class, customerId)).thenReturn(customer);
+        private void appliable() {
+            when(entityManager.find(Customer.class, customer.getId())).thenReturn(customer);
             when(productRepository.findById(productId)).thenReturn(Optional.of(product));
-            when(accountRepository.save(any())).thenReturn(account);
-
-            ShareService.ApplySharesRequest req = new ShareService.ApplySharesRequest(customerId, productId, 100L);
-            product.setCurrencyCode("GHS");
-            ShareAccount result = shareService.applyForShares(req);
-            assertThat(result.getStatus()).isEqualTo(ShareAccount.Status.SUBMITTED);
-            // C.1: the account carries its product's currency (the column's USD default filled it before)
-            org.mockito.ArgumentCaptor<ShareAccount> saved = org.mockito.ArgumentCaptor.forClass(ShareAccount.class);
-            verify(accountRepository).save(saved.capture());
-            assertThat(saved.getValue().getCurrencyCode()).isEqualTo("GHS");
         }
 
         @Test
-        @DisplayName("applyForShares throws when customer not found")
-        void applyForShares_customerNotFound_throws() {
-            UUID customerId = UUID.randomUUID();
-            when(entityManager.find(Customer.class, customerId)).thenReturn(null);
+        @DisplayName("applyForShares: number from the sequence, product currency and price, no shares approved yet")
+        void apply() {
+            appliable();
+            product.setCurrencyCode("NGN");
+            when(referenceNumbers.next(com.cba.common.reference.ReferenceKind.SHARE_ACCOUNT)).thenReturn("001-SH-0000042");
+            when(accountRepository.save(any())).thenAnswer(inv -> {
+                ShareAccount a = inv.getArgument(0);
+                a.setId(accountId);
+                return a;
+            });
 
-            ShareService.ApplySharesRequest req = new ShareService.ApplySharesRequest(customerId, productId, 100L);
-            assertThatThrownBy(() -> shareService.applyForShares(req))
-                .isInstanceOf(CbaException.class);
+            ShareAccountResponse r = shareService.applyForShares(request(100));
+
+            assertThat(r.accountNumber()).isEqualTo("001-SH-0000042");
+            assertThat(r.status()).isEqualTo(ShareAccount.Status.SUBMITTED);
+            assertThat(r.currencyCode()).isEqualTo("NGN");
+            assertThat(r.unitPrice()).isEqualByComparingTo("10.00");
+            assertThat(r.approvedShares()).isZero();
+            assertThat(r.customerId()).isEqualTo(customer.getId());
         }
 
         @Test
-        @DisplayName("approveAccount sets APPROVED status")
-        void approveAccount_success() {
+        @DisplayName("applyForShares refuses: KYC not done, inactive product, shares out of range or more than are left")
+        void applyRefusals() {
+            when(entityManager.find(Customer.class, customer.getId())).thenReturn(null);
+            assertThatThrownBy(() -> shareService.applyForShares(request(100))).isInstanceOf(CbaException.class);
+
+            appliable();
+            customer.setKycStatus(com.cba.customer.KycStatus.PENDING_KYC);
+            assertCode(() -> shareService.applyForShares(request(100)), "CUSTOMER_NOT_KYC_ACTIVE");
+            customer.setKycStatus(com.cba.customer.KycStatus.ACTIVE);
+
+            product.setActive(false);
+            assertCode(() -> shareService.applyForShares(request(100)), "PRODUCT_INACTIVE");
+            product.setActive(true);
+
+            assertCode(() -> shareService.applyForShares(request(0)), "SHARES_OUT_OF_RANGE");
+            assertCode(() -> shareService.applyForShares(request(9)), "SHARES_OUT_OF_RANGE");
+            assertCode(() -> shareService.applyForShares(request(501)), "SHARES_OUT_OF_RANGE");
+            product.setSharesIssued(950L);
+            assertCode(() -> shareService.applyForShares(request(51)), "SHARES_OUT_OF_RANGE");
+            verify(accountRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("approve gives the requested shares; approve and reject need a SUBMITTED application")
+        void decide() {
+            account.setApprovedShares(0L);
             when(accountRepository.findById(accountId)).thenReturn(Optional.of(account));
-            when(accountRepository.save(any())).thenReturn(account);
+            when(accountRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-            ShareAccount result = shareService.approveAccount(accountId);
-            assertThat(result.getStatus()).isEqualTo(ShareAccount.Status.APPROVED);
+            ShareAccountResponse approved = shareService.command(accountId, "approve");
+            assertThat(approved.status()).isEqualTo(ShareAccount.Status.APPROVED);
+            assertThat(approved.approvedShares()).isEqualTo(100L);
+            assertCode(() -> shareService.command(accountId, "reject"), "INVALID_ACCOUNT_STATE");
+
+            account.setStatus(ShareAccount.Status.SUBMITTED);
+            assertThat(shareService.command(accountId, "reject").status()).isEqualTo(ShareAccount.Status.REJECTED);
+            assertThat(account.getRejectedOnDate()).isNotNull();
         }
 
         @Test
-        @DisplayName("activateAccount sets ACTIVE and updates product shares issued")
-        void activateAccount_success() {
+        @DisplayName("activate, close, purchase and redeem move money: 501, nothing changes")
+        void moneyNotBuilt() {
+            account.setStatus(ShareAccount.Status.APPROVED);
             when(accountRepository.findById(accountId)).thenReturn(Optional.of(account));
-            when(accountRepository.save(any())).thenReturn(account);
-            when(productRepository.save(any())).thenReturn(product);
-
-            ShareAccount result = shareService.activateAccount(accountId);
-            assertThat(result.getStatus()).isEqualTo(ShareAccount.Status.ACTIVE);
+            for (String command : List.of("activate", "close")) {
+                assertCode(() -> shareService.command(accountId, command), "NOT_BUILT_YET");
+            }
+            for (String type : List.of("purchase", "redeem")) {
+                assertCode(() -> shareService.transaction(accountId, type), "NOT_BUILT_YET");
+            }
+            assertCode(() -> shareService.command(accountId, "explode"), "UNKNOWN_COMMAND");
+            assertCode(() -> shareService.transaction(accountId, "gift"), "UNKNOWN_TRANSACTION_TYPE");
+            assertThat(product.getSharesIssued()).isZero();
+            verify(accountRepository, never()).save(any());
+            verifyNoInteractions(transactionRepository);
         }
 
         @Test
-        @DisplayName("rejectAccount sets REJECTED status")
-        void rejectAccount_success() {
+        @DisplayName("getTransactions maps each transaction to the response")
+        void transactions() {
+            ShareAccountTransaction t = new ShareAccountTransaction();
+            t.setId(UUID.randomUUID());
+            t.setShareAccount(account);
+            t.setTransactionType(ShareAccountTransaction.TransactionType.PURCHASE);
+            t.setNumberOfShares(5L);
+            t.setUnitPrice(new BigDecimal("10.00"));
+            t.setTotalAmount(new BigDecimal("50.00"));
             when(accountRepository.findById(accountId)).thenReturn(Optional.of(account));
-            when(accountRepository.save(any())).thenReturn(account);
-
-            ShareAccount result = shareService.rejectAccount(accountId);
-            assertThat(result.getStatus()).isEqualTo(ShareAccount.Status.REJECTED);
-        }
-
-        @Test
-        @DisplayName("closeAccount sets CLOSED status")
-        void closeAccount_success() {
-            account.setStatus(ShareAccount.Status.ACTIVE);
-            when(accountRepository.findById(accountId)).thenReturn(Optional.of(account));
-            when(accountRepository.save(any())).thenReturn(account);
-
-            ShareAccount result = shareService.closeAccount(accountId);
-            assertThat(result.getStatus()).isEqualTo(ShareAccount.Status.CLOSED);
+            when(transactionRepository.findByShareAccountId(eq(accountId), any(Pageable.class)))
+                    .thenReturn(new PageImpl<>(List.of(t)));
+            ShareTransactionResponse r = shareService.getTransactions(accountId, Pageable.unpaged()).getContent().get(0);
+            assertThat(r.shareAccountId()).isEqualTo(accountId);
+            assertThat(r.totalAmount()).isEqualByComparingTo("50.00");
         }
     }
 
-    @Nested
-    @DisplayName("Share Transactions")
-    class ShareTransactions {
-
-        @Test
-        @DisplayName("purchaseShares creates PURCHASE transaction")
-        void purchaseShares_success() {
-            account.setTotalSharesHeld(50L);
-            ShareAccountTransaction tx = new ShareAccountTransaction();
-            tx.setId(UUID.randomUUID());
-            tx.setShareAccount(account);
-            tx.setTransactionType(ShareAccountTransaction.TransactionType.PURCHASE);
-            tx.setNumberOfShares(10L);
-
-            when(accountRepository.findById(accountId)).thenReturn(Optional.of(account));
-            when(transactionRepository.save(any())).thenReturn(tx);
-            when(accountRepository.save(any())).thenReturn(account);
-
-            ShareService.ShareTransactionRequest req = new ShareService.ShareTransactionRequest(
-                10L, new BigDecimal("10.00"), LocalDate.now()
-            );
-            ShareAccountTransaction result = shareService.purchaseShares(accountId, req);
-            assertThat(result.getTransactionType()).isEqualTo(ShareAccountTransaction.TransactionType.PURCHASE);
-        }
-
-        @Test
-        @DisplayName("redeemShares creates REDEEM transaction")
-        void redeemShares_success() {
-            account.setTotalSharesHeld(100L);
-            ShareAccountTransaction tx = new ShareAccountTransaction();
-            tx.setId(UUID.randomUUID());
-            tx.setTransactionType(ShareAccountTransaction.TransactionType.REDEEM);
-            tx.setNumberOfShares(20L);
-
-            when(accountRepository.findById(accountId)).thenReturn(Optional.of(account));
-            when(transactionRepository.save(any())).thenReturn(tx);
-            when(accountRepository.save(any())).thenReturn(account);
-
-            ShareService.ShareTransactionRequest req = new ShareService.ShareTransactionRequest(
-                20L, null, null
-            );
-            ShareAccountTransaction result = shareService.redeemShares(accountId, req);
-            assertThat(result.getTransactionType()).isEqualTo(ShareAccountTransaction.TransactionType.REDEEM);
-        }
-
-        @Test
-        @DisplayName("redeemShares throws when insufficient shares")
-        void redeemShares_insufficient_throws() {
-            account.setTotalSharesHeld(5L);
-            when(accountRepository.findById(accountId)).thenReturn(Optional.of(account));
-
-            ShareService.ShareTransactionRequest req = new ShareService.ShareTransactionRequest(
-                10L, null, null
-            );
-            assertThatThrownBy(() -> shareService.redeemShares(accountId, req))
-                .isInstanceOf(CbaException.class)
-                .hasMessageContaining("Not enough shares");
-        }
-
-        @Test
-        @DisplayName("getTransactions returns page for account")
-        void getTransactions_returnsPage() {
-            when(accountRepository.findById(accountId)).thenReturn(Optional.of(account));
-            when(transactionRepository.findByShareAccountId(eq(accountId), any(Pageable.class)))
-                .thenReturn(new PageImpl<>(List.of()));
-
-            Page<ShareAccountTransaction> result = shareService.getTransactions(accountId, Pageable.unpaged());
-            assertThat(result).isNotNull();
-        }
+    private static void assertCode(org.assertj.core.api.ThrowableAssert.ThrowingCallable call, String code) {
+        assertThatThrownBy(call).isInstanceOfSatisfying(CbaException.class, e -> assertThat(e.getErrorCode()).isEqualTo(code));
     }
 }

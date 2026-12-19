@@ -1,6 +1,10 @@
 package com.cba.deposit;
 
+import com.cba.audit.AuditLogService;
+import com.cba.audit.AuditValues;
 import com.cba.common.exception.CbaException;
+import com.cba.common.reference.ReferenceKind;
+import com.cba.common.reference.ReferenceNumbers;
 import com.cba.customer.Customer;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -9,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import jakarta.persistence.EntityManager;
+import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.UUID;
@@ -24,14 +29,16 @@ public class FixedDepositService {
     ) {}
 
     public record SubmitFdRequest(
-        UUID customerId, UUID productId, BigDecimal depositAmount,
-        int depositPeriod, String depositPeriodType, LocalDate expectedFirstDepositOnDate
+        @NotNull UUID customerId, @NotNull UUID productId, @NotNull BigDecimal depositAmount,
+        int depositPeriod, @NotNull FixedDepositProduct.TermType depositPeriodType, LocalDate expectedFirstDepositOnDate
     ) {}
 
     private final FixedDepositProductRepository productRepository;
     private final FixedDepositAccountRepository accountRepository;
     private final EntityManager entityManager;
     private final com.cba.accounting.FunctionalCurrency functionalCurrency;
+    private final ReferenceNumbers referenceNumbers;
+    private final AuditLogService auditLogService;
 
     @Transactional(readOnly = true)
     public Page<FixedDepositProduct> listProducts(Pageable p) {
@@ -82,23 +89,39 @@ public class FixedDepositService {
     }
 
     @Transactional(readOnly = true)
-    public Page<FixedDepositAccount> listAccounts(UUID customerId, Pageable p) {
-        if (customerId == null) return accountRepository.findAll(p);
-        return accountRepository.findByCustomerId(customerId, p);
+    public Page<FixedDepositAccountResponse> listAccounts(UUID customerId, Pageable p) {
+        Page<FixedDepositAccount> page = customerId == null
+                ? accountRepository.findAll(p) : accountRepository.findByCustomerId(customerId, p);
+        return page.map(FixedDepositAccountResponse::of);
     }
 
     @Transactional(readOnly = true)
-    public FixedDepositAccount getAccount(UUID id) {
+    public FixedDepositAccountResponse getAccountResponse(UUID id) {
+        return FixedDepositAccountResponse.of(getAccount(id));
+    }
+
+    private FixedDepositAccount getAccount(UUID id) {
         return accountRepository.findById(id)
             .orElseThrow(() -> CbaException.notFound("FixedDepositAccount", id.toString()));
     }
 
+    /** A.1, D3a: the customer has completed KYC, the product is active, the amount and term are within the product's. */
     @Transactional
-    public FixedDepositAccount submitApplication(SubmitFdRequest req) {
+    public FixedDepositAccountResponse submitApplication(SubmitFdRequest req) {
         Customer customer = entityManager.find(Customer.class, req.customerId());
         if (customer == null) throw CbaException.notFound("Customer", req.customerId().toString());
+        AccountApplicationRules.requireKycActive(customer);
         FixedDepositProduct product = getProduct(req.productId());
+        AccountApplicationRules.requireProductActive(product.isActive(), "Fixed deposit product " + product.getName());
+        AccountApplicationRules.requireAmountWithin(req.depositAmount(),
+                product.getMinDepositAmount(), product.getMaxDepositAmount(), "depositAmount");
+        LocalDate today = LocalDate.now();
+        AccountApplicationRules.requireTermWithin(today, req.depositPeriod(), req.depositPeriodType(),
+                product.getMinDepositTerm(), product.getMinDepositTermType(),
+                product.getMaxDepositTerm(), product.getMaxDepositTermType());
+
         FixedDepositAccount account = new FixedDepositAccount();
+        account.setAccountNumber(referenceNumbers.next(ReferenceKind.FIXED_DEPOSIT));
         account.setCustomer(customer);
         account.setProduct(product);
         account.setCurrencyCode(product.getCurrencyCode());
@@ -106,56 +129,50 @@ public class FixedDepositService {
         account.setDepositPeriod(req.depositPeriod());
         account.setDepositPeriodType(req.depositPeriodType());
         account.setExpectedFirstDepositOnDate(req.expectedFirstDepositOnDate());
-        account.setSubmittedOnDate(LocalDate.now());
+        account.setSubmittedOnDate(today);
         account.setNominalAnnualInterestRate(product.getNominalAnnualInterestRate());
         account.setStatus(FixedDepositAccount.Status.SUBMITTED);
-        return accountRepository.save(account);
+        FixedDepositAccount saved = accountRepository.save(account);
+        auditLogService.log("FixedDepositAccount", saved.getId().toString(), "SUBMIT", null, auditOf(saved));
+        return FixedDepositAccountResponse.of(saved);
     }
 
+    /** {@code ?command=}: approve | reject decide the application; activate | prematureClose | mature move money (D1a: not built yet). */
     @Transactional
-    public FixedDepositAccount approveAccount(UUID id) {
+    public FixedDepositAccountResponse command(UUID id, String command) {
         FixedDepositAccount account = getAccount(id);
-        account.setStatus(FixedDepositAccount.Status.APPROVED);
-        account.setApprovedOnDate(LocalDate.now());
-        return accountRepository.save(account);
-    }
-
-    @Transactional
-    public FixedDepositAccount activateAccount(UUID id) {
-        FixedDepositAccount account = getAccount(id);
-        account.setStatus(FixedDepositAccount.Status.ACTIVE);
-        account.setActivatedOnDate(LocalDate.now());
-        return accountRepository.save(account);
-    }
-
-    @Transactional
-    public FixedDepositAccount rejectAccount(UUID id) {
-        FixedDepositAccount account = getAccount(id);
-        account.setStatus(FixedDepositAccount.Status.REJECTED);
-        return accountRepository.save(account);
-    }
-
-    @Transactional
-    public FixedDepositAccount prematureClose(UUID id) {
-        FixedDepositAccount account = getAccount(id);
-        FixedDepositProduct product = account.getProduct();
-        if (product.isPrePenaltyApplicable() && product.getPrePenaltyInterest() != null) {
-            BigDecimal penalty = account.getDepositAmount()
-                .multiply(product.getPrePenaltyInterest())
-                .divide(BigDecimal.valueOf(100));
-            BigDecimal adjusted = account.getDepositAmount().subtract(penalty);
-            account.setMaturityAmount(adjusted.compareTo(BigDecimal.ZERO) > 0 ? adjusted : BigDecimal.ZERO);
+        String name = "fixed deposit " + account.getAccountNumber();
+        switch (command) {
+            case "approve" -> {
+                AccountApplicationRules.requireSubmitted(account.getStatus(), name, command);
+                account.setStatus(FixedDepositAccount.Status.APPROVED);
+                account.setApprovedOnDate(LocalDate.now());
+            }
+            case "reject" -> {
+                AccountApplicationRules.requireSubmitted(account.getStatus(), name, command);
+                account.setStatus(FixedDepositAccount.Status.REJECTED);
+                account.setRejectedOnDate(LocalDate.now());
+            }
+            case "activate", "prematureClose", "mature" -> throw AccountApplicationRules.notBuiltYet(command, name);
+            default -> throw AccountApplicationRules.unknownCommand(command, "approve | reject | activate | prematureClose | mature");
         }
-        account.setStatus(FixedDepositAccount.Status.PREMATURE_CLOSURE);
-        account.setClosedOnDate(LocalDate.now());
-        return accountRepository.save(account);
+        FixedDepositAccount saved = accountRepository.save(account);
+        auditLogService.log("FixedDepositAccount", id.toString(), command.toUpperCase(), null, auditOf(saved));
+        return FixedDepositAccountResponse.of(saved);
     }
 
-    @Transactional
-    public FixedDepositAccount matureAccount(UUID id) {
-        FixedDepositAccount account = getAccount(id);
-        account.setStatus(FixedDepositAccount.Status.MATURED);
-        account.setMaturityDate(LocalDate.now());
-        return accountRepository.save(account);
+    /** Audit values: facts only, never the entity (audit_log is append-only). */
+    private static AuditValues auditOf(FixedDepositAccount a) {
+        return AuditValues.builder()
+                .put("accountNumber", a.getAccountNumber())
+                .put("customerId", a.getCustomer().getId())
+                .put("productId", a.getProduct().getId())
+                .put("status", a.getStatus())
+                .put("currencyCode", a.getCurrencyCode())
+                .put("depositAmount", a.getDepositAmount())
+                .put("depositPeriod", a.getDepositPeriod())
+                .put("depositPeriodType", a.getDepositPeriodType())
+                .put("nominalAnnualInterestRate", a.getNominalAnnualInterestRate())
+                .build();
     }
 }

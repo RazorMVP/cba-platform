@@ -47,7 +47,8 @@ public class RecurringDepositAccount {
     @Column(nullable = false, length = 30)
     private Status status = Status.SUBMITTED;
 
-    @Column(name = "mandatory_recommended_deposit_amount", precision = 19, scale = 4)
+    /** The instalment; V13 column {@code recurring_deposit_amount} (A.1: V29's duplicate is gone). */
+    @Column(name = "recurring_deposit_amount", nullable = false, precision = 19, scale = 4)
     private BigDecimal mandatoryRecommendedDepositAmount;
 
     @Column(name = "deposit_amount", precision = 19, scale = 4)
@@ -59,10 +60,12 @@ public class RecurringDepositAccount {
     @Column(name = "deposit_period")
     private int depositPeriod;
 
-    @Column(name = "deposit_period_type", length = 10)
-    private String depositPeriodType;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "deposit_period_type", length = 20)
+    private RecurringDepositProduct.TermType depositPeriodType;
 
-    @Column(name = "nominal_annual_interest_rate", precision = 19, scale = 4)
+    /** The product's rate at submission; V13 column (A.1: V29's duplicate column is gone). */
+    @Column(name = "nominated_annual_interest_rate", nullable = false, precision = 19, scale = 4)
     private BigDecimal nominalAnnualInterestRate;
 
     @Column(name = "expected_first_deposit_on_date")
@@ -80,12 +83,15 @@ public class RecurringDepositAccount {
     @Column(name = "maturity_date")
     private LocalDate maturityDate;
 
+    @Column(name = "rejected_on_date")
+    private LocalDate rejectedOnDate;
+
     @Column(name = "closed_on_date")
     private LocalDate closedOnDate;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "maturity_instruction", length = 30)
-    private MaturityInstruction maturityInstruction;
+    private MaturityInstruction maturityInstruction = MaturityInstruction.HOLD_AMOUNT_IN_SAVINGS;
 
     @Version
     private Long version;

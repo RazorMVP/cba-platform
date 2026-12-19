@@ -9060,7 +9060,7 @@
                 "fixeddepositaccounts"
               ]
             },
-            "description": "",
+            "description": "A.1 (2026-12-19): until A.1 no account could be opened (every submission was a 500) and the stored record was returned with its customer. Responses now carry ids (customerId, productId), productName, the account number, status, currency, amounts and dates \u2014 never customer fields. Lists accounts, optionally ?customerId= (a CUSTOMER sees only their own).",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -9072,10 +9072,55 @@
               ]
             }
           },
-          "response": []
+          "response": [
+            {
+              "name": "200 page",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/fixeddepositaccounts",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "fixeddepositaccounts"
+                  ]
+                },
+                "description": "A.1 (2026-12-19): until A.1 no account could be opened (every submission was a 500) and the stored record was returned with its customer. Responses now carry ids (customerId, productId), productName, the account number, status, currency, amounts and dates \u2014 never customer fields. Lists accounts, optionally ?customerId= (a CUSTOMER sees only their own).",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"content\": [\n      {\n        \"id\": \"8f6b1c2e-0000-4000-8000-000000000001\",\n        \"accountNumber\": \"001-FD-0000001\",\n        \"customerId\": \"30000000-0000-0000-0000-000000000001\",\n        \"productId\": \"7a1d0c3b-0000-4000-8000-000000000001\",\n        \"productName\": \"12-month naira FD\",\n        \"status\": \"SUBMITTED\",\n        \"currencyCode\": \"NGN\",\n        \"depositAmount\": 50000.0,\n        \"depositPeriod\": 12,\n        \"depositPeriodType\": \"MONTHS\",\n        \"nominalAnnualInterestRate\": 12.0,\n        \"maturityInstruction\": \"HOLD_AMOUNT_IN_SAVINGS\",\n        \"expectedFirstDepositOnDate\": null,\n        \"submittedOnDate\": \"2026-12-19\",\n        \"approvedOnDate\": null,\n        \"rejectedOnDate\": null,\n        \"activatedOnDate\": null,\n        \"maturityDate\": null,\n        \"maturityAmount\": null,\n        \"closedOnDate\": null\n      }\n    ],\n    \"totalElements\": 1\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
+            }
+          ]
         },
         {
-          "name": "Open FD account",
+          "name": "Submit FD account application",
           "request": {
             "method": "POST",
             "header": [
@@ -9095,7 +9140,7 @@
                 "fixeddepositaccounts"
               ]
             },
-            "description": "",
+            "description": "A.1 (2026-12-19): until A.1 no account could be opened (every submission was a 500) and the stored record was returned with its customer. Responses now carry ids (customerId, productId), productName, the account number, status, currency, amounts and dates \u2014 never customer fields. Submits an application: the account gets a number from a database sequence (001-FD-0000001), the product's currency and rate. Refused with 400 when the customer hasn't completed KYC (CUSTOMER_NOT_KYC_ACTIVE), the product is inactive (PRODUCT_INACTIVE), a required field is missing (VALIDATION_ERROR), or outside the product's limits: depositAmount within the product's minimum and maximum (AMOUNT_OUT_OF_RANGE); the term within its minimum and maximum term (TERM_OUT_OF_RANGE \u2014 different units compared by the date they end on); depositPeriodType DAYS|WEEKS|MONTHS|YEARS (else 400 INVALID_FIELD).",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -9108,7 +9153,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"clientId\": \"{{customerId}}\",\n  \"productId\": \"{{fdProductId}}\",\n  \"depositAmount\": 5000.0,\n  \"depositPeriod\": 12,\n  \"depositPeriodFrequencyId\": 2,\n  \"submittedOnDate\": \"2026-04-01\"\n}",
+              "raw": "{\n  \"customerId\": \"{{customerId}}\",\n  \"productId\": \"{{fdProductId}}\",\n  \"depositAmount\": 50000,\n  \"depositPeriod\": 12,\n  \"depositPeriodType\": \"MONTHS\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -9116,7 +9161,114 @@
               }
             }
           },
-          "response": []
+          "response": [
+            {
+              "name": "201 submitted",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/fixeddepositaccounts",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "fixeddepositaccounts"
+                  ]
+                },
+                "description": "A.1 (2026-12-19): until A.1 no account could be opened (every submission was a 500) and the stored record was returned with its customer. Responses now carry ids (customerId, productId), productName, the account number, status, currency, amounts and dates \u2014 never customer fields. Submits an application: the account gets a number from a database sequence (001-FD-0000001), the product's currency and rate. Refused with 400 when the customer hasn't completed KYC (CUSTOMER_NOT_KYC_ACTIVE), the product is inactive (PRODUCT_INACTIVE), a required field is missing (VALIDATION_ERROR), or outside the product's limits: depositAmount within the product's minimum and maximum (AMOUNT_OUT_OF_RANGE); the term within its minimum and maximum term (TERM_OUT_OF_RANGE \u2014 different units compared by the date they end on); depositPeriodType DAYS|WEEKS|MONTHS|YEARS (else 400 INVALID_FIELD).",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"customerId\": \"{{customerId}}\",\n  \"productId\": \"{{fdProductId}}\",\n  \"depositAmount\": 50000,\n  \"depositPeriod\": 12,\n  \"depositPeriodType\": \"MONTHS\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": \"8f6b1c2e-0000-4000-8000-000000000001\",\n    \"accountNumber\": \"001-FD-0000001\",\n    \"customerId\": \"30000000-0000-0000-0000-000000000001\",\n    \"productId\": \"7a1d0c3b-0000-4000-8000-000000000001\",\n    \"productName\": \"12-month naira FD\",\n    \"status\": \"SUBMITTED\",\n    \"currencyCode\": \"NGN\",\n    \"depositAmount\": 50000.0,\n    \"depositPeriod\": 12,\n    \"depositPeriodType\": \"MONTHS\",\n    \"nominalAnnualInterestRate\": 12.0,\n    \"maturityInstruction\": \"HOLD_AMOUNT_IN_SAVINGS\",\n    \"expectedFirstDepositOnDate\": null,\n    \"submittedOnDate\": \"2026-12-19\",\n    \"approvedOnDate\": null,\n    \"rejectedOnDate\": null,\n    \"activatedOnDate\": null,\n    \"maturityDate\": null,\n    \"maturityAmount\": null,\n    \"closedOnDate\": null\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
+            },
+            {
+              "name": "400 customer hasn't completed KYC",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/fixeddepositaccounts",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "fixeddepositaccounts"
+                  ]
+                },
+                "description": "A.1 (2026-12-19): until A.1 no account could be opened (every submission was a 500) and the stored record was returned with its customer. Responses now carry ids (customerId, productId), productName, the account number, status, currency, amounts and dates \u2014 never customer fields. Submits an application: the account gets a number from a database sequence (001-FD-0000001), the product's currency and rate. Refused with 400 when the customer hasn't completed KYC (CUSTOMER_NOT_KYC_ACTIVE), the product is inactive (PRODUCT_INACTIVE), a required field is missing (VALIDATION_ERROR), or outside the product's limits: depositAmount within the product's minimum and maximum (AMOUNT_OUT_OF_RANGE); the term within its minimum and maximum term (TERM_OUT_OF_RANGE \u2014 different units compared by the date they end on); depositPeriodType DAYS|WEEKS|MONTHS|YEARS (else 400 INVALID_FIELD).",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"customerId\": \"{{customerId}}\",\n  \"productId\": \"{{fdProductId}}\",\n  \"depositAmount\": 50000,\n  \"depositPeriod\": 12,\n  \"depositPeriodType\": \"MONTHS\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": [\n    {\n      \"code\": \"CUSTOMER_NOT_KYC_ACTIVE\",\n      \"message\": \"Customer must complete KYC before opening an account\",\n      \"field\": null\n    }\n  ]\n}"
+            }
+          ]
         },
         {
           "name": "Approve FD account",
@@ -9146,7 +9298,7 @@
                 }
               ]
             },
-            "description": "",
+            "description": "A.1 (2026-12-19): until A.1 no account could be opened (every submission was a 500) and the stored record was returned with its customer. Responses now carry ids (customerId, productId), productName, the account number, status, currency, amounts and dates \u2014 never customer fields. Decides a SUBMITTED application (else 409 INVALID_ACCOUNT_STATE). An unknown ?command= is 400 UNKNOWN_COMMAND. ",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -9167,7 +9319,128 @@
               }
             }
           },
-          "response": []
+          "response": [
+            {
+              "name": "200 approved",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/fixeddepositaccounts/{{fdAccountId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "fixeddepositaccounts",
+                    "{{fdAccountId}}"
+                  ],
+                  "query": [
+                    {
+                      "key": "command",
+                      "value": "approve"
+                    }
+                  ]
+                },
+                "description": "A.1 (2026-12-19): until A.1 no account could be opened (every submission was a 500) and the stored record was returned with its customer. Responses now carry ids (customerId, productId), productName, the account number, status, currency, amounts and dates \u2014 never customer fields. Decides a SUBMITTED application (else 409 INVALID_ACCOUNT_STATE). An unknown ?command= is 400 UNKNOWN_COMMAND. ",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"approvedOnDate\": \"2026-04-02\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": \"8f6b1c2e-0000-4000-8000-000000000001\",\n    \"accountNumber\": \"001-FD-0000001\",\n    \"customerId\": \"30000000-0000-0000-0000-000000000001\",\n    \"productId\": \"7a1d0c3b-0000-4000-8000-000000000001\",\n    \"productName\": \"12-month naira FD\",\n    \"status\": \"APPROVED\",\n    \"currencyCode\": \"NGN\",\n    \"depositAmount\": 50000.0,\n    \"depositPeriod\": 12,\n    \"depositPeriodType\": \"MONTHS\",\n    \"nominalAnnualInterestRate\": 12.0,\n    \"maturityInstruction\": \"HOLD_AMOUNT_IN_SAVINGS\",\n    \"expectedFirstDepositOnDate\": null,\n    \"submittedOnDate\": \"2026-12-19\",\n    \"approvedOnDate\": \"2026-12-19\",\n    \"rejectedOnDate\": null,\n    \"activatedOnDate\": null,\n    \"maturityDate\": null,\n    \"maturityAmount\": null,\n    \"closedOnDate\": null\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
+            },
+            {
+              "name": "409 not SUBMITTED",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/fixeddepositaccounts/{{fdAccountId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "fixeddepositaccounts",
+                    "{{fdAccountId}}"
+                  ],
+                  "query": [
+                    {
+                      "key": "command",
+                      "value": "approve"
+                    }
+                  ]
+                },
+                "description": "A.1 (2026-12-19): until A.1 no account could be opened (every submission was a 500) and the stored record was returned with its customer. Responses now carry ids (customerId, productId), productName, the account number, status, currency, amounts and dates \u2014 never customer fields. Decides a SUBMITTED application (else 409 INVALID_ACCOUNT_STATE). An unknown ?command= is 400 UNKNOWN_COMMAND. ",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"approvedOnDate\": \"2026-04-02\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": [\n    {\n      \"code\": \"INVALID_ACCOUNT_STATE\",\n      \"message\": \"Can't approve fixed deposit 001-FD-0000001: it is REJECTED, not SUBMITTED\",\n      \"field\": null\n    }\n  ]\n}"
+            }
+          ]
         },
         {
           "name": "Activate FD account",
@@ -9197,7 +9470,7 @@
                 }
               ]
             },
-            "description": "",
+            "description": "A.1 (2026-12-19): until A.1 no account could be opened (every submission was a 500) and the stored record was returned with its customer. Responses now carry ids (customerId, productId), productName, the account number, status, currency, amounts and dates \u2014 never customer fields. Moves money: answers 501 NOT_BUILT_YET until the cash and its journal are built (GL posting PR 3). It used to change a status or a share count with no money behind it (IFRS 9 \u00a73.1.1: a deposit liability exists once the bank is party to the contract and has the funds).",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -9218,7 +9491,68 @@
               }
             }
           },
-          "response": []
+          "response": [
+            {
+              "name": "501 not built yet",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/fixeddepositaccounts/{{fdAccountId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "fixeddepositaccounts",
+                    "{{fdAccountId}}"
+                  ],
+                  "query": [
+                    {
+                      "key": "command",
+                      "value": "activate"
+                    }
+                  ]
+                },
+                "description": "A.1 (2026-12-19): until A.1 no account could be opened (every submission was a 500) and the stored record was returned with its customer. Responses now carry ids (customerId, productId), productName, the account number, status, currency, amounts and dates \u2014 never customer fields. Moves money: answers 501 NOT_BUILT_YET until the cash and its journal are built (GL posting PR 3). It used to change a status or a share count with no money behind it (IFRS 9 \u00a73.1.1: a deposit liability exists once the bank is party to the contract and has the funds).",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"activatedOnDate\": \"2026-04-03\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Not Implemented",
+              "code": 501,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": [\n    {\n      \"code\": \"NOT_BUILT_YET\",\n      \"message\": \"'activate' on fixed deposit 001-FD-0000001 moves money, which isn't built yet (the cash and its journal come with GL posting PR 3)\",\n      \"field\": null\n    }\n  ]\n}"
+            }
+          ]
         },
         {
           "name": "Premature close FD",
@@ -9248,7 +9582,7 @@
                 }
               ]
             },
-            "description": "",
+            "description": "A.1 (2026-12-19): until A.1 no account could be opened (every submission was a 500) and the stored record was returned with its customer. Responses now carry ids (customerId, productId), productName, the account number, status, currency, amounts and dates \u2014 never customer fields. Moves money: answers 501 NOT_BUILT_YET until the cash and its journal are built (GL posting PR 3). It used to change a status or a share count with no money behind it (IFRS 9 \u00a73.1.1: a deposit liability exists once the bank is party to the contract and has the funds).",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -9269,7 +9603,68 @@
               }
             }
           },
-          "response": []
+          "response": [
+            {
+              "name": "501 not built yet",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/fixeddepositaccounts/{{fdAccountId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "fixeddepositaccounts",
+                    "{{fdAccountId}}"
+                  ],
+                  "query": [
+                    {
+                      "key": "command",
+                      "value": "prematureClose"
+                    }
+                  ]
+                },
+                "description": "A.1 (2026-12-19): until A.1 no account could be opened (every submission was a 500) and the stored record was returned with its customer. Responses now carry ids (customerId, productId), productName, the account number, status, currency, amounts and dates \u2014 never customer fields. Moves money: answers 501 NOT_BUILT_YET until the cash and its journal are built (GL posting PR 3). It used to change a status or a share count with no money behind it (IFRS 9 \u00a73.1.1: a deposit liability exists once the bank is party to the contract and has the funds).",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"closedOnDate\": \"2026-04-08\",\n  \"onAccountClosureId\": 100\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Not Implemented",
+              "code": 501,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": [\n    {\n      \"code\": \"NOT_BUILT_YET\",\n      \"message\": \"'prematureClose' on fixed deposit 001-FD-0000001 moves money, which isn't built yet (the cash and its journal come with GL posting PR 3)\",\n      \"field\": null\n    }\n  ]\n}"
+            }
+          ]
         },
         {
           "name": "Mature FD account",
@@ -9299,7 +9694,7 @@
                 }
               ]
             },
-            "description": "",
+            "description": "A.1 (2026-12-19): until A.1 no account could be opened (every submission was a 500) and the stored record was returned with its customer. Responses now carry ids (customerId, productId), productName, the account number, status, currency, amounts and dates \u2014 never customer fields. Moves money: answers 501 NOT_BUILT_YET until the cash and its journal are built (GL posting PR 3). It used to change a status or a share count with no money behind it (IFRS 9 \u00a73.1.1: a deposit liability exists once the bank is party to the contract and has the funds).",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -9320,7 +9715,68 @@
               }
             }
           },
-          "response": []
+          "response": [
+            {
+              "name": "501 not built yet",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/fixeddepositaccounts/{{fdAccountId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "fixeddepositaccounts",
+                    "{{fdAccountId}}"
+                  ],
+                  "query": [
+                    {
+                      "key": "command",
+                      "value": "mature"
+                    }
+                  ]
+                },
+                "description": "A.1 (2026-12-19): until A.1 no account could be opened (every submission was a 500) and the stored record was returned with its customer. Responses now carry ids (customerId, productId), productName, the account number, status, currency, amounts and dates \u2014 never customer fields. Moves money: answers 501 NOT_BUILT_YET until the cash and its journal are built (GL posting PR 3). It used to change a status or a share count with no money behind it (IFRS 9 \u00a73.1.1: a deposit liability exists once the bank is party to the contract and has the funds).",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"closedOnDate\": \"2027-04-01\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Not Implemented",
+              "code": 501,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": [\n    {\n      \"code\": \"NOT_BUILT_YET\",\n      \"message\": \"'mature' on fixed deposit 001-FD-0000001 moves money, which isn't built yet (the cash and its journal come with GL posting PR 3)\",\n      \"field\": null\n    }\n  ]\n}"
+            }
+          ]
         }
       ]
     },
@@ -9473,7 +9929,7 @@
                 "recurringdepositaccounts"
               ]
             },
-            "description": "",
+            "description": "A.1 (2026-12-19): until A.1 no account could be opened (every submission was a 500) and the stored record was returned with its customer. Responses now carry ids (customerId, productId), productName, the account number, status, currency, amounts and dates \u2014 never customer fields. Lists accounts, optionally ?customerId= (a CUSTOMER sees only their own).",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -9485,10 +9941,55 @@
               ]
             }
           },
-          "response": []
+          "response": [
+            {
+              "name": "200 page",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/recurringdepositaccounts",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "recurringdepositaccounts"
+                  ]
+                },
+                "description": "A.1 (2026-12-19): until A.1 no account could be opened (every submission was a 500) and the stored record was returned with its customer. Responses now carry ids (customerId, productId), productName, the account number, status, currency, amounts and dates \u2014 never customer fields. Lists accounts, optionally ?customerId= (a CUSTOMER sees only their own).",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"content\": [\n      {\n        \"id\": \"9c2e3d4f-0000-4000-8000-000000000001\",\n        \"accountNumber\": \"001-RD-0000001\",\n        \"customerId\": \"30000000-0000-0000-0000-000000000001\",\n        \"productId\": \"6b2e1d4c-0000-4000-8000-000000000001\",\n        \"productName\": \"Monthly naira RD\",\n        \"status\": \"SUBMITTED\",\n        \"currencyCode\": \"NGN\",\n        \"mandatoryRecommendedDepositAmount\": 5000.0,\n        \"depositPeriod\": 12,\n        \"depositPeriodType\": \"MONTHS\",\n        \"nominalAnnualInterestRate\": 10.0,\n        \"maturityInstruction\": \"HOLD_AMOUNT_IN_SAVINGS\",\n        \"submittedOnDate\": \"2026-12-19\",\n        \"approvedOnDate\": null,\n        \"rejectedOnDate\": null,\n        \"activatedOnDate\": null,\n        \"maturityDate\": null,\n        \"maturityAmount\": null,\n        \"closedOnDate\": null\n      }\n    ],\n    \"totalElements\": 1\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
+            }
+          ]
         },
         {
-          "name": "Open RD account",
+          "name": "Submit RD account application",
           "request": {
             "method": "POST",
             "header": [
@@ -9508,7 +10009,7 @@
                 "recurringdepositaccounts"
               ]
             },
-            "description": "",
+            "description": "A.1 (2026-12-19): until A.1 no account could be opened (every submission was a 500) and the stored record was returned with its customer. Responses now carry ids (customerId, productId), productName, the account number, status, currency, amounts and dates \u2014 never customer fields. Submits an application: the account gets a number from a database sequence (001-RD-0000001), the product's currency and rate. Refused with 400 when the customer hasn't completed KYC (CUSTOMER_NOT_KYC_ACTIVE), the product is inactive (PRODUCT_INACTIVE), a required field is missing (VALIDATION_ERROR), or outside the product's limits: mandatoryRecommendedDepositAmount within the product's minimum and maximum deposit amount (AMOUNT_OUT_OF_RANGE); the term within its terms (TERM_OUT_OF_RANGE).",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -9521,7 +10022,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"clientId\": \"{{customerId}}\",\n  \"productId\": \"{{rdProductId}}\",\n  \"mandatoryRecommendedDepositAmount\": 200.0,\n  \"recurringDepositFrequency\": 1,\n  \"recurringDepositFrequencyTypeId\": 2,\n  \"submittedOnDate\": \"2026-04-01\"\n}",
+              "raw": "{\n  \"customerId\": \"{{customerId}}\",\n  \"productId\": \"{{rdProductId}}\",\n  \"mandatoryRecommendedDepositAmount\": 5000,\n  \"depositPeriod\": 12,\n  \"depositPeriodType\": \"MONTHS\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -9529,7 +10030,114 @@
               }
             }
           },
-          "response": []
+          "response": [
+            {
+              "name": "201 submitted",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/recurringdepositaccounts",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "recurringdepositaccounts"
+                  ]
+                },
+                "description": "A.1 (2026-12-19): until A.1 no account could be opened (every submission was a 500) and the stored record was returned with its customer. Responses now carry ids (customerId, productId), productName, the account number, status, currency, amounts and dates \u2014 never customer fields. Submits an application: the account gets a number from a database sequence (001-RD-0000001), the product's currency and rate. Refused with 400 when the customer hasn't completed KYC (CUSTOMER_NOT_KYC_ACTIVE), the product is inactive (PRODUCT_INACTIVE), a required field is missing (VALIDATION_ERROR), or outside the product's limits: mandatoryRecommendedDepositAmount within the product's minimum and maximum deposit amount (AMOUNT_OUT_OF_RANGE); the term within its terms (TERM_OUT_OF_RANGE).",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"customerId\": \"{{customerId}}\",\n  \"productId\": \"{{rdProductId}}\",\n  \"mandatoryRecommendedDepositAmount\": 5000,\n  \"depositPeriod\": 12,\n  \"depositPeriodType\": \"MONTHS\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": \"9c2e3d4f-0000-4000-8000-000000000001\",\n    \"accountNumber\": \"001-RD-0000001\",\n    \"customerId\": \"30000000-0000-0000-0000-000000000001\",\n    \"productId\": \"6b2e1d4c-0000-4000-8000-000000000001\",\n    \"productName\": \"Monthly naira RD\",\n    \"status\": \"SUBMITTED\",\n    \"currencyCode\": \"NGN\",\n    \"mandatoryRecommendedDepositAmount\": 5000.0,\n    \"depositPeriod\": 12,\n    \"depositPeriodType\": \"MONTHS\",\n    \"nominalAnnualInterestRate\": 10.0,\n    \"maturityInstruction\": \"HOLD_AMOUNT_IN_SAVINGS\",\n    \"submittedOnDate\": \"2026-12-19\",\n    \"approvedOnDate\": null,\n    \"rejectedOnDate\": null,\n    \"activatedOnDate\": null,\n    \"maturityDate\": null,\n    \"maturityAmount\": null,\n    \"closedOnDate\": null\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
+            },
+            {
+              "name": "400 customer hasn't completed KYC",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/recurringdepositaccounts",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "recurringdepositaccounts"
+                  ]
+                },
+                "description": "A.1 (2026-12-19): until A.1 no account could be opened (every submission was a 500) and the stored record was returned with its customer. Responses now carry ids (customerId, productId), productName, the account number, status, currency, amounts and dates \u2014 never customer fields. Submits an application: the account gets a number from a database sequence (001-RD-0000001), the product's currency and rate. Refused with 400 when the customer hasn't completed KYC (CUSTOMER_NOT_KYC_ACTIVE), the product is inactive (PRODUCT_INACTIVE), a required field is missing (VALIDATION_ERROR), or outside the product's limits: mandatoryRecommendedDepositAmount within the product's minimum and maximum deposit amount (AMOUNT_OUT_OF_RANGE); the term within its terms (TERM_OUT_OF_RANGE).",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"customerId\": \"{{customerId}}\",\n  \"productId\": \"{{rdProductId}}\",\n  \"mandatoryRecommendedDepositAmount\": 5000,\n  \"depositPeriod\": 12,\n  \"depositPeriodType\": \"MONTHS\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": [\n    {\n      \"code\": \"CUSTOMER_NOT_KYC_ACTIVE\",\n      \"message\": \"Customer must complete KYC before opening an account\",\n      \"field\": null\n    }\n  ]\n}"
+            }
+          ]
         },
         {
           "name": "Approve RD account",
@@ -9559,7 +10167,7 @@
                 }
               ]
             },
-            "description": "",
+            "description": "A.1 (2026-12-19): until A.1 no account could be opened (every submission was a 500) and the stored record was returned with its customer. Responses now carry ids (customerId, productId), productName, the account number, status, currency, amounts and dates \u2014 never customer fields. Decides a SUBMITTED application (else 409 INVALID_ACCOUNT_STATE). An unknown ?command= is 400 UNKNOWN_COMMAND. ",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -9580,7 +10188,128 @@
               }
             }
           },
-          "response": []
+          "response": [
+            {
+              "name": "200 approved",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/recurringdepositaccounts/{{rdAccountId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "recurringdepositaccounts",
+                    "{{rdAccountId}}"
+                  ],
+                  "query": [
+                    {
+                      "key": "command",
+                      "value": "approve"
+                    }
+                  ]
+                },
+                "description": "A.1 (2026-12-19): until A.1 no account could be opened (every submission was a 500) and the stored record was returned with its customer. Responses now carry ids (customerId, productId), productName, the account number, status, currency, amounts and dates \u2014 never customer fields. Decides a SUBMITTED application (else 409 INVALID_ACCOUNT_STATE). An unknown ?command= is 400 UNKNOWN_COMMAND. ",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"approvedOnDate\": \"2026-04-02\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": \"9c2e3d4f-0000-4000-8000-000000000001\",\n    \"accountNumber\": \"001-RD-0000001\",\n    \"customerId\": \"30000000-0000-0000-0000-000000000001\",\n    \"productId\": \"6b2e1d4c-0000-4000-8000-000000000001\",\n    \"productName\": \"Monthly naira RD\",\n    \"status\": \"APPROVED\",\n    \"currencyCode\": \"NGN\",\n    \"mandatoryRecommendedDepositAmount\": 5000.0,\n    \"depositPeriod\": 12,\n    \"depositPeriodType\": \"MONTHS\",\n    \"nominalAnnualInterestRate\": 10.0,\n    \"maturityInstruction\": \"HOLD_AMOUNT_IN_SAVINGS\",\n    \"submittedOnDate\": \"2026-12-19\",\n    \"approvedOnDate\": \"2026-12-19\",\n    \"rejectedOnDate\": null,\n    \"activatedOnDate\": null,\n    \"maturityDate\": null,\n    \"maturityAmount\": null,\n    \"closedOnDate\": null\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
+            },
+            {
+              "name": "409 not SUBMITTED",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/recurringdepositaccounts/{{rdAccountId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "recurringdepositaccounts",
+                    "{{rdAccountId}}"
+                  ],
+                  "query": [
+                    {
+                      "key": "command",
+                      "value": "approve"
+                    }
+                  ]
+                },
+                "description": "A.1 (2026-12-19): until A.1 no account could be opened (every submission was a 500) and the stored record was returned with its customer. Responses now carry ids (customerId, productId), productName, the account number, status, currency, amounts and dates \u2014 never customer fields. Decides a SUBMITTED application (else 409 INVALID_ACCOUNT_STATE). An unknown ?command= is 400 UNKNOWN_COMMAND. ",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"approvedOnDate\": \"2026-04-02\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": [\n    {\n      \"code\": \"INVALID_ACCOUNT_STATE\",\n      \"message\": \"Can't approve recurring deposit 001-RD-0000001: it is REJECTED, not SUBMITTED\",\n      \"field\": null\n    }\n  ]\n}"
+            }
+          ]
         },
         {
           "name": "Activate RD account",
@@ -9610,7 +10339,7 @@
                 }
               ]
             },
-            "description": "",
+            "description": "A.1 (2026-12-19): until A.1 no account could be opened (every submission was a 500) and the stored record was returned with its customer. Responses now carry ids (customerId, productId), productName, the account number, status, currency, amounts and dates \u2014 never customer fields. Moves money: answers 501 NOT_BUILT_YET until the cash and its journal are built (GL posting PR 3). It used to change a status or a share count with no money behind it (IFRS 9 \u00a73.1.1: a deposit liability exists once the bank is party to the contract and has the funds).",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -9631,7 +10360,68 @@
               }
             }
           },
-          "response": []
+          "response": [
+            {
+              "name": "501 not built yet",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/recurringdepositaccounts/{{rdAccountId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "recurringdepositaccounts",
+                    "{{rdAccountId}}"
+                  ],
+                  "query": [
+                    {
+                      "key": "command",
+                      "value": "activate"
+                    }
+                  ]
+                },
+                "description": "A.1 (2026-12-19): until A.1 no account could be opened (every submission was a 500) and the stored record was returned with its customer. Responses now carry ids (customerId, productId), productName, the account number, status, currency, amounts and dates \u2014 never customer fields. Moves money: answers 501 NOT_BUILT_YET until the cash and its journal are built (GL posting PR 3). It used to change a status or a share count with no money behind it (IFRS 9 \u00a73.1.1: a deposit liability exists once the bank is party to the contract and has the funds).",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"activatedOnDate\": \"2026-04-03\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Not Implemented",
+              "code": 501,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": [\n    {\n      \"code\": \"NOT_BUILT_YET\",\n      \"message\": \"'activate' on recurring deposit 001-RD-0000001 moves money, which isn't built yet (the cash and its journal come with GL posting PR 3)\",\n      \"field\": null\n    }\n  ]\n}"
+            }
+          ]
         },
         {
           "name": "Premature close RD",
@@ -9661,7 +10451,7 @@
                 }
               ]
             },
-            "description": "",
+            "description": "A.1 (2026-12-19): until A.1 no account could be opened (every submission was a 500) and the stored record was returned with its customer. Responses now carry ids (customerId, productId), productName, the account number, status, currency, amounts and dates \u2014 never customer fields. Moves money: answers 501 NOT_BUILT_YET until the cash and its journal are built (GL posting PR 3). It used to change a status or a share count with no money behind it (IFRS 9 \u00a73.1.1: a deposit liability exists once the bank is party to the contract and has the funds).",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -9682,7 +10472,68 @@
               }
             }
           },
-          "response": []
+          "response": [
+            {
+              "name": "501 not built yet",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/recurringdepositaccounts/{{rdAccountId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "recurringdepositaccounts",
+                    "{{rdAccountId}}"
+                  ],
+                  "query": [
+                    {
+                      "key": "command",
+                      "value": "prematureClose"
+                    }
+                  ]
+                },
+                "description": "A.1 (2026-12-19): until A.1 no account could be opened (every submission was a 500) and the stored record was returned with its customer. Responses now carry ids (customerId, productId), productName, the account number, status, currency, amounts and dates \u2014 never customer fields. Moves money: answers 501 NOT_BUILT_YET until the cash and its journal are built (GL posting PR 3). It used to change a status or a share count with no money behind it (IFRS 9 \u00a73.1.1: a deposit liability exists once the bank is party to the contract and has the funds).",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"closedOnDate\": \"2026-04-08\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Not Implemented",
+              "code": 501,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": [\n    {\n      \"code\": \"NOT_BUILT_YET\",\n      \"message\": \"'prematureClose' on recurring deposit 001-RD-0000001 moves money, which isn't built yet (the cash and its journal come with GL posting PR 3)\",\n      \"field\": null\n    }\n  ]\n}"
+            }
+          ]
         },
         {
           "name": "Mature RD account",
@@ -9712,7 +10563,7 @@
                 }
               ]
             },
-            "description": "",
+            "description": "A.1 (2026-12-19): until A.1 no account could be opened (every submission was a 500) and the stored record was returned with its customer. Responses now carry ids (customerId, productId), productName, the account number, status, currency, amounts and dates \u2014 never customer fields. Moves money: answers 501 NOT_BUILT_YET until the cash and its journal are built (GL posting PR 3). It used to change a status or a share count with no money behind it (IFRS 9 \u00a73.1.1: a deposit liability exists once the bank is party to the contract and has the funds).",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -9724,7 +10575,59 @@
               ]
             }
           },
-          "response": []
+          "response": [
+            {
+              "name": "501 not built yet",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/recurringdepositaccounts/{{rdAccountId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "recurringdepositaccounts",
+                    "{{rdAccountId}}"
+                  ],
+                  "query": [
+                    {
+                      "key": "command",
+                      "value": "mature"
+                    }
+                  ]
+                },
+                "description": "A.1 (2026-12-19): until A.1 no account could be opened (every submission was a 500) and the stored record was returned with its customer. Responses now carry ids (customerId, productId), productName, the account number, status, currency, amounts and dates \u2014 never customer fields. Moves money: answers 501 NOT_BUILT_YET until the cash and its journal are built (GL posting PR 3). It used to change a status or a share count with no money behind it (IFRS 9 \u00a73.1.1: a deposit liability exists once the bank is party to the contract and has the funds).",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "Not Implemented",
+              "code": 501,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": [\n    {\n      \"code\": \"NOT_BUILT_YET\",\n      \"message\": \"'mature' on recurring deposit 001-RD-0000001 moves money, which isn't built yet (the cash and its journal come with GL posting PR 3)\",\n      \"field\": null\n    }\n  ]\n}"
+            }
+          ]
         }
       ]
     },
@@ -9877,7 +10780,7 @@
                 "shareaccounts"
               ]
             },
-            "description": "",
+            "description": "A.1 (2026-12-19): until A.1 no account could be opened (every submission was a 500) and the stored record was returned with its customer. Responses now carry ids (customerId, productId), productName, the account number, status, currency, amounts and dates \u2014 never customer fields. Lists accounts, optionally ?customerId= (a CUSTOMER sees only their own).",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -9889,10 +10792,55 @@
               ]
             }
           },
-          "response": []
+          "response": [
+            {
+              "name": "200 page",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/shareaccounts",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "shareaccounts"
+                  ]
+                },
+                "description": "A.1 (2026-12-19): until A.1 no account could be opened (every submission was a 500) and the stored record was returned with its customer. Responses now carry ids (customerId, productId), productName, the account number, status, currency, amounts and dates \u2014 never customer fields. Lists accounts, optionally ?customerId= (a CUSTOMER sees only their own).",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"content\": [\n      {\n        \"id\": \"5d4c3b2a-0000-4000-8000-000000000001\",\n        \"accountNumber\": \"001-SH-0000001\",\n        \"customerId\": \"30000000-0000-0000-0000-000000000001\",\n        \"productId\": \"4c3b2a1d-0000-4000-8000-000000000001\",\n        \"productName\": \"Member shares\",\n        \"status\": \"SUBMITTED\",\n        \"currencyCode\": \"NGN\",\n        \"requestedShares\": 50,\n        \"approvedShares\": 0,\n        \"totalSharesHeld\": 0,\n        \"unitPrice\": 100.0,\n        \"submittedOnDate\": \"2026-12-19\",\n        \"approvedOnDate\": null,\n        \"rejectedOnDate\": null,\n        \"activatedOnDate\": null,\n        \"closedOnDate\": null\n      }\n    ],\n    \"totalElements\": 1\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
+            }
+          ]
         },
         {
-          "name": "Open share account",
+          "name": "Submit share account application",
           "request": {
             "method": "POST",
             "header": [
@@ -9912,7 +10860,7 @@
                 "shareaccounts"
               ]
             },
-            "description": "",
+            "description": "A.1 (2026-12-19): until A.1 no account could be opened (every submission was a 500) and the stored record was returned with its customer. Responses now carry ids (customerId, productId), productName, the account number, status, currency, amounts and dates \u2014 never customer fields. Submits an application: the account gets a number from a database sequence (001-SH-0000001), the product's currency and unit price, no shares approved yet. Refused with 400 when the customer hasn't completed KYC (CUSTOMER_NOT_KYC_ACTIVE), the product is inactive (PRODUCT_INACTIVE), a required field is missing (VALIDATION_ERROR), or outside the product's limits: requestedShares within the product's minimum and maximum and no more than it has left to issue (SHARES_OUT_OF_RANGE).",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -9925,7 +10873,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"clientId\": \"{{customerId}}\",\n  \"productId\": \"{{shareProductId}}\",\n  \"requestedShares\": 100,\n  \"submittedDate\": \"2026-04-01\"\n}",
+              "raw": "{\n  \"customerId\": \"{{customerId}}\",\n  \"productId\": \"{{shareProductId}}\",\n  \"requestedShares\": 50\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -9933,7 +10881,114 @@
               }
             }
           },
-          "response": []
+          "response": [
+            {
+              "name": "201 submitted",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/shareaccounts",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "shareaccounts"
+                  ]
+                },
+                "description": "A.1 (2026-12-19): until A.1 no account could be opened (every submission was a 500) and the stored record was returned with its customer. Responses now carry ids (customerId, productId), productName, the account number, status, currency, amounts and dates \u2014 never customer fields. Submits an application: the account gets a number from a database sequence (001-SH-0000001), the product's currency and unit price, no shares approved yet. Refused with 400 when the customer hasn't completed KYC (CUSTOMER_NOT_KYC_ACTIVE), the product is inactive (PRODUCT_INACTIVE), a required field is missing (VALIDATION_ERROR), or outside the product's limits: requestedShares within the product's minimum and maximum and no more than it has left to issue (SHARES_OUT_OF_RANGE).",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"customerId\": \"{{customerId}}\",\n  \"productId\": \"{{shareProductId}}\",\n  \"requestedShares\": 50\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": \"5d4c3b2a-0000-4000-8000-000000000001\",\n    \"accountNumber\": \"001-SH-0000001\",\n    \"customerId\": \"30000000-0000-0000-0000-000000000001\",\n    \"productId\": \"4c3b2a1d-0000-4000-8000-000000000001\",\n    \"productName\": \"Member shares\",\n    \"status\": \"SUBMITTED\",\n    \"currencyCode\": \"NGN\",\n    \"requestedShares\": 50,\n    \"approvedShares\": 0,\n    \"totalSharesHeld\": 0,\n    \"unitPrice\": 100.0,\n    \"submittedOnDate\": \"2026-12-19\",\n    \"approvedOnDate\": null,\n    \"rejectedOnDate\": null,\n    \"activatedOnDate\": null,\n    \"closedOnDate\": null\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
+            },
+            {
+              "name": "400 customer hasn't completed KYC",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/shareaccounts",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "shareaccounts"
+                  ]
+                },
+                "description": "A.1 (2026-12-19): until A.1 no account could be opened (every submission was a 500) and the stored record was returned with its customer. Responses now carry ids (customerId, productId), productName, the account number, status, currency, amounts and dates \u2014 never customer fields. Submits an application: the account gets a number from a database sequence (001-SH-0000001), the product's currency and unit price, no shares approved yet. Refused with 400 when the customer hasn't completed KYC (CUSTOMER_NOT_KYC_ACTIVE), the product is inactive (PRODUCT_INACTIVE), a required field is missing (VALIDATION_ERROR), or outside the product's limits: requestedShares within the product's minimum and maximum and no more than it has left to issue (SHARES_OUT_OF_RANGE).",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"customerId\": \"{{customerId}}\",\n  \"productId\": \"{{shareProductId}}\",\n  \"requestedShares\": 50\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": [\n    {\n      \"code\": \"CUSTOMER_NOT_KYC_ACTIVE\",\n      \"message\": \"Customer must complete KYC before opening an account\",\n      \"field\": null\n    }\n  ]\n}"
+            }
+          ]
         },
         {
           "name": "Approve share account",
@@ -9963,7 +11018,7 @@
                 }
               ]
             },
-            "description": "",
+            "description": "A.1 (2026-12-19): until A.1 no account could be opened (every submission was a 500) and the stored record was returned with its customer. Responses now carry ids (customerId, productId), productName, the account number, status, currency, amounts and dates \u2014 never customer fields. Decides a SUBMITTED application (else 409 INVALID_ACCOUNT_STATE). An unknown ?command= is 400 UNKNOWN_COMMAND. Approve grants the requested shares.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -9984,7 +11039,128 @@
               }
             }
           },
-          "response": []
+          "response": [
+            {
+              "name": "200 approved",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/shareaccounts/{{shareAccountId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "shareaccounts",
+                    "{{shareAccountId}}"
+                  ],
+                  "query": [
+                    {
+                      "key": "command",
+                      "value": "approve"
+                    }
+                  ]
+                },
+                "description": "A.1 (2026-12-19): until A.1 no account could be opened (every submission was a 500) and the stored record was returned with its customer. Responses now carry ids (customerId, productId), productName, the account number, status, currency, amounts and dates \u2014 never customer fields. Decides a SUBMITTED application (else 409 INVALID_ACCOUNT_STATE). An unknown ?command= is 400 UNKNOWN_COMMAND. Approve grants the requested shares.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"approvedDate\": \"2026-04-02\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": \"5d4c3b2a-0000-4000-8000-000000000001\",\n    \"accountNumber\": \"001-SH-0000001\",\n    \"customerId\": \"30000000-0000-0000-0000-000000000001\",\n    \"productId\": \"4c3b2a1d-0000-4000-8000-000000000001\",\n    \"productName\": \"Member shares\",\n    \"status\": \"APPROVED\",\n    \"currencyCode\": \"NGN\",\n    \"requestedShares\": 50,\n    \"approvedShares\": 50,\n    \"totalSharesHeld\": 0,\n    \"unitPrice\": 100.0,\n    \"submittedOnDate\": \"2026-12-19\",\n    \"approvedOnDate\": \"2026-12-19\",\n    \"rejectedOnDate\": null,\n    \"activatedOnDate\": null,\n    \"closedOnDate\": null\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
+            },
+            {
+              "name": "409 not SUBMITTED",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/shareaccounts/{{shareAccountId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "shareaccounts",
+                    "{{shareAccountId}}"
+                  ],
+                  "query": [
+                    {
+                      "key": "command",
+                      "value": "approve"
+                    }
+                  ]
+                },
+                "description": "A.1 (2026-12-19): until A.1 no account could be opened (every submission was a 500) and the stored record was returned with its customer. Responses now carry ids (customerId, productId), productName, the account number, status, currency, amounts and dates \u2014 never customer fields. Decides a SUBMITTED application (else 409 INVALID_ACCOUNT_STATE). An unknown ?command= is 400 UNKNOWN_COMMAND. Approve grants the requested shares.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"approvedDate\": \"2026-04-02\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": [\n    {\n      \"code\": \"INVALID_ACCOUNT_STATE\",\n      \"message\": \"Can't approve share account 001-SH-0000001: it is REJECTED, not SUBMITTED\",\n      \"field\": null\n    }\n  ]\n}"
+            }
+          ]
         },
         {
           "name": "Activate share account",
@@ -10014,7 +11190,7 @@
                 }
               ]
             },
-            "description": "",
+            "description": "A.1 (2026-12-19): until A.1 no account could be opened (every submission was a 500) and the stored record was returned with its customer. Responses now carry ids (customerId, productId), productName, the account number, status, currency, amounts and dates \u2014 never customer fields. Moves money: answers 501 NOT_BUILT_YET until the cash and its journal are built (GL posting PR 3). It used to change a status or a share count with no money behind it (IFRS 9 \u00a73.1.1: a deposit liability exists once the bank is party to the contract and has the funds).",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -10026,7 +11202,59 @@
               ]
             }
           },
-          "response": []
+          "response": [
+            {
+              "name": "501 not built yet",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/shareaccounts/{{shareAccountId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "shareaccounts",
+                    "{{shareAccountId}}"
+                  ],
+                  "query": [
+                    {
+                      "key": "command",
+                      "value": "activate"
+                    }
+                  ]
+                },
+                "description": "A.1 (2026-12-19): until A.1 no account could be opened (every submission was a 500) and the stored record was returned with its customer. Responses now carry ids (customerId, productId), productName, the account number, status, currency, amounts and dates \u2014 never customer fields. Moves money: answers 501 NOT_BUILT_YET until the cash and its journal are built (GL posting PR 3). It used to change a status or a share count with no money behind it (IFRS 9 \u00a73.1.1: a deposit liability exists once the bank is party to the contract and has the funds).",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "Not Implemented",
+              "code": 501,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": [\n    {\n      \"code\": \"NOT_BUILT_YET\",\n      \"message\": \"'activate' on share account 001-SH-0000001 moves money, which isn't built yet (the cash and its journal come with GL posting PR 3)\",\n      \"field\": null\n    }\n  ]\n}"
+            }
+          ]
         },
         {
           "name": "Close share account",
@@ -10056,7 +11284,7 @@
                 }
               ]
             },
-            "description": "",
+            "description": "A.1 (2026-12-19): until A.1 no account could be opened (every submission was a 500) and the stored record was returned with its customer. Responses now carry ids (customerId, productId), productName, the account number, status, currency, amounts and dates \u2014 never customer fields. Moves money: answers 501 NOT_BUILT_YET until the cash and its journal are built (GL posting PR 3). It used to change a status or a share count with no money behind it (IFRS 9 \u00a73.1.1: a deposit liability exists once the bank is party to the contract and has the funds).",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -10077,7 +11305,68 @@
               }
             }
           },
-          "response": []
+          "response": [
+            {
+              "name": "501 not built yet",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/shareaccounts/{{shareAccountId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "shareaccounts",
+                    "{{shareAccountId}}"
+                  ],
+                  "query": [
+                    {
+                      "key": "command",
+                      "value": "close"
+                    }
+                  ]
+                },
+                "description": "A.1 (2026-12-19): until A.1 no account could be opened (every submission was a 500) and the stored record was returned with its customer. Responses now carry ids (customerId, productId), productName, the account number, status, currency, amounts and dates \u2014 never customer fields. Moves money: answers 501 NOT_BUILT_YET until the cash and its journal are built (GL posting PR 3). It used to change a status or a share count with no money behind it (IFRS 9 \u00a73.1.1: a deposit liability exists once the bank is party to the contract and has the funds).",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"closedDate\": \"2026-04-08\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Not Implemented",
+              "code": 501,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": [\n    {\n      \"code\": \"NOT_BUILT_YET\",\n      \"message\": \"'close' on share account 001-SH-0000001 moves money, which isn't built yet (the cash and its journal come with GL posting PR 3)\",\n      \"field\": null\n    }\n  ]\n}"
+            }
+          ]
         },
         {
           "name": "Share account transactions",
@@ -10102,7 +11391,7 @@
                 "transactions"
               ]
             },
-            "description": "",
+            "description": "A.1 (2026-12-19): until A.1 no account could be opened (every submission was a 500) and the stored record was returned with its customer. Responses now carry ids (customerId, productId), productName, the account number, status, currency, amounts and dates \u2014 never customer fields. Share transactions: shareAccountId, transactionType, numberOfShares, unitPrice, totalAmount, transactionDate. Empty until purchase/redeem are built.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -10114,7 +11403,54 @@
               ]
             }
           },
-          "response": []
+          "response": [
+            {
+              "name": "200 page",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/shareaccounts/{{shareAccountId}}/transactions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "shareaccounts",
+                    "{{shareAccountId}}",
+                    "transactions"
+                  ]
+                },
+                "description": "A.1 (2026-12-19): until A.1 no account could be opened (every submission was a 500) and the stored record was returned with its customer. Responses now carry ids (customerId, productId), productName, the account number, status, currency, amounts and dates \u2014 never customer fields. Share transactions: shareAccountId, transactionType, numberOfShares, unitPrice, totalAmount, transactionDate. Empty until purchase/redeem are built.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"content\": [],\n    \"totalElements\": 0\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
+            }
+          ]
         },
         {
           "name": "Purchase shares",
@@ -10145,7 +11481,7 @@
                 }
               ]
             },
-            "description": "",
+            "description": "A.1 (2026-12-19): until A.1 no account could be opened (every submission was a 500) and the stored record was returned with its customer. Responses now carry ids (customerId, productId), productName, the account number, status, currency, amounts and dates \u2014 never customer fields. Moves money: answers 501 NOT_BUILT_YET until the cash and its journal are built (GL posting PR 3). It used to change a status or a share count with no money behind it (IFRS 9 \u00a73.1.1: a deposit liability exists once the bank is party to the contract and has the funds).",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -10166,7 +11502,69 @@
               }
             }
           },
-          "response": []
+          "response": [
+            {
+              "name": "501 not built yet",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/shareaccounts/{{shareAccountId}}/transactions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "shareaccounts",
+                    "{{shareAccountId}}",
+                    "transactions"
+                  ],
+                  "query": [
+                    {
+                      "key": "type",
+                      "value": "purchase"
+                    }
+                  ]
+                },
+                "description": "A.1 (2026-12-19): until A.1 no account could be opened (every submission was a 500) and the stored record was returned with its customer. Responses now carry ids (customerId, productId), productName, the account number, status, currency, amounts and dates \u2014 never customer fields. Moves money: answers 501 NOT_BUILT_YET until the cash and its journal are built (GL posting PR 3). It used to change a status or a share count with no money behind it (IFRS 9 \u00a73.1.1: a deposit liability exists once the bank is party to the contract and has the funds).",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"numberOfShares\": 50,\n  \"unitPrice\": 10.0\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Not Implemented",
+              "code": 501,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": [\n    {\n      \"code\": \"NOT_BUILT_YET\",\n      \"message\": \"'purchase' on share account 001-SH-0000001 moves money, which isn't built yet (the cash and its journal come with GL posting PR 3)\",\n      \"field\": null\n    }\n  ]\n}"
+            }
+          ]
         },
         {
           "name": "Redeem shares",
@@ -10197,7 +11595,7 @@
                 }
               ]
             },
-            "description": "",
+            "description": "A.1 (2026-12-19): until A.1 no account could be opened (every submission was a 500) and the stored record was returned with its customer. Responses now carry ids (customerId, productId), productName, the account number, status, currency, amounts and dates \u2014 never customer fields. Moves money: answers 501 NOT_BUILT_YET until the cash and its journal are built (GL posting PR 3). It used to change a status or a share count with no money behind it (IFRS 9 \u00a73.1.1: a deposit liability exists once the bank is party to the contract and has the funds).",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -10218,7 +11616,69 @@
               }
             }
           },
-          "response": []
+          "response": [
+            {
+              "name": "501 not built yet",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/shareaccounts/{{shareAccountId}}/transactions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "shareaccounts",
+                    "{{shareAccountId}}",
+                    "transactions"
+                  ],
+                  "query": [
+                    {
+                      "key": "type",
+                      "value": "redeem"
+                    }
+                  ]
+                },
+                "description": "A.1 (2026-12-19): until A.1 no account could be opened (every submission was a 500) and the stored record was returned with its customer. Responses now carry ids (customerId, productId), productName, the account number, status, currency, amounts and dates \u2014 never customer fields. Moves money: answers 501 NOT_BUILT_YET until the cash and its journal are built (GL posting PR 3). It used to change a status or a share count with no money behind it (IFRS 9 \u00a73.1.1: a deposit liability exists once the bank is party to the contract and has the funds).",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"numberOfShares\": 20,\n  \"unitPrice\": 10.0\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Not Implemented",
+              "code": 501,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": [\n    {\n      \"code\": \"NOT_BUILT_YET\",\n      \"message\": \"'redeem' on share account 001-SH-0000001 moves money, which isn't built yet (the cash and its journal come with GL posting PR 3)\",\n      \"field\": null\n    }\n  ]\n}"
+            }
+          ]
         }
       ]
     },

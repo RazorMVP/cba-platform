@@ -2492,12 +2492,29 @@ difference = actual_cash - closing_balance</pre>
 <tr><td>POST</td><td>/api/v1/fixeddepositproducts</td><td>Create FD product</td><td>ADMIN</td></tr>
 <tr><td>PUT</td><td>/api/v1/fixeddepositproducts/{id}</td><td>Update FD product</td><td>ADMIN</td></tr>
 <tr><td>DELETE</td><td>/api/v1/fixeddepositproducts/{id}</td><td>Delete FD product</td><td>ADMIN</td></tr>
-<tr><td>GET</td><td>/api/v1/fixeddepositaccounts</td><td>List FD accounts</td><td>Authenticated</td></tr>
-<tr><td>POST</td><td>/api/v1/fixeddepositaccounts</td><td>Submit FD application</td><td>ADMIN, TELLER</td></tr>
-<tr><td>POST</td><td>/api/v1/fixeddepositaccounts/{id}?command=approve</td><td>Approve FD account</td><td>ADMIN, TELLER</td></tr>
-<tr><td>POST</td><td>/api/v1/fixeddepositaccounts/{id}?command=activate</td><td>Activate FD account</td><td>ADMIN, TELLER</td></tr>
-<tr><td>POST</td><td>/api/v1/fixeddepositaccounts/{id}?command=prematureClose</td><td>Premature close (penalty applied)</td><td>ADMIN, TELLER</td></tr>
+<tr><td>GET</td><td>/api/v1/fixeddepositaccounts</td><td>List FD accounts (<code>?customerId=</code>)</td><td>ADMIN, TELLER; CUSTOMER own</td></tr>
+<tr><td>GET</td><td>/api/v1/fixeddepositaccounts/{id}</td><td>Get an FD account</td><td>ADMIN, TELLER; CUSTOMER own</td></tr>
+<tr><td>POST</td><td>/api/v1/fixeddepositaccounts</td><td>Submit an FD application <code>{customerId, productId, depositAmount, depositPeriod, depositPeriodType: DAYS|WEEKS|MONTHS|YEARS, expectedFirstDepositOnDate?}</code></td><td>ADMIN, TELLER; CUSTOMER own</td></tr>
+<tr><td>POST</td><td>/api/v1/fixeddepositaccounts/{id}?command=approve|reject</td><td>Decide a SUBMITTED application</td><td>ADMIN, TELLER</td></tr>
+<tr><td>POST</td><td>/api/v1/fixeddepositaccounts/{id}?command=activate|mature|prematureClose</td><td><code>501 NOT_BUILT_YET</code> — moves money (GL posting PR 3)</td><td>ADMIN, TELLER</td></tr>
 </table>
+<p><strong>Accounts (A.1, 2026-12-19).</strong> Until A.1 no fixed deposit account could be opened (every submission was a 500) and the endpoints returned the stored record with its customer. Now:</p>
+<ul>
+<li><strong>Submit</strong> gives the account a number from a database sequence (<code>001-FD-0000001</code>), the product's currency and its nominal rate; the amount must be within the product's minimum and maximum (<code>AMOUNT_OUT_OF_RANGE</code>) and the term within its minimum and maximum term (<code>TERM_OUT_OF_RANGE</code> — terms in different units are compared by the date they end on). It is refused with <code>400</code> when the customer hasn't completed KYC (<code>CUSTOMER_NOT_KYC_ACTIVE</code>) or the product is inactive (<code>PRODUCT_INACTIVE</code>). A missing required field is <code>400 VALIDATION_ERROR</code>; an unknown <code>depositPeriodType</code> is <code>400 INVALID_FIELD</code>.</li>
+<li><strong>Responses</strong> carry ids (<code>customerId</code>, <code>productId</code>), <code>productName</code>, the number, status, currency, amounts and dates — <strong>never customer fields</strong>.</li>
+<li><code>?command=approve</code> and <code>?command=reject</code> decide a <code>SUBMITTED</code> application only (else <code>409 INVALID_ACCOUNT_STATE</code>); an unknown command is <code>400 UNKNOWN_COMMAND</code>.</li>
+<li><strong>activate, mature and prematureClose move money and answer <code>501 NOT_BUILT_YET</code></strong> until the cash and its journal are built (GL posting PR 3). They used to change a status or a share count with no money behind it.</li>
+</ul>
+<pre><code>POST /api/v1/fixeddepositaccounts
+{"customerId":"…","productId":"…","depositAmount":50000,"depositPeriod":12,"depositPeriodType":"MONTHS"}
+
+201 {"data":{"id":"…","accountNumber":"001-FD-0000001","customerId":"…","productId":"…",
+  "productName":"12-month naira FD","status":"SUBMITTED","currencyCode":"NGN","depositAmount":50000.0000,
+  "depositPeriod":12,"depositPeriodType":"MONTHS","nominalAnnualInterestRate":12.0000,
+  "maturityInstruction":"HOLD_AMOUNT_IN_SAVINGS","submittedOnDate":"2026-12-19", …}}
+
+POST /api/v1/fixeddepositaccounts/{id}?command=activate
+501 {"data":null,"errors":[{"code":"NOT_BUILT_YET","message":"'activate' on fixed deposit 001-FD-0000001 moves money, which isn't built yet (…)"}]}</code></pre>
 </section>
 
 <!-- RECURRING DEPOSITS ───────────────────────────────────────────────────── -->
@@ -2508,10 +2525,20 @@ difference = actual_cash - closing_balance</pre>
 <tr><th>Method</th><th>Path</th><th>Description</th><th>Role</th></tr>
 <tr><td>GET</td><td>/api/v1/recurringdepositproducts</td><td>List RD products</td><td>Authenticated</td></tr>
 <tr><td>POST</td><td>/api/v1/recurringdepositproducts</td><td>Create RD product</td><td>ADMIN</td></tr>
-<tr><td>GET</td><td>/api/v1/recurringdepositaccounts</td><td>List RD accounts</td><td>Authenticated</td></tr>
-<tr><td>POST</td><td>/api/v1/recurringdepositaccounts</td><td>Submit RD application</td><td>ADMIN, TELLER</td></tr>
-<tr><td>POST</td><td>/api/v1/recurringdepositaccounts/{id}?command=approve</td><td>Approve / activate</td><td>ADMIN, TELLER</td></tr>
+<tr><td>GET</td><td>/api/v1/recurringdepositaccounts</td><td>List RD accounts (<code>?customerId=</code>)</td><td>ADMIN, TELLER; CUSTOMER own</td></tr>
+<tr><td>GET</td><td>/api/v1/recurringdepositaccounts/{id}</td><td>Get an RD account</td><td>ADMIN, TELLER; CUSTOMER own</td></tr>
+<tr><td>POST</td><td>/api/v1/recurringdepositaccounts</td><td>Submit an RD application <code>{customerId, productId, mandatoryRecommendedDepositAmount, depositPeriod, depositPeriodType, expectedFirstDepositOnDate?}</code></td><td>ADMIN, TELLER; CUSTOMER own</td></tr>
+<tr><td>POST</td><td>/api/v1/recurringdepositaccounts/{id}?command=approve|reject</td><td>Decide a SUBMITTED application</td><td>ADMIN, TELLER</td></tr>
+<tr><td>POST</td><td>/api/v1/recurringdepositaccounts/{id}?command=activate|mature|prematureClose</td><td><code>501 NOT_BUILT_YET</code> — moves money (GL posting PR 3)</td><td>ADMIN, TELLER</td></tr>
 </table>
+<p><strong>Accounts (A.1, 2026-12-19).</strong> Until A.1 no recurring deposit account could be opened (every submission was a 500) and the endpoints returned the stored record with its customer. Now:</p>
+<ul>
+<li><strong>Submit</strong> gives the account a number from a database sequence (<code>001-RD-0000001</code>), the product's currency and its nominal rate; the instalment (<code>mandatoryRecommendedDepositAmount</code>) must be within the product's minimum and maximum deposit amount (<code>AMOUNT_OUT_OF_RANGE</code>) and the term within its terms (<code>TERM_OUT_OF_RANGE</code>). It is refused with <code>400</code> when the customer hasn't completed KYC (<code>CUSTOMER_NOT_KYC_ACTIVE</code>) or the product is inactive (<code>PRODUCT_INACTIVE</code>). A missing required field is <code>400 VALIDATION_ERROR</code>; an unknown <code>depositPeriodType</code> is <code>400 INVALID_FIELD</code>.</li>
+<li><strong>Responses</strong> carry ids (<code>customerId</code>, <code>productId</code>), <code>productName</code>, the number, status, currency, amounts and dates — <strong>never customer fields</strong>.</li>
+<li><code>?command=approve</code> and <code>?command=reject</code> decide a <code>SUBMITTED</code> application only (else <code>409 INVALID_ACCOUNT_STATE</code>); an unknown command is <code>400 UNKNOWN_COMMAND</code>.</li>
+<li><strong>activate, mature and prematureClose move money and answer <code>501 NOT_BUILT_YET</code></strong> until the cash and its journal are built (GL posting PR 3). They used to change a status or a share count with no money behind it.</li>
+</ul>
+
 </section>
 
 <!-- SHARES ──────────────────────────────────────────────────────────────── -->
@@ -2523,12 +2550,22 @@ difference = actual_cash - closing_balance</pre>
 <tr><th>Method</th><th>Path</th><th>Description</th><th>Role</th></tr>
 <tr><td>GET</td><td>/api/v1/shareproducts</td><td>List share products</td><td>Authenticated</td></tr>
 <tr><td>POST</td><td>/api/v1/shareproducts</td><td>Create share product</td><td>ADMIN</td></tr>
-<tr><td>GET</td><td>/api/v1/shareaccounts</td><td>List share accounts</td><td>Authenticated</td></tr>
-<tr><td>POST</td><td>/api/v1/shareaccounts</td><td>Apply for shares</td><td>ADMIN, TELLER</td></tr>
-<tr><td>POST</td><td>/api/v1/shareaccounts/{id}?command=approve</td><td>Approve / activate / close</td><td>ADMIN, TELLER</td></tr>
-<tr><td>GET</td><td>/api/v1/shareaccounts/{id}/transactions</td><td>Share transactions</td><td>Authenticated</td></tr>
-<tr><td>POST</td><td>/api/v1/shareaccounts/{id}/transactions?type=purchase</td><td>Purchase / redeem shares</td><td>ADMIN, TELLER</td></tr>
+<tr><td>GET</td><td>/api/v1/shareaccounts</td><td>List share accounts (<code>?customerId=</code>)</td><td>ADMIN, TELLER; CUSTOMER own</td></tr>
+<tr><td>GET</td><td>/api/v1/shareaccounts/{id}</td><td>Get a share account</td><td>ADMIN, TELLER; CUSTOMER own</td></tr>
+<tr><td>POST</td><td>/api/v1/shareaccounts</td><td>Apply for shares <code>{customerId, productId, requestedShares}</code></td><td>ADMIN, TELLER; CUSTOMER own</td></tr>
+<tr><td>POST</td><td>/api/v1/shareaccounts/{id}?command=approve|reject</td><td>Decide a SUBMITTED application (approve grants the requested shares)</td><td>ADMIN, TELLER</td></tr>
+<tr><td>POST</td><td>/api/v1/shareaccounts/{id}?command=activate|close</td><td><code>501 NOT_BUILT_YET</code> — issue / pay out the shares (GL posting PR 3)</td><td>ADMIN, TELLER</td></tr>
+<tr><td>GET</td><td>/api/v1/shareaccounts/{id}/transactions</td><td>Share transactions (<code>shareAccountId</code>, type, shares, unit price, <code>totalAmount</code>, date)</td><td>ADMIN, TELLER; CUSTOMER own</td></tr>
+<tr><td>POST</td><td>/api/v1/shareaccounts/{id}/transactions?type=purchase|redeem</td><td><code>501 NOT_BUILT_YET</code> — moves money (GL posting PR 3); another type is <code>400 UNKNOWN_TRANSACTION_TYPE</code></td><td>ADMIN, TELLER</td></tr>
 </table>
+<p><strong>Accounts (A.1, 2026-12-19).</strong> Until A.1 no share account could be opened (every submission was a 500) and the endpoints returned the stored record with its customer. Now:</p>
+<ul>
+<li><strong>Submit</strong> gives the account a number from a database sequence (<code>001-SH-0000001</code>), the product's currency and the product's unit price, with no shares approved yet; the shares asked for must be within the product's minimum and maximum and no more than it has left to issue (<code>SHARES_OUT_OF_RANGE</code>). It is refused with <code>400</code> when the customer hasn't completed KYC (<code>CUSTOMER_NOT_KYC_ACTIVE</code>) or the product is inactive (<code>PRODUCT_INACTIVE</code>). A missing required field is <code>400 VALIDATION_ERROR</code>; an unknown <code>depositPeriodType</code> is <code>400 INVALID_FIELD</code>.</li>
+<li><strong>Responses</strong> carry ids (<code>customerId</code>, <code>productId</code>), <code>productName</code>, the number, status, currency, amounts and dates — <strong>never customer fields</strong>.</li>
+<li><code>?command=approve</code> and <code>?command=reject</code> decide a <code>SUBMITTED</code> application only (else <code>409 INVALID_ACCOUNT_STATE</code>); an unknown command is <code>400 UNKNOWN_COMMAND</code>.</li>
+<li><strong>activate, close, purchase and redeem move money and answer <code>501 NOT_BUILT_YET</code></strong> until the cash and its journal are built (GL posting PR 3). They used to change a status or a share count with no money behind it.</li>
+</ul>
+
 </section>
 
 <!-- LOAN EXTENSIONS ─────────────────────────────────────────────────────── -->
@@ -3672,34 +3709,31 @@ V59 seeds placeholders: stage 1 0–30 days 2%, stage 2 31–90 20%, stage 3 91+
 <tr><td>POST</td><td>/api/v1/fixeddepositproducts</td><td>Create FD product</td><td>ADMIN</td></tr>
 <tr><td>PUT</td><td>/api/v1/fixeddepositproducts/{id}</td><td>Update FD product</td><td>ADMIN</td></tr>
 <tr><td>DELETE</td><td>/api/v1/fixeddepositproducts/{id}</td><td>Delete FD product</td><td>ADMIN</td></tr>
-<tr><td>GET</td><td>/api/v1/fixeddepositaccounts</td><td>List FD accounts</td><td>ADMIN, TELLER</td></tr>
-<tr><td>POST</td><td>/api/v1/fixeddepositaccounts</td><td>Open FD account</td><td>ADMIN</td></tr>
-<tr><td>POST</td><td>/api/v1/fixeddepositaccounts/{id}?command=approve</td><td>Approve FD</td><td>ADMIN</td></tr>
-<tr><td>POST</td><td>/api/v1/fixeddepositaccounts/{id}?command=activate</td><td>Activate FD</td><td>ADMIN</td></tr>
-<tr><td>POST</td><td>/api/v1/fixeddepositaccounts/{id}?command=prematureClose</td><td>Premature close FD</td><td>ADMIN</td></tr>
-<tr><td>POST</td><td>/api/v1/fixeddepositaccounts/{id}?command=mature</td><td>Mature FD</td><td>ADMIN</td></tr>
+<tr><td>GET</td><td>/api/v1/fixeddepositaccounts</td><td>List FD accounts</td><td>ADMIN, TELLER; CUSTOMER own</td></tr>
+<tr><td>GET</td><td>/api/v1/fixeddepositaccounts/{id}</td><td>Get FD account</td><td>ADMIN, TELLER; CUSTOMER own</td></tr>
+<tr><td>POST</td><td>/api/v1/fixeddepositaccounts</td><td>Submit FD application (A.1)</td><td>ADMIN, TELLER; CUSTOMER own</td></tr>
+<tr><td>POST</td><td>/api/v1/fixeddepositaccounts/{id}?command=approve|reject</td><td>Decide FD application</td><td>ADMIN, TELLER</td></tr>
+<tr><td>POST</td><td>/api/v1/fixeddepositaccounts/{id}?command=activate|mature|prematureClose</td><td>501 NOT_BUILT_YET (A.1)</td><td>ADMIN, TELLER</td></tr>
 <!-- Recurring Deposit -->
 <tr><td>GET</td><td>/api/v1/recurringdepositproducts</td><td>List RD products</td><td>All roles</td></tr>
 <tr><td>POST</td><td>/api/v1/recurringdepositproducts</td><td>Create RD product</td><td>ADMIN</td></tr>
 <tr><td>PUT</td><td>/api/v1/recurringdepositproducts/{id}</td><td>Update RD product</td><td>ADMIN</td></tr>
-<tr><td>GET</td><td>/api/v1/recurringdepositaccounts</td><td>List RD accounts</td><td>ADMIN, TELLER</td></tr>
-<tr><td>POST</td><td>/api/v1/recurringdepositaccounts</td><td>Open RD account</td><td>ADMIN</td></tr>
-<tr><td>POST</td><td>/api/v1/recurringdepositaccounts/{id}?command=approve</td><td>Approve RD</td><td>ADMIN</td></tr>
-<tr><td>POST</td><td>/api/v1/recurringdepositaccounts/{id}?command=activate</td><td>Activate RD</td><td>ADMIN</td></tr>
-<tr><td>POST</td><td>/api/v1/recurringdepositaccounts/{id}?command=prematureClose</td><td>Premature close RD</td><td>ADMIN</td></tr>
-<tr><td>POST</td><td>/api/v1/recurringdepositaccounts/{id}?command=mature</td><td>Mature RD</td><td>ADMIN</td></tr>
+<tr><td>GET</td><td>/api/v1/recurringdepositaccounts</td><td>List RD accounts</td><td>ADMIN, TELLER; CUSTOMER own</td></tr>
+<tr><td>GET</td><td>/api/v1/recurringdepositaccounts/{id}</td><td>Get RD account</td><td>ADMIN, TELLER; CUSTOMER own</td></tr>
+<tr><td>POST</td><td>/api/v1/recurringdepositaccounts</td><td>Submit RD application (A.1)</td><td>ADMIN, TELLER; CUSTOMER own</td></tr>
+<tr><td>POST</td><td>/api/v1/recurringdepositaccounts/{id}?command=approve|reject</td><td>Decide RD application</td><td>ADMIN, TELLER</td></tr>
+<tr><td>POST</td><td>/api/v1/recurringdepositaccounts/{id}?command=activate|mature|prematureClose</td><td>501 NOT_BUILT_YET (A.1)</td><td>ADMIN, TELLER</td></tr>
 <!-- Shares -->
 <tr><td>GET</td><td>/api/v1/shareproducts</td><td>List share products</td><td>All roles</td></tr>
 <tr><td>POST</td><td>/api/v1/shareproducts</td><td>Create share product</td><td>ADMIN</td></tr>
 <tr><td>PUT</td><td>/api/v1/shareproducts/{id}</td><td>Update share product</td><td>ADMIN</td></tr>
-<tr><td>GET</td><td>/api/v1/shareaccounts</td><td>List share accounts</td><td>ADMIN</td></tr>
-<tr><td>POST</td><td>/api/v1/shareaccounts</td><td>Open share account</td><td>ADMIN</td></tr>
-<tr><td>POST</td><td>/api/v1/shareaccounts/{id}?command=approve</td><td>Approve share account</td><td>ADMIN</td></tr>
-<tr><td>POST</td><td>/api/v1/shareaccounts/{id}?command=activate</td><td>Activate share account</td><td>ADMIN</td></tr>
-<tr><td>POST</td><td>/api/v1/shareaccounts/{id}?command=close</td><td>Close share account</td><td>ADMIN</td></tr>
-<tr><td>GET</td><td>/api/v1/shareaccounts/{id}/transactions</td><td>Share transactions</td><td>ADMIN</td></tr>
-<tr><td>POST</td><td>/api/v1/shareaccounts/{id}/transactions?type=purchase</td><td>Purchase shares</td><td>ADMIN</td></tr>
-<tr><td>POST</td><td>/api/v1/shareaccounts/{id}/transactions?type=redeem</td><td>Redeem shares</td><td>ADMIN</td></tr>
+<tr><td>GET</td><td>/api/v1/shareaccounts</td><td>List share accounts</td><td>ADMIN, TELLER; CUSTOMER own</td></tr>
+<tr><td>GET</td><td>/api/v1/shareaccounts/{id}</td><td>Get share account</td><td>ADMIN, TELLER; CUSTOMER own</td></tr>
+<tr><td>POST</td><td>/api/v1/shareaccounts</td><td>Apply for shares (A.1)</td><td>ADMIN, TELLER; CUSTOMER own</td></tr>
+<tr><td>POST</td><td>/api/v1/shareaccounts/{id}?command=approve|reject</td><td>Decide share application</td><td>ADMIN, TELLER</td></tr>
+<tr><td>POST</td><td>/api/v1/shareaccounts/{id}?command=activate|close</td><td>501 NOT_BUILT_YET (A.1)</td><td>ADMIN, TELLER</td></tr>
+<tr><td>GET</td><td>/api/v1/shareaccounts/{id}/transactions</td><td>Share transactions</td><td>ADMIN, TELLER; CUSTOMER own</td></tr>
+<tr><td>POST</td><td>/api/v1/shareaccounts/{id}/transactions?type=purchase|redeem</td><td>501 NOT_BUILT_YET (A.1)</td><td>ADMIN, TELLER</td></tr>
 <!-- Teller / Cash -->
 <tr><td>GET</td><td>/api/v1/tellers</td><td>List tellers</td><td>ADMIN, TELLER</td></tr>
 <tr><td>POST</td><td>/api/v1/tellers</td><td>Create teller</td><td>ADMIN</td></tr>

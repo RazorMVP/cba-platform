@@ -22,6 +22,10 @@ public class ShareAccount {
     @Column(name = "tenant_id")
     private UUID tenantId;
 
+    /** 001-SH-0000001 — from a database sequence (A.1). */
+    @Column(name = "account_number", nullable = false, unique = true, length = 50)
+    private String accountNumber;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "customer_id", nullable = false)
     private Customer customer;
@@ -41,8 +45,8 @@ public class ShareAccount {
     @Column(name = "requested_shares")
     private Long requestedShares;
 
-    @Column(name = "approved_shares")
-    private Long approvedShares;
+    @Column(name = "approved_shares", nullable = false)
+    private Long approvedShares = 0L; // NOT NULL: null at submission was a 500 on every application
 
     @Column(name = "total_shares_held")
     private Long totalSharesHeld = 0L;
@@ -58,6 +62,9 @@ public class ShareAccount {
 
     @Column(name = "activated_on_date")
     private LocalDate activatedOnDate;
+
+    @Column(name = "rejected_on_date")
+    private LocalDate rejectedOnDate;
 
     @Column(name = "closed_on_date")
     private LocalDate closedOnDate;

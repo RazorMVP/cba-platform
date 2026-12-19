@@ -23,7 +23,13 @@ public enum ReferenceKind {
     /** The released tombstone for a card reference the backend never saw. */
     CARD_RELEASE_TOMBSTONE("hold_reference_seq", "CRV-", 8),
     TELLER_CASH("cash_reference_seq", "CASH-", 8),
-    FRAUD_CASE("fraud_case_number_seq", "CASE-", 6);
+    FRAUD_CASE("fraud_case_number_seq", "CASE-", 6),
+    /** A fixed deposit account (V76, A.1). */
+    FIXED_DEPOSIT("fixed_deposit_number_seq", "001-FD-", 7),
+    /** A recurring deposit account (V76, A.1). */
+    RECURRING_DEPOSIT("recurring_deposit_number_seq", "001-RD-", 7),
+    /** A share account (V76, A.1). */
+    SHARE_ACCOUNT("share_account_number_seq", "001-SH-", 7);
 
     private final String sequence;
     private final String prefix;

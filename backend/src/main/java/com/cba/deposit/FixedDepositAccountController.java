@@ -3,6 +3,7 @@ package com.cba.deposit;
 import com.cba.common.response.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -23,7 +24,7 @@ public class FixedDepositAccountController {
     @Operation(summary = "List fixed deposit accounts (optionally filtered by ?customerId=)")
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN','TELLER') or (hasRole('CUSTOMER') and @customerAccess.isCustomer(#customerId))")
-    public ApiResponse<Page<FixedDepositAccount>> list(
+    public ApiResponse<Page<FixedDepositAccountResponse>> list(
             @RequestParam(required = false) UUID customerId,
             Pageable pageable) {
         return ApiResponse.ok(service.listAccounts(customerId, pageable));
@@ -32,32 +33,27 @@ public class FixedDepositAccountController {
     @Operation(summary = "Get a fixed deposit account by ID")
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN','TELLER') or (hasRole('CUSTOMER') and @customerAccess.isFixedDepositOwner(#id))")
-    public ApiResponse<FixedDepositAccount> get(@PathVariable UUID id) {
-        return ApiResponse.ok(service.getAccount(id));
+    public ApiResponse<FixedDepositAccountResponse> get(@PathVariable UUID id) {
+        return ApiResponse.ok(service.getAccountResponse(id));
     }
 
     @Operation(summary = "Submit a new fixed deposit application")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAnyRole('ADMIN','TELLER') or (hasRole('CUSTOMER') and @customerAccess.isCustomer(#req.customerId()))")
-    public ApiResponse<FixedDepositAccount> submit(@RequestBody FixedDepositService.SubmitFdRequest req) {
+    public ApiResponse<FixedDepositAccountResponse> submit(@Valid @RequestBody FixedDepositService.SubmitFdRequest req) {
         return ApiResponse.ok(service.submitApplication(req));
     }
 
-    @Operation(summary = "Execute a lifecycle command (?command=approve|activate|reject|prematureClose|mature)")
+    @Operation(summary = "Decide an application (?command=approve|reject)",
+            description = "approve and reject need a SUBMITTED application (else 409 INVALID_ACCOUNT_STATE). "
+                    + "activate, prematureClose and mature move money and answer 501 NOT_BUILT_YET until the cash "
+                    + "and its journal are built (GL posting PR 3). Any other command is 400 UNKNOWN_COMMAND.")
     @PostMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN','TELLER')")
-    public ApiResponse<FixedDepositAccount> command(
+    public ApiResponse<FixedDepositAccountResponse> command(
             @PathVariable UUID id,
             @RequestParam String command) {
-        FixedDepositAccount result = switch (command) {
-            case "approve" -> service.approveAccount(id);
-            case "activate" -> service.activateAccount(id);
-            case "reject" -> service.rejectAccount(id);
-            case "prematureClose" -> service.prematureClose(id);
-            case "mature" -> service.matureAccount(id);
-            default -> throw new IllegalArgumentException("Unknown command: " + command);
-        };
-        return ApiResponse.ok(result);
+        return ApiResponse.ok(service.command(id, command));
     }
 }

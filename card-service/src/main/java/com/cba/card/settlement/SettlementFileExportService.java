@@ -1,5 +1,6 @@
 package com.cba.card.settlement;
 
+import com.cba.card.common.BankTime;
 import com.cba.card.card.CardSecrets;
 import com.cba.card.common.CbaException;
 import lombok.RequiredArgsConstructor;
@@ -66,14 +67,14 @@ public class SettlementFileExportService {
 
     // ── Scheduled jobs ────────────────────────────────────────────────────────
 
-    @Scheduled(cron = "${card.settlement.export.export-cron:0 58 23 * * *}")
+    @Scheduled(cron = "${card.settlement.export.export-cron:0 58 23 * * *}", zone = "${app.bank.time-zone:Africa/Lagos}")
     public void runNightlyExport() {
         if (!props.isAcquirer()) {
             log.info("Settlement file export skipped: card.settlement.export.role is {} — an issuer sends no "
                     + "presentment files", props.getRole());
             return;
         }
-        LocalDate today = LocalDate.now();
+        LocalDate today = BankTime.today();
         LocalDate from = today.minusDays(Math.max(props.getLookbackDays(), 0));
         List<SettlementBatch> batches = batchRepository
                 .findByStatusInAndSettlementDateBetweenOrderBySettlementDateAsc(EXPORTABLE, from, today);

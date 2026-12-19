@@ -1,5 +1,6 @@
 package com.cba.card.dispute;
 
+import com.cba.card.common.BankTime;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -34,10 +35,10 @@ public class ChargebackTimeframeEnforcer {
     private final RetrievalRequestRepository retrievalRepository;
     private final RepresentmentRepository    representmentRepository;
 
-    @Scheduled(cron = "0 0 2 * * *")
+    @Scheduled(cron = "0 0 2 * * *", zone = "${app.bank.time-zone:Africa/Lagos}")
     @Transactional
     public void enforceTimeframes() {
-        LocalDate today = LocalDate.now();
+        LocalDate today = BankTime.today();
         log.info("ChargebackTimeframeEnforcer running for date={}", today);
 
         expireRetrievalRequests(today);

@@ -76,6 +76,11 @@ app:
   # APP_AUTH_BYPASS=true for local dev only). The bypass bean is @ConditionalOnProperty,
   # so at false/absent it is never created.
   auth-bypass: ${APP_AUTH_BYPASS:false}
+  bank:
+    # The bank's time zone (Z.2): the settlement batch date, scheme report, dispute and chargeback dates, card
+    # expiry and the nightly crons follow its calendar day — never the server's (UTC in the containers). Same
+    # setting as the backend; set it before go-live, changing it is a restart (BankTimeZoneEnvironmentPostProcessor).
+    time-zone: ${BANK_TIME_ZONE:Africa/Lagos}
 
 # Card service specific config
 card:
@@ -114,7 +119,7 @@ card:
     # refused (CBN 2012 §3.7). A card product's max_wallet_balance / daily_wallet_load override these.
     # NGN = the CBN stored-value limits (§4.2, §4.3), which bind prepaid cards until full KYC (§5.2).
     # Currencies not listed are not limited (§5.1: the issuer sets prepaid limits).
-    limit-zone: Africa/Lagos      # calendar day of the daily load limit
+    # limit-zone: the calendar day of the daily load limit — unset = the bank's zone (app.bank.time-zone, Z.2)
     limits:
       NGN:
         max-balance: 250000

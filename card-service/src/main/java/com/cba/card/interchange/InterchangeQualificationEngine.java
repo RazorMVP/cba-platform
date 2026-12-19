@@ -1,5 +1,6 @@
 package com.cba.card.interchange;
 
+import com.cba.card.common.BankTime;
 import com.cba.card.auth.AuthorizationLog;
 import com.cba.card.auth.AuthorizationLogRepository;
 import com.cba.card.auth.CardAuthorizationService;
@@ -17,7 +18,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.LocalDate;
 import java.util.Currency;
 import java.util.EnumSet;
 import java.util.List;
@@ -124,7 +124,7 @@ public class InterchangeQualificationEngine {
             BigDecimal baseRaw = BigDecimal.ZERO;
             BigDecimal crossBorderRaw = BigDecimal.ZERO;
             BigDecimal currencyRaw = BigDecimal.ZERO;
-            for (SchemeFee f : feeRepo.findActiveByScheme(s, LocalDate.now())) {
+            for (SchemeFee f : feeRepo.findActiveByScheme(s, BankTime.today())) {
                 SchemeFeeType type = f.getFeeType();
                 boolean applies = BASE_FEES.contains(type)
                         || (type == SchemeFeeType.CROSS_BORDER && crossBorder)
@@ -262,7 +262,7 @@ public class InterchangeQualificationEngine {
     /** The most specific active rate: exact MCC first, then the catch-all (null MCC). */
     private InterchangeRate qualifyRate(String scheme, CardType cardType,
                                         TransactionType txnType, ChannelType channel, String mcc) {
-        List<InterchangeRate> matches = rateRepo.findBestMatch(scheme, cardType, txnType, channel, mcc, LocalDate.now());
+        List<InterchangeRate> matches = rateRepo.findBestMatch(scheme, cardType, txnType, channel, mcc, BankTime.today());
         if (matches.isEmpty()) return null;
         InterchangeRate best = matches.get(0);
         if (mcc != null && !mcc.isBlank() && best.getMccCategory() == null) {

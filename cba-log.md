@@ -57,6 +57,47 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 128) — 2026-12-19
+**Z.2 — card-service's day is the bank's day, not the server's.**
+
+What was wrong: card-service took every "today" from the JVM's default zone, which is UTC in the containers and on the CI runners.
+- **21 `LocalDate.now()` calls.** These set the settlement batch date (`openOrGetTodaysBatch`), the refund settlement date, the scheme-report "date not closed" check, reconciliation's "today" and date filters, dispute and chargeback deadlines, bureau production and dispatch dates, the interchange rate and scheme-fee effective date, and the Open Banking analytics windows. **Between 00:00 and 01:00 Lagos an approval went into yesterday's settlement batch.**
+- **Card expiry used `YearMonth.now()`** at issue, in the CoB expiry and in the fraud `CARD_EXPIRED` rule. On the 1st of a month, a card could be called expired, or not, an hour off.
+- **The crons ran on UTC:** batch close 23:57, expiry and export 23:58, chargeback deadlines 02:00. In Lagos they fired an hour late; the 23:57 close ran at 00:57 the next Lagos day.
+- **The terminal simulator built DE7, DE12 and DE13 from one `LocalDateTime.now()`.** DE7 (transmission date and time) is GMT by ISO 8583, and it was correct only because the JVM happened to be UTC. DE12/DE13 (local time and date) were therefore GMT too.
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| NEW `card/common/BankTime.java` | `today()`, `month()`, `localNow()`, `utcNow()`, `zone()`, `startOf(date)`; a fixable `Clock` (`useClock` / `useSystemClock`) — the backend's `BankTime` plus month and the two ISO 8583 clocks |
+| NEW `card/common/BankTimeZoneEnvironmentPostProcessor.java` + `META-INF/spring.factories` | reads `app.bank.time-zone`, refuses an unknown zone, sets `BankTime` and the JVM default before any bean or connection (so the settlement export's `created_at::date` is the bank's day) |
+| `application.yml` | `app.bank.time-zone: ${BANK_TIME_ZONE:Africa/Lagos}`; `card.prepaid.limit-zone` no longer set (unset = the bank's zone) |
+| `SettlementService`, `SettlementFileExportService`, `SchemeSettlementService`, `ReconciliationService`, `DisputeService`, `ChargebackTimeframeEnforcer`, `BureauService`, `InterchangeQualificationEngine`, `CardApiController` | `LocalDate.now()` → `BankTime.today()` (21 calls); reconciliation's date filter starts at `BankTime.startOf` (was `ZoneId.systemDefault()`) |
+| `CardService`, `FraudContext` | `YearMonth.now()` → `BankTime.month()` |
+| `Iso8583Builder`, `TerminalSimulatorService` | DE7 `BankTime.utcNow()` (GMT); DE12, DE13 and the RRN `BankTime.localNow()` |
+| 4 `@Scheduled` crons | `zone = "${app.bank.time-zone:Africa/Lagos}"` |
+| `PrepaidLimitProperties` | `limitZone` blank → `BankTime.zone()` (was a second hard-coded `Africa/Lagos`) |
+| `card-service/pom.xml` | Surefire `-Duser.timezone=UTC` (both argLines) |
+| `infrastructure/k8s/configmaps/card-service-config.yaml` | `BANK_TIME_ZONE: "Africa/Lagos"` |
+| NEW `BankDayIntegrationTest` | commit A (`dbae7ba`) pinned the UTC JVM and session on main. Now: JVM and session are Lagos; an approval at 00:30 Lagos (fixed clock) opens that Lagos day's batch |
+| NEW `BankTimeTest`, `NoSystemClockGuardTest` | `BankTimeTest`: day and month across New Year in Lagos; DE7 GMT vs DE12/13 local; `startOf`; prepaid limit zone; the post-processor. Guard: no `LocalDate`/`LocalDateTime`/`YearMonth.now()`, `ZoneId.systemDefault()` or `CURRENT_DATE`, and no cron without `zone` |
+| `CLAUDE.md`, `docs/integration-runbook.md` §9a | card-service version row; Bank time rule for card-service; set `BANK_TIME_ZONE` in both configmaps |
+
+#### Key Patterns / Decisions (plan `docs/plans/2026-12-19-z1-z2-bank-day-a2-c4.md`, D1a/D2a as Z.1)
+- **One setting for both services.** `BANK_TIME_ZONE` must be the same in the backend and card-service, or a purchase and its clearing land on different days. `card.prepaid.limit-zone` stays an override for the rare product that needs another day, but it is no longer a second default.
+- **DE7 is GMT whatever the bank's zone** (ISO 8583:1987). It is the one time field that must not follow the bank. `authorization_log.transmission_datetime` and DE90 reversal matching (cont. 105) compare it as sent, so it is unchanged in the containers.
+- `OffsetDateTime.now()` and `Instant.now()` are instants and stay. `hibernate.jdbc.time_zone: UTC` and every column being `timestamptz` keep stored values unchanged.
+- fep-service needs nothing: it takes dates from the message.
+- Next in the plan: **A.2** (term deposits run on the deposit-account engine), then **C.4** (card-service USD defaults).
+
+#### Build Verification
+- Commit A: `BankDayIntegrationTest` 1/1 on main (JVM and session UTC).
+- New tests: `BankDayIntegrationTest` 2/2, `BankTimeTest` 5/5, `NoSystemClockGuardTest` 1/1. Against the old code, the batch test fails (the batch was dated by the UTC clock) and so does the guard.
+- `./mvnw clean verify -Pfull-integration`: **426/426**, BUILD SUCCESS, OpenAPI snapshot unchanged.
+
+#### Gate
+- API surface unchanged — verified via gate grep; no api-reference/postman edits owed. The terminal simulator's DE12/DE13 now carry the bank's local time (DE7 stays GMT); settlement and dispute dates are bank days.
+
 ### Session 125 (cont. 127) — 2026-12-19
 **Z.1 — the backend's day is the bank's day, not the server's.**
 

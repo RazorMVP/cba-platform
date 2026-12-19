@@ -1,5 +1,6 @@
 package com.cba.card.wallet;
 
+import com.cba.card.common.BankTime;
 import lombok.Getter;
 import lombok.Setter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -16,7 +17,7 @@ import java.util.Map;
  * <pre>
  * card:
  *   prepaid:
- *     limit-zone: Africa/Lagos        # the calendar day of the daily load limit
+ *     limit-zone: Africa/Lagos        # the calendar day of the daily load limit; default: the bank's zone
  *     limits:
  *       NGN:
  *         max-balance: 250000         # CBN stored-value guidelines 2012 §4.3 (§5.2 until full KYC)
@@ -33,8 +34,8 @@ public class PrepaidLimitProperties {
     /** Currency (ISO alpha) → limits. */
     private Map<String, Limit> limits = new LinkedHashMap<>();
 
-    /** The time zone whose calendar day the daily load limit counts. */
-    private String limitZone = "Africa/Lagos";
+    /** The time zone whose calendar day the daily load limit counts; blank = the bank's zone (Z.2). */
+    private String limitZone;
 
     @Getter @Setter
     public static class Limit {
@@ -54,6 +55,6 @@ public class PrepaidLimitProperties {
     }
 
     public ZoneId zone() {
-        return ZoneId.of(limitZone == null || limitZone.isBlank() ? "Africa/Lagos" : limitZone);
+        return limitZone == null || limitZone.isBlank() ? BankTime.zone() : ZoneId.of(limitZone.trim());
     }
 }

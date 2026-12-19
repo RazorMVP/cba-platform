@@ -1,5 +1,6 @@
 package com.cba.card.fraud;
 
+import com.cba.card.common.BankTime;
 import com.cba.card.card.Card;
 import com.cba.card.card.CardStatus;
 import com.cba.card.card.CardType;
@@ -43,7 +44,7 @@ public record FraudContext(
     public boolean isCardExpired() {
         if (card == null) return false;
         String exp = card.getExpiryDate(); // YYMM
-        String now = java.time.YearMonth.now()
+        String now = BankTime.month()
                 .format(java.time.format.DateTimeFormatter.ofPattern("yyMM"));
         return exp.compareTo(now) < 0;
     }

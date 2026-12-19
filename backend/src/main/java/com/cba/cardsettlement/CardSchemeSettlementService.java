@@ -1,5 +1,7 @@
 package com.cba.cardsettlement;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.account.AccountGlPosting;
 import com.cba.audit.AuditLogService;
 import com.cba.cardsettlement.dto.CardSchemeSettlementRequest;
@@ -11,7 +13,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.util.Currency;
 import java.util.Locale;
 import java.util.UUID;
@@ -65,7 +66,7 @@ public class CardSchemeSettlementService {
         }
 
         String reason = !SCHEMES.contains(scheme) ? "UNKNOWN_SCHEME"
-                : !request.settlementDate().isBefore(LocalDate.now()) ? "DATE_NOT_CLOSED"
+                : !request.settlementDate().isBefore(BankTime.today()) ? "DATE_NOT_CLOSED"
                 : invalid(amount, expected, currency);
         if (reason == null && difference.abs().compareTo(properties.toleranceFor(currency)) > 0) {
             log.warn("Card scheme settlement {} refused: reported {} − expected {} = {} {} is over the tolerance {}",
@@ -86,7 +87,7 @@ public class CardSchemeSettlementService {
         settlement.setExpectedAmount(expected);
         settlement.setDifference(difference);
         settlement.setCreatedBy(actor);
-        String journal = accountGlPosting.postCardSchemeSettlement(amount, expected, currency, LocalDate.now(),
+        String journal = accountGlPosting.postCardSchemeSettlement(amount, expected, currency, BankTime.today(),
                 "Card scheme settlement " + scheme + " " + request.settlementDate() + " " + currency,
                 settlement.getId(), reference);
         settlement.setJournalTransactionId(journal);

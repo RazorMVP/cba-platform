@@ -1,5 +1,7 @@
 package com.cba.integration;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.cob.CobJobDefinition;
 import com.cba.cob.CobRunner;
 import com.cba.cob.CobJobService;
@@ -66,7 +68,7 @@ class CobJobsIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("standing orders: executes every due order (more than one page) and isolates a failing one")
     void standingOrders_executesAllDue_andIsolatesFailure() throws Exception {
-        LocalDate businessDate = LocalDate.now();
+        LocalDate businessDate = BankTime.today();
         BigDecimal amount = new BigDecimal("10.00");
 
         // 25 orders > the old reader's page size of 20, and each on its own pair of
@@ -125,7 +127,7 @@ class CobJobsIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("arrears: flags a loan with an overdue instalment, and clears it against an earlier date")
     void arrears_classifiesAgainstBusinessDate() throws Exception {
-        JobExecution today = run(arrearsJob, LocalDate.now());
+        JobExecution today = run(arrearsJob, BankTime.today());
         assertThat(today.getStatus()).isEqualTo(BatchStatus.COMPLETED);
         assertThat(loanStatus(DEMO_LOAN)).isEqualTo("IN_ARREARS");
 
@@ -141,7 +143,7 @@ class CobJobsIT extends AbstractIntegrationTest {
     void interestAccrual_postsBalancedJournalPair() throws Exception {
         // 36,500.00 at the seeded 2.50% → exactly 2.5000 a day.
         UUID account = account("TST-INT", new BigDecimal("36500.00"), LocalDate.of(2025, 1, 1));
-        LocalDate businessDate = LocalDate.now();
+        LocalDate businessDate = BankTime.today();
 
         JobExecution execution = run(interestJob, businessDate);
 
@@ -180,7 +182,7 @@ class CobJobsIT extends AbstractIntegrationTest {
                 UUID.class);
         jdbc.update("DELETE FROM financial_activity_accounts WHERE financial_activity = 'EXPENSE_INTEREST_ON_SAVINGS'");
         try {
-            JobExecution execution = run(interestJob, LocalDate.now());
+            JobExecution execution = run(interestJob, BankTime.today());
 
             assertThat(execution.getStatus()).isEqualTo(BatchStatus.FAILED);
             assertThat(balance(account)).isEqualByComparingTo("36500.00");
@@ -239,7 +241,7 @@ class CobJobsIT extends AbstractIntegrationTest {
         CobRunView run = cobJobService.runNow("arrearsClassificationJob");
 
         assertThat(run.status()).isEqualTo("SUCCESS");
-        assertThat(run.businessDate()).isEqualTo(LocalDate.now().toString());
+        assertThat(run.businessDate()).isEqualTo(BankTime.today().toString());
         assertThat(run.errorMessage()).isNull();
         assertThat(cobJobService.history("arrearsClassificationJob"))
                 .extracting(CobRunView::id).contains(run.id());

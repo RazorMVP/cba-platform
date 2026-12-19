@@ -1,12 +1,12 @@
 package com.cba.cob;
 
+
+import com.cba.common.time.BankTime;
 import lombok.RequiredArgsConstructor;
 import org.quartz.DisallowConcurrentExecution;
 import org.quartz.JobExecutionContext;
 import org.springframework.scheduling.quartz.QuartzJobBean;
 import org.springframework.stereotype.Component;
-
-import java.time.LocalDate;
 
 /**
  * Fired nightly by the single CoB Quartz trigger; runs every CoB job in sequence
@@ -25,6 +25,6 @@ public class CloseOfBusinessQuartzJob extends QuartzJobBean {
 
     @Override
     protected void executeInternal(JobExecutionContext context) {
-        cobRunner.runAll(LocalDate.now());
+        cobRunner.runAll(BankTime.today());
     }
 }

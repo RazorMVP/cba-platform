@@ -1,5 +1,7 @@
 package com.cba.group;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.audit.AuditLogService;
 import com.cba.common.exception.CbaException;
 import com.cba.customer.Customer;
@@ -83,7 +85,7 @@ class GroupServiceTest {
                 return g;
             });
 
-            GroupRequest req = new GroupRequest("Savings Circle A", null, officeId, null, null, LocalDate.now());
+            GroupRequest req = new GroupRequest("Savings Circle A", null, officeId, null, null, BankTime.today());
             GroupResponse result = groupService.createGroup(req);
             assertThat(result.name()).isEqualTo("Savings Circle A");
             assertThat(result.status()).isEqualTo(Group.Status.ACTIVE);
@@ -223,7 +225,7 @@ class GroupServiceTest {
         @Test
         @DisplayName("generateCollectionSheet creates sheet for group with no active members")
         void generateCollectionSheet_emptyMembers() {
-            LocalDate meetingDate = LocalDate.now().plusDays(7);
+            LocalDate meetingDate = BankTime.today().plusDays(7);
             when(groupRepository.findById(groupId)).thenReturn(Optional.of(group));
             when(sheetRepository.findByGroupIdAndMeetingDate(groupId, meetingDate))
                 .thenReturn(Optional.empty());
@@ -242,7 +244,7 @@ class GroupServiceTest {
         @Test
         @DisplayName("generateCollectionSheet throws when sheet already exists for date")
         void generateCollectionSheet_duplicate_throws() {
-            LocalDate meetingDate = LocalDate.now().plusDays(7);
+            LocalDate meetingDate = BankTime.today().plusDays(7);
             when(groupRepository.findById(groupId)).thenReturn(Optional.of(group));
             when(sheetRepository.findByGroupIdAndMeetingDate(groupId, meetingDate))
                 .thenReturn(Optional.of(new CollectionSheet()));

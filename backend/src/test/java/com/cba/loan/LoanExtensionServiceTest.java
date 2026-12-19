@@ -1,5 +1,7 @@
 package com.cba.loan;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.audit.AuditLogService;
 import com.cba.common.exception.CbaException;
 import org.junit.jupiter.api.BeforeEach;
@@ -14,7 +16,6 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -302,7 +303,7 @@ class LoanExtensionServiceTest {
             when(reagingRepository.save(any())).thenReturn(saved);
 
             LoanExtensionService.ReagingRequest req = new LoanExtensionService.ReagingRequest(
-                1, LoanReagingRequest.FrequencyType.MONTHS, LocalDate.now().plusMonths(1), 3, false
+                1, LoanReagingRequest.FrequencyType.MONTHS, BankTime.today().plusMonths(1), 3, false
             );
             LoanReagingRequest result = service.createReaging(loanId, req);
             assertThat(result.getStatus()).isEqualTo(LoanReagingRequest.Status.PENDING);

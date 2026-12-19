@@ -1,5 +1,7 @@
 package com.cba.audit;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.common.response.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -12,7 +14,6 @@ import org.springframework.web.bind.annotation.*;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.UUID;
 
 @Tag(name = "Audit Log", description = "Immutable platform audit trail — every state-changing operation recorded with before/after values, user and timestamp")
@@ -55,8 +56,9 @@ public class AuditController {
             return ApiResponse.ok(auditLogRepository.findByChangedBy(changedBy, pageable));
         }
         if (entityType != null && from != null && to != null) {
-            Instant fromInstant = from.atStartOfDay().toInstant(ZoneOffset.UTC);
-            Instant toInstant = to.plusDays(1).atStartOfDay().toInstant(ZoneOffset.UTC);
+            // Bank days (Z.1): the filter's dates start at the bank's midnight, not UTC's.
+            Instant fromInstant = BankTime.startOf(from);
+            Instant toInstant = BankTime.startOf(to.plusDays(1));
             return ApiResponse.ok(auditLogRepository.findByEntityTypeAndChangedAtBetween(
                 entityType, fromInstant, toInstant, pageable));
         }

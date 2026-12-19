@@ -1,5 +1,7 @@
 package com.cba.social;
 
+
+import com.cba.common.time.BankTime;
 import jakarta.persistence.*;
 import lombok.*;
 import java.time.LocalDate;
@@ -62,7 +64,7 @@ public class SmsCampaign {
     private OffsetDateTime lastTriggerDate;
 
     @Column(name = "submitted_on_date", nullable = false)
-    private LocalDate submittedOnDate = LocalDate.now();
+    private LocalDate submittedOnDate = BankTime.today();
 
     @Column(name = "closed_on_date")
     private LocalDate closedOnDate;

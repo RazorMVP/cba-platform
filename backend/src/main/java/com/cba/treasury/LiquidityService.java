@@ -1,5 +1,7 @@
 package com.cba.treasury;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.common.exception.CbaException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -93,14 +95,14 @@ public class LiquidityService {
         }
 
         return new LiquidityPositionDto(currency, cashOnHand, deployed, lending, borrowing,
-                net, requirement, surplus, alertLevel, LocalDate.now());
+                net, requirement, surplus, alertLevel, BankTime.today());
     }
 
     // ── Cash Flow Forecast ──────────────────────────────────────────────────────
 
     @Transactional(readOnly = true)
     public List<CashFlowEntryDto> getCashFlowForecast(String currency, int days) {
-        LocalDate today = LocalDate.now();
+        LocalDate today = BankTime.today();
         LocalDate horizon = today.plusDays(days);
         List<CashFlowEntryDto> entries = new ArrayList<>();
 
@@ -238,10 +240,10 @@ public class LiquidityService {
     }
 
     /** Nightly CoB job — saves today's position for each active currency. */
-    @Scheduled(cron = "0 50 23 * * *")
+    @Scheduled(cron = "0 50 23 * * *", zone = "${app.bank.time-zone:Africa/Lagos}") // bank time (Z.1)
     @Transactional
     public void takeSnapshot() {
-        LocalDate today = LocalDate.now();
+        LocalDate today = BankTime.today();
         for (String currency : getActiveCurrencies()) {
             LiquidityPositionDto pos = computePosition(currency);
             LiquiditySnapshot snap = snapshotRepo

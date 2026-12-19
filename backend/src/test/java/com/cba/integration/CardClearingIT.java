@@ -1,5 +1,7 @@
 package com.cba.integration;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.account.AccountController;
 import com.cba.account.AccountService;
 import com.cba.account.CardInterchangeDirection;
@@ -484,7 +486,7 @@ class CardClearingIT extends AbstractIntegrationTest {
         capture(id, "CARD-EX-3", "50.00");
         jdbc.update("UPDATE account_holds SET expiry_date = CURRENT_DATE - 1 WHERE external_reference IN ('CARD-EX-1','CARD-EX-3')");
 
-        var execution = jobLauncher.run(holdExpiryJob, CobJobDefinition.parameters(LocalDate.now()));
+        var execution = jobLauncher.run(holdExpiryJob, CobJobDefinition.parameters(BankTime.today()));
 
         assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
         assertThat(holdStatus("CARD-EX-1")).isEqualTo("EXPIRED");
@@ -570,7 +572,7 @@ class CardClearingIT extends AbstractIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT card_scheme FROM account_holds WHERE account_id = ? AND external_reference = 'CARD-F-1'",
                 String.class, id)).isEqualTo("VISA");
         assertBalancedPerCurrency(id);
-        LocalDate today = LocalDate.now();
+        LocalDate today = BankTime.today();
         var tb = glAccountingService.getTrialBalance(today, today);
         assertThat(tb.currencies()).allSatisfy(c -> assertThat(c.balanced()).as(c.currencyCode()).isTrue());
         assertThat(tb.balanced()).isTrue();

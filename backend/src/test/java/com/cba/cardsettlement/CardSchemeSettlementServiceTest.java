@@ -1,5 +1,7 @@
 package com.cba.cardsettlement;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.account.AccountGlPosting;
 import com.cba.audit.AuditLogService;
 import com.cba.cardsettlement.dto.CardSchemeSettlementRequest;
@@ -16,7 +18,6 @@ import org.mockito.quality.Strictness;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.util.Map;
 import java.util.Optional;
 
@@ -51,7 +52,7 @@ class CardSchemeSettlementServiceTest {
     }
 
     private CardSchemeSettlementResult record(String currency, String amount, String expected) {
-        return service.record(new CardSchemeSettlementRequest("CSR-1", "VISA", LocalDate.now().minusDays(1), currency,
+        return service.record(new CardSchemeSettlementRequest("CSR-1", "VISA", BankTime.today().minusDays(1), currency,
                 new BigDecimal(amount), expected == null ? null : new BigDecimal(expected)), "svc");
     }
 

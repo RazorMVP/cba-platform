@@ -1,5 +1,7 @@
 package com.cba.accounting;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.audit.AuditLogService;
 import com.cba.common.exception.CbaException;
 import lombok.RequiredArgsConstructor;
@@ -230,7 +232,7 @@ public class GlAccountingService {
         List<JournalLine> lines = originals.stream().map(o -> new JournalLine(o.getGlAccount(),
                 o.getEntryType() == JournalEntry.EntryType.DEBIT ? JournalEntry.EntryType.CREDIT : JournalEntry.EntryType.DEBIT,
                 o.getAmount(), o.getCurrencyCode(), o.getPositionCurrency())).toList();
-        List<JournalEntry> reversal = write("REV", lines, LocalDate.now(),
+        List<JournalEntry> reversal = write("REV", lines, BankTime.today(),
                 "Reversal of journal " + entry.getTransactionId(),
                 JournalEntry.EntityType.MANUAL, entry.getEntityId(), entry.getTransactionId());
         for (int k = 0; k < originals.size(); k++) {

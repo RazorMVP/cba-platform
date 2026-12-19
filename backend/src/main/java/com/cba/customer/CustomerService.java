@@ -1,5 +1,7 @@
 package com.cba.customer;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.common.reference.ReferenceKind;
 import com.cba.common.reference.ReferenceNumbers;
 import com.cba.audit.AuditLogService;
@@ -13,7 +15,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDate;
 import java.util.UUID;
 
 @Service
@@ -150,14 +151,14 @@ public class CustomerService {
     private CustomerResponse activate(Customer c) {
         requireStatus(c, KycStatus.PENDING_KYC);
         c.setKycStatus(KycStatus.ACTIVE);
-        c.setActivationDate(LocalDate.now());
+        c.setActivationDate(BankTime.today());
         return save(c, "ACTIVATED");
     }
 
     private CustomerResponse reject(Customer c, CustomerCommandRequest p) {
         requireStatus(c, KycStatus.PENDING_KYC);
         c.setKycStatus(KycStatus.REJECTED);
-        c.setRejectionDate(LocalDate.now());
+        c.setRejectionDate(BankTime.today());
         c.setRejectionReason(p.reason());
         return save(c, "REJECTED");
     }
@@ -165,7 +166,7 @@ public class CustomerService {
     private CustomerResponse withdraw(Customer c, CustomerCommandRequest p) {
         requireAnyStatus(c, KycStatus.PENDING_KYC, KycStatus.ACTIVE);
         c.setKycStatus(KycStatus.WITHDRAWN);
-        c.setWithdrawalDate(LocalDate.now());
+        c.setWithdrawalDate(BankTime.today());
         c.setWithdrawalReason(p.reason());
         return save(c, "WITHDRAWN");
     }
@@ -202,7 +203,7 @@ public class CustomerService {
     private CustomerResponse close(Customer c, CustomerCommandRequest p) {
         requireAnyStatus(c, KycStatus.ACTIVE, KycStatus.SUSPENDED);
         c.setKycStatus(KycStatus.CLOSED);
-        c.setClosureDate(LocalDate.now());
+        c.setClosureDate(BankTime.today());
         c.setClosureReason(p.reason());
         return save(c, "CLOSED");
     }
@@ -226,7 +227,7 @@ public class CustomerService {
         }
         c.setKycStatus(KycStatus.TRANSFER_IN_PROGRESS);
         c.setTransferToOfficeId(p.destinationOfficeId());
-        c.setTransferDate(p.transferDate() != null ? p.transferDate() : LocalDate.now());
+        c.setTransferDate(p.transferDate() != null ? p.transferDate() : BankTime.today());
         c.setTransferNote(p.transferNote());
         return save(c, "TRANSFER_PROPOSED");
     }

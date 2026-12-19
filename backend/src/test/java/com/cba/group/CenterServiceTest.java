@@ -1,5 +1,7 @@
 package com.cba.group;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.audit.AuditLogService;
 import com.cba.common.exception.CbaException;
 import com.cba.group.dto.CenterRequest;
@@ -15,7 +17,6 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -105,7 +106,7 @@ class CenterServiceTest {
 
             CenterRequest req = new CenterRequest(
                 "Downtown", null, officeId, null,
-                LocalDate.now().minusDays(1), "MONDAY"
+                BankTime.today().minusDays(1), "MONDAY"
             );
             var response = service.createCenter(req);
             assertThat(response.name()).isEqualTo("Downtown");
@@ -123,7 +124,7 @@ class CenterServiceTest {
 
             CenterRequest req = new CenterRequest(
                 "Future Center", null, officeId, null,
-                LocalDate.now().plusDays(30), "TUESDAY"
+                BankTime.today().plusDays(30), "TUESDAY"
             );
             assertThatCode(() -> service.createCenter(req)).doesNotThrowAnyException();
         }

@@ -1,5 +1,7 @@
 package com.cba.deposit;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.audit.AuditLogService;
 import com.cba.audit.AuditValues;
 import com.cba.common.exception.CbaException;
@@ -120,7 +122,7 @@ public class RecurringDepositService {
         AccountApplicationRules.requireProductActive(product.isActive(), "Recurring deposit product " + product.getName());
         AccountApplicationRules.requireAmountWithin(req.mandatoryRecommendedDepositAmount(),
                 product.getMinDepositAmount(), product.getMaxDepositAmount(), "mandatoryRecommendedDepositAmount");
-        LocalDate today = LocalDate.now();
+        LocalDate today = BankTime.today();
         AccountApplicationRules.requireTermWithin(today, req.depositPeriod(), req.depositPeriodType(),
                 product.getMinDepositTerm(), product.getMinDepositTermType(),
                 product.getMaxDepositTerm(), product.getMaxDepositTermType());
@@ -151,12 +153,12 @@ public class RecurringDepositService {
             case "approve" -> {
                 AccountApplicationRules.requireSubmitted(account.getStatus(), name, command);
                 account.setStatus(RecurringDepositAccount.Status.APPROVED);
-                account.setApprovedOnDate(LocalDate.now());
+                account.setApprovedOnDate(BankTime.today());
             }
             case "reject" -> {
                 AccountApplicationRules.requireSubmitted(account.getStatus(), name, command);
                 account.setStatus(RecurringDepositAccount.Status.REJECTED);
-                account.setRejectedOnDate(LocalDate.now());
+                account.setRejectedOnDate(BankTime.today());
             }
             case "activate", "prematureClose", "mature" -> throw AccountApplicationRules.notBuiltYet(command, name);
             default -> throw AccountApplicationRules.unknownCommand(command, "approve | reject | activate | prematureClose | mature");

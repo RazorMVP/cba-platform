@@ -1,5 +1,7 @@
 package com.cba.teller;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.common.audit.AuditableEntity;
 import jakarta.persistence.*;
 import lombok.Getter;
@@ -40,7 +42,7 @@ public class Teller extends AuditableEntity {
     private TellerStatus status = TellerStatus.INACTIVE;
 
     @Column(name = "start_date", nullable = false)
-    private LocalDate startDate = LocalDate.now();
+    private LocalDate startDate = BankTime.today();
 
     @Column(name = "end_date")
     private LocalDate endDate;

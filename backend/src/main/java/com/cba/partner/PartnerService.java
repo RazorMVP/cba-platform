@@ -1,5 +1,7 @@
 package com.cba.partner;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.audit.AuditLogService;
 import com.cba.audit.AuditValues;
 import com.cba.common.exception.CbaException;
@@ -350,7 +352,7 @@ public class PartnerService {
     /** Trailing-30-day usage for one organization, with daily series and top endpoints. */
     @Transactional(readOnly = true)
     public Map<String, Object> getUsage(UUID orgId) {
-        LocalDate from = LocalDate.now().minusDays(29);
+        LocalDate from = BankTime.today().minusDays(29);
         List<PartnerUsageSnapshot> snaps =
                 usageRepo.findByOrganizationIdAndSnapshotDateGreaterThanEqualOrderBySnapshotDateAsc(orgId, from);
 
@@ -394,7 +396,7 @@ public class PartnerService {
     /** Per-organization usage totals over the last {@code days} days (admin view). */
     @Transactional(readOnly = true)
     public List<Map<String, Object>> getAllUsage(int days) {
-        LocalDate from = LocalDate.now().minusDays(Math.max(0, days - 1));
+        LocalDate from = BankTime.today().minusDays(Math.max(0, days - 1));
         List<PartnerUsageSnapshot> snaps = usageRepo.findBySnapshotDateGreaterThanEqual(from);
 
         Map<UUID, long[]> agg = new HashMap<>(); // [total, success, error]

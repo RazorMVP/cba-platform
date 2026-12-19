@@ -1,5 +1,7 @@
 package com.cba.share;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.audit.AuditLogService;
 import com.cba.audit.AuditValues;
 import com.cba.common.exception.CbaException;
@@ -131,7 +133,7 @@ public class ShareService {
         account.setCurrencyCode(product.getCurrencyCode());
         account.setRequestedShares(req.requestedShares());
         account.setUnitPrice(product.getUnitPrice());
-        account.setSubmittedOnDate(LocalDate.now());
+        account.setSubmittedOnDate(BankTime.today());
         account.setStatus(ShareAccount.Status.SUBMITTED);
         ShareAccount saved = accountRepository.save(account);
         auditLogService.log("ShareAccount", saved.getId().toString(), "SUBMIT", null, auditOf(saved));
@@ -172,12 +174,12 @@ public class ShareService {
                 AccountApplicationRules.requireSubmitted(account.getStatus(), name, command);
                 account.setStatus(ShareAccount.Status.APPROVED);
                 account.setApprovedShares(account.getRequestedShares());
-                account.setApprovedOnDate(LocalDate.now());
+                account.setApprovedOnDate(BankTime.today());
             }
             case "reject" -> {
                 AccountApplicationRules.requireSubmitted(account.getStatus(), name, command);
                 account.setStatus(ShareAccount.Status.REJECTED);
-                account.setRejectedOnDate(LocalDate.now());
+                account.setRejectedOnDate(BankTime.today());
             }
             case "activate", "close" -> throw AccountApplicationRules.notBuiltYet(command, name);
             default -> throw AccountApplicationRules.unknownCommand(command, "approve | reject | activate | close");

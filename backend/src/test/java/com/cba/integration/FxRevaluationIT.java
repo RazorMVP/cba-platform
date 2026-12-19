@@ -1,5 +1,7 @@
 package com.cba.integration;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.accounting.FxRevaluationService;
 import com.cba.accounting.FxRevaluationService.CurrencyRevaluation;
 import com.cba.payment.PaymentService;
@@ -33,7 +35,7 @@ class FxRevaluationIT extends AbstractIntegrationTest {
     @Autowired PaymentService paymentService;
     @Autowired JdbcTemplate jdbc;
 
-    private final LocalDate today = LocalDate.now();
+    private final LocalDate today = BankTime.today();
 
     @BeforeEach
     void functionalCurrencyIsUsd() {

@@ -1,5 +1,7 @@
 package com.cba.teller;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.common.reference.ReferenceKind;
 import com.cba.common.reference.ReferenceNumbers;
 import com.cba.account.Account;
@@ -80,7 +82,7 @@ public class TellerService {
     public TellerResponse closeTeller(UUID id) {
         Teller teller = findTellerById(id);
         teller.setStatus(TellerStatus.CLOSED);
-        teller.setEndDate(LocalDate.now());
+        teller.setEndDate(BankTime.today());
         Teller saved = tellerRepository.save(teller);
         auditLogService.log("Teller", id.toString(), "CLOSE", null, auditOf(saved));
         return TellerResponse.from(saved);
@@ -107,7 +109,7 @@ public class TellerService {
         cashier.setTeller(teller);
         cashier.setStaffId(request.staffId());
         cashier.setDescription(request.description());
-        cashier.setStartDate(request.startDate() != null ? request.startDate() : LocalDate.now());
+        cashier.setStartDate(request.startDate() != null ? request.startDate() : BankTime.today());
         cashier.setEndDate(request.endDate());
         cashier.setFullDay(request.fullDay());
         cashier.setStartTime(request.startTime());
@@ -134,7 +136,7 @@ public class TellerService {
                     "Teller " + tellerId + " must be ACTIVE to open a session");
         }
 
-        LocalDate today = LocalDate.now();
+        LocalDate today = BankTime.today();
         if (sessionRepository.findByCashierIdAndSessionDate(cashierId, today).isPresent()) {
             throw CbaException.conflict("SESSION_ALREADY_OPEN",
                     "Cashier " + cashierId + " already has an open session for today");
@@ -178,7 +180,7 @@ public class TellerService {
         // The count is the fact: book the difference so Cash at Teller matches the till.
         if (session.getDifference().signum() != 0) {
             accountGlPosting.postCashCountDifference(session.getDifference(), session.getCurrencyCode(),
-                    LocalDate.now(), "Teller cash " + (session.getDifference().signum() > 0 ? "over" : "short")
+                    BankTime.today(), "Teller cash " + (session.getDifference().signum() > 0 ? "over" : "short")
                     + " at session close", sessionId);
         }
         auditLogService.log("TellerSession", sessionId.toString(), "CLOSE",

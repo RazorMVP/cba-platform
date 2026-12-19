@@ -1,5 +1,7 @@
 package com.cba.office;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.audit.AuditLogService;
 import com.cba.common.exception.CbaException;
 import com.cba.office.dto.OfficeRequest;
@@ -15,7 +17,6 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -73,7 +74,7 @@ class OfficeServiceTest {
             });
 
             OfficeRequest req = new OfficeRequest("Head Office", "HQ-001",
-                LocalDate.now(), null, "Main branch");
+                BankTime.today(), null, "Main branch");
             OfficeResponse result = officeService.createOffice(req);
 
             assertThat(result).isNotNull();
@@ -99,7 +100,7 @@ class OfficeServiceTest {
             });
 
             OfficeRequest req = new OfficeRequest("Branch Office", "BR-001",
-                LocalDate.now(), parentId, null);
+                BankTime.today(), parentId, null);
             OfficeResponse result = officeService.createOffice(req);
 
             assertThat(result).isNotNull();
@@ -113,7 +114,7 @@ class OfficeServiceTest {
             when(officeRepository.findById(missingParentId)).thenReturn(Optional.empty());
 
             OfficeRequest req = new OfficeRequest("Branch", "BR-001",
-                LocalDate.now(), missingParentId, null);
+                BankTime.today(), missingParentId, null);
             assertThatThrownBy(() -> officeService.createOffice(req))
                 .isInstanceOf(CbaException.class);
         }
@@ -153,7 +154,7 @@ class OfficeServiceTest {
             when(officeRepository.save(any())).thenReturn(office);
 
             OfficeRequest req = new OfficeRequest("Updated Office", "HQ-002",
-                LocalDate.now(), null, "Updated desc");
+                BankTime.today(), null, "Updated desc");
             OfficeResponse result = officeService.updateOffice(officeId, req);
 
             assertThat(result).isNotNull();
@@ -173,7 +174,7 @@ class OfficeServiceTest {
             when(staffRepository.save(any())).thenReturn(staff);
 
             StaffRequest req = new StaffRequest("Alice", "Smith",
-                "alice@cba.com", "+1234567890", LocalDate.now(), false, officeId);
+                "alice@cba.com", "+1234567890", BankTime.today(), false, officeId);
             StaffResponse result = officeService.createStaff(req);
 
             assertThat(result).isNotNull();
@@ -186,7 +187,7 @@ class OfficeServiceTest {
             when(officeRepository.findById(officeId)).thenReturn(Optional.empty());
 
             StaffRequest req = new StaffRequest("Alice", "Smith",
-                "alice@cba.com", null, LocalDate.now(), false, officeId);
+                "alice@cba.com", null, BankTime.today(), false, officeId);
             assertThatThrownBy(() -> officeService.createStaff(req))
                 .isInstanceOf(CbaException.class);
         }

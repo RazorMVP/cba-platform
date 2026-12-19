@@ -1,5 +1,7 @@
 package com.cba.payment;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.account.AccountGlPosting;
 import com.cba.account.AccountService;
 import com.cba.account.TransactionType;
@@ -103,7 +105,7 @@ public class ExternalPaymentOutcomeService {
         }
 
         String ref = payment.getReferenceNumber();
-        LocalDate today = LocalDate.now();
+        LocalDate today = BankTime.today();
         PaymentStatus before = payment.getStatus();
         if (outcome == Outcome.SETTLED) {
             accountGlPosting.postExternalPaymentSettlement(payment.getAmount(), payment.getCurrencyCode(), today,

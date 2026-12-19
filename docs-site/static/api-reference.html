@@ -394,6 +394,9 @@ X-Tenant-ID: default
 }</pre>
 <div class="callout info">Unlike the original Mifos API which uses <code>locale</code> + <code>dateFormat</code> parameters, the CBA API uses ISO 8601 dates directly — no locale parameter needed.</div>
 
+<h3>The Bank's Day (Z.1)</h3>
+<p>Every business date — an opening, value, due or submission date, "today" on the dashboard, the nightly close of business — is a day in <strong>the bank's time zone</strong> (deployment setting <code>BANK_TIME_ZONE</code>, default <code>Africa/Lagos</code>), not the server's. A date filter (<code>from</code>/<code>to</code> on account statements, the audit log and login history) covers whole bank days: <code>from=2026-12-01</code> starts at 00:00 Lagos (<code>2026-11-30T23:00:00Z</code>). Timestamps are instants and carry the bank's offset, e.g. <code>"2026-12-19T21:40:00+01:00"</code>; until Z.1 dates followed the server's UTC day, so between 00:00 and 01:00 Lagos they were yesterday's.</p>
+
 <h3>Monetary Amounts</h3>
 <p>All monetary amounts are sent and received as decimal strings with up to 4 decimal places:</p>
 <pre>{

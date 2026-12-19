@@ -1,5 +1,7 @@
 package com.cba.integration;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.loan.LoanAccrualService;
 import com.cba.loan.LoanImpairmentService;
 import com.cba.loan.LoanService;
@@ -43,7 +45,7 @@ class LoanWaiverIT extends AbstractIntegrationTest {
     @DisplayName("performing, ALL: accrued interest derecognised, future interest a modification loss; payoff clears 1106")
     void performing_waiveAll_thenPayOff() {
         UUID loanId = loan(account(), 40); // first instalment ~9 days overdue: performing
-        LocalDate today = LocalDate.now();
+        LocalDate today = BankTime.today();
         loanAccrualService.runCloseOfBusiness(loanId, today);
         BigDecimal accrued = netDebit(loanId, "1101");
         assertThat(accrued).isPositive();
@@ -72,7 +74,7 @@ class LoanWaiverIT extends AbstractIntegrationTest {
     @DisplayName("ACCRUED: only accrued interest goes; future interest still accrues")
     void waiveAccruedOnly() {
         UUID loanId = loan(account(), 40);
-        LocalDate today = LocalDate.now();
+        LocalDate today = BankTime.today();
         loanAccrualService.runCloseOfBusiness(loanId, today);
         BigDecimal accrued = netDebit(loanId, "1101");
         BigDecimal interestDue = sumSchedule(loanId, "interest_due");
@@ -95,7 +97,7 @@ class LoanWaiverIT extends AbstractIntegrationTest {
     @DisplayName("the discount unwinds into income by the last due date: Σ unwind journals = the loss")
     void discountUnwindsToMaturity() {
         UUID loanId = loan(account(), 40);
-        LocalDate today = LocalDate.now();
+        LocalDate today = BankTime.today();
         loanAccrualService.runCloseOfBusiness(loanId, today);
         loanService.waiveInterest(loanId, new WaiveInterestRequest("hardship", WaiveInterestRequest.Scope.ALL, null, null));
         BigDecimal discount = loanColumn(loanId, "modification_discount_remaining");
@@ -115,7 +117,7 @@ class LoanWaiverIT extends AbstractIntegrationTest {
     @DisplayName("non-performing: the waived interest leaves suspense; no loss, no modification loss")
     void nonPerforming_fromSuspense() {
         UUID loanId = loan(account(), 130); // first instalment ~99 days overdue: non-performing
-        LocalDate today = LocalDate.now();
+        LocalDate today = BankTime.today();
         loanAccrualService.runCloseOfBusiness(loanId, today);
         BigDecimal suspense = netCredit(loanId, "2200");
         assertThat(suspense).isPositive();
@@ -135,7 +137,7 @@ class LoanWaiverIT extends AbstractIntegrationTest {
     @DisplayName("write-off derecognises the modification discount too; undo brings it back")
     void writeOff_andUndo_withDiscount() {
         UUID loanId = loan(account(), 40);
-        LocalDate today = LocalDate.now();
+        LocalDate today = BankTime.today();
         loanAccrualService.runCloseOfBusiness(loanId, today);
         loanService.waiveInterest(loanId, new WaiveInterestRequest("hardship", WaiveInterestRequest.Scope.ALL, null, null));
         // Three months later and unpaid: credit-impaired, with part of the discount still to unwind.

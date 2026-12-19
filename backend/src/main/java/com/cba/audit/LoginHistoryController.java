@@ -1,5 +1,7 @@
 package com.cba.audit;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.common.response.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -15,7 +17,6 @@ import org.springframework.web.bind.annotation.*;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.Map;
 import java.util.Locale;
 
@@ -73,8 +74,9 @@ public class LoginHistoryController {
             catch (IllegalArgumentException ignored) {}
         }
 
-        Instant fromInst = from != null ? from.atStartOfDay().toInstant(ZoneOffset.UTC) : null;
-        Instant toInst   = to   != null ? to.plusDays(1).atStartOfDay().toInstant(ZoneOffset.UTC) : null;
+        // Bank days (Z.1): the filter's dates start at the bank's midnight, not UTC's.
+        Instant fromInst = from != null ? BankTime.startOf(from) : null;
+        Instant toInst   = to   != null ? BankTime.startOf(to.plusDays(1)) : null;
 
         Page<LoginHistory> result = svc.search(
                 statusEnum,

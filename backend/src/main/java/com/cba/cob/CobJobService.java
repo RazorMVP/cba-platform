@@ -1,5 +1,7 @@
 package com.cba.cob;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.common.exception.CbaException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -19,7 +21,6 @@ import org.springframework.stereotype.Service;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
@@ -72,7 +73,7 @@ public class CobJobService {
                     "Job " + job.jobName() + " is already running");
         }
 
-        LocalDate businessDate = LocalDate.now();
+        LocalDate businessDate = BankTime.today();
         CobJobHistory history = new CobJobHistory();
         history.setJobName(job.jobName());
         history.setBusinessDate(businessDate);
@@ -168,9 +169,12 @@ public class CobJobService {
         };
     }
 
-    /** Spring Batch stores wall-clock LocalDateTime in the JVM zone; send an absolute instant. */
+    /**
+     * Spring Batch stores wall-clock LocalDateTime in the JVM zone, which is the bank's since Z.1; send an
+     * absolute instant. (Runs recorded before Z.1 were written in UTC and read an hour off — display only.)
+     */
     private static Instant toInstant(LocalDateTime time) {
-        return time == null ? null : time.atZone(ZoneId.systemDefault()).toInstant();
+        return time == null ? null : time.atZone(BankTime.zone()).toInstant();
     }
 
     /** Exit descriptions hold full stack traces; the screen needs the first line. */

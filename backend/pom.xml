@@ -437,11 +437,14 @@
                         <exclude>**/*IntegrationTest.java</exclude>
                         <exclude>**/openapi/**/*Test.java</exclude>
                     </excludes>
-                    <!-- Required for Mockito inline mocks on Java 21+.
+                    <!-- user.timezone=UTC: tests run in the zone of the production containers and CI runners
+                         (Z.1), whatever the developer's machine is set to.
+                         Required for Mockito inline mocks on Java 21+.
                          net.bytebuddy.experimental=true allows Byte Buddy to
                          instrument Java 25 classes (not yet officially supported). -->
                     <argLine>
                         ${argLine}
+                        -Duser.timezone=UTC
                         -Dnet.bytebuddy.experimental=true
                         -javaagent:${settings.localRepository}/org/mockito/mockito-core/${mockito.version}/mockito-core-${mockito.version}.jar
                     </argLine>
@@ -485,6 +488,7 @@
                             <excludes combine.self="override"/>
                             <argLine>
                                 ${argLine}
+                                -Duser.timezone=UTC
                                 -Dnet.bytebuddy.experimental=true
                                 -javaagent:${settings.localRepository}/org/mockito/mockito-core/${mockito.version}/mockito-core-${mockito.version}.jar
                             </argLine>

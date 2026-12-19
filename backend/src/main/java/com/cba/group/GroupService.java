@@ -1,5 +1,7 @@
 package com.cba.group;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.audit.AuditLogService;
 import com.cba.common.exception.CbaException;
 import com.cba.customer.Customer;
@@ -17,7 +19,6 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -45,7 +46,7 @@ public class GroupService {
         group.setName(req.name());
         group.setExternalId(req.externalId());
         group.setActivationDate(req.activationDate());
-        group.setStatus(req.activationDate() != null && !req.activationDate().isAfter(LocalDate.now())
+        group.setStatus(req.activationDate() != null && !req.activationDate().isAfter(BankTime.today())
                 ? Group.Status.ACTIVE : Group.Status.PENDING);
 
         group.setOffice(officeRepository.findById(req.officeId())
@@ -82,7 +83,7 @@ public class GroupService {
     public GroupResponse activateGroup(UUID id) {
         Group group = findGroupOrThrow(id);
         group.setStatus(Group.Status.ACTIVE);
-        group.setActivationDate(LocalDate.now());
+        group.setActivationDate(BankTime.today());
         Group saved = groupRepository.save(group);
         auditLogService.log("GROUP", id.toString(), "ACTIVATED");
         return GroupResponse.from(saved);
@@ -102,7 +103,7 @@ public class GroupService {
         GroupMember member = new GroupMember();
         member.setGroup(group);
         member.setCustomer(customer);
-        member.setJoiningDate(LocalDate.now());
+        member.setJoiningDate(BankTime.today());
         member.setActive(true);
         memberRepository.save(member);
         auditLogService.log("GROUP_MEMBER", groupId.toString(), "ADDED", null, "customerId=" + customerId);

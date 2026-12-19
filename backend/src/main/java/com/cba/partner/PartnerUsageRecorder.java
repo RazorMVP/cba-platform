@@ -25,7 +25,7 @@ public class PartnerUsageRecorder {
     private static final String UPSERT = """
             INSERT INTO partner_usage_snapshots
                 (organization_id, snapshot_date, total_calls, success_calls, error_calls, top_endpoints)
-            VALUES (?::uuid, CURRENT_DATE, 1, ?, ?, jsonb_build_object(?::text, 1))
+            VALUES (?::uuid, ?, 1, ?, ?, jsonb_build_object(?::text, 1))
             ON CONFLICT (organization_id, snapshot_date) DO UPDATE SET
                 total_calls   = partner_usage_snapshots.total_calls + 1,
                 success_calls = partner_usage_snapshots.success_calls + EXCLUDED.success_calls,
@@ -43,7 +43,8 @@ public class PartnerUsageRecorder {
         int success = (statusCode >= 200 && statusCode < 400) ? 1 : 0;
         int error = (statusCode >= 400) ? 1 : 0;
         try {
-            jdbc.update(UPSERT, orgId.toString(), success, error, endpoint, endpoint, endpoint);
+            // the bank's day (Z.1), not the session's CURRENT_DATE
+            jdbc.update(UPSERT, orgId.toString(), com.cba.common.time.BankTime.today(), success, error, endpoint, endpoint, endpoint);
         } catch (Exception e) {
             log.debug("Usage metering write failed for org={} endpoint={}: {}", orgId, endpoint, e.getMessage());
         }

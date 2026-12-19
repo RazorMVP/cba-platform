@@ -1,5 +1,7 @@
 package com.cba.group;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.audit.AuditLogService;
 import com.cba.audit.AuditValues;
 import com.cba.common.exception.CbaException;
@@ -11,7 +13,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -28,7 +29,7 @@ public class CenterService {
     public CenterResponse createCenter(CenterRequest req) {
         Center center = new Center();
         applyRequest(center, req);
-        if (req.activationDate() != null && !req.activationDate().isAfter(LocalDate.now())) {
+        if (req.activationDate() != null && !req.activationDate().isAfter(BankTime.today())) {
             center.setStatus(Center.Status.ACTIVE);
         } else {
             center.setStatus(Center.Status.INACTIVE);
@@ -64,7 +65,7 @@ public class CenterService {
     public CenterResponse activateCenter(UUID id) {
         Center center = findOrThrow(id);
         center.setStatus(Center.Status.ACTIVE);
-        center.setActivationDate(LocalDate.now());
+        center.setActivationDate(BankTime.today());
         Center saved = centerRepository.save(center);
         auditLogService.log("CENTER", id.toString(), "ACTIVATE");
         return CenterResponse.from(saved);

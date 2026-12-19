@@ -1,5 +1,7 @@
 package com.cba.loan;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.common.reference.ReferenceKind;
 import com.cba.common.reference.ReferenceNumbers;
 import com.cba.account.Account;
@@ -117,7 +119,7 @@ public class LoanService {
 
         loan.setStatus(LoanStatus.APPROVED);
         loan.setApprovedAmount(loan.getPrincipalAmount());
-        loan.setApprovalDate(LocalDate.now());
+        loan.setApprovalDate(BankTime.today());
         loan.setApprovedBy(approvedBy);
 
         Loan saved = loanRepository.save(loan);
@@ -137,7 +139,7 @@ public class LoanService {
         }
 
         BigDecimal amount = loan.getApprovedAmount();
-        LocalDate today = LocalDate.now();
+        LocalDate today = BankTime.today();
 
         // Origination fees: the product's fee plus disbursement charges added to the loan.
         // Deducted from the proceeds and deferred (IFRS 9 B5.4.2).
@@ -347,7 +349,7 @@ public class LoanService {
     public ForeclosureQuote getForeclosureQuote(UUID loanId, LocalDate date) {
         Loan loan = findById(loanId);
         requireOpen(loan, "be foreclosed");
-        return quote(loan, date != null ? date : LocalDate.now());
+        return quote(loan, date != null ? date : BankTime.today());
     }
 
     /**
@@ -519,7 +521,7 @@ public class LoanService {
                     .map(LoanRepaymentSchedule::unpaidPrincipal)
                     .reduce(BigDecimal.ZERO, BigDecimal::add));
         }
-        LoanAccrualService.updateArrears(loan, LocalDate.now());
+        LoanAccrualService.updateArrears(loan, BankTime.today());
         loan.setWrittenOffOn(null);
         loan.setWriteOffReason(null);
         loan.setWriteOffApprovalReference(null);
@@ -748,7 +750,7 @@ public class LoanService {
 
     /** A write-off (or other event) date: defaults to today; never in the future or before disbursement. */
     private static LocalDate eventDate(Loan loan, LocalDate requested, String what) {
-        LocalDate today = LocalDate.now();
+        LocalDate today = BankTime.today();
         LocalDate date = requested != null ? requested : today;
         if (date.isAfter(today)) {
             throw CbaException.badRequest("FUTURE_DATE", what + " date " + date + " is in the future");
@@ -767,7 +769,7 @@ public class LoanService {
 
     /** Defaults to today; never in the future or before disbursement. */
     private static LocalDate paymentDate(Loan loan, LocalDate requested) {
-        LocalDate today = LocalDate.now();
+        LocalDate today = BankTime.today();
         LocalDate date = requested != null ? requested : today;
         if (date.isAfter(today)) {
             throw CbaException.badRequest("FUTURE_PAYMENT_DATE", "Payment date " + date + " is in the future");

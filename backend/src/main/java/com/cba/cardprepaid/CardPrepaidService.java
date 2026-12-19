@@ -1,5 +1,7 @@
 package com.cba.cardprepaid;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.account.Account;
 import com.cba.account.AccountGlPosting;
 import com.cba.account.AccountRepository;
@@ -21,7 +23,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.LocalDate;
 import java.util.Currency;
 import java.util.Locale;
 import java.util.Objects;
@@ -103,7 +104,7 @@ public class CardPrepaidService {
                         description, reference, actor)
                 : accountService.creditForSubledger(account.getId(), req.amount(), TransactionType.PREPAID_CARD_UNLOAD,
                         description, reference, actor);
-        String journal = accountGlPosting.postPrepaidCardMovement(change.account(), change.before(), LocalDate.now(),
+        String journal = accountGlPosting.postPrepaidCardMovement(change.account(), change.before(), BankTime.today(),
                 description, reference, req.cardId());
 
         PrepaidCardMovement m = movement(reference, type, req.amount(), currency, journal, actor);
@@ -135,7 +136,7 @@ public class CardPrepaidService {
         if (invalidCharges(req.amount(), currency, charges)) {
             return PrepaidMovementResult.declined(reference, "INVALID_CARD_FEES");
         }
-        String journal = accountGlPosting.postPrepaidCardClearing(req.amount(), currency, charges, false, LocalDate.now(),
+        String journal = accountGlPosting.postPrepaidCardClearing(req.amount(), currency, charges, false, BankTime.today(),
                 "Prepaid card clearing " + reference, reference, req.cardId());
         PrepaidCardMovement m = movement(reference, PrepaidCardMovement.Type.CLEARING, req.amount(), currency, journal, actor);
         m.setCardId(req.cardId());
@@ -195,7 +196,7 @@ public class CardPrepaidService {
         BigDecimal fee = proRata(clearing.getSchemeFeeAmount(), refundedAfter, clearing.getAmount(), digits)
                 .subtract(feeBefore).max(BigDecimal.ZERO);
         CardCharges reversed = new CardCharges(interchange, clearing.getInterchangeDirection(), fee);
-        String journal = accountGlPosting.postPrepaidCardClearing(req.amount(), currency, reversed, true, LocalDate.now(),
+        String journal = accountGlPosting.postPrepaidCardClearing(req.amount(), currency, reversed, true, BankTime.today(),
                 "Prepaid card refund " + refundReference + " of " + clearingReference, refundReference, clearing.getCardId());
 
         clearing.setRefundedAmount(refundedAfter);

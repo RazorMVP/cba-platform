@@ -1,5 +1,7 @@
 package com.cba.integration;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.account.AccountService;
 import com.cba.account.dto.TransactionResponse;
 import com.cba.accounting.GlAccountingService;
@@ -146,7 +148,7 @@ class GlPostingIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("manual journal reversed: both count in the trial balance, net zero; every currency balances")
     void manualReversal_trialBalanceNetsToZero() {
-        LocalDate today = LocalDate.now();
+        LocalDate today = BankTime.today();
         TrialBalanceRow before = row(glAccountingService.getTrialBalance(today, today), "5003", "USD");
 
         List<JournalEntry> posted = glAccountingService.postManualEntries(new ManualJournalRequest(

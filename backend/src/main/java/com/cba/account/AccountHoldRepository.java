@@ -19,12 +19,17 @@ public interface AccountHoldRepository extends JpaRepository<AccountHold, UUID> 
     /**
      * Funds held on the account: ACTIVE holds not yet past their expiry date. A hold whose expiry
      * date has passed stops reducing the balance even before anything marks it EXPIRED (card holds
-     * expire with the scheme authorization lifetime).
+     * expire with the scheme authorization lifetime). "Today" is the bank's day (Z.1) — {@code CURRENT_DATE} was the
+     * database session's day, UTC in the containers.
      */
+    default BigDecimal sumActiveHoldsByAccount(UUID accountId) {
+        return sumActiveHoldsByAccountOn(accountId, com.cba.common.time.BankTime.today());
+    }
+
     @Query("SELECT COALESCE(SUM(h.amount), 0) FROM AccountHold h " +
            "WHERE h.account.id = :accountId AND h.status = 'ACTIVE' " +
-           "AND (h.expiryDate IS NULL OR h.expiryDate >= CURRENT_DATE)")
-    BigDecimal sumActiveHoldsByAccount(UUID accountId);
+           "AND (h.expiryDate IS NULL OR h.expiryDate >= :today)")
+    BigDecimal sumActiveHoldsByAccountOn(UUID accountId, LocalDate today);
 
     java.util.Optional<AccountHold> findByAccountIdAndExternalReference(UUID accountId, String externalReference);
 

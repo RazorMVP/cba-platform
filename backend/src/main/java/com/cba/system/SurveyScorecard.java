@@ -1,5 +1,7 @@
 package com.cba.system;
 
+
+import com.cba.common.time.BankTime;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -29,7 +31,7 @@ public class SurveyScorecard {
     private UUID userId;
 
     @Column(name = "created_on", nullable = false)
-    private LocalDate createdOn = LocalDate.now();
+    private LocalDate createdOn = BankTime.today();
 
     @Column(name = "start_date")
     private LocalDate startDate;

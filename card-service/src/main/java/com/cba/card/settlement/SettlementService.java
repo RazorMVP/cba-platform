@@ -1,5 +1,6 @@
 package com.cba.card.settlement;
 
+import com.cba.card.common.BankTime;
 import com.cba.card.auth.AuthorizationLog;
 import com.cba.card.auth.AuthorizationLogRepository;
 import com.cba.card.auth.CardAuthorizationService;
@@ -80,7 +81,7 @@ public class SettlementService {
      */
     @Transactional
     public SettlementBatch openOrGetTodaysBatch() {
-        LocalDate today = LocalDate.now();
+        LocalDate today = BankTime.today();
         return batchRepository.findBySettlementDateAndStatus(today, SettlementBatchStatus.OPEN)
                 .orElseGet(() -> {
                     batchRepository.insertOpenBatchIfAbsent(today);
@@ -166,7 +167,7 @@ public class SettlementService {
         refund.setSchemeFeeReversed(fee);
         refund.setRefundGlNet(new IssuerCharges(item.getScheme(), interchange, item.getInterchangeDirection(), fee, null)
                 .owedToScheme(refundMinor).negate());
-        refund.setRefundSettlementDate(LocalDate.now());
+        refund.setRefundSettlementDate(BankTime.today());
         refundRepository.save(refund);
         item.setRefundedAmount((item.getRefundedAmount() == null ? BigDecimal.ZERO : item.getRefundedAmount()).add(refundMinor));
         itemRepository.save(item);
@@ -572,10 +573,10 @@ public class SettlementService {
      * Nightly batch close (default 23:57, before the 23:58 file export): every OPEN batch up to
      * today, so a batch left open because the backend was unreachable is retried.
      */
-    @Scheduled(cron = "${card.settlement.close-cron:0 57 23 * * *}")
+    @Scheduled(cron = "${card.settlement.close-cron:0 57 23 * * *}", zone = "${app.bank.time-zone:Africa/Lagos}")
     public void closeOpenBatches() {
         for (SettlementBatch batch : batchRepository.findByStatusAndSettlementDateLessThanEqual(
-                SettlementBatchStatus.OPEN, LocalDate.now())) {
+                SettlementBatchStatus.OPEN, BankTime.today())) {
             try {
                 closeBatch(batch.getId());
             } catch (Exception e) {
@@ -615,7 +616,7 @@ public class SettlementService {
      * (backend unreachable at every close). Its backend hold has expired by then and stopped
      * reserving funds; clearing it later would be a late presentment, decided by operations.
      */
-    @Scheduled(cron = "0 58 23 * * *")
+    @Scheduled(cron = "0 58 23 * * *", zone = "${app.bank.time-zone:Africa/Lagos}")
     @Transactional
     public void expireUnmatchedAuthorizations() {
         OffsetDateTime cutoff = OffsetDateTime.now().minusDays(authExpiryDays);

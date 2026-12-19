@@ -1,5 +1,6 @@
 package com.cba.card.terminal;
 
+import com.cba.card.common.BankTime;
 import com.cba.card.common.CardSequences;
 import com.cba.card.common.CbaException;
 import lombok.RequiredArgsConstructor;
@@ -71,7 +72,7 @@ public class TerminalSimulatorService {
 
     private SimulateResponse sendAuthorization(SimulateRequest req, String processingCode) {
         String stan  = nextStan();
-        String rrn   = Iso8583Builder.rrn(stan, java.time.LocalDateTime.now());
+        String rrn   = Iso8583Builder.rrn(stan, BankTime.localNow());
         String mode  = mapEntryMode(req.entryMode());
         String pan   = req.cardNumber() != null ? req.cardNumber() : "";
         String expiry = req.expiryDate() != null ? req.expiryDate() : "9912";
@@ -107,7 +108,7 @@ public class TerminalSimulatorService {
 
     private SimulateResponse sendFinancial(SimulateRequest req, String processingCode) {
         String stan   = nextStan();
-        String rrn    = Iso8583Builder.rrn(stan, java.time.LocalDateTime.now());
+        String rrn    = Iso8583Builder.rrn(stan, BankTime.localNow());
         String mode   = mapEntryMode(req.entryMode());
         String pan    = req.cardNumber() != null ? req.cardNumber() : "";
         String expiry  = req.expiryDate() != null ? req.expiryDate() : "9912";
@@ -141,7 +142,7 @@ public class TerminalSimulatorService {
 
     private SimulateResponse sendReversal(SimulateRequest req) {
         String stan = nextStan();
-        String rrn  = Iso8583Builder.rrn(stan, java.time.LocalDateTime.now());
+        String rrn  = Iso8583Builder.rrn(stan, BankTime.localNow());
 
         // DE90 Original Data Elements: original MTI (4) + STAN (6) + Date (4) + zeros
         String originalStan = req.originalStan() != null ? req.originalStan() : "000000";
@@ -165,7 +166,7 @@ public class TerminalSimulatorService {
 
     private SimulateResponse sendNetworkManagement(SimulateRequest req) {
         String stan        = nextStan();
-        String rrn         = Iso8583Builder.rrn(stan, java.time.LocalDateTime.now());
+        String rrn         = Iso8583Builder.rrn(stan, BankTime.localNow());
         String networkCode = req.networkCode() != null ? req.networkCode() : "0301"; // echo default
 
         Iso8583Builder builder = new Iso8583Builder("0800")

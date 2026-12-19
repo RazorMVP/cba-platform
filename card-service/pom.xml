@@ -262,7 +262,10 @@
                does not need to self-attach (blocked on newer JDKs), and allow Byte Buddy
                to instrument the unrecognised class-file version. No ${argLine} prefix —
                card-service has no JaCoCo, so that property is undefined here. -->
+          <!-- -Duser.timezone=UTC: the containers run on UTC, and this Mac on Africa/Lagos; without it a test
+               could pass only because of the machine's zone (Z.2 — the bank's day). -->
           <argLine>
+            -Duser.timezone=UTC
             -Dnet.bytebuddy.experimental=true
             -javaagent:${settings.localRepository}/org/mockito/mockito-core/${mockito.version}/mockito-core-${mockito.version}.jar
           </argLine>
@@ -297,6 +300,7 @@
                    stay excluded even under -Pfull-integration. -->
               <excludes combine.self="override"/>
               <argLine>
+                -Duser.timezone=UTC
                 -Dnet.bytebuddy.experimental=true
                 -javaagent:${settings.localRepository}/org/mockito/mockito-core/${mockito.version}/mockito-core-${mockito.version}.jar
               </argLine>

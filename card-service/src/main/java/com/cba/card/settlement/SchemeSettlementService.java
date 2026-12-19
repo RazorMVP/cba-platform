@@ -1,5 +1,6 @@
 package com.cba.card.settlement;
 
+import com.cba.card.common.BankTime;
 import com.cba.card.auth.CardAuthorizationService;
 import com.cba.card.interchange.Schemes;
 import lombok.RequiredArgsConstructor;
@@ -82,7 +83,7 @@ public class SchemeSettlementService {
         BigDecimal reported = request.netAmount();
         if (ccy == null) return refused("UNKNOWN_CURRENCY", scheme, date, request.currency(), null, reported, null);
         String currency = ccy.getCurrencyCode();
-        if (!date.isBefore(LocalDate.now())) return refused("DATE_NOT_CLOSED", scheme, date, currency, null, reported, null);
+        if (!date.isBefore(BankTime.today())) return refused("DATE_NOT_CLOSED", scheme, date, currency, null, reported, null);
         if (reported.stripTrailingZeros().scale() > Math.max(ccy.getDefaultFractionDigits(), 0)) {
             return refused("INVALID_AMOUNT", scheme, date, currency, null, reported, null);
         }

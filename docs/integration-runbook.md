@@ -227,10 +227,12 @@ Legend for **State**:
 
 ### 9a. Before the first deploy — service-credential checklist
 
-> **The bank's time zone (Z.1, cont. 127):** set **`BANK_TIME_ZONE`** (backend `backend-config`; default `Africa/Lagos`)
+> **The bank's time zone (Z.1, cont. 127; card-service Z.2, cont. 128):** set **`BANK_TIME_ZONE`** to the same value in backend `backend-config` **and** `card-service-config` (default `Africa/Lagos`)
 > to the zone of the bank's head office **before go-live**. It decides every business date, the nightly CoB (23:55 in that
 > zone) and SQL `CURRENT_DATE`; an unknown zone refuses to start. Changing it later is a restart and moves the day boundary
-> of everything dated afterwards — don't change it once the bank is live. card-service follows in Z.2.
+> of everything dated afterwards — don't change it once the bank is live. In card-service it decides the settlement batch
+> date and the 23:57 close / 23:58 export crons; the two services must agree, or a purchase and its clearing land on
+> different days.
 
 > **Renamed in cont. 106:** the token endpoints are `CARD_SERVICE_OAUTH_URI`, `BACKEND_OAUTH_URI` and
 > `FEP_CARD_SERVICE_OAUTH_URI` (a ConfigMap key containing "TOKEN" trips Trivy KSV-0109). The old `*_TOKEN_URI`

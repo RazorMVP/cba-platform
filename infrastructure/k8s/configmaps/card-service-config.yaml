@@ -5,6 +5,9 @@ metadata:
   namespace: cba-platform
 data:
   SPRING_PROFILES_ACTIVE: "prod"
+  # The bank's time zone (Z.2): the settlement batch date, the 23:57 close / 23:58 export crons, dispute deadlines
+  # and card expiry. The same value as backend-config; changing it later needs a restart (runbook §9).
+  BANK_TIME_ZONE: "Africa/Lagos"
   SPRING_DATASOURCE_URL: "jdbc:postgresql://postgres-card:5432/card_db"
   SPRING_DATASOURCE_USERNAME: "card_user"
   SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: "http://keycloak:8180/realms/cba"

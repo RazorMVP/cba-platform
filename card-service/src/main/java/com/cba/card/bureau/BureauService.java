@@ -1,5 +1,6 @@
 package com.cba.card.bureau;
 
+import com.cba.card.common.BankTime;
 import com.cba.card.common.CardSequences;
 import com.cba.card.card.Card;
 import com.cba.card.card.CardRepository;
@@ -13,7 +14,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -126,7 +126,7 @@ public class BureauService {
 
                 // Update physical order production date
                 PhysicalCardOrder order = item.getPhysicalOrder();
-                order.setProductionRequestDate(LocalDate.now());
+                order.setProductionRequestDate(BankTime.today());
                 physicalOrderRepository.save(order);
                 itemRepository.save(item);
 
@@ -245,7 +245,7 @@ public class BureauService {
 
             PhysicalCardOrder order = item.getPhysicalOrder();
             order.setStatus("DISPATCHED");
-            order.setDispatchDate(LocalDate.now());
+            order.setDispatchDate(BankTime.today());
             physicalOrderRepository.save(order);
         }
 
@@ -304,7 +304,7 @@ public class BureauService {
 
     /** "CBA-&lt;date&gt;-NNNNNN" from a database sequence (2.1) — the in-memory counter restarted at 1 on every start. */
     String generateBatchRef() {
-        String date = LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE);
+        String date = BankTime.today().format(DateTimeFormatter.BASIC_ISO_DATE);
         return "CBA-" + date + "-" + String.format("%06d", sequences.next(CardSequences.Kind.BUREAU_BATCH));
     }
 }

@@ -1,5 +1,6 @@
 package com.cba.card.dispute;
 
+import com.cba.card.common.BankTime;
 import com.cba.card.common.CbaException;
 import com.cba.card.openbanking.webhook.WebhookService;
 import lombok.RequiredArgsConstructor;
@@ -83,7 +84,7 @@ public class DisputeService {
 
         RetrievalRequest req = new RetrievalRequest();
         req.setDispute(dispute);
-        req.setDeadline(LocalDate.now().plusDays(14));
+        req.setDeadline(BankTime.today().plusDays(14));
         retrievalRepository.save(req);
 
         log.info("Dispute {} -> RETRIEVAL_REQUESTED", disputeId);
@@ -106,7 +107,7 @@ public class DisputeService {
                 .orElseThrow(() -> CbaException.notFound("REASON_CODE_NOT_FOUND",
                         "Reason code not found: " + reasonCodeId));
 
-        LocalDate today = LocalDate.now();
+        LocalDate today = BankTime.today();
         dispute.setSchemeReasonCode(rc);
         dispute.setChargebackDeadline(today.plusDays(rc.getMaxDaysToChargeback()));
         dispute.setResponseDeadline(today.plusDays(rc.getMaxDaysToRespond()));
@@ -127,7 +128,7 @@ public class DisputeService {
         ChargebackReasonCode rc = dispute.getSchemeReasonCode();
         int preArbDays = (rc != null) ? rc.getMaxDaysPreArbitration() : 30;
 
-        LocalDate deadline = LocalDate.now().plusDays(preArbDays);
+        LocalDate deadline = BankTime.today().plusDays(preArbDays);
         dispute.setPreArbitrationDeadline(deadline);
         dispute.setStatus(DisputeStatus.REPRESENTMENT);
 

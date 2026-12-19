@@ -1,5 +1,6 @@
 package com.cba.card.settlement;
 
+import com.cba.card.common.BankTime;
 import com.cba.card.auth.AuthorizationLog;
 import com.cba.card.auth.AuthorizationLogRepository;
 import com.cba.card.auth.CardAuthorizationService;
@@ -19,7 +20,6 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
-import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.Currency;
 import java.util.List;
@@ -99,7 +99,7 @@ public class ReconciliationService {
                   LEFT JOIN cards c ON c.id = i.card_id
                  WHERE i.status = 'CLEARING' AND b.settlement_date < :today
                 """);
-        MapSqlParameterSource p = new MapSqlParameterSource("today", LocalDate.now());
+        MapSqlParameterSource p = new MapSqlParameterSource("today", BankTime.today());
         dateRange(sql, p, from, to);
         sql.append(" ORDER BY b.settlement_date, i.created_at, i.id LIMIT ").append(MAX_ROWS);
         return jdbc.query(sql.toString(), p, (rs, i) -> {
@@ -209,7 +209,7 @@ public class ReconciliationService {
     }
 
     private static Timestamp startOf(LocalDate d) {
-        return Timestamp.from(d.atStartOfDay(ZoneId.systemDefault()).toInstant());
+        return Timestamp.from(BankTime.startOf(d));   // the bank's midnight (Z.2)
     }
 
     private static UUID uuid(ResultSet rs, String column) throws SQLException {

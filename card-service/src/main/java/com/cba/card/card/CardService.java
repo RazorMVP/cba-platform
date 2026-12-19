@@ -1,5 +1,6 @@
 package com.cba.card.card;
 
+import com.cba.card.common.BankTime;
 import com.cba.card.bin.BinService;
 import com.cba.card.common.CbaException;
 import com.cba.card.limits.CardLimit;
@@ -17,7 +18,6 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
-import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.util.HexFormat;
 import java.util.List;
@@ -60,7 +60,7 @@ public class CardService {
                 .orElseThrow(() -> CbaException.notFound("CARD_PRODUCT_NOT_FOUND",
                         "Card product not found: " + productId));
         String pan    = nextCardNumber(product.getBinRangeStart());
-        String expiry = YearMonth.now().plusYears(4).format(DateTimeFormatter.ofPattern("yyMM"));
+        String expiry = BankTime.month().plusYears(4).format(DateTimeFormatter.ofPattern("yyMM"));
         Card saved    = issueCard(productId, customerId, linkedEntityId, virtual, pan, expiry, defaultCurrency);
         try {
             webhookService.publishEvent("CARD.ISSUED", Map.of("cardId", saved.getId(),
@@ -279,7 +279,7 @@ public class CardService {
 
     @Transactional
     public int expireCards() {
-        String currentYYMM = YearMonth.now().format(DateTimeFormatter.ofPattern("yyMM"));
+        String currentYYMM = BankTime.month().format(DateTimeFormatter.ofPattern("yyMM"));
         List<Card> active = cardRepository.findByStatus(CardStatus.ACTIVE);
         int expired = 0;
         for (Card card : active) {

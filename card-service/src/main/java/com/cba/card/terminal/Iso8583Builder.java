@@ -1,5 +1,6 @@
 package com.cba.card.terminal;
 
+import com.cba.card.common.BankTime;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -117,19 +118,19 @@ public class Iso8583Builder {
         return c == null || c.getDefaultFractionDigits() < 0 ? 2 : c.getDefaultFractionDigits();
     }
 
-    /** Formats DE7 Transmission Date Time (MMDDHHmmss). */
+    /** Formats DE7 Transmission Date Time (MMDDHHmmss) — GMT in ISO 8583, never the bank's local time (Z.2). */
     public static String transmissionDateTime() {
-        return LocalDateTime.now().format(DateTimeFormatter.ofPattern("MMddHHmmss"));
+        return BankTime.utcNow().format(DateTimeFormatter.ofPattern("MMddHHmmss"));
     }
 
-    /** Formats DE12 Local Transaction Time (HHmmss). */
+    /** Formats DE12 Local Transaction Time (HHmmss) — the bank's local time. */
     public static String localTime() {
-        return LocalDateTime.now().format(DateTimeFormatter.ofPattern("HHmmss"));
+        return BankTime.localNow().format(DateTimeFormatter.ofPattern("HHmmss"));
     }
 
-    /** Formats DE13 Local Transaction Date (MMDD). */
+    /** Formats DE13 Local Transaction Date (MMDD) — the bank's local date. */
     public static String localDate() {
-        return LocalDateTime.now().format(DateTimeFormatter.ofPattern("MMdd"));
+        return BankTime.localNow().format(DateTimeFormatter.ofPattern("MMdd"));
     }
 
     /**

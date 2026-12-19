@@ -1,5 +1,6 @@
 package com.cba.card.openbanking;
 
+import com.cba.card.common.BankTime;
 import com.cba.card.auth.AuthorizationLog;
 import com.cba.card.auth.CardAuthorizationService;
 import com.cba.card.card.Card;
@@ -211,8 +212,8 @@ public class CardApiController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) String currency) {
 
-        LocalDate start = from != null ? from : LocalDate.now().minusMonths(1);
-        LocalDate end   = to   != null ? to   : LocalDate.now();
+        LocalDate start = from != null ? from : BankTime.today().minusMonths(1);
+        LocalDate end   = to   != null ? to   : BankTime.today();
         return ResponseEntity.ok(ApiResponse.ok(analyticsService.byCategory(id, start, end, currency)));
     }
 
@@ -224,8 +225,8 @@ public class CardApiController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) String currency) {
 
-        LocalDate start = from != null ? from : LocalDate.now().minusMonths(1);
-        LocalDate end   = to   != null ? to   : LocalDate.now();
+        LocalDate start = from != null ? from : BankTime.today().minusMonths(1);
+        LocalDate end   = to   != null ? to   : BankTime.today();
         return ResponseEntity.ok(ApiResponse.ok(analyticsService.byMerchant(id, start, end, currency)));
     }
 
@@ -237,8 +238,8 @@ public class CardApiController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) String currency) {
 
-        LocalDate start = from != null ? from : LocalDate.now().withDayOfMonth(1);
-        LocalDate end   = to   != null ? to   : LocalDate.now();
+        LocalDate start = from != null ? from : BankTime.today().withDayOfMonth(1);
+        LocalDate end   = to   != null ? to   : BankTime.today();
         return ResponseEntity.ok(ApiResponse.ok(analyticsService.monthlySummary(cardId, start, end, currency)));
     }
 

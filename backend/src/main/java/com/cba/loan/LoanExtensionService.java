@@ -1,5 +1,7 @@
 package com.cba.loan;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.audit.AuditLogService;
 import com.cba.audit.AuditValues;
 import com.cba.common.exception.CbaException;
@@ -152,7 +154,7 @@ public class LoanExtensionService {
         r.setExtraTerms(req.extraTerms());
         r.setRecalculateInterest(req.recalculateInterest());
         r.setComment(req.comment());
-        r.setRequestedOnDate(LocalDate.now());
+        r.setRequestedOnDate(BankTime.today());
         LoanRescheduleRequest saved = rescheduleRepository.save(r);
         auditLogService.log("LoanReschedule", saved.getId().toString(), "CREATE", null, auditOf(saved));
         return saved;
@@ -166,7 +168,7 @@ public class LoanExtensionService {
         requirePending(r.getStatus() == LoanRescheduleRequest.Status.PENDING, "Reschedule", id, r.getStatus());
         requireOpen(r.getLoan(), "be rescheduled");
         r.setStatus(LoanRescheduleRequest.Status.APPROVED);
-        r.setApprovedOnDate(LocalDate.now());
+        r.setApprovedOnDate(BankTime.today());
         LoanRescheduleRequest saved = rescheduleRepository.save(r);
         logDecision("LoanReschedule", saved.getId(), saved.getLoan(), "APPROVE", saved.getStatus().name());
         return saved;
@@ -201,7 +203,7 @@ public class LoanExtensionService {
         r.setStartDate(req.startDate());
         r.setNumberOfInstallments(req.numberOfInstallments());
         r.setPreview(req.preview());
-        r.setRequestedOnDate(LocalDate.now());
+        r.setRequestedOnDate(BankTime.today());
         LoanReagingRequest saved = reagingRepository.save(r);
         auditLogService.log("LoanReaging", saved.getId().toString(), "CREATE", null, auditOf(saved));
         return saved;
@@ -216,7 +218,7 @@ public class LoanExtensionService {
         requirePending(r.getStatus() == LoanReagingRequest.Status.PENDING, "Re-aging", id, r.getStatus());
         requireOpen(r.getLoan(), "be re-aged");
         r.setStatus(LoanReagingRequest.Status.APPROVED);
-        r.setApprovedOnDate(LocalDate.now());
+        r.setApprovedOnDate(BankTime.today());
         LoanReagingRequest saved = reagingRepository.save(r);
         logDecision("LoanReaging", saved.getId(), saved.getLoan(), "APPROVE", saved.getStatus().name());
         return saved;
@@ -236,7 +238,7 @@ public class LoanExtensionService {
         LoanReamortizationRequest r = new LoanReamortizationRequest();
         r.setLoan(loan);
         r.setComment(req.comment());
-        r.setRequestedOnDate(LocalDate.now());
+        r.setRequestedOnDate(BankTime.today());
         LoanReamortizationRequest saved = reamortizationRepository.save(r);
         auditLogService.log("LoanReamortization", saved.getId().toString(), "CREATE", null, auditOf(saved));
         return saved;
@@ -251,7 +253,7 @@ public class LoanExtensionService {
         requirePending(r.getStatus() == LoanReamortizationRequest.Status.PENDING, "Re-amortisation", id, r.getStatus());
         requireOpen(r.getLoan(), "be re-amortised");
         r.setStatus(LoanReamortizationRequest.Status.APPROVED);
-        r.setApprovedOnDate(LocalDate.now());
+        r.setApprovedOnDate(BankTime.today());
         LoanReamortizationRequest saved = reamortizationRepository.save(r);
         logDecision("LoanReamortization", saved.getId(), saved.getLoan(), "APPROVE", saved.getStatus().name());
         return saved;

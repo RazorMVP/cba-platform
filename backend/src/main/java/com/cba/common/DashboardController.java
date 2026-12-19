@@ -1,5 +1,7 @@
 package com.cba.common;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.account.AccountRepository;
 import com.cba.account.AccountStatus;
 import com.cba.account.AccountType;
@@ -76,7 +78,7 @@ public class DashboardController {
     @Operation(summary = "Dashboard KPIs — counters for the bank, deposit balances per currency")
     public ResponseEntity<ApiResponse<DashboardKpiResponse>> getKpis() {
 
-        LocalDate today = LocalDate.now();
+        LocalDate today = BankTime.today();
 
         long totalCustomers    = customerRepo.count();
         long kycPending        = customerRepo.countByKycStatus(KycStatus.PENDING_KYC);
@@ -110,7 +112,7 @@ public class DashboardController {
     @Operation(summary = "Loan portfolio aging breakdown by overdue bucket")
     public ResponseEntity<ApiResponse<LoanPortfolioResponse>> getLoanPortfolio() {
 
-        LocalDate today = LocalDate.now();
+        LocalDate today = BankTime.today();
 
         // Active loans with no overdue installments = "current"
         long totalActive = loanRepo.countByStatus(LoanStatus.ACTIVE)
@@ -157,7 +159,7 @@ public class DashboardController {
     @Operation(summary = "Active deposit accounts by type; balances per currency")
     public ResponseEntity<ApiResponse<DepositAnalyticsResponse>> getDepositAnalytics() {
 
-        LocalDate today      = LocalDate.now();
+        LocalDate today      = BankTime.today();
         LocalDate monthStart = today.with(TemporalAdjusters.firstDayOfMonth());
 
         Map<String, DepositRow> rows = depositRows();
@@ -189,7 +191,7 @@ public class DashboardController {
     @Operation(summary = "Repayment collection this month — instalment counts; amounts and collection rate per currency")
     public ResponseEntity<ApiResponse<RepaymentAnalyticsResponse>> getRepaymentAnalytics() {
 
-        LocalDate today      = LocalDate.now();
+        LocalDate today      = BankTime.today();
         LocalDate monthStart = today.with(TemporalAdjusters.firstDayOfMonth());
         LocalDate monthEnd   = today.with(TemporalAdjusters.lastDayOfMonth());
 

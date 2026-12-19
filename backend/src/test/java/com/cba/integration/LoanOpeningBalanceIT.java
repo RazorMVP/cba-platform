@@ -1,5 +1,7 @@
 package com.cba.integration;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.accounting.OpeningBalanceService;
 import com.cba.accounting.OpeningBalanceService.OpeningBalances;
 import com.cba.accounting.OpeningBalanceService.OpeningLine;
@@ -46,7 +48,7 @@ class LoanOpeningBalanceIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("preview → post once → reconciled through accrual, waiver and repayment → second post rejected")
     void loanOpeningBalances() {
-        LocalDate today = LocalDate.now();
+        LocalDate today = BankTime.today();
         // The shared database already holds loans (demo data among them): measure what the legacy loan adds.
         OpeningBalances without = openingBalanceService.preview(Scope.LOANS);
         legacyLoan(today);

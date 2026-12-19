@@ -1,5 +1,7 @@
 package com.cba.treasury;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.common.exception.CbaException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -139,7 +141,7 @@ class LiquidityServiceTest {
         @Test
         @DisplayName("getCashFlowForecast returns sorted entries")
         void getCashFlowForecast_returnsList() {
-            java.sql.Date sqlDate = java.sql.Date.valueOf(LocalDate.now().plusDays(5));
+            java.sql.Date sqlDate = java.sql.Date.valueOf(BankTime.today().plusDays(5));
             Map<String, Object> row = Map.of(
                 "maturity_date", sqlDate,
                 "reference", "PL-001",
@@ -167,7 +169,7 @@ class LiquidityServiceTest {
         @Test
         @DisplayName("getCashFlowForecast with borrowing creates OUTFLOW entry")
         void getCashFlowForecast_borrowing() {
-            java.sql.Date sqlDate = java.sql.Date.valueOf(LocalDate.now().plusDays(10));
+            java.sql.Date sqlDate = java.sql.Date.valueOf(BankTime.today().plusDays(10));
             Map<String, Object> row = Map.of(
                 "maturity_date", sqlDate,
                 "reference", "IB-001",

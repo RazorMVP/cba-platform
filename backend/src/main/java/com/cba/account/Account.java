@@ -1,5 +1,7 @@
 package com.cba.account;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.common.audit.AuditableEntity;
 import com.cba.customer.Customer;
 import com.cba.product.DepositProduct;
@@ -52,7 +54,7 @@ public class Account extends AuditableEntity {
     private String currencyCode;
 
     @Column(name = "opened_date", nullable = false)
-    private LocalDate openedDate = LocalDate.now();
+    private LocalDate openedDate = BankTime.today();
 
     @Column(name = "closed_date")
     private LocalDate closedDate;
@@ -62,7 +64,7 @@ public class Account extends AuditableEntity {
 
     public void credit(BigDecimal amount) {
         this.balance = this.balance.add(amount);
-        this.lastTransactionDate = LocalDate.now();
+        this.lastTransactionDate = BankTime.today();
     }
 
     /**
@@ -79,7 +81,7 @@ public class Account extends AuditableEntity {
             );
         }
         this.balance = this.balance.subtract(amount);
-        this.lastTransactionDate = LocalDate.now();
+        this.lastTransactionDate = BankTime.today();
     }
 
     /**

@@ -5,6 +5,9 @@ metadata:
   namespace: cba-platform
 data:
   SPRING_PROFILES_ACTIVE: "prod"
+  # The bank's time zone (Z.1): every "today", the nightly CoB at 23:55 and SQL CURRENT_DATE. Set before go-live;
+  # changing it later needs a restart (runbook §9).
+  BANK_TIME_ZONE: "Africa/Lagos"
   SPRING_DATASOURCE_URL: "jdbc:postgresql://postgres-main:5432/cba_db"
   SPRING_DATASOURCE_USERNAME: "cba_user"
   REPORTING_DB_USERNAME: "cba_reporting"

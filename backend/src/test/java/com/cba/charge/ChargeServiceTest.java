@@ -1,5 +1,7 @@
 package com.cba.charge;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.common.exception.CbaException;
 import com.cba.customer.Customer;
 import com.cba.accounting.GlAccountRepository;
@@ -229,10 +231,10 @@ class ChargeServiceTest {
         void addLoanCharge_dueToday_recognisesIncome() {
             when(loanChargeRepository.save(any())).thenAnswer(i -> i.getArgument(0));
 
-            LoanCharge result = add(FIFTY, LocalDate.now());
+            LoanCharge result = add(FIFTY, BankTime.today());
 
-            assertThat(result.getIncomeRecognizedOn()).isEqualTo(LocalDate.now());
-            verify(loanGlPosting).postChargeRecognition(eq(loan), any(LoanCharge.class), eq(FIFTY), eq(LocalDate.now()));
+            assertThat(result.getIncomeRecognizedOn()).isEqualTo(BankTime.today());
+            verify(loanGlPosting).postChargeRecognition(eq(loan), any(LoanCharge.class), eq(FIFTY), eq(BankTime.today()));
         }
 
         @Test
@@ -240,7 +242,7 @@ class ChargeServiceTest {
         void addLoanCharge_futureFee_notRecognised() {
             when(loanChargeRepository.save(any())).thenAnswer(i -> i.getArgument(0));
 
-            LoanCharge result = add(FIFTY, LocalDate.now().plusDays(10));
+            LoanCharge result = add(FIFTY, BankTime.today().plusDays(10));
 
             assertThat(result.getIncomeRecognizedOn()).isNull();
             verifyNoInteractions(loanGlPosting);
@@ -252,9 +254,9 @@ class ChargeServiceTest {
             chargeDef.setPenalty(true);
             when(loanChargeRepository.save(any())).thenAnswer(i -> i.getArgument(0));
 
-            LoanCharge result = add(FIFTY, LocalDate.now().plusDays(10));
+            LoanCharge result = add(FIFTY, BankTime.today().plusDays(10));
 
-            assertThat(result.getIncomeRecognizedOn()).isEqualTo(LocalDate.now());
+            assertThat(result.getIncomeRecognizedOn()).isEqualTo(BankTime.today());
             verify(loanGlPosting).postChargeRecognition(eq(loan), any(LoanCharge.class), eq(FIFTY), any());
         }
 
@@ -298,7 +300,7 @@ class ChargeServiceTest {
         @Test
         @DisplayName("paying a suspended penalty releases it from suspense to income")
         void payLoanCharge_suspended_releasesSuspense() {
-            loanCharge.setIncomeRecognizedOn(LocalDate.now());
+            loanCharge.setIncomeRecognizedOn(BankTime.today());
             loanCharge.setSuspended(true);
             when(loanChargeRepository.findById(loanChargeId)).thenReturn(Optional.of(loanCharge));
             when(loanChargeRepository.save(any())).thenAnswer(i -> i.getArgument(0));
@@ -312,7 +314,7 @@ class ChargeServiceTest {
         @Test
         @DisplayName("waiving a suspended penalty clears it against suspense, never touching income")
         void waiveLoanCharge_suspended_clearsAgainstSuspense() {
-            loanCharge.setIncomeRecognizedOn(LocalDate.now());
+            loanCharge.setIncomeRecognizedOn(BankTime.today());
             loanCharge.setSuspended(true);
             when(loanChargeRepository.findById(loanChargeId)).thenReturn(Optional.of(loanCharge));
             when(loanChargeRepository.save(any())).thenAnswer(i -> i.getArgument(0));
@@ -337,7 +339,7 @@ class ChargeServiceTest {
         void addLoanCharge_loanNotFound_throws() {
             when(entityManager.find(Loan.class, loanId)).thenReturn(null);
 
-            ChargeService.AddChargeRequest req = new ChargeService.AddChargeRequest(chargeDefId, FIFTY, LocalDate.now());
+            ChargeService.AddChargeRequest req = new ChargeService.AddChargeRequest(chargeDefId, FIFTY, BankTime.today());
             assertThatThrownBy(() -> chargeService.addLoanCharge(loanId, req))
                 .isInstanceOf(CbaException.class);
         }
@@ -345,7 +347,7 @@ class ChargeServiceTest {
         @Test
         @DisplayName("paying a recognised charge collects it from the linked account by default")
         void payLoanCharge_success() {
-            loanCharge.setIncomeRecognizedOn(LocalDate.now());
+            loanCharge.setIncomeRecognizedOn(BankTime.today());
             when(loanChargeRepository.findById(loanChargeId)).thenReturn(Optional.of(loanCharge));
             when(loanChargeRepository.save(any())).thenAnswer(i -> i.getArgument(0));
 
@@ -372,7 +374,7 @@ class ChargeServiceTest {
         @DisplayName("a written-off loan's charges can't be paid or waived: receivables are off the books")
         void writtenOffLoan_payAndWaive_throw() {
             loan.setStatus(LoanStatus.WRITTEN_OFF);
-            loanCharge.setIncomeRecognizedOn(LocalDate.now());
+            loanCharge.setIncomeRecognizedOn(BankTime.today());
             when(loanChargeRepository.findById(loanChargeId)).thenReturn(Optional.of(loanCharge));
 
             assertThatThrownBy(() -> chargeService.payLoanCharge(loanId, loanChargeId, null))
@@ -395,7 +397,7 @@ class ChargeServiceTest {
         @Test
         @DisplayName("waiving a recognised charge reverses its income")
         void waiveLoanCharge_recognised_reversesIncome() {
-            loanCharge.setIncomeRecognizedOn(LocalDate.now());
+            loanCharge.setIncomeRecognizedOn(BankTime.today());
             when(loanChargeRepository.findById(loanChargeId)).thenReturn(Optional.of(loanCharge));
             when(loanChargeRepository.save(any())).thenAnswer(i -> i.getArgument(0));
 
@@ -430,7 +432,7 @@ class ChargeServiceTest {
         @Test
         @DisplayName("a charge already in the ledger cannot be deleted")
         void deleteLoanCharge_posted_rejected() {
-            loanCharge.setIncomeRecognizedOn(LocalDate.now());
+            loanCharge.setIncomeRecognizedOn(BankTime.today());
             when(loanChargeRepository.findById(loanChargeId)).thenReturn(Optional.of(loanCharge));
 
             assertThatThrownBy(() -> chargeService.deleteLoanCharge(loanId, loanChargeId))
@@ -484,7 +486,7 @@ class ChargeServiceTest {
             when(clientChargeRepository.save(any())).thenReturn(clientCharge);
 
             ChargeService.AddChargeRequest req = new ChargeService.AddChargeRequest(
-                chargeDefId, new BigDecimal("25.00"), LocalDate.now());
+                chargeDefId, new BigDecimal("25.00"), BankTime.today());
             ClientCharge result = chargeService.addClientCharge(customerId, req);
             assertThat(result).isNotNull();
             verify(clientChargeRepository).save(any(ClientCharge.class));
@@ -496,7 +498,7 @@ class ChargeServiceTest {
             when(entityManager.find(Customer.class, customerId)).thenReturn(null);
 
             ChargeService.AddChargeRequest req = new ChargeService.AddChargeRequest(
-                chargeDefId, new BigDecimal("25.00"), LocalDate.now());
+                chargeDefId, new BigDecimal("25.00"), BankTime.today());
             assertThatThrownBy(() -> chargeService.addClientCharge(customerId, req))
                 .isInstanceOf(CbaException.class);
         }

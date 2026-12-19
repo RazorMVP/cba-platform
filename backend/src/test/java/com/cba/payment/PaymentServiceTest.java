@@ -1,5 +1,7 @@
 package com.cba.payment;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.common.reference.ReferenceKind;
 import com.cba.common.reference.ReferenceNumbers;
 import com.cba.account.*;
@@ -26,7 +28,6 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -92,7 +93,7 @@ class PaymentServiceTest {
         a.setStatus(AccountStatus.ACTIVE);
         a.setBalance(balance);
         a.setCurrencyCode(currency);
-        a.setOpenedDate(LocalDate.now().minusMonths(3));
+        a.setOpenedDate(BankTime.today().minusMonths(3));
         return a;
     }
 
@@ -248,7 +249,7 @@ class PaymentServiceTest {
         void createStandingOrder_happyPath() {
             StandingOrderRequest req = new StandingOrderRequest(
                 srcId, dstId, new BigDecimal("100.00"), "USD",
-                StandingOrder.Frequency.MONTHLY, LocalDate.now().plusDays(1), null, "monthly rent"
+                StandingOrder.Frequency.MONTHLY, BankTime.today().plusDays(1), null, "monthly rent"
             );
 
             when(accountRepository.findById(srcId)).thenReturn(Optional.of(source));
@@ -275,7 +276,7 @@ class PaymentServiceTest {
         void createStandingOrder_sourceNotFound_throws() {
             StandingOrderRequest req = new StandingOrderRequest(
                 srcId, dstId, new BigDecimal("100.00"), "USD",
-                StandingOrder.Frequency.MONTHLY, LocalDate.now().plusDays(1), null, "test"
+                StandingOrder.Frequency.MONTHLY, BankTime.today().plusDays(1), null, "test"
             );
             when(accountRepository.findById(srcId)).thenReturn(Optional.empty());
 
@@ -294,7 +295,7 @@ class PaymentServiceTest {
             so.setAmount(BigDecimal.TEN);
             so.setCurrencyCode("USD");
             so.setFrequency(StandingOrder.Frequency.MONTHLY);
-            so.setStartDate(LocalDate.now());
+            so.setStartDate(BankTime.today());
             so.setStatus(StandingOrder.Status.ACTIVE);
 
             when(standingOrderRepository.findBySourceAccountId(srcId)).thenReturn(List.of(so));
@@ -314,7 +315,7 @@ class PaymentServiceTest {
             so.setAmount(BigDecimal.TEN);
             so.setCurrencyCode("USD");
             so.setFrequency(StandingOrder.Frequency.MONTHLY);
-            so.setStartDate(LocalDate.now());
+            so.setStartDate(BankTime.today());
             so.setStatus(StandingOrder.Status.ACTIVE);
 
             when(standingOrderRepository.findById(soId)).thenReturn(Optional.of(so));

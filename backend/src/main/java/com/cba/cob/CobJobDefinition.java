@@ -1,5 +1,7 @@
 package com.cba.cob;
 
+
+import com.cba.common.time.BankTime;
 import org.springframework.batch.core.JobParameters;
 import org.springframework.batch.core.JobParametersBuilder;
 
@@ -51,7 +53,7 @@ public enum CobJobDefinition {
     public static final String TRIGGER_GROUP = "cob";
     public static final String TRIGGER_NAME = "closeOfBusinessTrigger";
     public static final String QUARTZ_JOB_NAME = "closeOfBusiness";
-    public static final String CRON = "0 55 23 * * ?"; // 23:55 daily, server time
+    public static final String CRON = "0 55 23 * * ?"; // 23:55 daily, bank time (Z.1: the trigger is in BankTime.zone())
 
     private final String jobName;
     private final String displayName;
@@ -91,10 +93,10 @@ public enum CobJobDefinition {
 
     /**
      * Resolves the {@code businessDate} job parameter. Step-scoped beans must use
-     * this rather than {@code LocalDate.now()}: a singleton bean evaluates the date
+     * this rather than {@code BankTime.today()}: a singleton bean evaluates the date
      * once, at application start-up, and keeps using it on every later run.
      */
     public static LocalDate businessDate(String parameter) {
-        return parameter == null ? LocalDate.now() : LocalDate.parse(parameter);
+        return parameter == null ? BankTime.today() : LocalDate.parse(parameter);
     }
 }

@@ -1,5 +1,7 @@
 package com.cba.loan;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.common.reference.ReferenceKind;
 import com.cba.common.reference.ReferenceNumbers;
 import com.cba.account.Account;
@@ -277,8 +279,8 @@ class LoanServiceTest {
 
             assertThat(resp).isNotNull();
             assertThat(activeLoan.getStatus()).isEqualTo(LoanStatus.ACTIVE);
-            verify(loanGlPosting).postDisbursement(activeLoan, new BigDecimal("10000.00"), BigDecimal.ZERO, LocalDate.now());
-            assertThat(activeLoan.getInterestAccruedThrough()).isEqualTo(LocalDate.now());
+            verify(loanGlPosting).postDisbursement(activeLoan, new BigDecimal("10000.00"), BigDecimal.ZERO, BankTime.today());
+            assertThat(activeLoan.getInterestAccruedThrough()).isEqualTo(BankTime.today());
         }
 
         @Test
@@ -295,14 +297,14 @@ class LoanServiceTest {
             when(loanChargeRepository.findByLoanIdOrderByCreatedAtAsc(loanId)).thenReturn(List.of(processing));
             when(scheduleEngine.generateAnnuitySchedule(any(), any(), any(), anyInt(), any()))
                 .thenReturn(new ArrayList<>(List.of(
-                    installment(1, LocalDate.now().plusMonths(1), "5000.00", "100.00"),
-                    installment(2, LocalDate.now().plusMonths(2), "5000.00", "50.00"))));
+                    installment(1, BankTime.today().plusMonths(1), "5000.00", "100.00"),
+                    installment(2, BankTime.today().plusMonths(2), "5000.00", "50.00"))));
             when(loanRepository.save(any())).thenReturn(activeLoan);
 
             loanService.disburseLoan(loanId);
 
             verify(loanGlPosting).postDisbursement(activeLoan, new BigDecimal("10000.00"), new BigDecimal("200.00"),
-                LocalDate.now());
+                BankTime.today());
             assertThat(activeLoan.getDeferredFee()).isEqualByComparingTo("200.00");
             assertThat(activeLoan.getDeferredFeeRemaining()).isEqualByComparingTo("200.00");
             assertThat(processing.isPaid()).isTrue();
@@ -357,10 +359,10 @@ class LoanServiceTest {
 
         @BeforeEach
         void schedule() {
-            activeLoan.setDisbursementDate(LocalDate.now().minusMonths(2));
+            activeLoan.setDisbursementDate(BankTime.today().minusMonths(2));
             activeLoan.setOutstandingBalance(new BigDecimal("1700.00"));
-            activeLoan.getRepaymentSchedule().add(installment(1, LocalDate.now().minusDays(5), "800.00", "100.00"));
-            activeLoan.getRepaymentSchedule().add(installment(2, LocalDate.now().plusDays(25), "900.00", "50.00"));
+            activeLoan.getRepaymentSchedule().add(installment(1, BankTime.today().minusDays(5), "800.00", "100.00"));
+            activeLoan.getRepaymentSchedule().add(installment(2, BankTime.today().plusDays(25), "900.00", "50.00"));
             lenient().when(loanRepository.findById(loanId)).thenReturn(Optional.of(activeLoan));
             lenient().when(loanRepository.save(any())).thenReturn(activeLoan);
         }
@@ -384,7 +386,7 @@ class LoanServiceTest {
                     eq(new LoanPaymentSource(LoanPaymentSource.Method.ACCOUNT, null, null)),
                     eq(new LoanGlPosting.Allocation(new BigDecimal("850.00"), new BigDecimal("150.00"),
                             BigDecimal.ZERO.setScale(2))),
-                    eq(LocalDate.now()), eq("RPMT"), anyString());
+                    eq(BankTime.today()), eq("RPMT"), anyString());
         }
 
         @Test
@@ -394,7 +396,7 @@ class LoanServiceTest {
 
             assertThat(activeLoan.getStatus()).isEqualTo(LoanStatus.CLOSED_OBLIGATIONS_MET);
             assertThat(activeLoan.getOutstandingBalance()).isEqualByComparingTo(BigDecimal.ZERO);
-            verify(loanImpairmentService).release(activeLoan, LocalDate.now());
+            verify(loanImpairmentService).release(activeLoan, BankTime.today());
         }
 
         @Test
@@ -419,7 +421,7 @@ class LoanServiceTest {
         @DisplayName("a future payment date is rejected")
         void repayment_futureDate_rejected() {
             assertThatThrownBy(() -> loanService.makeRepayment(loanId,
-                    new LoanRepaymentRequest(new BigDecimal("100.00"), LocalDate.now().plusDays(1), null, null, null)))
+                    new LoanRepaymentRequest(new BigDecimal("100.00"), BankTime.today().plusDays(1), null, null, null)))
                     .isInstanceOf(CbaException.class).hasMessageContaining("future");
         }
     }
@@ -492,9 +494,9 @@ class LoanServiceTest {
     /** A loan 200 days past due: principal 1000, interest 50 accrued (in suspense), a 20 penalty in suspense. */
     private LoanCharge impairedLoan() {
         activeLoan.setStatus(LoanStatus.IN_ARREARS);
-        activeLoan.setDisbursementDate(LocalDate.now().minusDays(260));
+        activeLoan.setDisbursementDate(BankTime.today().minusDays(260));
         activeLoan.setOutstandingBalance(new BigDecimal("1000.00"));
-        LoanRepaymentSchedule i = installment(1, LocalDate.now().minusDays(200), "1000.00", "50.00");
+        LoanRepaymentSchedule i = installment(1, BankTime.today().minusDays(200), "1000.00", "50.00");
         i.setInterestAccrued(new BigDecimal("50.00"));
         activeLoan.getRepaymentSchedule().add(i);
         activeLoan.setDaysPastDue(200);
@@ -507,7 +509,7 @@ class LoanServiceTest {
         penalty.setPenalty(true);
         penalty.setAmount(new BigDecimal("20.00"));
         penalty.setAmountOutstanding(new BigDecimal("20.00"));
-        penalty.setIncomeRecognizedOn(LocalDate.now().minusDays(150));
+        penalty.setIncomeRecognizedOn(BankTime.today().minusDays(150));
         penalty.setSuspended(true);
         return penalty;
     }
@@ -542,14 +544,14 @@ class LoanServiceTest {
             when(loanGlPosting.postWriteOff(any(), any(), any())).thenReturn("GL-WOFF");
 
             LoanResponse resp = loanService.writeOffLoan(loanId,
-                    new WriteOffRequest(LocalDate.now(), "uncollectable", " BRD/2026/14 "));
+                    new WriteOffRequest(BankTime.today(), "uncollectable", " BRD/2026/14 "));
 
-            verify(loanAccrualService).bringCurrent(activeLoan, LocalDate.now());
+            verify(loanAccrualService).bringCurrent(activeLoan, BankTime.today());
             // Gross: 1000 principal + 50 interest + 20 penalty − 10 deferred fee − 70 suspense = 990.
             LoanGlPosting.WriteOffAmounts expected = new LoanGlPosting.WriteOffAmounts(
                     new BigDecimal("1000.00"), new BigDecimal("50.00"), new BigDecimal("20.00"),
                     new BigDecimal("10.00"), new BigDecimal("70.00"), new BigDecimal("400.00"));
-            verify(loanGlPosting).postWriteOff(activeLoan, expected, LocalDate.now());
+            verify(loanGlPosting).postWriteOff(activeLoan, expected, BankTime.today());
             assertThat(expected.gross()).isEqualByComparingTo("990.00");
             assertThat(resp.status()).isEqualTo(LoanStatus.WRITTEN_OFF);
             assertThat(activeLoan.getWrittenOffAmount()).isEqualByComparingTo("990.00");
@@ -576,12 +578,12 @@ class LoanServiceTest {
             stage(3);
             cbnRule(false);
 
-            loanService.writeOffLoan(loanId, new WriteOffRequest(LocalDate.now(), "uncollectable", "BRD-2"));
+            loanService.writeOffLoan(loanId, new WriteOffRequest(BankTime.today(), "uncollectable", "BRD-2"));
 
             LoanGlPosting.WriteOffAmounts expected = new LoanGlPosting.WriteOffAmounts(
                     new BigDecimal("1000.00"), new BigDecimal("50.00"), new BigDecimal("20.00"),
                     new BigDecimal("10.00"), new BigDecimal("70.00"), new BigDecimal("400.00"), new BigDecimal("15.00"));
-            verify(loanGlPosting).postWriteOff(activeLoan, expected, LocalDate.now());
+            verify(loanGlPosting).postWriteOff(activeLoan, expected, BankTime.today());
             assertThat(expected.gross()).isEqualByComparingTo("975.00");
             assertThat(activeLoan.getModificationDiscountRemaining()).isEqualByComparingTo(BigDecimal.ZERO);
             assertThat(activeLoan.getWriteOffSnapshot()).containsEntry("modificationDiscountRemaining", new BigDecimal("15.00"));
@@ -593,7 +595,7 @@ class LoanServiceTest {
             impairedLoan();
             when(loanRepository.findById(loanId)).thenReturn(Optional.of(activeLoan));
 
-            assertThatThrownBy(() -> loanService.writeOffLoan(loanId, new WriteOffRequest(LocalDate.now(), "bad debt")))
+            assertThatThrownBy(() -> loanService.writeOffLoan(loanId, new WriteOffRequest(BankTime.today(), "bad debt")))
                 .isInstanceOf(CbaException.class).hasMessageContaining("approval reference");
             verifyNoInteractions(loanGlPosting, loanAccrualService, loanImpairmentService);
         }
@@ -614,7 +616,7 @@ class LoanServiceTest {
         @DisplayName("CBN rule on: not fully provided for a year → rejected")
         void writeOff_cbnRuleNotMet_throws() {
             impairedLoan();
-            activeLoan.setFullyProvidedSince(LocalDate.now().minusMonths(6));
+            activeLoan.setFullyProvidedSince(BankTime.today().minusMonths(6));
             when(loanRepository.findById(loanId)).thenReturn(Optional.of(activeLoan));
             stage(3);
             cbnRule(true);
@@ -628,7 +630,7 @@ class LoanServiceTest {
         @DisplayName("CBN rule on: fully provided for over a year → written off")
         void writeOff_cbnRuleMet_succeeds() {
             LoanCharge penalty = impairedLoan();
-            activeLoan.setFullyProvidedSince(LocalDate.now().minusYears(1).minusDays(1));
+            activeLoan.setFullyProvidedSince(BankTime.today().minusYears(1).minusDays(1));
             when(loanRepository.findById(loanId)).thenReturn(Optional.of(activeLoan));
             when(loanRepository.save(any())).thenReturn(activeLoan);
             when(loanChargeRepository.findByLoanIdOrderByCreatedAtAsc(loanId)).thenReturn(List.of(penalty));
@@ -645,17 +647,17 @@ class LoanServiceTest {
             activeLoan.setStatus(LoanStatus.WRITTEN_OFF);
             when(loanRepository.findById(loanId)).thenReturn(Optional.of(activeLoan));
 
-            assertThatThrownBy(() -> loanService.writeOffLoan(loanId, new WriteOffRequest(LocalDate.now(), "bad debt", "BRD-1")))
+            assertThatThrownBy(() -> loanService.writeOffLoan(loanId, new WriteOffRequest(BankTime.today(), "bad debt", "BRD-1")))
                 .isInstanceOf(CbaException.class);
         }
     }
 
     private void writtenOff() {
         activeLoan.setStatus(LoanStatus.WRITTEN_OFF);
-        activeLoan.setDisbursementDate(LocalDate.now().minusDays(260));
+        activeLoan.setDisbursementDate(BankTime.today().minusDays(260));
         activeLoan.setOutstandingBalance(BigDecimal.ZERO);
-        activeLoan.getRepaymentSchedule().add(installment(1, LocalDate.now().minusDays(200), "1000.00", "50.00"));
-        activeLoan.setWrittenOffOn(LocalDate.now().minusDays(10));
+        activeLoan.getRepaymentSchedule().add(installment(1, BankTime.today().minusDays(200), "1000.00", "50.00"));
+        activeLoan.setWrittenOffOn(BankTime.today().minusDays(10));
         activeLoan.setWriteOffTransactionId("GL-WOFF");
         activeLoan.setWriteOffSnapshot(new java.util.HashMap<>(java.util.Map.of(
                 "principal", new BigDecimal("1000.00"), "interestInSuspense", new BigDecimal("50.00"),
@@ -676,7 +678,7 @@ class LoanServiceTest {
 
             loanService.undoWriteOff(loanId);
 
-            verify(loanGlPosting).postWriteOffReversal(activeLoan, "GL-WOFF", LocalDate.now().minusDays(10));
+            verify(loanGlPosting).postWriteOffReversal(activeLoan, "GL-WOFF", BankTime.today().minusDays(10));
             assertThat(activeLoan.getStatus()).isEqualTo(LoanStatus.IN_ARREARS);
             assertThat(activeLoan.getOutstandingBalance()).isEqualByComparingTo("1000.00");
             assertThat(activeLoan.getLossAllowance()).isEqualByComparingTo("400.00");
@@ -768,7 +770,7 @@ class LoanServiceTest {
             LoanRepaymentResponse resp = loanService.makeRepayment(loanId,
                     new LoanRepaymentRequest(new BigDecimal("300.00"), null, null, null, null));
 
-            verify(loanGlPosting).postRecovery(eq(activeLoan), any(), eq(new BigDecimal("300.00")), eq(LocalDate.now()));
+            verify(loanGlPosting).postRecovery(eq(activeLoan), any(), eq(new BigDecimal("300.00")), eq(BankTime.today()));
             verify(loanGlPosting, never()).postRepayment(any(), any(), any(), any(), any(), any());
             verifyNoInteractions(loanAccrualService);
             assertThat(activeLoan.getRecoveredAmount()).isEqualByComparingTo("300.00");
@@ -794,7 +796,7 @@ class LoanServiceTest {
     @DisplayName("waiveInterest")
     class WaiveInterest {
 
-        private final LocalDate today = LocalDate.now();
+        private final LocalDate today = BankTime.today();
         private static final double RATE = 0.0005; // effective daily rate, stored at disbursement
 
         /**
@@ -994,15 +996,15 @@ class LoanServiceTest {
         @Test
         @DisplayName("collects the quote: principal, interest already due, recognised charges")
         void foreclose_active_collectsQuote() {
-            activeLoan.setDisbursementDate(LocalDate.now().minusMonths(2));
+            activeLoan.setDisbursementDate(BankTime.today().minusMonths(2));
             activeLoan.setOutstandingBalance(new BigDecimal("1700.00"));
-            activeLoan.getRepaymentSchedule().add(installment(1, LocalDate.now().minusDays(5), "800.00", "100.00"));
-            activeLoan.getRepaymentSchedule().add(installment(2, LocalDate.now().plusDays(25), "900.00", "50.00"));
+            activeLoan.getRepaymentSchedule().add(installment(1, BankTime.today().minusDays(5), "800.00", "100.00"));
+            activeLoan.getRepaymentSchedule().add(installment(2, BankTime.today().plusDays(25), "900.00", "50.00"));
             LoanCharge penalty = new LoanCharge();
             penalty.setName("Late fee");
             penalty.setAmount(new BigDecimal("20.00"));
             penalty.setAmountOutstanding(new BigDecimal("20.00"));
-            penalty.setIncomeRecognizedOn(LocalDate.now());
+            penalty.setIncomeRecognizedOn(BankTime.today());
             LoanCharge futureFee = new LoanCharge();
             futureFee.setName("Statement fee");
             futureFee.setAmount(new BigDecimal("5.00"));
@@ -1012,16 +1014,16 @@ class LoanServiceTest {
             when(loanRepository.save(any())).thenReturn(activeLoan);
             when(loanChargeRepository.findByLoanIdOrderByCreatedAtAsc(loanId)).thenReturn(List.of(penalty, futureFee));
 
-            loanService.forecloseLoan(loanId, new ForecloseRequest(LocalDate.now(), "early settlement"));
+            loanService.forecloseLoan(loanId, new ForecloseRequest(BankTime.today(), "early settlement"));
 
             verify(loanGlPosting).postRepayment(eq(activeLoan), any(),
                     // Interest: 100.00 overdue + 5 of 30 days of the current period's 50.00 (earned, accrued).
                     eq(new LoanGlPosting.Allocation(new BigDecimal("1700.00"), new BigDecimal("108.3333"),
                             new BigDecimal("20.00"))),
-                    eq(LocalDate.now()), eq("FCLS"), anyString());
-            verify(loanAccrualService).accrueThrough(activeLoan, LocalDate.now());
-            verify(loanAccrualService).closeOut(activeLoan, LocalDate.now());
-            verify(loanImpairmentService).release(activeLoan, LocalDate.now());
+                    eq(BankTime.today()), eq("FCLS"), anyString());
+            verify(loanAccrualService).accrueThrough(activeLoan, BankTime.today());
+            verify(loanAccrualService).closeOut(activeLoan, BankTime.today());
+            verify(loanImpairmentService).release(activeLoan, BankTime.today());
             assertThat(activeLoan.getStatus()).isEqualTo(LoanStatus.FORECLOSED);
             assertThat(activeLoan.getOutstandingBalance()).isEqualByComparingTo(BigDecimal.ZERO);
             // Interest on the instalment not yet due is cancelled, never collected.
@@ -1036,7 +1038,7 @@ class LoanServiceTest {
             activeLoan.setStatus(LoanStatus.SUBMITTED);
             when(loanRepository.findById(loanId)).thenReturn(Optional.of(activeLoan));
 
-            assertThatThrownBy(() -> loanService.forecloseLoan(loanId, new ForecloseRequest(LocalDate.now(), "legal")))
+            assertThatThrownBy(() -> loanService.forecloseLoan(loanId, new ForecloseRequest(BankTime.today(), "legal")))
                 .isInstanceOf(CbaException.class);
         }
     }

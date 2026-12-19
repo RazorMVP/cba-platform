@@ -1,5 +1,7 @@
 package com.cba.account;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.common.reference.ReferenceKind;
 import com.cba.common.reference.ReferenceNumbers;
 import com.cba.account.algorithm.AccountNumberAlgorithmService;
@@ -28,7 +30,6 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -98,7 +99,7 @@ class AccountServiceTest {
         activeAccount.setStatus(AccountStatus.ACTIVE);
         activeAccount.setBalance(new BigDecimal("1000.00"));
         activeAccount.setCurrencyCode("USD");
-        activeAccount.setOpenedDate(LocalDate.now().minusMonths(6));
+        activeAccount.setOpenedDate(BankTime.today().minusMonths(6));
     }
 
     // ── Helper to stub accountHoldRepository (no active holds) ────────────────
@@ -119,7 +120,7 @@ class AccountServiceTest {
         a.setStatus(status);
         a.setBalance(BigDecimal.ZERO);
         a.setCurrencyCode("USD");
-        a.setOpenedDate(LocalDate.now());
+        a.setOpenedDate(BankTime.today());
         return a;
     }
 
@@ -515,7 +516,7 @@ class AccountServiceTest {
         void withdraw_withinLockinPeriod_throws() {
             product.setLockinPeriodFrequency(12);
             product.setLockinPeriodFrequencyType(LockInFrequencyType.MONTHS);
-            activeAccount.setOpenedDate(LocalDate.now().minusMonths(3)); // opened 3 months ago, lock-in is 12 months
+            activeAccount.setOpenedDate(BankTime.today().minusMonths(3)); // opened 3 months ago, lock-in is 12 months
 
             GlobalConfiguration lockinConfig = new GlobalConfiguration();
             lockinConfig.setEnabled(true);
@@ -535,7 +536,7 @@ class AccountServiceTest {
         void withdraw_afterLockinPeriod_succeeds() {
             product.setLockinPeriodFrequency(1);
             product.setLockinPeriodFrequencyType(LockInFrequencyType.MONTHS);
-            activeAccount.setOpenedDate(LocalDate.now().minusMonths(3)); // lock-in expired
+            activeAccount.setOpenedDate(BankTime.today().minusMonths(3)); // lock-in expired
 
             GlobalConfiguration lockinConfig = new GlobalConfiguration();
             lockinConfig.setEnabled(true);
@@ -912,7 +913,7 @@ class AccountServiceTest {
         void lockin() {
             product.setLockinPeriodFrequency(12);
             product.setLockinPeriodFrequencyType(LockInFrequencyType.MONTHS);
-            activeAccount.setOpenedDate(LocalDate.now().minusMonths(3));
+            activeAccount.setOpenedDate(BankTime.today().minusMonths(3));
             GlobalConfiguration on = new GlobalConfiguration();
             on.setEnabled(true);
             on.setBooleanValue(true);
@@ -970,7 +971,7 @@ class AccountServiceTest {
             verify(accountHoldRepository).saveAndFlush(saved.capture());
             assertThat(saved.getValue().getExternalReference()).isEqualTo(req.reference());
             assertThat(saved.getValue().getAmount()).isEqualByComparingTo("400.00");
-            assertThat(saved.getValue().getExpiryDate()).isEqualTo(LocalDate.now().plusDays(7));
+            assertThat(saved.getValue().getExpiryDate()).isEqualTo(BankTime.today().plusDays(7));
             verify(accountRepository).findByIdWithLock(accountId);
         }
 

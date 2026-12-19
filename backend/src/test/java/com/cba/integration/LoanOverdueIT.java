@@ -1,5 +1,7 @@
 package com.cba.integration;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.common.DashboardController;
 import com.cba.loan.Loan;
 import com.cba.loan.LoanAccrualService;
@@ -58,7 +60,7 @@ class LoanOverdueIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("unpaid and partly paid instalments past due count; paid ones and future ones don't")
     void overdueDerivedFromDueDate() {
-        LocalDate today = LocalDate.now();
+        LocalDate today = BankTime.today();
         long countBefore = scheduleRepository.countOverdue(today);
         BigDecimal balanceBefore = usdOverdue(today);
         long[] bucketsBefore = buckets(today);

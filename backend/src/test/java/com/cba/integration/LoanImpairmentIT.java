@@ -1,5 +1,7 @@
 package com.cba.integration;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.common.exception.CbaException;
 import com.cba.loan.LoanAccrualService;
 import com.cba.loan.LoanImpairmentService;
@@ -48,7 +50,7 @@ class LoanImpairmentIT extends AbstractIntegrationTest {
     void impairment_writeOff_recovery() {
         UUID account = account();
         UUID loanId = overdueLoan(account);
-        LocalDate today = LocalDate.now();
+        LocalDate today = BankTime.today();
 
         // 1. Close of business: accrual (non-performing, interest to suspense), then impairment.
         loanAccrualService.runCloseOfBusiness(loanId, today);
@@ -92,7 +94,7 @@ class LoanImpairmentIT extends AbstractIntegrationTest {
     @DisplayName("undo write-off: the reversal brings every GL balance and the loan back")
     void undoWriteOff_restoresBalances() {
         UUID loanId = overdueLoan(account());
-        LocalDate today = LocalDate.now();
+        LocalDate today = BankTime.today();
         loanAccrualService.runCloseOfBusiness(loanId, today);
         loanImpairmentService.measure(loanId, today);
         Map<String, BigDecimal> balances = new TreeMap<>();
@@ -113,7 +115,7 @@ class LoanImpairmentIT extends AbstractIntegrationTest {
     @DisplayName("regulatory risk reserve: retained earnings → reserve up to prudential − ECL; a rerun posts nothing")
     void regulatoryReserve() {
         UUID loanId = overdueLoan(account());
-        LocalDate today = LocalDate.now();
+        LocalDate today = BankTime.today();
         loanAccrualService.runCloseOfBusiness(loanId, today);
         loanImpairmentService.measure(loanId, today);
 
@@ -130,7 +132,7 @@ class LoanImpairmentIT extends AbstractIntegrationTest {
     @DisplayName("no GL mapping for the impairment charge: the measurement fails and posts nothing")
     void impairment_withoutMapping_fails() {
         UUID loanId = overdueLoan(account());
-        LocalDate today = LocalDate.now();
+        LocalDate today = BankTime.today();
         loanAccrualService.runCloseOfBusiness(loanId, today);
         UUID gl = jdbc.queryForObject("SELECT gl_account_id FROM financial_activity_accounts "
                 + "WHERE financial_activity = 'EXPENSE_LOAN_LOSS_PROVISION'", UUID.class);

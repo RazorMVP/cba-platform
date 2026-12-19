@@ -1,5 +1,7 @@
 package com.cba.accounting;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.audit.AuditLogService;
 import com.cba.common.exception.CbaException;
 import org.junit.jupiter.api.BeforeEach;
@@ -15,7 +17,6 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -73,7 +74,7 @@ class GlAccountingServiceTest {
 
             glAccountingService.postDoubleEntry("1000", "4000",
                 new BigDecimal("500.00"), "USD",
-                LocalDate.now(), "Test entry",
+                BankTime.today(), "Test entry",
                 JournalEntry.EntityType.ACCOUNT, UUID.randomUUID());
 
             verify(journalEntryRepository, times(2)).save(any(JournalEntry.class));
@@ -86,7 +87,7 @@ class GlAccountingServiceTest {
 
             assertThatThrownBy(() -> glAccountingService.postDoubleEntry(
                 "9999", "4000", BigDecimal.TEN, "USD",
-                LocalDate.now(), "desc", JournalEntry.EntityType.ACCOUNT, UUID.randomUUID()))
+                BankTime.today(), "desc", JournalEntry.EntityType.ACCOUNT, UUID.randomUUID()))
                 .isInstanceOf(CbaException.class)
                 .hasMessageContaining("9999");
         }
@@ -99,7 +100,7 @@ class GlAccountingServiceTest {
 
             assertThatThrownBy(() -> glAccountingService.postDoubleEntry(
                 "1000", "8888", BigDecimal.TEN, "USD",
-                LocalDate.now(), "desc", JournalEntry.EntityType.ACCOUNT, UUID.randomUUID()))
+                BankTime.today(), "desc", JournalEntry.EntityType.ACCOUNT, UUID.randomUUID()))
                 .isInstanceOf(CbaException.class)
                 .hasMessageContaining("8888");
         }
@@ -133,7 +134,7 @@ class GlAccountingServiceTest {
                 FinancialActivityAccount.FinancialActivity.ASSET_FUND_SOURCE,
                 FinancialActivityAccount.FinancialActivity.INCOME_INTEREST,
                 new BigDecimal("200.00"), "USD",
-                LocalDate.now(), "Interest posting",
+                BankTime.today(), "Interest posting",
                 JournalEntry.EntityType.LOAN, UUID.randomUUID());
 
             verify(journalEntryRepository, times(2)).save(any());
@@ -147,7 +148,7 @@ class GlAccountingServiceTest {
             assertThatThrownBy(() -> glAccountingService.postByActivity(
                 FinancialActivityAccount.FinancialActivity.ASSET_FUND_SOURCE,
                 FinancialActivityAccount.FinancialActivity.INCOME_INTEREST,
-                BigDecimal.TEN, "USD", LocalDate.now(), "desc",
+                BigDecimal.TEN, "USD", BankTime.today(), "desc",
                 JournalEntry.EntityType.LOAN, UUID.randomUUID()))
                 .isInstanceOf(CbaException.class)
                 .hasMessageContaining("Financial activity");
@@ -174,7 +175,7 @@ class GlAccountingServiceTest {
             });
 
             ManualJournalRequest req = new ManualJournalRequest(
-                LocalDate.now(), "USD", "Test manual entry",
+                BankTime.today(), "USD", "Test manual entry",
                 List.of(new ManualJournalRequest.EntryLine("1000", new BigDecimal("100.00"), null)),
                 List.of(new ManualJournalRequest.EntryLine("4000", new BigDecimal("100.00"), null))
             );
@@ -194,7 +195,7 @@ class GlAccountingServiceTest {
             when(journalEntryRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
             ManualJournalRequest req = new ManualJournalRequest(
-                LocalDate.now(), "usd", "Split",
+                BankTime.today(), "usd", "Split",
                 List.of(new ManualJournalRequest.EntryLine("1000", new BigDecimal("150.00"), null)),
                 List.of(new ManualJournalRequest.EntryLine("4000", new BigDecimal("100.00"), null),
                         new ManualJournalRequest.EntryLine("4001", new BigDecimal("50.00"), null)));
@@ -217,7 +218,7 @@ class GlAccountingServiceTest {
             when(glClosureRepository.existsByClosingDateGreaterThanEqual(any())).thenReturn(true);
 
             ManualJournalRequest req = new ManualJournalRequest(
-                LocalDate.now().minusDays(40), "USD", "Backdated",
+                BankTime.today().minusDays(40), "USD", "Backdated",
                 List.of(new ManualJournalRequest.EntryLine("1000", new BigDecimal("100.00"), null)),
                 List.of(new ManualJournalRequest.EntryLine("4000", new BigDecimal("100.00"), null)));
 
@@ -230,7 +231,7 @@ class GlAccountingServiceTest {
         @DisplayName("throws when totals are unequal")
         void unequalTotals_throws() {
             ManualJournalRequest req = new ManualJournalRequest(
-                LocalDate.now(), "USD", "Unbalanced",
+                BankTime.today(), "USD", "Unbalanced",
                 List.of(new ManualJournalRequest.EntryLine("1000", new BigDecimal("100.00"), null)),
                 List.of(new ManualJournalRequest.EntryLine("4000", new BigDecimal("200.00"), null))
             );
@@ -249,7 +250,7 @@ class GlAccountingServiceTest {
             when(glAccountRepository.findByGlCode("1000")).thenReturn(Optional.of(headerAccount));
 
             ManualJournalRequest req = new ManualJournalRequest(
-                LocalDate.now(), "USD", "Blocked",
+                BankTime.today(), "USD", "Blocked",
                 List.of(new ManualJournalRequest.EntryLine("1000", new BigDecimal("100.00"), null)),
                 List.of(new ManualJournalRequest.EntryLine("4000", new BigDecimal("100.00"), null))
             );
@@ -273,7 +274,7 @@ class GlAccountingServiceTest {
             e.setEntryType(side);
             e.setAmount(new BigDecimal(amount));
             e.setCurrencyCode("USD");
-            e.setTransactionDate(LocalDate.now().minusDays(1));
+            e.setTransactionDate(BankTime.today().minusDays(1));
             e.setEntityType(entityType);
             return e;
         }

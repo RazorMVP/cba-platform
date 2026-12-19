@@ -16,6 +16,7 @@ spring:
       enabled: false             # Don't auto-run jobs on startup
   quartz:
     job-store-type: jdbc
+    overwrite-existing-jobs: true   # Z.1: the stored CoB trigger (qrtz_cron_triggers.time_zone_id) takes the bank's zone
     jdbc:
       initialize-schema: never   # Flyway owns the schema (V10 migration)
     properties:
@@ -88,6 +89,10 @@ card:
       token-uri: ${CARD_SERVICE_OAUTH_URI:${CARD_SERVICE_TOKEN_URI:http://${KEYCLOAK_HOST:localhost}:${KEYCLOAK_PORT:8180}/realms/cba/protocol/openid-connect/token}}
 
 app:
+  # The bank's time zone (Z.1): every "today", the nightly CoB at 23:55, CURRENT_DATE in queries and report SQL,
+  # and the days of date filters. A deployment setting (read before the first connection); changing it needs a restart.
+  bank:
+    time-zone: ${BANK_TIME_ZONE:Africa/Lagos}
   # Report SQL sandbox (backlog 10): runs as this read-only role; the password is set on the role at startup.
   # Unset → reports answer 503 REPORTING_NOT_CONFIGURED. Never commit a real value.
   reports:
@@ -283,6 +288,7 @@ spring:
 
   quartz:
     job-store-type: jdbc
+    overwrite-existing-jobs: true   # Z.1: the stored CoB trigger (qrtz_cron_triggers.time_zone_id) takes the bank's zone
     jdbc:
       initialize-schema: never   # Flyway owns the schema (V10 migration)
     properties:

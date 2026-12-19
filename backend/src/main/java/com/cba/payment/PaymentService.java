@@ -1,5 +1,7 @@
 package com.cba.payment;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.common.reference.ReferenceKind;
 import com.cba.common.reference.ReferenceNumbers;
 import com.cba.account.Account;
@@ -150,7 +152,7 @@ public class PaymentService {
         // Same transaction as the balance change: a missing GL mapping, exchange rate or
         // functional currency rejects the transfer instead of leaving it unposted.
         String ref = payment.getReferenceNumber();
-        accountGlPosting.postTransfer(source, srcBefore, destination, dstBefore, LocalDate.now(),
+        accountGlPosting.postTransfer(source, srcBefore, destination, dstBefore, BankTime.today(),
             "Transfer " + source.getAccountNumber() + " → " + destination.getAccountNumber(), ref, payment.getId());
 
         // Immutable transaction records (each account's ledger in its own currency)
@@ -321,7 +323,7 @@ public class PaymentService {
         // The reversal is a new transaction on today's date: customer amounts come back
         // exactly, FX equivalents use today's spot rate and any difference is realised
         // (IAS 21 §21, §28). The original journal stays as posted.
-        accountGlPosting.postTransfer(dst, dstBefore, src, srcBefore, LocalDate.now(),
+        accountGlPosting.postTransfer(dst, dstBefore, src, srcBefore, BankTime.today(),
                 "Reversal of " + original.getReferenceNumber(), ref, saved.getId());
 
         auditLogService.log("Payment", paymentId.toString(), "REVERSE", PaymentStatus.COMPLETED.name(), PaymentStatus.REVERSED.name());
@@ -426,7 +428,7 @@ public class PaymentService {
         com.cba.account.AccountService.BalanceChange debit = accountService.debitForSubledger(
                 source.getId(), req.amount(), TransactionType.TRANSFER_DEBIT,
                 "External " + network + " payment to " + req.beneficiaryName(), ref, actor);
-        LocalDate today = LocalDate.now();
+        LocalDate today = BankTime.today();
         accountGlPosting.postExternalPaymentMovement(debit.account(), debit.before(), today,
                 "External " + network + " payment " + ref, ref, payment.getId());
 

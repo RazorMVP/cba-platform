@@ -1,5 +1,7 @@
 package com.cba.integration;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.account.AccountService;
 import com.cba.accounting.GlAccount;
 import com.cba.accounting.GlAccountRepository;
@@ -17,7 +19,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -99,7 +100,7 @@ class OpeningBalanceIT extends AbstractIntegrationTest {
             legacy.add(signed(clearing, balance.negate(), ccy));
             legacy.add(signed(cash, balance, ccy));
         });
-        gl.postJournal(legacy, LocalDate.now(), "Legacy trial balance (test stand-in)",
+        gl.postJournal(legacy, BankTime.today(), "Legacy trial balance (test stand-in)",
                 JournalEntry.EntityType.MANUAL, null, "LEGACY-TB");
 
         assertThat(openingBalanceService.preview(Scope.DEPOSITS).clearingIsZero()).isTrue();

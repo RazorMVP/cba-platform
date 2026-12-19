@@ -1,5 +1,7 @@
 package com.cba.account;
 
+
+import com.cba.common.time.BankTime;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -57,7 +59,7 @@ public class Transaction {
     private Instant transactionDate = Instant.now();
 
     @Column(name = "value_date", nullable = false)
-    private LocalDate valueDate = LocalDate.now();
+    private LocalDate valueDate = BankTime.today();
 
     @Column(name = "created_by", length = 100)
     private String createdBy;

@@ -1,5 +1,7 @@
 package com.cba.system;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.audit.AuditLogService;
 import com.cba.common.exception.CbaException;
 import org.junit.jupiter.api.BeforeEach;
@@ -14,7 +16,6 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -96,7 +97,7 @@ class FloatingRateServiceTest {
             when(floatingRateRepository.save(any())).thenReturn(rate);
 
             FloatingRateService.PeriodRequest period = new FloatingRateService.PeriodRequest(
-                LocalDate.now(), new BigDecimal("5.50"), false
+                BankTime.today(), new BigDecimal("5.50"), false
             );
             FloatingRateService.CreateFloatingRateRequest req =
                 new FloatingRateService.CreateFloatingRateRequest("PRIME", true, true, List.of(period));

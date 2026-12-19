@@ -1,5 +1,7 @@
 package com.cba.cob;
 
+
+import com.cba.common.time.BankTime;
 import org.quartz.*;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -31,7 +33,7 @@ public class CobSchedulerConfig {
         return TriggerBuilder.newTrigger()
                 .forJob(closeOfBusinessJobDetail)
                 .withIdentity(CobJobDefinition.TRIGGER_NAME, CobJobDefinition.TRIGGER_GROUP)
-                .withSchedule(CronScheduleBuilder.cronSchedule(CobJobDefinition.CRON))
+                .withSchedule(CronScheduleBuilder.cronSchedule(CobJobDefinition.CRON).inTimeZone(java.util.TimeZone.getTimeZone(BankTime.zone())))
                 .build();
     }
 }

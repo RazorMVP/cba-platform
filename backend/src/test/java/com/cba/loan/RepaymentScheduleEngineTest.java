@@ -1,5 +1,7 @@
 package com.cba.loan;
 
+
+import com.cba.common.time.BankTime;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -44,7 +46,7 @@ class RepaymentScheduleEngineTest {
             new BigDecimal("10000.00"),
             new BigDecimal("14.99"),
             24,
-            LocalDate.now().plusMonths(1)
+            BankTime.today().plusMonths(1)
         );
 
         assertThat(schedule).hasSize(24);
@@ -58,7 +60,7 @@ class RepaymentScheduleEngineTest {
 
         List<LoanRepaymentSchedule> schedule = engine.generateAnnuitySchedule(
             loan, principal, new BigDecimal("14.99"), 24,
-            LocalDate.now().plusMonths(1)
+            BankTime.today().plusMonths(1)
         );
 
         BigDecimal sumPrincipal = schedule.stream()
@@ -100,7 +102,7 @@ class RepaymentScheduleEngineTest {
         Loan loan = new Loan();
         engine.generateAnnuitySchedule(
             loan, new BigDecimal("25000.00"), new BigDecimal("8.50"), 36,
-            LocalDate.now().plusMonths(1)
+            BankTime.today().plusMonths(1)
         ).forEach(s -> {
             assertThat(s.getPrincipalDue()).isGreaterThanOrEqualTo(BigDecimal.ZERO);
             assertThat(s.getInterestDue()).isGreaterThanOrEqualTo(BigDecimal.ZERO);

@@ -1,5 +1,7 @@
 package com.cba.partner;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.openbanking.ConsentRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -43,8 +45,8 @@ class PartnerServiceUsageTest {
     @DisplayName("getUsage sums counters, merges top endpoints, computes webhook delivery rate")
     void getUsage_aggregates() {
         UUID orgId = UUID.randomUUID();
-        PartnerUsageSnapshot d1 = snap(LocalDate.now().minusDays(1), 10, 8, 2, Map.of("GET /a", 6, "POST /b", 4));
-        PartnerUsageSnapshot d2 = snap(LocalDate.now(), 5, 5, 0, Map.of("GET /a", 5));
+        PartnerUsageSnapshot d1 = snap(BankTime.today().minusDays(1), 10, 8, 2, Map.of("GET /a", 6, "POST /b", 4));
+        PartnerUsageSnapshot d2 = snap(BankTime.today(), 5, 5, 0, Map.of("GET /a", 5));
         when(usageRepo.findByOrganizationIdAndSnapshotDateGreaterThanEqualOrderBySnapshotDateAsc(eq(orgId), any()))
                 .thenReturn(List.of(d1, d2));
         when(deliveryRepo.countByOrg(orgId)).thenReturn(10L);

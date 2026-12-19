@@ -1,5 +1,7 @@
 package com.cba.account;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.common.reference.ReferenceKind;
 import com.cba.common.reference.ReferenceNumbers;
 import com.cba.account.algorithm.AccountNumberAlgorithmService;
@@ -30,7 +32,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.List;
@@ -139,7 +140,7 @@ public class AccountService {
                 throw CbaException.badRequest("ACCOUNT_HAS_ACTIVE_HOLDS",
                     "Release all holds before closing the account");
             }
-            account.setClosedDate(LocalDate.now());
+            account.setClosedDate(BankTime.today());
         }
 
         account.setStatus(newStatus);
@@ -242,7 +243,7 @@ public class AccountService {
             account.getBalance(), description, reference, createdBy);
         // DR Cash at Teller / CR savings control (or overdraft portfolio). Same transaction:
         // a missing GL mapping rejects the deposit instead of leaving it unposted.
-        accountGlPosting.postCashMovement(account, before, LocalDate.now(),
+        accountGlPosting.postCashMovement(account, before, BankTime.today(),
             "Cash deposit " + account.getAccountNumber(), reference);
         return toTransactionResponse(transactionRepository.save(tx));
     }
@@ -260,7 +261,7 @@ public class AccountService {
         String reference = referenceNumbers.next(ReferenceKind.TRANSACTION);
         Transaction tx = Transaction.of(account, TransactionType.WITHDRAWAL, amount,
             account.getBalance(), description, reference, createdBy);
-        accountGlPosting.postCashMovement(account, before, LocalDate.now(),
+        accountGlPosting.postCashMovement(account, before, BankTime.today(),
             "Cash withdrawal " + account.getAccountNumber(), reference);
         return toTransactionResponse(transactionRepository.save(tx));
     }
@@ -332,7 +333,7 @@ public class AccountService {
     private LocalDate lockinExpiry(Account account) {
         if (!isConfigEnabled("enforce-lockin-period-withdrawal")) return null;
         LocalDate expiry = computeLockinExpiry(account.getProduct(), account.getOpenedDate());
-        return expiry != null && !LocalDate.now().isAfter(expiry) ? expiry : null;
+        return expiry != null && !BankTime.today().isAfter(expiry) ? expiry : null;
     }
 
     /** Withdrawal rules; returns the effective available balance the debit may use. */
@@ -401,7 +402,7 @@ public class AccountService {
         hold.setReason("Card authorization " + request.reference());
         hold.setExternalReference(request.reference());
         hold.setReferenceNumber(referenceNumbers.next(ReferenceKind.CARD_HOLD));
-        hold.setExpiryDate(LocalDate.now().plusDays(cardHoldExpiryDays));
+        hold.setExpiryDate(BankTime.today().plusDays(cardHoldExpiryDays));
         hold.setCreatedBy(createdBy);
         AccountHold saved = accountHoldRepository.saveAndFlush(hold);
         auditLogService.log("ACCOUNT_HOLD", saved.getId().toString(), "CARD_HOLD_PLACED", null,
@@ -528,7 +529,7 @@ public class AccountService {
     /** A hold still reserving funds: ACTIVE and not past its expiry date (as {@code sumActiveHoldsByAccount}). */
     private static boolean isReserved(AccountHold hold) {
         return hold.getStatus() == AccountHoldStatus.ACTIVE
-                && (hold.getExpiryDate() == null || !hold.getExpiryDate().isBefore(LocalDate.now()));
+                && (hold.getExpiryDate() == null || !hold.getExpiryDate().isBefore(BankTime.today()));
     }
 
     /**
@@ -604,7 +605,7 @@ public class AccountService {
         accountRepository.save(account);
         transactionRepository.save(Transaction.of(account, type, amount, account.getBalance(),
             description, reference, actor));
-        return accountGlPosting.postCardSettlement(account, before, charges, reversal, LocalDate.now(), description, reference);
+        return accountGlPosting.postCardSettlement(account, before, charges, reversal, BankTime.today(), description, reference);
     }
 
     /**
@@ -842,8 +843,9 @@ public class AccountService {
     @Transactional(readOnly = true)
     public Page<TransactionResponse> getTransactionsByDateRange(
             UUID accountId, LocalDate from, LocalDate to, Pageable pageable) {
-        Instant fromInstant = from.atStartOfDay(ZoneOffset.UTC).toInstant();
-        Instant toInstant = to.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant();
+        // Bank days (Z.1): a statement "from 1 December" starts at the bank's midnight, not 01:00 Lagos.
+        Instant fromInstant = BankTime.startOf(from);
+        Instant toInstant = BankTime.startOf(to.plusDays(1));
         return transactionRepository.findByAccountIdAndTransactionDateBetween(accountId, fromInstant, toInstant, pageable)
             .map(this::toTransactionResponse);
     }
@@ -959,7 +961,7 @@ public class AccountService {
         ));
         // Same ledger entry as the nightly accrual job, in this transaction: a missing
         // GL mapping throws ACTIVITY_NOT_MAPPED and rolls the whole posting back.
-        accountGlPosting.postInterestCredit(account, before, LocalDate.now(),
+        accountGlPosting.postInterestCredit(account, before, BankTime.today(),
             "Manual interest posting " + account.getAccountNumber(), reference);
         auditLogService.log("ACCOUNT", id.toString(), "POST_INTEREST",
             "MANUAL", interest.toPlainString());

@@ -1,5 +1,7 @@
 package com.cba.teller;
 
+
+import com.cba.common.time.BankTime;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -34,7 +36,7 @@ public class TellerSession {
     private Cashier cashier;
 
     @Column(name = "session_date", nullable = false)
-    private LocalDate sessionDate = LocalDate.now();
+    private LocalDate sessionDate = BankTime.today();
 
     @Column(name = "opening_balance", nullable = false, precision = 19, scale = 4)
     private BigDecimal openingBalance = BigDecimal.ZERO;

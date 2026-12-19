@@ -1,5 +1,7 @@
 package com.cba.charge;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.common.exception.CbaException;
 import com.cba.customer.Customer;
 import com.cba.accounting.GlAccount;
@@ -166,7 +168,7 @@ public class ChargeService {
         lc.setPenalty(def.isPenalty());
         lc.setDueForCollectionAsOfDate(req.dueDate());
 
-        LocalDate today = LocalDate.now();
+        LocalDate today = BankTime.today();
         boolean incomeNow = OPEN_LOAN.contains(loan.getStatus())
             && (lc.isPenalty() || req.dueDate() == null || !req.dueDate().isAfter(today));
         if (incomeNow) {
@@ -200,10 +202,10 @@ public class ChargeService {
         PayChargeRequest r = req != null ? req : new PayChargeRequest(null, null, null);
         LoanPaymentSource source = LoanPaymentSource.of(r.paymentMethod(), r.sourceAccountId(), r.tellerSessionId());
         BigDecimal amount = lc.getAmountOutstanding();
-        loanGlPosting.postChargePayment(lc.getLoan(), lc, source, amount, LocalDate.now());
+        loanGlPosting.postChargePayment(lc.getLoan(), lc, source, amount, BankTime.today());
         if (lc.isSuspended()) {
             // Received in cash: a suspended penalty becomes income now (CBN cash basis).
-            loanGlPosting.postChargeSuspenseRelease(lc.getLoan(), lc, amount, LocalDate.now());
+            loanGlPosting.postChargeSuspenseRelease(lc.getLoan(), lc, amount, BankTime.today());
             lc.setSuspended(false);
         }
         lc.setAmountPaid(lc.getAmountPaid().add(amount));
@@ -227,10 +229,10 @@ public class ChargeService {
         }
         if (lc.isSuspended()) {
             // Never income: the waiver just clears the receivable against suspense.
-            loanGlPosting.postSuspendedChargeWaiver(lc.getLoan(), lc, outstanding, LocalDate.now());
+            loanGlPosting.postSuspendedChargeWaiver(lc.getLoan(), lc, outstanding, BankTime.today());
             lc.setSuspended(false);
         } else if (lc.getIncomeRecognizedOn() != null) {
-            loanGlPosting.postChargeWaiver(lc.getLoan(), lc, outstanding, LocalDate.now());
+            loanGlPosting.postChargeWaiver(lc.getLoan(), lc, outstanding, BankTime.today());
         }
         lc.setWaived(true);
         lc.setAmountWaived(lc.getAmountWaived().add(outstanding));

@@ -1,5 +1,7 @@
 package com.cba.social;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.audit.AuditLogService;
 import com.cba.common.exception.CbaException;
 import org.junit.jupiter.api.BeforeEach;
@@ -13,7 +15,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -87,7 +88,7 @@ class SmsCampaignServiceTest {
 
             SmsCampaignService.CreateCampaignRequest req = new SmsCampaignService.CreateCampaignRequest(
                 "Test Campaign", SmsCampaign.CampaignType.ALL,
-                SmsCampaign.TriggerType.DIRECT, "Hello {name}", "FREQ=WEEKLY", LocalDate.now()
+                SmsCampaign.TriggerType.DIRECT, "Hello {name}", "FREQ=WEEKLY", BankTime.today()
             );
             SmsCampaign result = service.createCampaign(req);
             assertThat(result.getCampaignName()).isEqualTo("Test Campaign");
@@ -124,7 +125,7 @@ class SmsCampaignServiceTest {
 
             SmsCampaignService.CreateCampaignRequest req = new SmsCampaignService.CreateCampaignRequest(
                 "Updated", SmsCampaign.CampaignType.QUERY,
-                SmsCampaign.TriggerType.TRIGGERED, "Updated msg", "FREQ=DAILY", LocalDate.now()
+                SmsCampaign.TriggerType.TRIGGERED, "Updated msg", "FREQ=DAILY", BankTime.today()
             );
             SmsCampaign result = service.updateCampaign(campaignId, req);
             assertThat(result.getCampaignName()).isEqualTo("Updated");

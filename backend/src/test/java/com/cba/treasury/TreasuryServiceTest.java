@@ -1,5 +1,7 @@
 package com.cba.treasury;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.common.exception.CbaException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -11,7 +13,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -107,7 +108,7 @@ class TreasuryServiceTest {
             TreasuryPlacementRequest req = new TreasuryPlacementRequest(
                 "PL-001", "Bank A", "BANKA", "FIXED_DEPOSIT",
                 new BigDecimal("100000.00"), new BigDecimal("5.00"),
-                "USD", LocalDate.now(), LocalDate.now().plusMonths(6),
+                "USD", BankTime.today(), BankTime.today().plusMonths(6),
                 null, null, null, null);
             assertThat(service.createPlacement(req)).isNotNull();
         }
@@ -120,7 +121,7 @@ class TreasuryServiceTest {
             TreasuryPlacementRequest req = new TreasuryPlacementRequest(
                 "PL-001", "Bank A", null, "FIXED_DEPOSIT",
                 new BigDecimal("100000.00"), new BigDecimal("5.00"),
-                "USD", LocalDate.now(), LocalDate.now().plusMonths(6),
+                "USD", BankTime.today(), BankTime.today().plusMonths(6),
                 null, null, null, null);
             assertThatThrownBy(() -> service.createPlacement(req))
                 .isInstanceOf(CbaException.class)
@@ -136,7 +137,7 @@ class TreasuryServiceTest {
             TreasuryPlacementRequest req = new TreasuryPlacementRequest(
                 "PL-001", "Bank B", null, "BOND",
                 new BigDecimal("200000.00"), new BigDecimal("6.00"),
-                "USD", LocalDate.now(), LocalDate.now().plusYears(1),
+                "USD", BankTime.today(), BankTime.today().plusYears(1),
                 null, null, null, "updated");
             assertThat(service.updatePlacement(placementId, req)).isNotNull();
         }
@@ -261,7 +262,7 @@ class TreasuryServiceTest {
             TreasuryInterbankRequest req = new TreasuryInterbankRequest(
                 "IB-001", "Bank A", null, "LENDING",
                 new BigDecimal("50000.00"), "USD", new BigDecimal("4.50"),
-                LocalDate.now(), LocalDate.now().plusMonths(3), null, null);
+                BankTime.today(), BankTime.today().plusMonths(3), null, null);
             assertThat(service.createPosition(req)).isNotNull();
         }
 
@@ -273,7 +274,7 @@ class TreasuryServiceTest {
             TreasuryInterbankRequest req = new TreasuryInterbankRequest(
                 "IB-001", "Bank A", null, "LENDING",
                 new BigDecimal("50000.00"), "USD", new BigDecimal("4.50"),
-                LocalDate.now(), null, null, null);
+                BankTime.today(), null, null, null);
             assertThatThrownBy(() -> service.createPosition(req))
                 .isInstanceOf(CbaException.class)
                 .hasMessageContaining("already exists");

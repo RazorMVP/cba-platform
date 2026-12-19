@@ -1,5 +1,7 @@
 package com.cba.accounting;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.accounting.FinancialActivityAccount.FinancialActivity;
 import com.cba.accounting.GlAccountingService.JournalLine;
 import com.cba.common.exception.CbaException;
@@ -230,7 +232,7 @@ public class OpeningBalanceService {
         String transactionId = null;
         if (!journal.isEmpty()) {
             offsetByCurrency.forEach((ccy, net) -> journal.add(signed(clearing, net.negate(), ccy)));
-            transactionId = gl.postJournal(journal, LocalDate.now(),
+            transactionId = gl.postJournal(journal, BankTime.today(),
                     "Opening balances brought forward: " + scope.name().toLowerCase(java.util.Locale.ROOT)
                             + " (ISA 510)",
                     JournalEntry.EntityType.OPENING_BALANCE, null, reference(scope));
@@ -325,7 +327,7 @@ public class OpeningBalanceService {
             clearingBalance.put(rs.getString("ccy"), rs.getBigDecimal("net"));
         }, clearing.getId());
         boolean zero = clearingBalance.values().stream().allMatch(v -> v.signum() == 0);
-        return new OpeningBalances(scope, LocalDate.now(), posted, transactionId, lines,
+        return new OpeningBalances(scope, BankTime.today(), posted, transactionId, lines,
                 clearing.getGlCode(), clearingBalance, zero);
     }
 

@@ -1,5 +1,7 @@
 package com.cba.integration;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.charge.ChargeDefinition;
 import com.cba.charge.ChargeService;
 import com.cba.charge.LoanCharge;
@@ -18,7 +20,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -74,7 +75,7 @@ class LoanGlPostingIT extends AbstractIntegrationTest {
                 ChargeDefinition.ChargeCalculation.FLAT, new BigDecimal("25.00"), true, true));
         LoanCharge charge = chargeService.addLoanCharge(loanId,
                 new ChargeService.AddChargeRequest(penalty.getId(), null, null));
-        assertThat(charge.getIncomeRecognizedOn()).isEqualTo(LocalDate.now());
+        assertThat(charge.getIncomeRecognizedOn()).isEqualTo(BankTime.today());
         assertThat(lines(loanId, "CHG-%")).containsExactlyInAnyOrder(
                 "DEBIT 1103 25.0000 USD", "CREDIT 4004 25.0000 USD");
         chargeService.payLoanCharge(loanId, charge.getId(), null);

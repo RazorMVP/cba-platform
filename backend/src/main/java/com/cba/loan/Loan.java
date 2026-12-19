@@ -1,5 +1,7 @@
 package com.cba.loan;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.account.Account;
 import com.cba.common.audit.AuditableEntity;
 import com.cba.customer.Customer;
@@ -64,7 +66,7 @@ public class Loan extends AuditableEntity {
     private LoanStatus status = LoanStatus.SUBMITTED;
 
     @Column(name = "application_date", nullable = false)
-    private LocalDate applicationDate = LocalDate.now();
+    private LocalDate applicationDate = BankTime.today();
 
     @Column(name = "approval_date")
     private LocalDate approvalDate;

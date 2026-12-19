@@ -1,5 +1,7 @@
 package com.cba.system;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.audit.AuditLogService;
 import com.cba.common.exception.CbaException;
 import org.junit.jupiter.api.BeforeEach;
@@ -13,7 +15,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -99,7 +100,7 @@ class SurveyServiceTest {
 
             SurveyService.CreateSurveyRequest req = new SurveyService.CreateSurveyRequest(
                 "PPI_KE", "Kenya PPI Survey", "KE", "Poverty probability index",
-                LocalDate.now(), LocalDate.now().plusYears(1), true
+                BankTime.today(), BankTime.today().plusYears(1), true
             );
             Survey result = service.createSurvey(req);
             assertThat(result.getKey()).isEqualTo("PPI_KE");
@@ -143,7 +144,7 @@ class SurveyServiceTest {
 
             SurveyService.SubmitScorecardRequest req = new SurveyService.SubmitScorecardRequest(
                 surveyId, UUID.randomUUID(), UUID.randomUUID(),
-                LocalDate.now(), LocalDate.now(), "KE",
+                BankTime.today(), BankTime.today(), "KE",
                 List.of(new SurveyService.ScoreEntry(UUID.randomUUID(), UUID.randomUUID(), 3))
             );
             SurveyScorecard result = service.submitScorecard(req);

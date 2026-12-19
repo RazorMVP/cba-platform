@@ -1,5 +1,7 @@
 package com.cba.integration;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.account.AccountService;
 import com.cba.loan.LoanService;
 import com.cba.loan.dto.LoanApplicationRequest;
@@ -19,7 +21,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -178,12 +179,12 @@ class BankCurrencyDefaultsIT extends AbstractIntegrationTest {
         JsonNode p = created("/api/v1/treasury/placements", body(
                 "reference", "C1-PL-" + tag, "counterpartyName", "C1 Bank", "placementType", "TREASURY_BILL",
                 "principal", 1000, "interestRate", 10,
-                "startDate", LocalDate.now().toString(), "maturityDate", LocalDate.now().plusDays(91).toString()));
+                "startDate", BankTime.today().toString(), "maturityDate", BankTime.today().plusDays(91).toString()));
         assertThat(p.get("currencyCode").asText()).isEqualTo("NGN");
 
         JsonNode i = created("/api/v1/treasury/positions", body(
                 "reference", "C1-IB-" + tag, "counterpartyName", "C1 Bank", "direction", "LENDING",
-                "amount", 1000, "interestRate", 10, "startDate", LocalDate.now().toString()));
+                "amount", 1000, "interestRate", 10, "startDate", BankTime.today().toString()));
         assertThat(i.get("currencyCode").asText()).isEqualTo("NGN");
     }
 

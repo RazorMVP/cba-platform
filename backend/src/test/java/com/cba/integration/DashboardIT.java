@@ -1,5 +1,7 @@
 package com.cba.integration;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.common.DashboardController;
 import com.cba.loan.Loan;
 import com.cba.loan.LoanAccrualService;
@@ -69,7 +71,7 @@ class DashboardIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("deposit balances and repayment amounts with a KES and a USD book")
     void twoCurrencies() {
-        LocalDate today = LocalDate.now();
+        LocalDate today = BankTime.today();
         var kpiBefore = dashboard.getKpis().getBody().data();
         var depositsBefore = dashboard.getDepositAnalytics().getBody().data();
         var repaymentsBefore = dashboard.getRepaymentAnalytics().getBody().data();
@@ -134,7 +136,7 @@ class DashboardIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("paying a USD instalment moves the USD collection rate and leaves the KES rate alone")
     void collectionRatePerCurrency() {
-        LocalDate today = LocalDate.now();
+        LocalDate today = BankTime.today();
         Book kes = book(KES_SAVINGS_PRODUCT, KES_LOAN_PRODUCT, "KES", new BigDecimal("120000.00"));
         Book usd = book(USD_SAVINGS_PRODUCT, USD_LOAN_PRODUCT, "USD", new BigDecimal("1200.00"));
         for (Book b : new Book[]{kes, usd}) {

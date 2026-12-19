@@ -1,5 +1,7 @@
 package com.cba.integration;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.loan.LoanAccrualService;
 import com.cba.loan.LoanService;
 import com.cba.loan.LoanStatus;
@@ -45,7 +47,7 @@ class LoanAccrualIT extends AbstractIntegrationTest {
         UUID loanId = applied.id();
         loanService.approveLoan(loanId, "it");
         loanService.disburseLoan(loanId);
-        LocalDate today = LocalDate.now();
+        LocalDate today = BankTime.today();
         LocalDate firstDue = today.plusMonths(1);
 
         // 1. Forty days on, performing: interest and fee amortisation go to income.

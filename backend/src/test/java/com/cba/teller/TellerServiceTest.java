@@ -1,5 +1,7 @@
 package com.cba.teller;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.common.reference.ReferenceKind;
 import com.cba.common.reference.ReferenceNumbers;
 import com.cba.account.*;
@@ -17,7 +19,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -137,7 +138,7 @@ class TellerServiceTest {
         @DisplayName("creates and audits teller")
         void createTeller_valid() {
             TellerRequest req = new TellerRequest("Main Teller", "Desc", "001", null,
-                    LocalDate.now(), null);
+                    BankTime.today(), null);
             when(tellerRepository.save(any())).thenReturn(teller);
 
             var resp = tellerService.createTeller(req);

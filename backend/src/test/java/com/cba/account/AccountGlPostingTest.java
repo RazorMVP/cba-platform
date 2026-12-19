@@ -1,5 +1,7 @@
 package com.cba.account;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.accounting.FinancialActivityAccount.FinancialActivity;
 import com.cba.accounting.FunctionalCurrency;
 import com.cba.accounting.GlAccount;
@@ -22,7 +24,6 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -65,7 +66,7 @@ class AccountGlPostingTest {
     @DisplayName("deposit: DR Cash at Teller / CR savings control")
     void deposit() {
         Account a = account("USD", "1100.00");
-        posting.postCashMovement(a, new BigDecimal("1000.00"), LocalDate.now(), "d", "R1");
+        posting.postCashMovement(a, new BigDecimal("1000.00"), BankTime.today(), "d", "R1");
 
         assertThat(lines()).containsExactlyInAnyOrder(
             line(FinancialActivity.LIABILITY_SAVINGS_CONTROL, "CREDIT", "100.00", "USD"),
@@ -76,7 +77,7 @@ class AccountGlPostingTest {
     @DisplayName("withdrawal that crosses zero: the part below zero is an overdraft asset, not a negative deposit")
     void withdrawalIntoOverdraft() {
         Account a = account("USD", "-30.00");
-        posting.postCashMovement(a, new BigDecimal("50.00"), LocalDate.now(), "w", "R2");
+        posting.postCashMovement(a, new BigDecimal("50.00"), BankTime.today(), "w", "R2");
 
         assertThat(lines()).containsExactlyInAnyOrder(
             line(FinancialActivity.LIABILITY_SAVINGS_CONTROL, "DEBIT", "50.00", "USD"),
@@ -88,7 +89,7 @@ class AccountGlPostingTest {
     @DisplayName("deposit into an overdrawn account clears the overdraft first")
     void depositClearsOverdraft() {
         Account a = account("USD", "20.00");
-        posting.postCashMovement(a, new BigDecimal("-30.00"), LocalDate.now(), "d", "R3");
+        posting.postCashMovement(a, new BigDecimal("-30.00"), BankTime.today(), "d", "R3");
 
         assertThat(lines()).containsExactlyInAnyOrder(
             line(FinancialActivity.ASSET_OVERDRAFT_PORTFOLIO, "CREDIT", "30.00", "USD"),
@@ -103,7 +104,7 @@ class AccountGlPostingTest {
         GlAccount productControl = gl("PRODUCT_CONTROL");
         a.getProduct().setSavingsControlAccount(productControl);
 
-        posting.postCashMovement(a, new BigDecimal("100.00"), LocalDate.now(), "d", "R4");
+        posting.postCashMovement(a, new BigDecimal("100.00"), BankTime.today(), "d", "R4");
 
         assertThat(lines()).anySatisfy(l -> {
             assertThat(l.account()).isSameAs(productControl);
@@ -119,7 +120,7 @@ class AccountGlPostingTest {
             .thenThrow(CbaException.badRequest("ACTIVITY_NOT_MAPPED", "unmapped"));
         Account a = account("USD", "110.00");
 
-        assertThatThrownBy(() -> posting.postCashMovement(a, new BigDecimal("100.00"), LocalDate.now(), "d", "R"))
+        assertThatThrownBy(() -> posting.postCashMovement(a, new BigDecimal("100.00"), BankTime.today(), "d", "R"))
             .isInstanceOf(CbaException.class).hasMessageContaining("unmapped");
         verify(gl, never()).postJournal(anyList(), any(), any(), any(), any(), any());
     }
@@ -130,7 +131,7 @@ class AccountGlPostingTest {
     @DisplayName("interest credit: DR interest on savings / CR savings control")
     void interest() {
         Account a = account("USD", "1000.1370");
-        posting.postInterestCredit(a, new BigDecimal("1000.0000"), LocalDate.now(), "i", "INT-1");
+        posting.postInterestCredit(a, new BigDecimal("1000.0000"), BankTime.today(), "i", "INT-1");
 
         assertThat(lines()).containsExactlyInAnyOrder(
             line(FinancialActivity.LIABILITY_SAVINGS_CONTROL, "CREDIT", "0.1370", "USD"),
@@ -142,7 +143,7 @@ class AccountGlPostingTest {
     void foreignInterest() {
         rate("KES", "USD", "0.0074");
         Account a = account("KES", "10100.00");
-        posting.postInterestCredit(a, new BigDecimal("10000.00"), LocalDate.now(), "i", "INT-2");
+        posting.postInterestCredit(a, new BigDecimal("10000.00"), BankTime.today(), "i", "INT-2");
 
         assertThat(lines()).containsExactlyInAnyOrder(
             line(FinancialActivity.LIABILITY_SAVINGS_CONTROL, "CREDIT", "100.00", "KES"),
@@ -158,7 +159,7 @@ class AccountGlPostingTest {
         when(functionalCurrency.get()).thenThrow(CbaException.badRequest("FUNCTIONAL_CURRENCY_NOT_CONFIGURED", "x"));
         Account a = account("USD", "1000.1370");
 
-        assertThatThrownBy(() -> posting.postInterestCredit(a, new BigDecimal("1000.0000"), LocalDate.now(), "i", "INT-3"))
+        assertThatThrownBy(() -> posting.postInterestCredit(a, new BigDecimal("1000.0000"), BankTime.today(), "i", "INT-3"))
             .isInstanceOf(CbaException.class);
         verify(gl, never()).postJournal(anyList(), any(), any(), any(), any(), any());
     }
@@ -171,7 +172,7 @@ class AccountGlPostingTest {
         Account src = account("USD", "800.00");
         Account dst = account("USD", "700.00");
         posting.postTransfer(src, new BigDecimal("1000.00"), dst, new BigDecimal("500.00"),
-            LocalDate.now(), "t", "PAY-1", UUID.randomUUID());
+            BankTime.today(), "t", "PAY-1", UUID.randomUUID());
 
         assertThat(lines()).containsExactlyInAnyOrder(
             line(FinancialActivity.LIABILITY_SAVINGS_CONTROL, "DEBIT", "200.00", "USD"),
@@ -188,7 +189,7 @@ class AccountGlPostingTest {
         Account dst = account("KES", "13550.00");
 
         posting.postTransfer(src, new BigDecimal("1000.00"), dst, BigDecimal.ZERO,
-            LocalDate.now(), "fx", "PAY-2", UUID.randomUUID());
+            BankTime.today(), "fx", "PAY-2", UUID.randomUUID());
 
         assertThat(lines()).containsExactlyInAnyOrder(
             line(FinancialActivity.LIABILITY_SAVINGS_CONTROL, "DEBIT", "100.00", "USD"),
@@ -209,7 +210,7 @@ class AccountGlPostingTest {
         Account dst = account("GHS", "1250.00");
 
         posting.postTransfer(src, new BigDecimal("13550.00"), dst, BigDecimal.ZERO,
-            LocalDate.now(), "fx", "PAY-3", UUID.randomUUID());
+            BankTime.today(), "fx", "PAY-3", UUID.randomUUID());
 
         List<JournalLine> lines = lines();
         assertThat(lines).contains(
@@ -229,7 +230,7 @@ class AccountGlPostingTest {
         Account dst = account("KES", "13550.00");
 
         assertThatThrownBy(() -> posting.postTransfer(src, new BigDecimal("1000.00"), dst, BigDecimal.ZERO,
-                LocalDate.now(), "fx", "PAY-4", UUID.randomUUID()))
+                BankTime.today(), "fx", "PAY-4", UUID.randomUUID()))
             .isInstanceOf(CbaException.class).hasMessageContaining("functional-currency");
     }
 
@@ -238,7 +239,7 @@ class AccountGlPostingTest {
     @Test
     @DisplayName("cash short at close: DR Cash Over and Short / CR Cash at Teller")
     void cashShort() {
-        posting.postCashCountDifference(new BigDecimal("-10.00"), "USD", LocalDate.now(), "short", UUID.randomUUID());
+        posting.postCashCountDifference(new BigDecimal("-10.00"), "USD", BankTime.today(), "short", UUID.randomUUID());
 
         assertThat(lines()).containsExactlyInAnyOrder(
             line(FinancialActivity.EXPENSE_CASH_OVER_SHORT, "DEBIT", "10.00", "USD"),
@@ -248,7 +249,7 @@ class AccountGlPostingTest {
     @Test
     @DisplayName("cash over at close: DR Cash at Teller / CR Cash Over and Short")
     void cashOver() {
-        posting.postCashCountDifference(new BigDecimal("5.00"), "USD", LocalDate.now(), "over", UUID.randomUUID());
+        posting.postCashCountDifference(new BigDecimal("5.00"), "USD", BankTime.today(), "over", UUID.randomUUID());
 
         assertThat(lines()).containsExactlyInAnyOrder(
             line(FinancialActivity.ASSET_CASH_AT_TELLER, "DEBIT", "5.00", "USD"),
@@ -259,7 +260,7 @@ class AccountGlPostingTest {
     @DisplayName("foreign cash over at close: gain in the functional currency; the extra KES held is a long position")
     void foreignCashOver() {
         rate("KES", "USD", "0.0074");
-        posting.postCashCountDifference(new BigDecimal("500.00"), "KES", LocalDate.now(), "over", UUID.randomUUID());
+        posting.postCashCountDifference(new BigDecimal("500.00"), "KES", BankTime.today(), "over", UUID.randomUUID());
 
         assertThat(lines()).containsExactlyInAnyOrder(
             line(FinancialActivity.ASSET_CASH_AT_TELLER, "DEBIT", "500.00", "KES"),
@@ -273,7 +274,7 @@ class AccountGlPostingTest {
     @Test
     @DisplayName("scheme settlement, figures equal: DR 2300 / CR 1003 only; 1004 isn't even resolved")
     void schemeSettlementExact() {
-        posting.postCardSchemeSettlement(new BigDecimal("50.00"), new BigDecimal("50.00"), "USD", LocalDate.now(),
+        posting.postCardSchemeSettlement(new BigDecimal("50.00"), new BigDecimal("50.00"), "USD", BankTime.today(),
                 "s", UUID.randomUUID(), "CSR-1");
 
         assertThat(lines()).containsExactly(
@@ -285,7 +286,7 @@ class AccountGlPostingTest {
     @Test
     @DisplayName("scheme settlement, the bank paid more than expected: 2300 at expected, 1003 at reported, DR 1004")
     void schemeSettlementOverpaid() {
-        posting.postCardSchemeSettlement(new BigDecimal("149.21"), new BigDecimal("149.20"), "USD", LocalDate.now(),
+        posting.postCardSchemeSettlement(new BigDecimal("149.21"), new BigDecimal("149.20"), "USD", BankTime.today(),
                 "s", UUID.randomUUID(), "CSR-2");
 
         assertThat(lines()).containsExactly(
@@ -297,7 +298,7 @@ class AccountGlPostingTest {
     @Test
     @DisplayName("scheme settlement, the bank paid less than expected: CR 1004 (owed to the scheme)")
     void schemeSettlementUnderpaid() {
-        posting.postCardSchemeSettlement(new BigDecimal("149.18"), new BigDecimal("149.20"), "USD", LocalDate.now(),
+        posting.postCardSchemeSettlement(new BigDecimal("149.18"), new BigDecimal("149.20"), "USD", BankTime.today(),
                 "s", UUID.randomUUID(), "CSR-3");
 
         assertThat(lines()).containsExactly(
@@ -309,7 +310,7 @@ class AccountGlPostingTest {
     @Test
     @DisplayName("scheme settlement, the scheme paid the bank and paid more than expected: CR 1004")
     void schemeSettlementNegativeOverReceived() {
-        posting.postCardSchemeSettlement(new BigDecimal("-39.50"), new BigDecimal("-39.45"), "USD", LocalDate.now(),
+        posting.postCardSchemeSettlement(new BigDecimal("-39.50"), new BigDecimal("-39.45"), "USD", BankTime.today(),
                 "s", UUID.randomUUID(), "CSR-4");
 
         assertThat(lines()).containsExactly(
@@ -321,7 +322,7 @@ class AccountGlPostingTest {
     @Test
     @DisplayName("scheme settlement across zero (expected to pay, the scheme paid instead): both legs and 1004")
     void schemeSettlementAcrossZero() {
-        posting.postCardSchemeSettlement(new BigDecimal("-0.02"), new BigDecimal("0.01"), "USD", LocalDate.now(),
+        posting.postCardSchemeSettlement(new BigDecimal("-0.02"), new BigDecimal("0.01"), "USD", BankTime.today(),
                 "s", UUID.randomUUID(), "CSR-5");
 
         assertThat(lines()).containsExactly(
@@ -333,7 +334,7 @@ class AccountGlPostingTest {
     @Test
     @DisplayName("scheme settlement, nothing expected but something moved: 1003 and 1004 only")
     void schemeSettlementNothingExpected() {
-        posting.postCardSchemeSettlement(new BigDecimal("0.04"), BigDecimal.ZERO, "USD", LocalDate.now(),
+        posting.postCardSchemeSettlement(new BigDecimal("0.04"), BigDecimal.ZERO, "USD", BankTime.today(),
                 "s", UUID.randomUUID(), "CSR-6");
 
         assertThat(lines()).containsExactly(

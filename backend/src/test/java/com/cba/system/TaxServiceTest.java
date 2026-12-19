@@ -1,5 +1,7 @@
 package com.cba.system;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.audit.AuditLogService;
 import com.cba.common.exception.CbaException;
 import org.junit.jupiter.api.BeforeEach;
@@ -14,7 +16,6 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -48,12 +49,12 @@ class TaxServiceTest {
         component.setId(componentId);
         component.setName("VAT 16%");
         component.setPercentage(new BigDecimal("16.00"));
-        component.setStartDate(LocalDate.now());
+        component.setStartDate(BankTime.today());
 
         taxGroup = new TaxGroup();
         taxGroup.setId(groupId);
         taxGroup.setName("Standard Tax Group");
-        taxGroup.setStartDate(LocalDate.now());
+        taxGroup.setStartDate(BankTime.today());
         taxGroup.setTaxComponents(new ArrayList<>());
     }
 
@@ -92,7 +93,7 @@ class TaxServiceTest {
             when(componentRepository.save(any())).thenReturn(component);
 
             TaxService.CreateTaxComponentRequest req = new TaxService.CreateTaxComponentRequest(
-                "VAT 16%", new BigDecimal("16.00"), null, null, null, null, LocalDate.now()
+                "VAT 16%", new BigDecimal("16.00"), null, null, null, null, BankTime.today()
             );
             assertThat(taxService.createComponent(req)).isNotNull();
         }
@@ -103,7 +104,7 @@ class TaxServiceTest {
             when(componentRepository.existsByName("VAT 16%")).thenReturn(true);
 
             TaxService.CreateTaxComponentRequest req = new TaxService.CreateTaxComponentRequest(
-                "VAT 16%", new BigDecimal("16.00"), null, null, null, null, LocalDate.now()
+                "VAT 16%", new BigDecimal("16.00"), null, null, null, null, BankTime.today()
             );
             assertThatThrownBy(() -> taxService.createComponent(req))
                 .isInstanceOf(CbaException.class)
@@ -117,7 +118,7 @@ class TaxServiceTest {
             when(componentRepository.save(any())).thenReturn(component);
 
             TaxService.CreateTaxComponentRequest req = new TaxService.CreateTaxComponentRequest(
-                "VAT 16%", new BigDecimal("16.00"), null, null, null, null, LocalDate.now()
+                "VAT 16%", new BigDecimal("16.00"), null, null, null, null, BankTime.today()
             );
             assertThat(taxService.updateComponent(componentId, req)).isNotNull();
         }
@@ -129,7 +130,7 @@ class TaxServiceTest {
             when(componentRepository.existsByName("WHT 5%")).thenReturn(true);
 
             TaxService.CreateTaxComponentRequest req = new TaxService.CreateTaxComponentRequest(
-                "WHT 5%", new BigDecimal("5.00"), null, null, null, null, LocalDate.now()
+                "WHT 5%", new BigDecimal("5.00"), null, null, null, null, BankTime.today()
             );
             assertThatThrownBy(() -> taxService.updateComponent(componentId, req))
                 .isInstanceOf(CbaException.class);
@@ -180,7 +181,7 @@ class TaxServiceTest {
             when(groupRepository.save(any())).thenReturn(taxGroup);
 
             TaxService.CreateTaxGroupRequest req = new TaxService.CreateTaxGroupRequest(
-                "Standard Tax Group", LocalDate.now(), null
+                "Standard Tax Group", BankTime.today(), null
             );
             assertThat(taxService.createGroup(req)).isNotNull();
         }
@@ -193,7 +194,7 @@ class TaxServiceTest {
             when(groupRepository.save(any())).thenReturn(taxGroup);
 
             TaxService.CreateTaxGroupRequest req = new TaxService.CreateTaxGroupRequest(
-                "Full Tax Group", LocalDate.now(), List.of(componentId)
+                "Full Tax Group", BankTime.today(), List.of(componentId)
             );
             assertThat(taxService.createGroup(req)).isNotNull();
             verify(componentRepository).findById(componentId);
@@ -205,7 +206,7 @@ class TaxServiceTest {
             when(groupRepository.existsByName("Standard Tax Group")).thenReturn(true);
 
             TaxService.CreateTaxGroupRequest req = new TaxService.CreateTaxGroupRequest(
-                "Standard Tax Group", LocalDate.now(), null
+                "Standard Tax Group", BankTime.today(), null
             );
             assertThatThrownBy(() -> taxService.createGroup(req))
                 .isInstanceOf(CbaException.class)
@@ -219,7 +220,7 @@ class TaxServiceTest {
             when(groupRepository.save(any())).thenReturn(taxGroup);
 
             TaxService.CreateTaxGroupRequest req = new TaxService.CreateTaxGroupRequest(
-                "Standard Tax Group", LocalDate.now(), null
+                "Standard Tax Group", BankTime.today(), null
             );
             assertThat(taxService.updateGroup(groupId, req)).isNotNull();
         }

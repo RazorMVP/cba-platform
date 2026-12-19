@@ -1,5 +1,7 @@
 package com.cba.integration;
 
+
+import com.cba.common.time.BankTime;
 import com.cba.cardsettlement.CardSchemeSettlementController;
 import com.cba.cardsettlement.CardSchemeSettlementService;
 import com.cba.cardsettlement.dto.CardSchemeSettlementRequest;
@@ -49,12 +51,12 @@ class CardSchemeSettlementIT extends AbstractIntegrationTest {
     }
 
     private CardSchemeSettlementResult post(String reference, String amount) {
-        return service.record(new CardSchemeSettlementRequest(reference, "VISA", LocalDate.now().minusDays(1), "USD",
+        return service.record(new CardSchemeSettlementRequest(reference, "VISA", BankTime.today().minusDays(1), "USD",
                 new BigDecimal(amount)), "it");
     }
 
     private CardSchemeSettlementResult post(String reference, String currency, String amount, String expected) {
-        return service.record(new CardSchemeSettlementRequest(reference, "VISA", LocalDate.now().minusDays(1), currency,
+        return service.record(new CardSchemeSettlementRequest(reference, "VISA", BankTime.today().minusDays(1), currency,
                 new BigDecimal(amount), new BigDecimal(expected)), "it");
     }
 
@@ -84,7 +86,7 @@ class CardSchemeSettlementIT extends AbstractIntegrationTest {
         assertThat(r.journalTransactionId()).isNotBlank();
         assertThat(lines(ref)).containsExactly("CREDIT 1003 149.2000 USD", "DEBIT 2300 149.2000 USD");
         assertThat(jdbc.queryForObject("SELECT DISTINCT transaction_date FROM journal_entries WHERE reference_number = ?",
-                LocalDate.class, ref)).isEqualTo(LocalDate.now());
+                LocalDate.class, ref)).isEqualTo(BankTime.today());
         assertThat(jdbc.queryForObject("SELECT scheme || ' ' || amount FROM card_scheme_settlements WHERE reference = ?",
                 String.class, ref)).isEqualTo("VISA 149.2000");
     }
@@ -228,10 +230,10 @@ class CardSchemeSettlementIT extends AbstractIntegrationTest {
     @DisplayName("refusals post nothing: zero, too many decimals, unknown currency, unknown scheme, a date not over yet")
     void refusals() {
         String scheme = ref();
-        assertThat(service.record(new CardSchemeSettlementRequest(scheme, "ACME", LocalDate.now().minusDays(1), "USD",
+        assertThat(service.record(new CardSchemeSettlementRequest(scheme, "ACME", BankTime.today().minusDays(1), "USD",
                 BigDecimal.TEN), "it").reason()).isEqualTo("UNKNOWN_SCHEME");
         String today = ref();
-        assertThat(service.record(new CardSchemeSettlementRequest(today, "VISA", LocalDate.now(), "USD",
+        assertThat(service.record(new CardSchemeSettlementRequest(today, "VISA", BankTime.today(), "USD",
                 BigDecimal.TEN), "it").reason()).isEqualTo("DATE_NOT_CLOSED");
         assertThat(lines(scheme)).isEmpty();
         assertThat(lines(today)).isEmpty();
@@ -240,7 +242,7 @@ class CardSchemeSettlementIT extends AbstractIntegrationTest {
         String decimals = ref();
         assertThat(post(decimals, "1.005").reason()).isEqualTo("INVALID_AMOUNT");
         String currency = ref();
-        assertThat(service.record(new CardSchemeSettlementRequest(currency, "VISA", LocalDate.now().minusDays(1), "XYZ",
+        assertThat(service.record(new CardSchemeSettlementRequest(currency, "VISA", BankTime.today().minusDays(1), "XYZ",
                 BigDecimal.TEN), "it").reason()).isEqualTo("UNKNOWN_CURRENCY");
         assertThat(lines(zero)).isEmpty();
         assertThat(lines(decimals)).isEmpty();
@@ -269,12 +271,12 @@ class CardSchemeSettlementIT extends AbstractIntegrationTest {
     @DisplayName("only CARD_SERVICE may post — not ADMIN (it would skip card-service's reconciliation), TELLER or CUSTOMER")
     void roles() {
         SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken("svc", null, "ROLE_CARD_SERVICE"));
-        assertThat(controller.record(new CardSchemeSettlementRequest(ref(), "VISA", LocalDate.now().minusDays(1),
+        assertThat(controller.record(new CardSchemeSettlementRequest(ref(), "VISA", BankTime.today().minusDays(1),
                 "USD", BigDecimal.ONE), null).getBody().data().approved()).isTrue();
         for (String role : new String[]{"ROLE_ADMIN", "ROLE_TELLER", "ROLE_CUSTOMER"}) {
             SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken("x", null, role));
             assertThatThrownBy(() -> controller.record(new CardSchemeSettlementRequest(ref(), "VISA",
-                    LocalDate.now().minusDays(1), "USD", BigDecimal.ONE), null))
+                    BankTime.today().minusDays(1), "USD", BigDecimal.ONE), null))
                     .as(role).isInstanceOf(AccessDeniedException.class);
         }
     }

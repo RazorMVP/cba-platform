@@ -57,6 +57,51 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 127) — 2026-12-19
+**Z.1 — the backend's day is the bank's day, not the server's.**
+
+What was wrong: every "today" came from the JVM's default zone, which is UTC in the containers and on the CI runners.
+- **83 `LocalDate.now()` calls in 31 files.** Opening, value, submission and due dates; the dashboard's today and month windows; teller sessions; CoB dates. Between 00:00 and 01:00 Lagos all of them were yesterday's.
+- **The nightly CoB** ("23:55 server time") fired at 00:55 Lagos; the liquidity snapshot (23:50) did too.
+- **SQL `CURRENT_DATE` followed the JVM:** hold expiry, the partner usage day and the seeded reports (LoansInArrears). pgjdbc sends `TimeZone.getDefault()` as the session `TimeZone`; checked in pgjdbc's `ConnectionFactoryImpl.createPostgresTimeZone`.
+- **Date filters cut at UTC midnight:** the account statement, the audit log and login history. A statement "from 1 December" started at 01:00 Lagos.
+- On a developer Mac set to Lagos none of this showed, so tests now run in UTC like production.
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| NEW `common/time/BankTime.java` | `today()`, `now()`, `zone()`, `startOf(date)`; a `Clock` tests can fix (`useClock` / `useSystemClock`); static, because entity initialisers need it |
+| NEW `common/time/BankTimeZoneEnvironmentPostProcessor.java` + `META-INF/spring.factories` | reads `app.bank.time-zone` once application.yml is loaded, refuses an unknown zone, sets `BankTime` and the JVM default zone before any bean or connection exists |
+| `application.yml` | `app.bank.time-zone: ${BANK_TIME_ZONE:Africa/Lagos}`; `spring.quartz.overwrite-existing-jobs: true` (both quartz blocks) |
+| 31 main files (`AccountService`, `LoanService`, `LoanExtensionService`, `CustomerService`, `ChargeService`, `TellerService`, `DashboardController`, CoB, entities …) | `LocalDate.now()` → `BankTime.today()` (83 calls) |
+| `CobSchedulerConfig`, `CobJobDefinition` | trigger `.inTimeZone(BankTime.zone())`; "23:55 bank time" |
+| `LiquidityService` | `@Scheduled(…, zone = "${app.bank.time-zone:Africa/Lagos}")` |
+| `AccountHoldRepository` | `sumActiveHoldsByAccount(id)` is now a `default` method passing `BankTime.today()` to `sumActiveHoldsByAccountOn(id, today)`; it was `CURRENT_DATE`. Callers and mocks are unchanged |
+| `PartnerUsageRecorder` | the usage day is bound, not `CURRENT_DATE` |
+| `AuditController`, `LoginHistoryController`, `AccountService` (statement) | days start at `BankTime.startOf(date)` |
+| `CobJobService.toInstant` | `BankTime.zone()` instead of `ZoneId.systemDefault()` |
+| `backend/pom.xml` | Surefire `-Duser.timezone=UTC` (both argLines): tests run in the containers' zone |
+| `infrastructure/k8s/configmaps/backend-config.yaml` | `BANK_TIME_ZONE: "Africa/Lagos"` |
+| NEW `BankDayIT` | commit A (`7cb5eb3`) pinned the UTC session and trigger on main; now: JVM, session and trigger are Lagos, `CURRENT_DATE` = `BankTime.today()`, a hold at 00:30 Lagos, the statement day |
+| NEW `BankTimeTest`, `NoSystemClockGuardTest` | clock maths and the post-processor (unknown zone refused); guard: no `LocalDate.now()` / `ZoneId.systemDefault()` / `CURRENT_DATE` in `src/main` Java code |
+| 34 test files | `LocalDate.now()` → `BankTime.today()` (180 calls), so test dates and service dates agree in the hour after midnight |
+| `docs/api-reference.html` (+ docs-site copy), `docs/integration-runbook.md` §9a, `CLAUDE.md` | "The Bank's Day" convention; set `BANK_TIME_ZONE` before go-live; Coding Standards → Bank time; CoB "23:55 bank time" |
+
+#### Key Patterns / Decisions (plan `docs/plans/2026-12-19-z1-z2-bank-day-a2-c4.md`)
+- **D1a:** one explicit bank clock, plus the JVM zone set to match. The JVM zone is the only way to reach pgjdbc's session `TimeZone`, Quartz, `@Scheduled` and libraries; the explicit clock is testable and guarded.
+- **D2a:** a deployment setting, read before the first connection; a restart to change.
+- **D4a:** no separate business date. Cards, transfers and Open Banking settle by calendar day, and CoB already closes an explicit date.
+- **The Quartz trigger is persisted with its zone** (`qrtz_cron_triggers.time_zone_id`). Without `overwrite-existing-jobs`, an existing database would keep firing at 23:55 UTC.
+- Responses: `OffsetDateTime` values now carry `+01:00` (the same instant). Spring Batch run times written before Z.1 read an hour off in the CoB history (display only).
+- Next in the plan: **Z.2** (card-service: 21 calls, 4 crons), then **A.2** (term deposits run on the deposit-account engine), then **C.4** (card-service USD defaults).
+
+#### Build Verification
+- Commit A: `BankDayIT` 1/1 on main — session `TimeZone` and CoB trigger UTC.
+- `./mvnw clean verify -Pfull-integration -Dupdate.api.snapshot=true`: **1314/1314**, "All coverage checks have been met", SpotBugs `BugInstance size is 0`, BUILD SUCCESS. OpenAPI snapshot unchanged.
+
+#### Gate
+- API surface unchanged — verified via gate grep; no endpoint or parameter edits. The response change (timestamps carry the bank's offset; date filters are bank days) is documented in api-reference "The Bank's Day". No Postman edits owed.
+
 ### Session 125 (cont. 126) — 2026-12-19
 **A.1 — fixed deposit, recurring deposit and share accounts can be opened, and are answered safely.**
 

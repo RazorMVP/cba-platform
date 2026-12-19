@@ -598,6 +598,24 @@ class ConsentServiceTest {
         }
 
         @Test
+        @DisplayName("C.3 before: a USD question on an NGN account is answered from the NGN figure")
+        void before_confirmFunds_currencyIgnored() {
+            asTpp(ORG);
+            consent.setStatus(ConsentStatus.AUTHORISED);
+            consent.setScopes(List.of("fundsconfirmation"));
+            UUID accountId = UUID.randomUUID();
+            Account account = accountOf(customerId, "150.00");
+            account.setCurrencyCode("NGN");
+            when(consentRepository.findByConsentId(consentId)).thenReturn(Optional.of(consent));
+            when(accountRepository.findById(accountId)).thenReturn(Optional.of(account));
+
+            FundsConfirmationResponse result = consentService.confirmFunds(new FundsConfirmationRequest(
+                    consentId, accountId, new BigDecimal("100.00"), "USD"));
+
+            assertThat(result.fundsAvailable()).isTrue();
+        }
+
+        @Test
         @DisplayName("confirmFunds returns false when account balance insufficient")
         void confirmFunds_accountInsufficientBalance() {
             asTpp(ORG);

@@ -397,6 +397,17 @@ components:
         meta:
           $ref: "#/components/schemas/PageMeta"
       type: "object"
+    ApiResponseBankCurrencyResponse:
+      properties:
+        data:
+          $ref: "#/components/schemas/BankCurrencyResponse"
+        errors:
+          items:
+            $ref: "#/components/schemas/ApiError"
+          type: "array"
+        meta:
+          $ref: "#/components/schemas/PageMeta"
+      type: "object"
     ApiResponseBeneficiary:
       properties:
         data:
@@ -2967,6 +2978,11 @@ components:
           format: "uuid"
           type: "string"
       type: "object"
+    BankCurrencyResponse:
+      properties:
+        currencyCode:
+          type: "string"
+      type: "object"
     BatchRequest:
       properties:
         body:
@@ -3846,8 +3862,6 @@ components:
         id:
           format: "uuid"
           type: "string"
-        loan:
-          $ref: "#/components/schemas/Loan"
         updatedAt:
           format: "date-time"
           type: "string"
@@ -5815,6 +5829,8 @@ components:
         createdAt:
           format: "date-time"
           type: "string"
+        currencyCode:
+          type: "string"
         customer:
           $ref: "#/components/schemas/Customer"
         depositAmount:
@@ -6470,8 +6486,6 @@ components:
           type: "string"
         lastName:
           type: "string"
-        loan:
-          $ref: "#/components/schemas/Loan"
         mobileNumber:
           type: "string"
         updatedAt:
@@ -10496,6 +10510,8 @@ components:
         createdAt:
           format: "date-time"
           type: "string"
+        currencyCode:
+          type: "string"
         customer:
           $ref: "#/components/schemas/Customer"
         depositAmount:
@@ -11225,6 +11241,8 @@ components:
           type: "string"
         createdAt:
           format: "date-time"
+          type: "string"
+        currencyCode:
           type: "string"
         customer:
           $ref: "#/components/schemas/Customer"
@@ -12773,7 +12791,7 @@ info:
     name: "CBA Engineering"
   description: "Production-grade Core Banking Application REST API. All endpoints\
     \ require authentication via Keycloak OIDC. Monetary values are in the currency\
-    \ specified (default: USD)."
+    \ specified (default: the bank's functional currency)."
   license:
     name: "Private"
     url: "https://cba.com"
@@ -14964,6 +14982,22 @@ paths:
                 $ref: "#/components/schemas/ApiResponseListGlobalConfiguration"
           description: "OK"
       summary: "List all global configuration entries"
+      tags:
+      - "Global Configuration"
+  /api/v1/configurations/functional-currency:
+    get:
+      description: "Readable by tellers, unlike the full configuration list. 400 FUNCTIONAL_CURRENCY_NOT_CONFIGURED\
+        \ when it isn't set."
+      operationId: "bankCurrency"
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseBankCurrencyResponse"
+          description: "OK"
+      summary: "The bank's functional currency (IAS 21) — the default currency of\
+        \ new records"
       tags:
       - "Global Configuration"
   /api/v1/configurations/{id}:

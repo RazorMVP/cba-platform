@@ -817,6 +817,7 @@ Where:
 <section id="accounts">
 <h2>Accounts</h2>
 <p>Manages savings, checking, and fixed deposit accounts. Every debit/credit produces an immutable Transaction ledger record.</p>
+<p><strong>Currency (C.1):</strong> an account is always in its <strong>deposit product's</strong> currency. <code>currencyCode</code> on <code>POST /api/v1/accounts</code> is optional; when sent it must equal the product's, else <code>400 CURRENCY_MISMATCH</code> (a code that isn't ISO 4217 → <code>400 INVALID_CURRENCY</code>). A foreign-currency (domiciliary) account is opened on a product in that currency. Until C.1 the account took the request's code or the tenant's (<code>X-Tenant-ID</code>) currency — USD for an unknown tenant — so a product's minimum balance and limits could apply in another currency.</p>
 
 <h3>Account Number Format</h3>
 <pre>{branch_code}-{type_code}-{sequence}   e.g., 001-SAV-0001234</pre>
@@ -2640,7 +2641,11 @@ Content-Type: application/json
 <tr><td>GET</td><td>/api/v1/configurations</td><td>List all configurations</td><td>ADMIN</td></tr>
 <tr><td>GET</td><td>/api/v1/configurations/{id}</td><td>Get configuration</td><td>ADMIN</td></tr>
 <tr><td>PUT</td><td>/api/v1/configurations/{id}</td><td>Update configuration</td><td>ADMIN</td></tr>
+<tr><td>GET</td><td>/api/v1/configurations/functional-currency</td><td>The bank's currency → <code>{ "currencyCode": "NGN" }</code></td><td>ADMIN, TELLER</td></tr>
 </table>
+<h3>The bank's currency — <code>functional-currency</code> (C.1)</h3>
+<p>The ledger's single functional currency (IAS 21 §8), seeded from the default tenant (V54). It is also the <strong>default currency of everything new</strong>: a loan, deposit, fixed deposit, recurring deposit or share product, a charge, a teller session, a treasury placement or interbank position created without <code>currencyCode</code> gets it (until C.1 they got USD, or a 500 for fixed/recurring deposit products and charges). Collateral without a currency takes its loan's currency; an account always takes its product's. An edit that leaves <code>currencyCode</code> out keeps the record's currency. Any <code>currencyCode</code> sent must be ISO 4217 → else <code>400 INVALID_CURRENCY</code>. A product's currency can't change once accounts or loans use it → <code>409 PRODUCT_CURRENCY_IN_USE</code>.</p>
+<p><code>GET /api/v1/configurations/functional-currency</code> returns it to staff screens (tellers can't read the full list); <code>400 FUNCTIONAL_CURRENCY_NOT_CONFIGURED</code> when unset. <code>PUT /api/v1/configurations/{id}</code> on this entry: <code>stringValue</code> must be ISO 4217 (stored upper-case) → else <code>400 INVALID_CURRENCY</code>; <code>enabled: false</code> → <code>400 FUNCTIONAL_CURRENCY_REQUIRED</code>; a different value once <code>journal_entries</code> has any row → <code>409 FUNCTIONAL_CURRENCY_LOCKED</code> — a change of functional currency is applied by translating every item at the rate on the date of change (IAS 21 §35–37), not by editing a setting. Re-saving the same value is allowed. Set it before the first posting.</p>
 </section>
 
 <!-- FUNDS ───────────────────────────────────────────────────────────────── -->
@@ -3793,6 +3798,7 @@ V59 seeds placeholders: stage 1 0–30 days 2%, stage 2 31–90 20%, stage 3 91+
 <tr><td>DELETE</td><td>/api/v1/codes/{id}</td><td>Delete code</td><td>ADMIN</td></tr>
 <tr><td>GET</td><td>/api/v1/configurations</td><td>List global config</td><td>ADMIN</td></tr>
 <tr><td>PUT</td><td>/api/v1/configurations/{id}</td><td>Update global config</td><td>ADMIN</td></tr>
+<tr><td>GET</td><td>/api/v1/configurations/functional-currency</td><td>The bank's currency (default of new records)</td><td>ADMIN, TELLER</td></tr>
 <tr><td>GET</td><td>/api/v1/funds</td><td>List funds</td><td>ADMIN</td></tr>
 <tr><td>POST</td><td>/api/v1/funds</td><td>Create fund</td><td>ADMIN</td></tr>
 <tr><td>PUT</td><td>/api/v1/funds/{id}</td><td>Update fund</td><td>ADMIN</td></tr>

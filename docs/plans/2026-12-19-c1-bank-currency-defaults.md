@@ -1,4 +1,4 @@
-> Status: approved 2026-12-19 ("go C.1"); implementing C.1a. Copied verbatim from the plan-mode file.
+> Status: approved 2026-12-19 ("go C.1"). C.1a built (cont. 122) — see "C.1a as built" at the end; C.1b next. Body below copied verbatim from the plan-mode file.
 
 # C.1 — new things start in the bank's own currency, not USD
 
@@ -114,3 +114,13 @@ The user asked why loan detail showed USD and expected the currency to come from
 - **C.1b:** `ng test`, build, `tokens:check`, Eager check, visual suite in Docker (amd64); only changed screenshots are pre-filled fields, reviewed.
 - **Browser, against the local stack:** with `functional-currency` = NGN, New loan product pre-fills NGN; opening an account on a KES product shows KES; changing the setting after a posting shows the 409 message.
 - **Both PRs:** the docs gate grep; all 8 required checks green; merge only on "merge N".
+
+## C.1a as built (cont. 122)
+
+As planned, plus what building it found:
+- **Product currency locked once used** (`409 PRODUCT_CURRENCY_IN_USE`) — without it an edit would undo D1a.
+- **`functional-currency` can't be switched off** (`400 FUNCTIONAL_CURRENCY_REQUIRED`) — every default and FX valuation reads it.
+- **FD / RD / share accounts never mapped `currency_code`** — the column's USD default filled every row. Mapped, set from the product; V75 corrects existing rows.
+- **FD and RD products had never been creatable** — `updatedAt` null into a NOT NULL column (also on FD/RD accounts and deposit-account transactions). Fixed.
+- **Collateral and guarantor create were a 500** — the lazy `loan` couldn't be serialised. `@JsonIgnore` (the web never read it).
+- **Not fixed here:** FD / RD / share **accounts** still can't be created (`account_number` never set) and their endpoints return the raw entity with its `Customer`. Raised for its own item.

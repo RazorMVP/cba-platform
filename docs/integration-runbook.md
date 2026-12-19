@@ -129,6 +129,16 @@ Legend for **State**:
 
 - **PostgreSQL:** `DB_HOST/PORT/NAME/USERNAME/PASSWORD` (two DBs: main + card).
 - **Field encryption:** `ENCRYPTION_KEY` (AES-256; PII converter). Must be stable across restarts or existing ciphertext is unreadable.
+- **The bank's currency — set it before the first posting** (C.1): global configuration `functional-currency` (System →
+  Global Config) is the ledger's functional currency (IAS 21 §8) **and** the default currency of every new product,
+  charge, teller session and treasury placement. It is seeded from the default tenant — **USD** in the demo data
+  (V4/V54). A Nigerian bank sets it to `NGN` on day one, before any account, product or journal exists. Once
+  `journal_entries` has a row it is **locked** (`409 FUNCTIONAL_CURRENCY_LOCKED`): changing it then is a change of
+  functional currency, applied by translating every item at the rate on the date of change (IAS 21 §35–37) — an
+  accounting project with its own journals, not a settings edit. Check:
+  `curl -H "Authorization: Bearer $TOKEN" $BASE/api/v1/configurations/functional-currency`.
+  Foreign-currency (domiciliary) accounts need a deposit product in that currency: an account always takes its
+  product's currency (`400 CURRENCY_MISMATCH` otherwise).
 - **Partner portal token signing** (cont. 73): `PARTNER_JWT_SECRET` (k8s `backend-secret`), HS256, ≥ 32 bytes —
   `openssl rand -base64 48`. The backend **refuses to start** without it, with one under 32 bytes, or with a known public
   value (the old code default, the test value, `<CHANGE_ME…>`); only the dev / docker / test profiles

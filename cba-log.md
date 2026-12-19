@@ -57,6 +57,47 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 122) — 2026-12-19
+**C.1a — new records start in the bank's own currency, never a hard-coded USD; an account is always in its product's currency; the bank's currency (`functional-currency`) must be ISO 4217 and is locked once the ledger has postings (IAS 21 §35). Mapping it found three more silent-USD paths and three create endpoints that had never worked.**
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `backend/…/integration/BankCurrencyDefaultsIT.java` | NEW (commit A, all 15 failed on the old code): products, charge, teller session, treasury placement + position without a currency → the bank's (NGN in the test); collateral → its loan's; `NGA` → 400; account on a KES product → KES, another code → 400; `GET /configurations/functional-currency`; bank currency `NGA` → 400, changed after a posting → 409, same value → 200 |
+| `backend/…/common/money/CurrencyCodes.java` | NEW — `require` (trim, upper-case, ISO 4217 via `java.util.Currency`, else `400 INVALID_CURRENCY`), `requireUnchangedWhenInUse` (`409 PRODUCT_CURRENCY_IN_USE`) |
+| `backend/…/accounting/FunctionalCurrency.java` | `resolve(requested, current)`: the request's code, else the record's, else the bank's |
+| `ProductService`, `ShareService`, `FixedDepositService`, `RecurringDepositService`, `ChargeService`, `TellerService`, `TreasuryService` | every `"USD"` / null fallback → `functionalCurrency.resolve`; product currency locked once accounts/loans use it (`existsByProductId` on 5 repositories) |
+| `LoanExtensionService`, `Collateral`, `Guarantor` | collateral defaults to its loan's currency; `@JsonIgnore` on the lazy `loan` — creating collateral (and a guarantor) was a 500 on every call |
+| `AccountService` | currency = the product's; a different code → `400 CURRENCY_MISMATCH` (D1a); no `TenantService` |
+| `TenantService` | `getBaseCurrency` and its USD fallback deleted (no caller left) |
+| `SystemConfigService`, `GlobalConfigController` | `functional-currency`: ISO 4217, stored upper-case, can't be switched off (`400 FUNCTIONAL_CURRENCY_REQUIRED`), locked once `journal_entries` has a row (`409 FUNCTIONAL_CURRENCY_LOCKED`, D2a); NEW `GET /api/v1/configurations/functional-currency` (ADMIN, TELLER) |
+| `FixedDepositAccount`, `RecurringDepositAccount`, `ShareAccount` (+ services) | map `currency_code` and take the product's — unmapped before, so the column's USD default filled every row |
+| `FixedDepositProduct`, `RecurringDepositProduct`, `FixedDepositAccount`, `RecurringDepositAccount`, `DepositAccountTransaction` | `updatedAt` starts at now: it was null on insert into a NOT NULL column, so **no FD/RD product had ever been created** (500) |
+| 17 entities | `currencyCode = "USD"` initializers removed |
+| `db/migration/V75__no_usd_currency_defaults.sql` | NEW — FD/RD/share account currency corrected from their product; `DEFAULT 'USD'` dropped on 25 columns (NOT NULL stays) |
+| `OpenApiConfig`, `backend/docs/openapi-snapshot.yaml` | "default: the bank's functional currency"; new endpoint; `loan` off Collateral/Guarantor; `currencyCode` on FD/RD/share accounts |
+| unit tests | `CurrencyCodesTest` (NEW), `SystemConfigServiceTest` (+5: editable before postings, locked after, same value, invalid, can't switch off), `ProductServiceTest` (+1 in-use lock), `AccountServiceTest` (product currency, mismatch), FD/RD/share submit carry the product's currency, collateral → loan's; 7 test classes get a `FunctionalCurrency` mock that resolves like the real one |
+| `docs/api-reference.html`, `docs/cba-postman-collection-v2.json` (+ `docs-site/static/` copies) | new endpoint, the bank-currency section, account currency rule, error codes |
+| `docs/integration-runbook.md` | §9: set `functional-currency` before the first posting |
+| `docs/plans/2026-12-19-c1-bank-currency-defaults.md`, `docs/plans/README.md` | the approved plan |
+| `CLAUDE.md` | Multi-Currency: "The bank's currency and every default"; Account Module rule; backend last-commit row |
+
+#### Key Patterns / Decisions
+- **D1a — an account is in its product's currency.** A product's amounts (minimum balance, overdraft limit, opening balance, fees) are denominated in it, so an account in another currency applied them in the wrong unit (demo `002-SAV-0000002`: USD on a KES product, its KES minimum balance shown and enforced as USD). Fineract has no per-account override; domiciliary accounts are their own class in the CBN Foreign Exchange Manual (4th ed. 2026, Memorandum 20). Existing rows are not rewritten.
+- **D2a — the functional currency is locked once posted.** IAS 21 §35–37: a change of functional currency is applied prospectively by translating every item at the rate on the date of change — an accounting exercise with journals, not a settings edit. Before the first posting it stays editable (a new NGN bank). Until now `PUT /configurations/{id}` accepted any text, so a typo stopped every FX posting.
+- **A forgotten currency must fail, not become USD.** Entity initializers and column defaults both hid missing currencies; with both gone a path that forgets one fails NOT NULL in a test. The whole IT suite passed after V75 without one test-SQL change — every existing insert already named its currency.
+- **The demo bank's currency is USD** (seeded from "CBA United States"), so the demo still pre-fills USD — now because the bank's currency says so. A NGN bank sets it before go-live (runbook §9).
+- **Added to the plan while building:** the product-currency lock (D1a would otherwise be undone by an edit); the FD/RD/share account currency mapping and the FD/RD `updatedAt` fix (found by the new tests); `functional-currency` can't be switched off (every default reads it).
+- **Found and NOT fixed here (raised for their own item):** fixed deposit, recurring deposit and share **accounts** can't be created at all — `account_number` (NOT NULL) is never set; and their create/command endpoints return the raw entity with its lazy `Customer` (a 500, or the customer's decrypted details). The dashboard adds currencies into one figure (C.2); Open Banking card balances report `"840"` (C.3).
+
+#### Build Verification
+- Commit A on the old code: `BankCurrencyDefaultsIT` **15/15 failed**, each for the reason named in its test (USD, a 500, a code accepted, the setting changed after postings, no endpoint).
+- `./mvnw clean verify -Pfull-integration`: **1279/1279**, JaCoCo "All coverage checks have been met". The first full run surfaced the FD/RD `updatedAt` 500 and FD/RD/share accounts' missing `account_number`; the second, a SpotBugs `URF_UNREAD_FIELD` (an injected field left unused) — removed, `spotbugs:check` clean.
+- `OpenApiSnapshotTest` regenerated (`-Dupdate.api.snapshot=true`) and the diff reviewed: the new endpoint and schema, `loan` off Collateral/Guarantor, `currencyCode` on FD/RD/share accounts, the description line.
+
+#### Gate
+Endpoint surface: `+ @GetMapping("/functional-currency")` — documented in `api-reference.html` (Global Configuration section + Full API Matrix) and the Postman collection (new request with 200/400 examples and a cURL sample; the update-config and open-account requests describe the new errors); `docs-site/static/` copies synced.
+
 ### Session 125 (cont. 121) — 2026-12-18
 **Restyle 3a-3b: the accounts, loans and teller lists move to the shared grid, sheet and dialog. Found on the way: the loan screens showed every amount in dollars (37 `currency:'USD'` pipes and two "(USD)" form labels ignored the loan's currency), and twelve screens took "today" from the UTC date — a day early before 01:00 Lagos time. Both fixed; the loans list's Approve / Reject / Disburse buttons, which did nothing, became links to the loan page.**
 

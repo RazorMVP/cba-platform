@@ -11,4 +11,7 @@ import java.util.UUID;
 public interface RecurringDepositAccountRepository extends JpaRepository<RecurringDepositAccount, UUID> {
     Page<RecurringDepositAccount> findByCustomerId(UUID customerId, Pageable pageable);
     Page<RecurringDepositAccount> findByStatus(RecurringDepositAccount.Status status, Pageable pageable);
+
+    /** Whether any record uses this product — its currency can't change after that (C.1). */
+    boolean existsByProductId(java.util.UUID productId);
 }

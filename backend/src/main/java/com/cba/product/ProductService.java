@@ -29,6 +29,9 @@ public class ProductService {
     private final ChargeDefinitionRepository chargeDefinitionRepository;
     private final FundRepository fundRepository;
     private final AuditLogService auditLogService;
+    private final com.cba.accounting.FunctionalCurrency functionalCurrency;
+    private final com.cba.account.AccountRepository accountRepository;
+    private final com.cba.loan.LoanRepository loanRepository;
 
     // ── Loan Products ────────────────────────────────────────────────
 
@@ -130,7 +133,10 @@ public class ProductService {
         p.setName(r.name());
         p.setShortName(r.shortName().toUpperCase(Locale.ROOT));
         p.setDescription(r.description());
-        p.setCurrencyCode(r.currencyCode() != null ? r.currencyCode().toUpperCase(Locale.ROOT) : "USD");
+        String currency = functionalCurrency.resolve(r.currencyCode(), p.getCurrencyCode());
+        com.cba.common.money.CurrencyCodes.requireUnchangedWhenInUse(p.getCurrencyCode(), currency,
+                p.getId() != null && loanRepository.existsByProductId(p.getId()), "Loan product " + p.getName());
+        p.setCurrencyCode(currency);
 
         // Fund linkage
         p.setFund(r.fundId() != null ? requireFund(r.fundId()) : null);
@@ -211,7 +217,10 @@ public class ProductService {
         p.setShortName(r.shortName().toUpperCase(Locale.ROOT));
         p.setDescription(r.description());
         p.setAccountType(r.accountType());
-        p.setCurrencyCode(r.currencyCode() != null ? r.currencyCode().toUpperCase(Locale.ROOT) : "USD");
+        String currency = functionalCurrency.resolve(r.currencyCode(), p.getCurrencyCode());
+        com.cba.common.money.CurrencyCodes.requireUnchangedWhenInUse(p.getCurrencyCode(), currency,
+                p.getId() != null && accountRepository.existsByProductId(p.getId()), "Deposit product " + p.getName());
+        p.setCurrencyCode(currency);
 
         // Balance
         p.setMinimumBalance(r.minimumBalance() != null ? r.minimumBalance() : BigDecimal.ZERO);

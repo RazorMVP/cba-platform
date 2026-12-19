@@ -181,7 +181,7 @@ class BankCurrencyDefaultsIT extends AbstractIntegrationTest {
                 "startDate", LocalDate.now().toString(), "maturityDate", LocalDate.now().plusDays(91).toString()));
         assertThat(p.get("currencyCode").asText()).isEqualTo("NGN");
 
-        JsonNode i = created("/api/v1/treasury/interbank", body(
+        JsonNode i = created("/api/v1/treasury/positions", body(
                 "reference", "C1-IB-" + tag, "counterpartyName", "C1 Bank", "direction", "LENDING",
                 "amount", 1000, "interestRate", 10, "startDate", LocalDate.now().toString()));
         assertThat(i.get("currencyCode").asText()).isEqualTo("NGN");

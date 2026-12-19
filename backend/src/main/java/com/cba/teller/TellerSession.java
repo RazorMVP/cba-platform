@@ -49,7 +49,7 @@ public class TellerSession {
     private BigDecimal difference;
 
     @Column(name = "currency_code", nullable = false, length = 3)
-    private String currencyCode = "USD";
+    private String currencyCode;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)

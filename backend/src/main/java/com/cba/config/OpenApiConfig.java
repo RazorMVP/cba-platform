@@ -19,7 +19,7 @@ import org.springframework.context.annotation.Configuration;
         version = "1.0.0",
         description = "Production-grade Core Banking Application REST API. " +
             "All endpoints require authentication via Keycloak OIDC. " +
-            "Monetary values are in the currency specified (default: USD).",
+            "Monetary values are in the currency specified (default: the bank's functional currency).",
         contact = @Contact(name = "CBA Engineering", email = "engineering@cba.com"),
         license = @License(name = "Private", url = "https://cba.com")
     ),

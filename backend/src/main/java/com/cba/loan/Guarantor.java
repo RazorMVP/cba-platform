@@ -18,6 +18,7 @@ public class Guarantor {
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "loan_id", nullable = false)
+    @com.fasterxml.jackson.annotation.JsonIgnore  // lazy proxy: serialising it was a 500 on every create
     private Loan loan;
 
     @Enumerated(EnumType.STRING)

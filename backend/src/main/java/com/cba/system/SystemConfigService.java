@@ -2,10 +2,13 @@ package com.cba.system;
 
 import com.cba.audit.AuditLogService;
 import com.cba.audit.AuditValues;
+import com.cba.accounting.FunctionalCurrency;
 import com.cba.common.exception.CbaException;
+import com.cba.common.money.CurrencyCodes;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,6 +33,7 @@ public class SystemConfigService {
     private final SystemPaymentTypeRepository paymentTypeRepository;
     private final AccountNumberFormatRepository accountNumberFormatRepository;
     private final AuditLogService auditLogService;
+    private final JdbcTemplate jdbcTemplate;
 
     // ── Codes ─────────────────────────────────────────────────────────
 
@@ -101,13 +105,42 @@ public class SystemConfigService {
     @Transactional
     public GlobalConfiguration updateConfig(UUID id, UpdateGlobalConfigRequest req) {
         GlobalConfiguration config = getConfig(id);
-        config.setStringValue(req.stringValue());
+        String stringValue = FunctionalCurrency.CONFIG_NAME.equals(config.getName())
+                ? guardFunctionalCurrency(config, req)
+                : req.stringValue();
+        config.setStringValue(stringValue);
         config.setNumericValue(req.numericValue());
         config.setBooleanValue(req.booleanValue());
         config.setEnabled(req.enabled());
         GlobalConfiguration saved = globalConfigRepository.save(config);
         auditLogService.log("GlobalConfiguration", id.toString(), "UPDATE", null, auditOf(saved));
         return saved;
+    }
+
+    /**
+     * The bank's functional currency (IAS 21 §8) — the default currency of everything new and the
+     * currency FX positions are valued in. It must be an ISO 4217 code, and once the ledger has a
+     * posting it can't be changed or switched off: a change of functional currency is applied
+     * prospectively by translating every item at the rate on the date of change (IAS 21 §35–37),
+     * an accounting exercise with its own journals, not a settings edit. Re-saving the same value
+     * is allowed. Before the first posting (a new bank) it stays editable. It can never be
+     * switched off: every default and every FX valuation reads it. Returns the code to store.
+     */
+    private String guardFunctionalCurrency(GlobalConfiguration config, UpdateGlobalConfigRequest req) {
+        String next = CurrencyCodes.require(req.stringValue(), "stringValue");
+        if (!req.enabled()) {
+            throw CbaException.badRequest("FUNCTIONAL_CURRENCY_REQUIRED",
+                    "The bank's currency can't be switched off; new records and FX valuations depend on it");
+        }
+        boolean changes = !next.equals(config.getStringValue()) || !config.isEnabled();
+        boolean posted = Boolean.TRUE.equals(jdbcTemplate.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM journal_entries)", Boolean.class));
+        if (changes && posted) {
+            throw CbaException.conflict("FUNCTIONAL_CURRENCY_LOCKED",
+                    "The bank's currency is " + config.getStringValue() + " and the ledger has postings; "
+                            + "changing it is a change of functional currency (IAS 21 §35), not a settings edit");
+        }
+        return next;
     }
 
     // ── Funds ─────────────────────────────────────────────────────────

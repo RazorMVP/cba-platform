@@ -114,7 +114,10 @@ public class LoanExtensionService {
         c.setCollateralTypeCodeValueId(req.collateralTypeCodeValueId());
         c.setValue(req.value());
         c.setDescription(req.description());
-        c.setCurrencyCode(req.currencyCode() != null ? req.currencyCode() : "USD");
+        // A collateral's value is compared with the exposure it secures: by default, the loan's currency.
+        c.setCurrencyCode(req.currencyCode() != null && !req.currencyCode().isBlank()
+                ? com.cba.common.money.CurrencyCodes.require(req.currencyCode(), "currencyCode")
+                : LoanGlPosting.currency(loan));
         Collateral saved = collateralRepository.save(c);
         auditLogService.log("Collateral", saved.getId().toString(), "CREATE", null, auditOf(saved));
         return saved;

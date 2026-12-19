@@ -62,4 +62,7 @@ public interface AccountRepository extends JpaRepository<Account, UUID> {
 
     @Query("SELECT COALESCE(AVG(a.balance), 0) FROM Account a WHERE a.status = 'ACTIVE'")
     java.math.BigDecimal avgActiveBalance();
+
+    /** Whether any record uses this product — its currency can't change after that (C.1). */
+    boolean existsByProductId(java.util.UUID productId);
 }

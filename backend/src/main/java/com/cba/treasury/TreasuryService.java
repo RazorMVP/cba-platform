@@ -15,6 +15,7 @@ public class TreasuryService {
 
     private final TreasuryPlacementRepository placementRepo;
     private final TreasuryInterbankPositionRepository interbankRepo;
+    private final com.cba.accounting.FunctionalCurrency functionalCurrency;
 
     // ── Placements ──────────────────────────────────────────────────────────────
 
@@ -144,7 +145,7 @@ public class TreasuryService {
         p.setPlacementType(TreasuryPlacement.PlacementType.valueOf(req.placementType()));
         p.setPrincipal(req.principal());
         p.setInterestRate(req.interestRate());
-        p.setCurrencyCode(req.currencyCode() != null ? req.currencyCode() : "USD");
+        p.setCurrencyCode(functionalCurrency.resolve(req.currencyCode(), p.getCurrencyCode()));
         p.setStartDate(req.startDate());
         p.setMaturityDate(req.maturityDate());
         p.setExpectedReturn(req.expectedReturn());
@@ -159,7 +160,7 @@ public class TreasuryService {
         pos.setCounterpartyBic(req.counterpartyBic());
         pos.setDirection(TreasuryInterbankPosition.Direction.valueOf(req.direction()));
         pos.setAmount(req.amount());
-        pos.setCurrencyCode(req.currencyCode() != null ? req.currencyCode() : "USD");
+        pos.setCurrencyCode(functionalCurrency.resolve(req.currencyCode(), pos.getCurrencyCode()));
         pos.setInterestRate(req.interestRate());
         pos.setStartDate(req.startDate());
         pos.setMaturityDate(req.maturityDate());

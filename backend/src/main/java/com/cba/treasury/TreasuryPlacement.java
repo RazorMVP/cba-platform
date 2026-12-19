@@ -44,7 +44,7 @@ public class TreasuryPlacement {
     private BigDecimal interestRate;
 
     @Column(name = "currency_code", nullable = false, length = 10)
-    private String currencyCode = "USD";
+    private String currencyCode;
 
     @Column(name = "start_date", nullable = false)
     private LocalDate startDate;

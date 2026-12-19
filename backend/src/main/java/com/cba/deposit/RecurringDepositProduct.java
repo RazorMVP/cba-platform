@@ -39,7 +39,7 @@ public class RecurringDepositProduct {
     private String description;
 
     @Column(name = "currency_code", nullable = false, length = 3)
-    private String currencyCode = "USD";
+    private String currencyCode;
 
     @Column(name = "mandatory_recommended_deposit_amount", precision = 19, scale = 4)
     private BigDecimal mandatoryRecommendedDepositAmount;
@@ -99,7 +99,7 @@ public class RecurringDepositProduct {
     private OffsetDateTime createdAt = OffsetDateTime.now();
 
     @Column(name = "updated_at")
-    private OffsetDateTime updatedAt;
+    private OffsetDateTime updatedAt = OffsetDateTime.now(); // NOT NULL: null on insert was a 500 on every create
 
     @PreUpdate
     void preUpdate() { updatedAt = OffsetDateTime.now(); }

@@ -1945,7 +1945,7 @@
                 "accounts"
               ]
             },
-            "description": "Open a new account for a customer. The account type and interest configuration is inherited from the linked deposit product.",
+            "description": "Open a new account for a customer. The account type and interest configuration is inherited from the linked deposit product.\n\n**Currency (C.1):** the account is in its deposit product's currency. `currencyCode` is optional; when sent it must equal the product's \u2192 else 400 CURRENCY_MISMATCH (not ISO 4217 \u2192 400 INVALID_CURRENCY).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"customerId\": \"{{customerId}}\",\n  \"productId\": \"{{productId}}\",\n  \"accountType\": \"SAVINGS\",\n  \"currencyCode\": \"USD\",\n  \"openingBalance\": \"1000.00\"\n}",
@@ -16001,6 +16001,133 @@
           "response": []
         },
         {
+          "name": "Get the bank's currency (functional-currency)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/configurations/functional-currency",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "configurations",
+                "functional-currency"
+              ]
+            },
+            "description": "The bank's functional currency (IAS 21) \u2014 the default currency of every new product, charge, teller session and treasury placement created without `currencyCode` (C.1). Roles: ADMIN, TELLER (the full configuration list is ADMIN-only). 400 FUNCTIONAL_CURRENCY_NOT_CONFIGURED when unset.\n\n```bash\ncurl -H \"Authorization: Bearer $TOKEN\" \\\n  \"$BASE_URL/api/v1/configurations/functional-currency\"\n```",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 \u2014 bank currency",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/configurations/functional-currency",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "configurations",
+                    "functional-currency"
+                  ]
+                },
+                "description": "The bank's functional currency (IAS 21) \u2014 the default currency of every new product, charge, teller session and treasury placement created without `currencyCode` (C.1). Roles: ADMIN, TELLER (the full configuration list is ADMIN-only). 400 FUNCTIONAL_CURRENCY_NOT_CONFIGURED when unset.\n\n```bash\ncurl -H \"Authorization: Bearer $TOKEN\" \\\n  \"$BASE_URL/api/v1/configurations/functional-currency\"\n```",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"currencyCode\": \"NGN\"\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
+            },
+            {
+              "name": "400 \u2014 not configured",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/configurations/functional-currency",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "configurations",
+                    "functional-currency"
+                  ]
+                },
+                "description": "The bank's functional currency (IAS 21) \u2014 the default currency of every new product, charge, teller session and treasury placement created without `currencyCode` (C.1). Roles: ADMIN, TELLER (the full configuration list is ADMIN-only). 400 FUNCTIONAL_CURRENCY_NOT_CONFIGURED when unset.\n\n```bash\ncurl -H \"Authorization: Bearer $TOKEN\" \\\n  \"$BASE_URL/api/v1/configurations/functional-currency\"\n```",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": [\n    {\n      \"code\": \"FUNCTIONAL_CURRENCY_NOT_CONFIGURED\",\n      \"message\": \"Global configuration 'functional-currency' (the bank's currency) must be set\",\n      \"field\": null\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
           "name": "Update global config",
           "request": {
             "method": "PUT",
@@ -16022,7 +16149,7 @@
                 "{{configId}}"
               ]
             },
-            "description": "",
+            "description": "For the `functional-currency` entry (C.1): `stringValue` must be an ISO 4217 code (stored upper-case) \u2192 else 400 INVALID_CURRENCY; `enabled: false` \u2192 400 FUNCTIONAL_CURRENCY_REQUIRED; a different value once the ledger has postings \u2192 409 FUNCTIONAL_CURRENCY_LOCKED (a change of functional currency, IAS 21 \u00a735). Re-saving the same value is allowed.",
             "auth": {
               "type": "bearer",
               "bearer": [

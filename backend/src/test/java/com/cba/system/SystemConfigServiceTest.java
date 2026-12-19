@@ -33,6 +33,7 @@ class SystemConfigServiceTest {
     @Mock SystemPaymentTypeRepository paymentTypeRepository;
     @Mock AccountNumberFormatRepository accountNumberFormatRepository;
     @Mock AuditLogService auditLogService;
+    @Mock org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
 
     @InjectMocks SystemConfigService service;
 
@@ -234,6 +235,73 @@ class SystemConfigServiceTest {
                 new SystemConfigService.UpdateGlobalConfigRequest(null, 200000L, null, true));
             assertThat(result).isNotNull();
             verify(globalConfigRepository).save(any(GlobalConfiguration.class));
+        }
+    }
+
+    @Nested
+    @DisplayName("functional-currency — the bank's currency (C.1, IAS 21 §35)")
+    class BankCurrency {
+
+        GlobalConfiguration bank;
+
+        @BeforeEach
+        void bankInUsd() {
+            bank = new GlobalConfiguration();
+            bank.setId(configId);
+            bank.setName("functional-currency");
+            bank.setStringValue("USD");
+            bank.setEnabled(true);
+            lenient().when(globalConfigRepository.findById(configId)).thenReturn(Optional.of(bank));
+            lenient().when(globalConfigRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        }
+
+        private void ledgerHasPostings(boolean posted) {
+            when(jdbcTemplate.queryForObject(anyString(), eq(Boolean.class))).thenReturn(posted);
+        }
+
+        @Test
+        @DisplayName("editable before the first posting — stored normalised")
+        void editableBeforePostings() {
+            ledgerHasPostings(false);
+            GlobalConfiguration saved = service.updateConfig(configId,
+                    new SystemConfigService.UpdateGlobalConfigRequest(" ngn ", null, null, true));
+            assertThat(saved.getStringValue()).isEqualTo("NGN");
+        }
+
+        @Test
+        @DisplayName("locked once the ledger has postings: 409 FUNCTIONAL_CURRENCY_LOCKED, nothing saved")
+        void lockedAfterPostings() {
+            ledgerHasPostings(true);
+            assertThatThrownBy(() -> service.updateConfig(configId,
+                    new SystemConfigService.UpdateGlobalConfigRequest("NGN", null, null, true)))
+                    .isInstanceOf(CbaException.class)
+                    .extracting("errorCode").isEqualTo("FUNCTIONAL_CURRENCY_LOCKED");
+            verify(globalConfigRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("re-saving the same value is not a change")
+        void sameValueAllowed() {
+            ledgerHasPostings(true);
+            assertThat(service.updateConfig(configId,
+                    new SystemConfigService.UpdateGlobalConfigRequest("usd", null, null, true)).getStringValue())
+                    .isEqualTo("USD");
+        }
+
+        @Test
+        @DisplayName("not an ISO 4217 code: 400 INVALID_CURRENCY")
+        void invalidCode() {
+            assertThatThrownBy(() -> service.updateConfig(configId,
+                    new SystemConfigService.UpdateGlobalConfigRequest("NGA", null, null, true)))
+                    .extracting("errorCode").isEqualTo("INVALID_CURRENCY");
+        }
+
+        @Test
+        @DisplayName("can't be switched off: 400 FUNCTIONAL_CURRENCY_REQUIRED")
+        void cannotDisable() {
+            assertThatThrownBy(() -> service.updateConfig(configId,
+                    new SystemConfigService.UpdateGlobalConfigRequest("USD", null, null, false)))
+                    .extracting("errorCode").isEqualTo("FUNCTIONAL_CURRENCY_REQUIRED");
         }
     }
 

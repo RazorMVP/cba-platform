@@ -14,7 +14,6 @@ import com.cba.product.DepositProduct;
 import com.cba.product.LockInFrequencyType;
 import com.cba.system.GlobalConfiguration;
 import com.cba.system.GlobalConfigurationRepository;
-import com.cba.tenant.TenantService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -51,7 +50,6 @@ class AccountServiceTest {
     @Mock AuditLogService auditLogService;
     @Mock com.cba.audit.DecisionReasonService decisionReasons;
     @Mock ApplicationEventPublisher eventPublisher;
-    @Mock TenantService tenantService;
     @Mock GlobalConfigurationRepository globalConfigRepository;
     @Mock AccountGlPosting accountGlPosting;
 
@@ -86,6 +84,7 @@ class AccountServiceTest {
         product.setId(productId);
         product.setName("Standard Savings");
         product.setShortName("SAVI");
+        product.setCurrencyCode("USD");
         product.setMinimumBalance(BigDecimal.ZERO);
         product.setInterestRate(new BigDecimal("5.00"));
         product.setAllowOverdraft(false);
@@ -190,14 +189,14 @@ class AccountServiceTest {
         }
 
         @Test
-        @DisplayName("uses tenant base currency when request currency is null")
-        void openAccount_nullCurrency_usesTenantCurrency() {
+        @DisplayName("takes the product's currency when the request sends none (C.1 — was the tenant's)")
+        void openAccount_nullCurrency_usesProductCurrency() {
+            product.setCurrencyCode("KES");
             OpenAccountRequest req = new OpenAccountRequest(customerId, productId, AccountType.SAVINGS, null);
 
             when(customerRepository.findById(customerId)).thenReturn(Optional.of(activeCustomer));
             when(depositProductRepository.findById(productId)).thenReturn(Optional.of(product));
             when(accountNumberAlgorithmService.generate(any(), any())).thenReturn("001-SAV-0001234");
-            when(tenantService.getBaseCurrency(any())).thenReturn("KES");
 
             Account saved = savedAccount(AccountStatus.SUBMITTED);
             when(accountRepository.save(any(Account.class))).thenReturn(saved);
@@ -205,7 +204,25 @@ class AccountServiceTest {
 
             accountService.openAccount(req);
 
-            verify(tenantService).getBaseCurrency(any());
+            org.mockito.ArgumentCaptor<Account> opened = org.mockito.ArgumentCaptor.forClass(Account.class);
+            verify(accountRepository).save(opened.capture());
+            assertThat(opened.getValue().getCurrencyCode()).isEqualTo("KES");
+        }
+
+        @Test
+        @DisplayName("refuses a currency other than the product's: 400 CURRENCY_MISMATCH (C.1, D1a)")
+        void openAccount_otherCurrency_refused() {
+            product.setCurrencyCode("KES");
+            OpenAccountRequest req = new OpenAccountRequest(customerId, productId, AccountType.SAVINGS, "usd");
+
+            when(customerRepository.findById(customerId)).thenReturn(Optional.of(activeCustomer));
+            when(depositProductRepository.findById(productId)).thenReturn(Optional.of(product));
+            when(accountNumberAlgorithmService.generate(any(), any())).thenReturn("001-SAV-0001234");
+
+            assertThatThrownBy(() -> accountService.openAccount(req))
+                .isInstanceOf(CbaException.class)
+                .extracting("errorCode").isEqualTo("CURRENCY_MISMATCH");
+            verify(accountRepository, never()).save(any());
         }
     }
 

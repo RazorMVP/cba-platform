@@ -22,7 +22,7 @@ public class ChargeDefinition {
     private String name;
 
     @Column(name = "currency_code", length = 3)
-    private String currencyCode = "USD";
+    private String currencyCode;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "charge_applies_to", nullable = false, length = 20)

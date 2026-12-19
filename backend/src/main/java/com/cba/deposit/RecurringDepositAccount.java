@@ -39,6 +39,10 @@ public class RecurringDepositAccount {
     @JoinColumn(name = "product_id", nullable = false)
     private RecurringDepositProduct product;
 
+    /** The product's currency, set at submission (C.1: was unmapped, so the column's USD default filled it). */
+    @Column(name = "currency_code", nullable = false, length = 3)
+    private String currencyCode;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
     private Status status = Status.SUBMITTED;
@@ -90,7 +94,7 @@ public class RecurringDepositAccount {
     private OffsetDateTime createdAt = OffsetDateTime.now();
 
     @Column(name = "updated_at")
-    private OffsetDateTime updatedAt;
+    private OffsetDateTime updatedAt = OffsetDateTime.now(); // NOT NULL: null on insert was a 500 on every create
 
     @PreUpdate
     void preUpdate() { updatedAt = OffsetDateTime.now(); }

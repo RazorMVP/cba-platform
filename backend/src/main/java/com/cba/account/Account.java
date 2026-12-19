@@ -49,7 +49,7 @@ public class Account extends AuditableEntity {
     private BigDecimal balance = BigDecimal.ZERO;
 
     @Column(name = "currency_code", nullable = false, length = 3)
-    private String currencyCode = "USD";
+    private String currencyCode;
 
     @Column(name = "opened_date", nullable = false)
     private LocalDate openedDate = LocalDate.now();

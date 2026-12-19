@@ -30,6 +30,10 @@ public class ShareAccount {
     @JoinColumn(name = "product_id", nullable = false)
     private ShareProduct product;
 
+    /** The product's currency, set at submission (C.1: was unmapped, so the column's USD default filled it). */
+    @Column(name = "currency_code", nullable = false, length = 3)
+    private String currencyCode;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private Status status = Status.SUBMITTED;

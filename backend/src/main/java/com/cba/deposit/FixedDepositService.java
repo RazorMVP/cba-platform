@@ -31,6 +31,7 @@ public class FixedDepositService {
     private final FixedDepositProductRepository productRepository;
     private final FixedDepositAccountRepository accountRepository;
     private final EntityManager entityManager;
+    private final com.cba.accounting.FunctionalCurrency functionalCurrency;
 
     @Transactional(readOnly = true)
     public Page<FixedDepositProduct> listProducts(Pageable p) {
@@ -67,7 +68,10 @@ public class FixedDepositService {
         p.setName(req.name());
         p.setShortName(req.shortName());
         p.setDescription(req.description());
-        p.setCurrencyCode(req.currencyCode());
+        String currency = functionalCurrency.resolve(req.currencyCode(), p.getCurrencyCode());
+        com.cba.common.money.CurrencyCodes.requireUnchangedWhenInUse(p.getCurrencyCode(), currency,
+                p.getId() != null && accountRepository.existsByProductId(p.getId()), "Fixed deposit product " + p.getName());
+        p.setCurrencyCode(currency);
         p.setMinDepositAmount(req.minDepositAmount());
         p.setMaxDepositAmount(req.maxDepositAmount());
         p.setNominalAnnualInterestRate(req.nominalAnnualInterestRate());
@@ -97,6 +101,7 @@ public class FixedDepositService {
         FixedDepositAccount account = new FixedDepositAccount();
         account.setCustomer(customer);
         account.setProduct(product);
+        account.setCurrencyCode(product.getCurrencyCode());
         account.setDepositAmount(req.depositAmount());
         account.setDepositPeriod(req.depositPeriod());
         account.setDepositPeriodType(req.depositPeriodType());

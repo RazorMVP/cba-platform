@@ -29,6 +29,22 @@ class TreasuryServiceTest {
 
     @InjectMocks TreasuryService service;
 
+    /** The bank's currency, as FunctionalCurrency.resolve: the request's code, else the record's, else NGN. */
+    @Mock com.cba.accounting.FunctionalCurrency functionalCurrency;
+
+    @org.junit.jupiter.api.BeforeEach
+    void bankCurrencyIsNaira() {
+        lenient().when(functionalCurrency.resolve(any(), any())).thenAnswer(inv -> {
+            String requested = inv.getArgument(0);
+            String current = inv.getArgument(1);
+            if (requested != null && !requested.isBlank()) {
+                return com.cba.common.money.CurrencyCodes.require(requested, "currencyCode");
+            }
+            return current != null ? current : "NGN";
+        });
+    }
+
+
     private UUID placementId;
     private UUID positionId;
     private TreasuryPlacement placement;

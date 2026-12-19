@@ -40,7 +40,7 @@ public class LoanProduct extends AuditableEntity {
     private String description;
 
     @Column(name = "currency_code", nullable = false, length = 3)
-    private String currencyCode = "USD";
+    private String currencyCode;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "fund_id")

@@ -17,6 +17,7 @@ public class Collateral {
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "loan_id", nullable = false)
+    @com.fasterxml.jackson.annotation.JsonIgnore  // lazy proxy: serialising it was a 500 on every create
     private Loan loan;
 
     @Column(name = "collateral_type_code_value_id")
@@ -28,7 +29,7 @@ public class Collateral {
     private String description;
 
     @Column(name = "currency_code", length = 3)
-    private String currencyCode = "USD";
+    private String currencyCode;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt = OffsetDateTime.now();

@@ -27,7 +27,7 @@ public class ShareProduct {
     private String description;
 
     @Column(name = "currency_code", length = 3)
-    private String currencyCode = "USD";
+    private String currencyCode;
 
     @Column(name = "total_shares")
     private Long totalShares;

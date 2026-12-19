@@ -43,7 +43,7 @@ public class DepositProduct extends AuditableEntity {
     private DepositAccountType accountType;
 
     @Column(name = "currency_code", nullable = false, length = 3)
-    private String currencyCode = "USD";
+    private String currencyCode;
 
     // ── Balance constraints ──────────────────────────────────────────
 

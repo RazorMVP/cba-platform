@@ -124,8 +124,11 @@ export interface WalletView {
 }
 
 export interface CardBalance {
-  availableBalance: number;
+  /** Major units of `currencyCode`; null when it can't be read (debit card, backend unreachable) or no credit line. */
+  availableBalance: number | null;
   cardType: CardType;
+  /** ISO 4217 alphabetic (C.3); null when unknown. */
+  currencyCode: string | null;
 }
 
 // ── Fraud Rules ───────────────────────────────────────────────────────────────

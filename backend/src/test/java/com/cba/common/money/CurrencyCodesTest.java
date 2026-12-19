@@ -42,4 +42,25 @@ class CurrencyCodesTest {
         assertThatCode(() -> CurrencyCodes.requireUnchangedWhenInUse("KES", "USD", false, "X")).doesNotThrowAnyException();
         assertThatCode(() -> CurrencyCodes.requireUnchangedWhenInUse(null, "USD", true, "X")).doesNotThrowAnyException();
     }
+
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({"566,NGN", "840,USD", "392,JPY", "ngn,NGN", " KES ,KES"})
+    @DisplayName("parse (card data): numeric DE49/DE51 or alphabetic, any case → the currency")
+    void parsesCardCodes(String code, String expected) {
+        assertThat(CurrencyCodes.parse(code)).hasValueSatisfying(c -> assertThat(c.getCurrencyCode()).isEqualTo(expected));
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"ABC", "000", "56", "5660", "N1N"})
+    @DisplayName("parse: anything that isn't an ISO 4217 code is empty — never a guess")
+    void parseRefusesNonIso(String code) {
+        assertThat(CurrencyCodes.parse(code)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("parse: a number two JDK codes share (532 ANG/XCG) gives the same answer every time")
+    void parseSharedNumberDeterministic() {
+        assertThat(CurrencyCodes.parse("532")).hasValueSatisfying(c -> assertThat(c.getCurrencyCode()).isEqualTo("ANG"));
+    }
 }

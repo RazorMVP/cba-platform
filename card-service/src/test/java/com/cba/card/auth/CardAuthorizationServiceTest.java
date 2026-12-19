@@ -479,6 +479,9 @@ class CardAuthorizationServiceTest {
         assertThat(CardAuthorizationService.currency("566")).isEqualTo(java.util.Currency.getInstance("NGN"));
         assertThat(CardAuthorizationService.currency("999999")).isNull();
         assertThat(CardAuthorizationService.currency("ZZZ")).isNull();
+        assertThat(CardAuthorizationService.currency("000")).as("JDK codes without an ISO number report 0").isNull();
+        assertThat(CardAuthorizationService.currency("532")).as("shared number: the same answer every time")
+                .isEqualTo(java.util.Currency.getInstance("ANG"));
         assertThat(CardAuthorizationService.toMajorUnits(new BigDecimal("2500"), java.util.Currency.getInstance("USD")))
                 .isEqualByComparingTo("25.00");
         assertThat(CardAuthorizationService.toMajorUnits(new BigDecimal("1500"), java.util.Currency.getInstance("KWD")))
@@ -1582,5 +1585,89 @@ class CardAuthorizationServiceTest {
         billed.setBillingAmount(new BigDecimal("11500"));
         assertThat(CardAuthorizationService.reversalCardMinor(billed, new BigDecimal("10000"), new BigDecimal("99999")))
                 .isEqualByComparingTo("11500");
+    }
+
+    // ── C.3: the balance the backend's Open Banking layer reads carries its currency ──
+
+    private static Card cardOf(CardType type) {
+        Card c = new Card();
+        c.setId(UUID.randomUUID());
+        c.setCardType(type);
+        c.setStatus(com.cba.card.card.CardStatus.ACTIVE);
+        c.setLinkedEntityId(UUID.randomUUID());
+        return c;
+    }
+
+    @Test
+    @DisplayName("C.3 balance — debit: the linked account's spendable amount in that account's currency")
+    void balance_debit_accountCurrency() {
+        Card card = cardOf(CardType.DEBIT);
+        when(cardService.findById(card.getId())).thenReturn(card);
+        stubBackendFunds("NGN", "1500.00", true, null);
+
+        CardAuthorizationService.BalanceResult b = service.getAvailableBalance(card.getId());
+
+        assertThat(b.availableBalance()).isEqualByComparingTo("1500.00");
+        assertThat(b.currencyCode()).isEqualTo("NGN");
+        assertThat(b.cardType()).isEqualTo("DEBIT");
+    }
+
+    @Test
+    @DisplayName("C.3 balance — debit with the backend unreachable: no figure and no currency, never a made-up zero")
+    void balance_debit_backendDown_nothing() {
+        Card card = cardOf(CardType.DEBIT);
+        when(cardService.findById(card.getId())).thenReturn(card);
+        when(restClientConfig.getBackendBaseUrl()).thenReturn("http://localhost:8080");
+        when(backendRestTemplate.exchange(any(String.class), eq(HttpMethod.GET), isNull(),
+                any(ParameterizedTypeReference.class))).thenThrow(new RestClientException("down"));
+
+        CardAuthorizationService.BalanceResult b = service.getAvailableBalance(card.getId());
+
+        assertThat(b.availableBalance()).isNull();
+        assertThat(b.currencyCode()).isNull();
+    }
+
+    @Test
+    @DisplayName("C.3 balance — prepaid: the wallet's balance and currency")
+    void balance_prepaid_walletCurrency() {
+        Card card = cardOf(CardType.PREPAID);
+        PrepaidWallet wallet = new PrepaidWallet();
+        wallet.setBalance(new BigDecimal("75.5000"));
+        wallet.setCurrencyCode("KES");
+        when(cardService.findById(card.getId())).thenReturn(card);
+        when(walletRepository.findByCardId(card.getId())).thenReturn(Optional.of(wallet));
+
+        CardAuthorizationService.BalanceResult b = service.getAvailableBalance(card.getId());
+
+        assertThat(b.availableBalance()).isEqualByComparingTo("75.50");
+        assertThat(b.currencyCode()).isEqualTo("KES");
+    }
+
+    @Test
+    @DisplayName("C.3 balance — prepaid never loaded: zero in the card's issue currency (numeric 566 → NGN)")
+    void balance_prepaid_noWallet_issueCurrency() {
+        Card card = cardOf(CardType.PREPAID);
+        when(cardService.findById(card.getId())).thenReturn(card);
+        when(walletRepository.findByCardId(card.getId())).thenReturn(Optional.empty());
+        when(cardService.issueCurrency(card)).thenReturn("566");
+
+        CardAuthorizationService.BalanceResult b = service.getAvailableBalance(card.getId());
+
+        assertThat(b.availableBalance()).isEqualByComparingTo("0");
+        assertThat(b.currencyCode()).isEqualTo("NGN");
+    }
+
+    @Test
+    @DisplayName("C.3 balance — credit: no credit line (null), the card's issue currency")
+    void balance_credit_noLine_issueCurrency() {
+        Card card = cardOf(CardType.CREDIT);
+        when(cardService.findById(card.getId())).thenReturn(card);
+        when(cardService.issueCurrency(card)).thenReturn("usd");
+
+        CardAuthorizationService.BalanceResult b = service.getAvailableBalance(card.getId());
+
+        assertThat(b.availableBalance()).isNull();
+        assertThat(b.currencyCode()).isEqualTo("USD");
+        verifyNoInteractions(backendRestTemplate);
     }
 }

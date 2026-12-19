@@ -21,7 +21,7 @@ function card(over: Partial<Card> = {}): Card {
     createdAt: '2026-01-01', updatedAt: '2026-01-01', ...over,
   };
 }
-const balance: CardBalance = { availableBalance: 5000, cardType: 'DEBIT' };
+const balance: CardBalance = { availableBalance: 5000, cardType: 'DEBIT', currencyCode: 'NGN' };
 const limit: CardLimit = {
   id: 'l1', cardId: 'card-1', dailyPurchaseLimit: 100, dailyWithdrawalLimit: 50,
   perTxnLimit: 25, monthlyLimit: 1000, currencyCode: 'USD',
@@ -90,6 +90,25 @@ describe('CardDetailComponent', () => {
     expect(c.balance?.availableBalance).toBe(5000);
     expect(c.auths).toHaveLength(1);
     expect(c.loading).toBe(false);
+  });
+
+  describe('available balance tile (C.3)', () => {
+    function balanceText(b: CardBalance): string {
+      svc.getCardBalance.mockReturnValue(of(b));
+      const fixture = TestBed.createComponent(CardDetailComponent);
+      fixture.detectChanges();
+      const tiles = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.kpi-card'));
+      const tile = tiles.find(t => t.querySelector('.kpi-label')?.textContent?.includes('Available Balance'));
+      return tile?.querySelector('.kpi-value')?.textContent?.trim() ?? '';
+    }
+
+    it('shows the balance in the card\'s own currency', () => {
+      expect(balanceText({ availableBalance: 5000, cardType: 'DEBIT', currencyCode: 'NGN' })).toBe('NGN 5,000.00');
+    });
+
+    it('shows — when card-service has no figure (backend unreachable, or no credit line)', () => {
+      expect(balanceText({ availableBalance: null, cardType: 'CREDIT', currencyCode: 'USD' })).toBe('—');
+    });
   });
 
   describe('limits modal', () => {

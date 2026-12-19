@@ -52,6 +52,7 @@ class ConsentServiceTest {
     @Mock PartnerWebhookDeliveryService webhookDelivery;
     @Mock CustomerAccess customerAccess;
     @Mock PaymentRepository paymentRepository;
+    @Mock com.cba.account.AccountService accountService;
 
     @InjectMocks ConsentService consentService;
 
@@ -82,7 +83,13 @@ class ConsentServiceTest {
         Account a = new Account();
         a.setCustomer(c);
         a.setBalance(new BigDecimal(balance));
+        a.setCurrencyCode("USD");
         return a;
+    }
+
+    /** What {@code AccountService.cardFunds} answers: balance − active holds − floor (major units). */
+    private static com.cba.account.dto.CardFunds funds(UUID accountId, String available) {
+        return new com.cba.account.dto.CardFunds(accountId, "USD", new BigDecimal(available), true, null);
     }
 
     @BeforeEach
@@ -590,11 +597,103 @@ class ConsentServiceTest {
 
             when(consentRepository.findByConsentId(consentId)).thenReturn(Optional.of(consent));
             when(accountRepository.findById(accountId)).thenReturn(Optional.of(account));
+            when(accountService.cardFunds(accountId)).thenReturn(funds(accountId, "10000.00"));
 
             FundsConfirmationRequest req = new FundsConfirmationRequest(
                 consentId, accountId, new BigDecimal("500.00"), "USD");
             FundsConfirmationResponse result = consentService.confirmFunds(req);
             assertThat(result.fundsAvailable()).isTrue();
+        }
+
+        @Test
+        @DisplayName("C.3 (D1): a USD question on an NGN account is 400 CURRENCY_MISMATCH — it was answered from the NGN figure")
+        void confirmFunds_otherCurrency_mismatch() {
+            asTpp(ORG);
+            consent.setStatus(ConsentStatus.AUTHORISED);
+            consent.setScopes(List.of("fundsconfirmation"));
+            UUID accountId = UUID.randomUUID();
+            Account account = accountOf(customerId, "150.00");
+            account.setCurrencyCode("NGN");
+            when(consentRepository.findByConsentId(consentId)).thenReturn(Optional.of(consent));
+            when(accountRepository.findById(accountId)).thenReturn(Optional.of(account));
+
+            assertThatThrownBy(() -> consentService.confirmFunds(new FundsConfirmationRequest(
+                    consentId, accountId, new BigDecimal("100.00"), "USD")))
+                    .hasFieldOrPropertyWithValue("errorCode", "CURRENCY_MISMATCH")
+                    .hasMessageContaining("NGN");
+            verifyNoInteractions(accountService, webhookDelivery);
+        }
+
+        @Test
+        @DisplayName("C.3 (D2): funds on hold or under the floor are not available — ledger 150, spendable 40, asked 100 → false")
+        void confirmFunds_holdsAndFloor_notAvailable() {
+            asTpp(ORG);
+            consent.setStatus(ConsentStatus.AUTHORISED);
+            consent.setScopes(List.of("fundsconfirmation"));
+            UUID accountId = UUID.randomUUID();
+            when(consentRepository.findByConsentId(consentId)).thenReturn(Optional.of(consent));
+            when(accountRepository.findById(accountId)).thenReturn(Optional.of(accountOf(customerId, "150.00")));
+            when(accountService.cardFunds(accountId)).thenReturn(funds(accountId, "40.00"));
+
+            assertThat(consentService.confirmFunds(new FundsConfirmationRequest(
+                    consentId, accountId, new BigDecimal("100.00"), "usd")).fundsAvailable()).isFalse();
+        }
+
+        private UUID ownCard(String type, CardServiceClient.CardBalanceDto balance) {
+            asTpp(ORG);
+            consent.setStatus(ConsentStatus.AUTHORISED);
+            consent.setScopes(List.of("fundsconfirmation", "card_balances_read"));
+            UUID cardId = UUID.randomUUID();
+            when(consentRepository.findByConsentId(consentId)).thenReturn(Optional.of(consent));
+            when(accountRepository.findById(cardId)).thenReturn(Optional.empty());
+            when(cardServiceClient.getCard(cardId)).thenReturn(Optional.of(new CardServiceClient.CardDto(
+                cardId, type, "ACTIVE", "411111", "1111", "2812", customerId, null, "Card")));
+            when(cardServiceClient.getCardBalance(cardId)).thenReturn(Optional.ofNullable(balance));
+            return cardId;
+        }
+
+        @Test
+        @DisplayName("C.3 card: answered in the card's own currency")
+        void confirmFunds_card_ownCurrency() {
+            UUID cardId = ownCard("PREPAID",
+                    new CardServiceClient.CardBalanceDto(new BigDecimal("75.00"), "PREPAID", "NGN"));
+
+            assertThat(consentService.confirmFunds(new FundsConfirmationRequest(
+                    consentId, cardId, new BigDecimal("75.00"), "NGN")).fundsAvailable()).isTrue();
+        }
+
+        @Test
+        @DisplayName("C.3 card: another currency is 400 CURRENCY_MISMATCH")
+        void confirmFunds_card_otherCurrency_mismatch() {
+            UUID cardId = ownCard("PREPAID",
+                    new CardServiceClient.CardBalanceDto(new BigDecimal("75.00"), "PREPAID", "NGN"));
+
+            assertThatThrownBy(() -> consentService.confirmFunds(new FundsConfirmationRequest(
+                    consentId, cardId, new BigDecimal("1.00"), "USD")))
+                    .hasFieldOrPropertyWithValue("errorCode", "CURRENCY_MISMATCH");
+        }
+
+        @Test
+        @DisplayName("C.3 card: a balance nobody could read is 503 CARD_BALANCE_UNAVAILABLE (it was a 404)")
+        void confirmFunds_card_unreadable_unavailable() {
+            UUID down = ownCard("PREPAID", null);
+            assertThatThrownBy(() -> consentService.confirmFunds(new FundsConfirmationRequest(
+                    consentId, down, new BigDecimal("1.00"), "NGN")))
+                    .hasFieldOrPropertyWithValue("errorCode", "CARD_BALANCE_UNAVAILABLE");
+
+            UUID debit = ownCard("DEBIT", new CardServiceClient.CardBalanceDto(null, "DEBIT", null));
+            assertThatThrownBy(() -> consentService.confirmFunds(new FundsConfirmationRequest(
+                    consentId, debit, new BigDecimal("1.00"), "NGN")))
+                    .hasFieldOrPropertyWithValue("errorCode", "CARD_BALANCE_UNAVAILABLE");
+        }
+
+        @Test
+        @DisplayName("C.3 card: a credit card with no credit line has nothing available")
+        void confirmFunds_card_creditNoLine_false() {
+            UUID cardId = ownCard("CREDIT", new CardServiceClient.CardBalanceDto(null, "CREDIT", "USD"));
+
+            assertThat(consentService.confirmFunds(new FundsConfirmationRequest(
+                    consentId, cardId, new BigDecimal("1.00"), "USD")).fundsAvailable()).isFalse();
         }
 
         @Test
@@ -609,6 +708,7 @@ class ConsentServiceTest {
 
             when(consentRepository.findByConsentId(consentId)).thenReturn(Optional.of(consent));
             when(accountRepository.findById(accountId)).thenReturn(Optional.of(account));
+            when(accountService.cardFunds(accountId)).thenReturn(funds(accountId, "100.00"));
 
             FundsConfirmationRequest req = new FundsConfirmationRequest(
                 consentId, accountId, new BigDecimal("500.00"), "USD");

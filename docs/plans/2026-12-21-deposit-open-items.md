@@ -1,6 +1,6 @@
 # Deposit open items: WHT on savings interest, periodic interest payout, rate charts, instalment reminders
 
-> **Status:** approved 2026-12-21 (all decisions as recommended — W1a–W5a, P1a–P3a, R1a–R2a, N1a–N2a, S1a). **W in review** (#400); **W-2 in review** (#401, stacked on #400). User: "deal with all the open items recorded along the way", then option 1: "Do the 4 items now, building their screens with the shared building blocks; then resume at 3a-4."
+> **Status:** approved 2026-12-21 (all decisions as recommended — W1a–W5a, P1a–P3a, R1a–R2a, N1a–N2a, S1a). **W merged** (#400); **W-2 merged** (#401); **P in review** (#402). User: "deal with all the open items recorded along the way", then option 1: "Do the 4 items now, building their screens with the shared building blocks; then resume at 3a-4."
 > After approval: copy to `docs/plans/2026-12-21-deposit-open-items.md`, commit it with the first PR, add a README row. The same PR corrects the stale status lines in the two restyle plans: 3a-3b merged #375; the parent plan still says "3a-2 in review".
 
 ## Context
@@ -179,6 +179,13 @@ What the code does today (read 2026-12-21):
   - pays `interest_accrued − interest_paid`, then WHT, through `TermPayouts`;
   - falls back to "keep accrued" with an audit `fallbackReason`.
 - **`TermMaturityService` and `TermPreclosureService`:** pay `interest_accrued − interest_paid`. Pre-closure recovers the excess (P3), and the quote gains `interestAlreadyPaid` and `recovered`.
+- **As built (differences from the lines above):**
+  - `allowed_interest_payouts` is `varchar[]`, not `text[]` — the same mapping as `customers.name_index` (Hibernate binds `String[]` as `varchar[]`).
+  - One more column, `interest_tax_withheld`: the tax given back on pre-closure is what was taken less the tax the penal interest bears, exact to the minor unit, instead of recomputing 10 % of the recovered amount.
+  - A payout pays in whole minor units (rounded down), like savings credits (W); the fraction waits for the next payout or maturity.
+  - Payout journals are recorded against the deposit, not the payout account, so each deposit's 2003 reconciles on its own.
+  - A deposit product update that leaves `allowedInterestPayouts` out keeps the product's choices (the web screen doesn't send it until P-2; 3d had the same trap with term rules).
+  - The quote's field is named `interestRecovered`, plus `withholdingTaxRefunded`.
 
 ### P-2 — screens
 

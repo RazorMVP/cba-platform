@@ -74,11 +74,12 @@ public class OpeningBalanceService {
                 GROUP BY 1, 2
                 UNION ALL
                 -- Interest accrued and not yet paid or credited, owed to customers on 2003: running term
-                -- deposits' (PR 3a) and savings accounts' (deposit open items W1a).
+                -- deposits' (PR 3a; less what was paid out monthly or quarterly, deposit open items P) and
+                -- savings accounts' (deposit open items W1a).
                 SELECT CAST(? AS uuid), owed.ccy, -SUM(owed.amount)
-                FROM (SELECT a.currency_code AS ccy, t.interest_accrued AS amount
+                FROM (SELECT a.currency_code AS ccy, t.interest_accrued - t.interest_paid AS amount
                       FROM deposit_account_terms t JOIN accounts a ON a.id = t.account_id
-                      WHERE t.status = 'ACTIVE' AND t.interest_accrued <> 0
+                      WHERE t.status = 'ACTIVE' AND t.interest_accrued - t.interest_paid <> 0
                       UNION ALL
                       SELECT a.currency_code, a.interest_accrued FROM accounts a
                       WHERE a.interest_accrued <> 0) owed

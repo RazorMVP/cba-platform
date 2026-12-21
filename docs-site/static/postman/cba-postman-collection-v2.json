@@ -2565,7 +2565,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"customerId\": \"{{customerId}}\",\n  \"productId\": \"{{fixedDepositProductId}}\",\n  \"accountType\": \"FIXED_DEPOSIT\",\n  \"depositAmount\": 5000.0,\n  \"depositPeriod\": 12,\n  \"depositPeriodType\": \"MONTHS\",\n  \"maturityInstruction\": \"TRANSFER_TO_SAVINGS\",\n  \"maturityTargetAccountId\": \"{{accountId}}\"\n}",
+              "raw": "{\n  \"customerId\": \"{{customerId}}\",\n  \"productId\": \"{{fixedDepositProductId}}\",\n  \"accountType\": \"FIXED_DEPOSIT\",\n  \"depositAmount\": 5000.0,\n  \"depositPeriod\": 12,\n  \"depositPeriodType\": \"MONTHS\",\n  \"maturityInstruction\": \"TRANSFER_TO_SAVINGS\",\n  \"maturityTargetAccountId\": \"{{accountId}}\",\n  \"interestPayout\": \"MONTHLY\",\n  \"interestPayoutAccountId\": \"{{accountId}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2583,7 +2583,7 @@
                 "accounts"
               ]
             },
-            "description": "PR 3a. Opens a term deposit on a FIXED_DEPOSIT deposit product. Principal (`depositAmount`) and term (`depositPeriod` + `depositPeriodType` DAYS|WEEKS|MONTHS|YEARS) must fall within the product's ranges (400 AMOUNT_OUT_OF_RANGE / TERM_OUT_OF_RANGE; terms compared by the date they end). `maturityInstruction` HOLD | TRANSFER_TO_SAVINGS | RENEW_PRINCIPAL | RENEW_PRINCIPAL_AND_INTEREST is required (400 MATURITY_INSTRUCTION_REQUIRED); TRANSFER_TO_SAVINGS needs `maturityTargetAccountId` (400 MATURITY_TARGET_REQUIRED) \u2014 the same customer's account, same currency, not a term deposit (400 INVALID_MATURITY_TARGET). The rate is booked from the product now. The account opens SUBMITTED with balance 0 and a `term` block in status PENDING. Roles: ADMIN, TELLER. PR 3e: a RECURRING_DEPOSIT account (on a RECURRING_DEPOSIT product) takes instalmentAmount (within the product's min/maxDepositAmount) instead of depositAmount, depositPeriod + depositPeriodType, and maturityInstruction HOLD or TRANSFER_TO_SAVINGS (a renewal \u2192 400 MATURITY_INSTRUCTION_NOT_ALLOWED); account numbers 001-RCD-nnnnnnn."
+            "description": "PR 3a. Opens a term deposit on a FIXED_DEPOSIT deposit product. Principal (`depositAmount`) and term (`depositPeriod` + `depositPeriodType` DAYS|WEEKS|MONTHS|YEARS) must fall within the product's ranges (400 AMOUNT_OUT_OF_RANGE / TERM_OUT_OF_RANGE; terms compared by the date they end). `maturityInstruction` HOLD | TRANSFER_TO_SAVINGS | RENEW_PRINCIPAL | RENEW_PRINCIPAL_AND_INTEREST is required (400 MATURITY_INSTRUCTION_REQUIRED); TRANSFER_TO_SAVINGS needs `maturityTargetAccountId` (400 MATURITY_TARGET_REQUIRED) \u2014 the same customer's account, same currency, not a term deposit (400 INVALID_MATURITY_TARGET). The rate is booked from the product now. The account opens SUBMITTED with balance 0 and a `term` block in status PENDING. Roles: ADMIN, TELLER. PR 3e: a RECURRING_DEPOSIT account (on a RECURRING_DEPOSIT product) takes instalmentAmount (within the product's min/maxDepositAmount) instead of depositAmount, depositPeriod + depositPeriodType, and maturityInstruction HOLD or TRANSFER_TO_SAVINGS (a renewal \u2192 400 MATURITY_INSTRUCTION_NOT_ALLOWED); account numbers 001-RCD-nnnnnnn. Deposit open items P: optional `interestPayout` AT_MATURITY (default) | MONTHLY | QUARTERLY, one the product offers (`allowedInterestPayouts`, else 400 PAYOUT_NOT_ALLOWED; recurring deposits pay at maturity only), with `interestPayoutAccountId` for a periodic payout (400 PAYOUT_ACCOUNT_REQUIRED / INVALID_PAYOUT_ACCOUNT \u2014 the same customer's, same currency, not a term deposit). The nightly interestAccrualJob then pays the interest owed, in whole minor units, to that account on each 1- or 3-month anniversary of the start date, net of withholding tax."
           },
           "response": [
             {
@@ -2631,7 +2631,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"data\": {\n    \"id\": \"fd-uuid\",\n    \"accountNumber\": \"001-FXD-0000001\",\n    \"accountType\": \"FIXED_DEPOSIT\",\n    \"status\": \"SUBMITTED\",\n    \"balance\": 0,\n    \"currencyCode\": \"NGN\",\n    \"term\": {\n      \"status\": \"PENDING\",\n      \"principal\": 5000.0,\n      \"bookedRate\": 10.0,\n      \"depositPeriod\": 12,\n      \"depositPeriodType\": \"MONTHS\",\n      \"startDate\": null,\n      \"maturityDate\": null,\n      \"maturityInstruction\": \"TRANSFER_TO_SAVINGS\",\n      \"maturityTargetAccountId\": \"savings-uuid\",\n      \"interestAccrued\": 0.0,\n      \"interestAccruedThrough\": null,\n      \"renewalCount\": 0\n    }\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
+              "body": "{\n  \"data\": {\n    \"id\": \"fd-uuid\",\n    \"accountNumber\": \"001-FXD-0000001\",\n    \"accountType\": \"FIXED_DEPOSIT\",\n    \"status\": \"SUBMITTED\",\n    \"balance\": 0,\n    \"currencyCode\": \"NGN\",\n    \"term\": {\n      \"status\": \"PENDING\",\n      \"principal\": 5000.0,\n      \"bookedRate\": 10.0,\n      \"depositPeriod\": 12,\n      \"depositPeriodType\": \"MONTHS\",\n      \"startDate\": null,\n      \"maturityDate\": null,\n      \"maturityInstruction\": \"TRANSFER_TO_SAVINGS\",\n      \"maturityTargetAccountId\": \"savings-uuid\",\n      \"interestAccrued\": 0.0,\n      \"interestAccruedThrough\": null,\n      \"renewalCount\": 0,\n      \"interestPayout\": \"MONTHLY\",\n      \"interestPayoutAccountId\": \"savings-uuid\",\n      \"interestPaid\": 0,\n      \"interestPaidThrough\": null,\n      \"nextInterestPayoutDate\": null\n    }\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
             }
           ]
         },
@@ -2823,7 +2823,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"maturityInstruction\": \"TRANSFER_TO_SAVINGS\",\n  \"maturityTargetAccountId\": \"{{accountId}}\"\n}",
+              "raw": "{\n  \"maturityInstruction\": \"TRANSFER_TO_SAVINGS\",\n  \"maturityTargetAccountId\": \"{{accountId}}\",\n  \"interestPayout\": \"QUARTERLY\",\n  \"interestPayoutAccountId\": \"{{accountId}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2850,7 +2850,7 @@
                 }
               ]
             },
-            "description": "PR 3b. Changes what a term deposit does at maturity, while the term is pending or running and up to the day before the maturity date (on that date the nightly termDepositMaturityJob may already be applying the old one \u2192 409 MATURITY_INSTRUCTION_LOCKED). Same rules as at opening: no instruction \u2192 400 MATURITY_INSTRUCTION_REQUIRED; TRANSFER_TO_SAVINGS or RENEW_PRINCIPAL without maturityTargetAccountId \u2192 400 MATURITY_TARGET_REQUIRED; a target that isn't the same customer's, in the deposit's currency, or is a term deposit \u2192 400 INVALID_MATURITY_TARGET; not a term deposit \u2192 400 NOT_A_TERM_DEPOSIT; matured/renewed \u2192 409 TERM_NOT_RUNNING; a frozen, dormant, closed or rejected account \u2192 409 ACCOUNT_NOT_ACTIVE. Audited MATURITY_INSTRUCTION_CHANGED. Roles: ADMIN, TELLER."
+            "description": "PR 3b. Changes what a term deposit does at maturity, while the term is pending or running and up to the day before the maturity date (on that date the nightly termDepositMaturityJob may already be applying the old one \u2192 409 MATURITY_INSTRUCTION_LOCKED). Same rules as at opening: no instruction \u2192 400 MATURITY_INSTRUCTION_REQUIRED; TRANSFER_TO_SAVINGS or RENEW_PRINCIPAL without maturityTargetAccountId \u2192 400 MATURITY_TARGET_REQUIRED; a target that isn't the same customer's, in the deposit's currency, or is a term deposit \u2192 400 INVALID_MATURITY_TARGET; not a term deposit \u2192 400 NOT_A_TERM_DEPOSIT; matured/renewed \u2192 409 TERM_NOT_RUNNING; a frozen, dormant, closed or rejected account \u2192 409 ACCOUNT_NOT_ACTIVE. Audited MATURITY_INSTRUCTION_CHANGED. Roles: ADMIN, TELLER. Deposit open items P: `interestPayout` and `interestPayoutAccountId` are optional \u2014 left out, the payout stays as it is; sent, the opening rules apply."
           },
           "response": [
             {
@@ -3004,7 +3004,7 @@
                 }
               ]
             },
-            "description": "PR 3c. What closing the term deposit on `date` (default today) would pay; nothing is posted. Penal rate = booked rate \u2212 the product's preClosureRateReduction, floored at 0, for the days actually held. payout = balance + interestPaid \u2212 withholdingTax. 400 PRECLOSURE_DATE_INVALID (before the start, or on/after maturity), 400 NOT_A_TERM_DEPOSIT, 409 TERM_NOT_RUNNING. Roles: ADMIN, TELLER, or the owning CUSTOMER."
+            "description": "PR 3c. What closing the term deposit on `date` (default today) would pay; nothing is posted. Penal rate = booked rate \u2212 the product's preClosureRateReduction, floored at 0, for the days actually held. payout = balance + (interestPaid \u2212 interestAlreadyPaid, if positive) \u2212 withholdingTax \u2212 interestRecovered + withholdingTaxRefunded. Deposit open items P: a deposit that paid interest out monthly or quarterly has had interestAlreadyPaid; above the penal amount, interestRecovered is taken back and the tax on it (withholdingTaxRefunded) given back. 400 PRECLOSURE_DATE_INVALID (before the start, or on/after maturity), 400 NOT_A_TERM_DEPOSIT, 409 TERM_NOT_RUNNING. Roles: ADMIN, TELLER, or the owning CUSTOMER."
           },
           "response": [
             {
@@ -3055,7 +3055,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"data\": {\n    \"date\": \"2026-12-21\",\n    \"daysHeld\": 183,\n    \"principal\": 5000.0,\n    \"bookedRate\": 5.0,\n    \"penalRate\": 3.0,\n    \"interestAtBookedRate\": 125.3425,\n    \"interestPaid\": 75.2055,\n    \"reversal\": 50.137,\n    \"withholdingTax\": 7.52,\n    \"payout\": 5067.6855\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
+              "body": "{\n  \"data\": {\n    \"date\": \"2026-12-21\",\n    \"daysHeld\": 183,\n    \"principal\": 5000.0,\n    \"bookedRate\": 5.0,\n    \"penalRate\": 3.0,\n    \"interestAtBookedRate\": 125.3425,\n    \"interestPaid\": 75.2055,\n    \"reversal\": 50.137,\n    \"withholdingTax\": 7.52,\n    \"payout\": 5067.6855,\n    \"interestAlreadyPaid\": 0,\n    \"interestRecovered\": 0,\n    \"withholdingTaxRefunded\": 0\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
             }
           ]
         },
@@ -6075,7 +6075,7 @@
                 "deposit-products"
               ]
             },
-            "description": "Create a new deposit product template. All savings accounts opened using this product inherit these parameters.\n\n**Term (FIXED_DEPOSIT products only, PR 3a):** `minDepositTerm`/`maxDepositTerm` with `minDepositTermType`/`maxDepositTermType` (DAYS|WEEKS|MONTHS|YEARS; 400 INVALID_TERM_RANGE), `minDepositAmount`/`maxDepositAmount` (400 INVALID_AMOUNT_RANGE), `preClosureRateReduction` (percentage points off the booked rate on early closure, 0\u2013100). Any of them on a SAVINGS/CHECKING product \u2192 400 TERM_ONLY_FOR_FIXED_DEPOSIT.",
+            "description": "Create a new deposit product template. All savings accounts opened using this product inherit these parameters.\n\n**Term (FIXED_DEPOSIT products only, PR 3a):** `minDepositTerm`/`maxDepositTerm` with `minDepositTermType`/`maxDepositTermType` (DAYS|WEEKS|MONTHS|YEARS; 400 INVALID_TERM_RANGE), `minDepositAmount`/`maxDepositAmount` (400 INVALID_AMOUNT_RANGE), `preClosureRateReduction` (percentage points off the booked rate on early closure, 0\u2013100). Any of them on a SAVINGS/CHECKING product \u2192 400 TERM_ONLY_FOR_FIXED_DEPOSIT. Deposit open items P: `allowedInterestPayouts` (FIXED_DEPOSIT products) lists what a deposit may choose \u2014 AT_MATURITY (always included) | MONTHLY | QUARTERLY; left out of an update, the product keeps its current choices; MONTHLY/QUARTERLY on another product type \u2192 400 PAYOUT_ONLY_FOR_FIXED_DEPOSIT.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Standard Savings Product\",\n  \"shortName\": \"SAVS\",\n  \"description\": \"Basic savings account product with monthly interest posting\",\n  \"accountType\": \"SAVINGS\",\n  \"currencyCode\": \"USD\",\n  \"minimumBalance\": \"100.00\",\n  \"minRequiredOpeningBalance\": \"50.00\",\n  \"interestRate\": \"3.50\",\n  \"interestCompounding\": \"MONTHLY\",\n  \"interestPostingPeriodType\": \"MONTHLY\",\n  \"daysInYearType\": \"ACTUAL\",\n  \"daysInMonthType\": \"ACTUAL\",\n  \"lockinPeriodFrequency\": null,\n  \"lockinPeriodFrequencyType\": null,\n  \"withdrawalFeeForTransfers\": false,\n  \"allowOverdraft\": false,\n  \"overdraftLimit\": null,\n  \"nominalAnnualInterestRateOverdraft\": null,\n  \"minOverdraftForInterestCalculation\": null,\n  \"accountingType\": \"CASH\",\n  \"savingsReferenceAccountId\": null,\n  \"savingsControlAccountId\": null,\n  \"transfersInSuspenseAccountId\": null,\n  \"interestOnSavingsAccountId\": null,\n  \"incomeFromFeesAccountId\": null,\n  \"incomeFromPenaltiesAccountId\": null,\n  \"writeOffAccountId\": null,\n  \"overdraftPortfolioControlAccountId\": null,\n  \"chargeIds\": []\n}",
@@ -6127,7 +6127,7 @@
                 "{{depositProductId}}"
               ]
             },
-            "description": "Update deposit product configuration. Changes only affect future accounts.",
+            "description": "Update deposit product configuration. Changes only affect future accounts. Deposit open items P: `allowedInterestPayouts` (FIXED_DEPOSIT products) lists what a deposit may choose \u2014 AT_MATURITY (always included) | MONTHLY | QUARTERLY; left out of an update, the product keeps its current choices; MONTHLY/QUARTERLY on another product type \u2192 400 PAYOUT_ONLY_FOR_FIXED_DEPOSIT.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Standard Savings Product\",\n  \"shortName\": \"SAVS\",\n  \"description\": \"Basic savings account product with monthly interest posting\",\n  \"accountType\": \"SAVINGS\",\n  \"currencyCode\": \"USD\",\n  \"minimumBalance\": \"100.00\",\n  \"minRequiredOpeningBalance\": \"50.00\",\n  \"interestRate\": \"3.50\",\n  \"interestCompounding\": \"MONTHLY\",\n  \"interestPostingPeriodType\": \"MONTHLY\",\n  \"daysInYearType\": \"ACTUAL\",\n  \"daysInMonthType\": \"ACTUAL\",\n  \"lockinPeriodFrequency\": null,\n  \"lockinPeriodFrequencyType\": null,\n  \"withdrawalFeeForTransfers\": false,\n  \"allowOverdraft\": false,\n  \"overdraftLimit\": null,\n  \"nominalAnnualInterestRateOverdraft\": null,\n  \"minOverdraftForInterestCalculation\": null,\n  \"accountingType\": \"CASH\",\n  \"savingsReferenceAccountId\": null,\n  \"savingsControlAccountId\": null,\n  \"transfersInSuspenseAccountId\": null,\n  \"interestOnSavingsAccountId\": null,\n  \"incomeFromFeesAccountId\": null,\n  \"incomeFromPenaltiesAccountId\": null,\n  \"writeOffAccountId\": null,\n  \"overdraftPortfolioControlAccountId\": null,\n  \"chargeIds\": []\n}",

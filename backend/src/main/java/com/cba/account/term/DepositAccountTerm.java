@@ -128,6 +128,34 @@ public class DepositAccountTerm extends AuditableEntity {
     @Column(name = "recurring_frequency_type", length = 10)
     private LockInFrequencyType recurringFrequencyType;
 
+    // ── Interest payout (deposit open items P1a) ────────────────────────────────────────────────────────────────
+
+    /** When interest is paid: at maturity, or monthly / quarterly to {@link #interestPayoutAccountId}. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "interest_payout", nullable = false, length = 20)
+    private com.cba.product.InterestPayoutFrequency interestPayout = com.cba.product.InterestPayoutFrequency.AT_MATURITY;
+
+    /** Where periodic payouts go: another account of the same customer and currency, not a term deposit. */
+    @Column(name = "interest_payout_account_id")
+    private UUID interestPayoutAccountId;
+
+    /** Gross interest already paid out; Interest Payable (2003) owes {@code interestAccrued − interestPaid}. */
+    @Column(name = "interest_paid", nullable = false, precision = 19, scale = 4)
+    private BigDecimal interestPaid = BigDecimal.ZERO;
+
+    /** Withholding tax taken from the payouts so far (given back in part on pre-closure, P3a). */
+    @Column(name = "interest_tax_withheld", nullable = false, precision = 19, scale = 4)
+    private BigDecimal interestTaxWithheld = BigDecimal.ZERO;
+
+    /** The last payout date handled — paid, or kept accrued because it couldn't be paid. Null before the first. */
+    @Column(name = "interest_paid_through")
+    private LocalDate interestPaidThrough;
+
+    /** Interest accrued and not yet paid out: what the next payout, maturity or pre-closure settles. */
+    public BigDecimal interestOwed() {
+        return interestAccrued.subtract(interestPaid);
+    }
+
     /** A recurring deposit: paid in by instalments, interest earned on each payment from the day it arrived. */
     public boolean isRecurring() {
         return instalmentAmount != null;

@@ -119,6 +119,28 @@ public class DepositProduct extends AuditableEntity {
     @Column(name = "recurring_frequency_type", length = 10)
     private LockInFrequencyType recurringFrequencyType;
 
+    // ── Interest payout (FIXED_DEPOSIT products, deposit open items P1a) ──
+    // What a deposit may choose; AT_MATURITY always. Stored by name (V84, varchar[]).
+
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.ARRAY)
+    @Column(name = "allowed_interest_payouts", nullable = false, columnDefinition = "varchar[]")
+    @lombok.Getter(lombok.AccessLevel.NONE)
+    @lombok.Setter(lombok.AccessLevel.NONE)
+    private String[] allowedInterestPayoutNames = { InterestPayoutFrequency.AT_MATURITY.name() };
+
+    /** The payouts a deposit on this product may choose, AT_MATURITY first. */
+    public java.util.List<InterestPayoutFrequency> getAllowedInterestPayouts() {
+        return java.util.Arrays.stream(allowedInterestPayoutNames)
+                .map(InterestPayoutFrequency::valueOf).sorted().toList();
+    }
+
+    /** Sets the choices; AT_MATURITY is always one of them. */
+    public void setAllowedInterestPayouts(java.util.Collection<InterestPayoutFrequency> payouts) {
+        java.util.EnumSet<InterestPayoutFrequency> set = java.util.EnumSet.of(InterestPayoutFrequency.AT_MATURITY);
+        if (payouts != null) set.addAll(payouts);
+        this.allowedInterestPayoutNames = set.stream().map(Enum::name).toArray(String[]::new);
+    }
+
     // ── Withdrawal settings ──────────────────────────────────────────
 
     @Column(name = "withdrawal_fee_for_transfers", nullable = false)

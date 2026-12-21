@@ -64,6 +64,60 @@ public class TermPayouts {
         return tax;
     }
 
+    /**
+     * A periodic payout (deposit open items P2a): {@code interest} paid from Interest Payable to the deposit's payout
+     * account (DR 2003 / CR it), then withholding tax taken there (DR it / CR 2600). Both journals are recorded against
+     * the deposit, whose 2003 they settle. The payout account's balance is set directly, as savings interest is (W):
+     * interest is the bank's entry and doesn't keep a dormant account awake. The caller has locked both accounts and
+     * checked the payout account can take money ({@link #targetRefusal}).
+     *
+     * @param tag makes the references unique per payout (the payout date)
+     * @return the withholding tax taken
+     */
+    public BigDecimal payInterestTo(Account deposit, Account payoutAccount, BigDecimal interest, LocalDate date, String tag) {
+        String number = deposit.getAccountNumber();
+        BigDecimal before = payoutAccount.getBalance();
+        String reference = "TDP-" + number + "-" + tag;
+        set(payoutAccount, interest, TransactionType.TERM_INTEREST_CREDIT, "Interest from term deposit " + number, reference);
+        accountGlPosting.postTermInterestPayout(payoutAccount, before, deposit.getId(), date,
+                "Term deposit " + number + " interest paid out " + tag, reference);
+        BigDecimal tax = withholdingTax(deposit, interest);
+        if (tax.signum() > 0) {
+            BigDecimal taxBefore = payoutAccount.getBalance();
+            String taxReference = "WHT-" + number + "-" + tag;
+            set(payoutAccount, tax.negate(), TransactionType.WITHHOLDING_TAX,
+                    "Withholding tax on interest from term deposit " + number, taxReference);
+            accountGlPosting.postWithholdingTax(payoutAccount, taxBefore, deposit.getId(), date,
+                    "Withholding tax on term deposit " + number + " interest", taxReference);
+        }
+        return tax;
+    }
+
+    /**
+     * Pre-closure of a deposit that paid interest out above the early-closure rate (P3a): the excess comes back from
+     * the deposit (DR it / CR 2003 — Interest Payable then owes nothing), and the withholding tax taken on it is given
+     * back (DR 2600 / CR it). The customer loses exactly the net interest they received above the penal amount.
+     */
+    public void recoverInterest(Account deposit, BigDecimal excess, BigDecimal taxRefund, LocalDate date, String tag) {
+        String number = deposit.getAccountNumber();
+        if (excess.signum() > 0) {
+            BigDecimal before = deposit.getBalance();
+            String reference = "TDX-" + number + "-" + tag;
+            set(deposit, excess.negate(), TransactionType.TERM_INTEREST_RECOVERY,
+                    "Interest paid above the early-closure rate taken back", reference);
+            accountGlPosting.postTermInterestPayout(deposit, before, date,
+                    "Term deposit " + number + " pre-closure: interest paid above the penal rate recovered", reference);
+        }
+        if (taxRefund.signum() > 0) {
+            BigDecimal before = deposit.getBalance();
+            String reference = "WHR-" + number + "-" + tag;
+            set(deposit, taxRefund, TransactionType.WITHHOLDING_TAX_REFUND,
+                    "Withholding tax on recovered interest given back", reference);
+            accountGlPosting.postWithholdingTax(deposit, before, date,
+                    "Term deposit " + number + " pre-closure: withholding tax on recovered interest given back", reference);
+        }
+    }
+
     /** Withholding tax on {@code interest}, in the currency's minor units; zero when exempt or switched off. */
     public BigDecimal withholdingTax(Account deposit, BigDecimal interest) {
         return withholdingTax.on(deposit, interest);
@@ -92,6 +146,14 @@ public class TermPayouts {
                 reference, ACTOR);
         accountGlPosting.postMaturityTransfer(deposit, depositBefore, credit.account(), credit.before(), date,
                 "Term deposit " + deposit.getAccountNumber() + " paid out " + when, reference);
+    }
+
+    /** A bank entry on {@code account} (interest, its tax): the balance set directly, no dormancy reset (W). */
+    private void set(Account account, BigDecimal signedAmount, TransactionType type, String description, String reference) {
+        account.setBalance(account.getBalance().add(signedAmount));
+        accountRepository.save(account);
+        transactionRepository.save(Transaction.of(account, type, signedAmount.abs(), account.getBalance(),
+                description, reference, ACTOR));
     }
 
     /** A change to the deposit's own balance (positive = credit), with its customer transaction. */

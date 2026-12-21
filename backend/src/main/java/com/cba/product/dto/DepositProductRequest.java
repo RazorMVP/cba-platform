@@ -93,5 +93,9 @@ public record DepositProductRequest(
         // ── Instalments (RECURRING_DEPOSIT products only, PR 3e) ─────
         /** An instalment falls due every recurringFrequency × recurringFrequencyType (DAYS, WEEKS or MONTHS). */
         @Min(1) Integer recurringFrequency,
-        LockInFrequencyType recurringFrequencyType
+        LockInFrequencyType recurringFrequencyType,
+
+        // ── Interest payout (FIXED_DEPOSIT products only, deposit open items P1a) ──
+        /** What a deposit may choose; AT_MATURITY is always offered. Null = AT_MATURITY only. */
+        java.util.List<com.cba.product.InterestPayoutFrequency> allowedInterestPayouts
 ) {}

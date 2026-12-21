@@ -908,6 +908,8 @@ Where:
         <tr><td><code>depositPeriod</code> + <code>depositPeriodType</code></td><td>int + enum</td><td>✓</td><td>Term, within the product's range (<code>400 TERM_OUT_OF_RANGE</code>)</td></tr>
         <tr><td><code>maturityInstruction</code></td><td>enum</td><td>✓</td><td><code>HOLD</code> | <code>TRANSFER_TO_SAVINGS</code> | <code>RENEW_PRINCIPAL</code> | <code>RENEW_PRINCIPAL_AND_INTEREST</code> (<code>400 MATURITY_INSTRUCTION_REQUIRED</code>). Applied at maturity — see <em>At maturity</em> below; can be changed up to the day before</td></tr>
         <tr><td><code>maturityTargetAccountId</code></td><td>UUID</td><td>for TRANSFER_TO_SAVINGS</td><td>Where the money goes at maturity (<code>400 MATURITY_TARGET_REQUIRED</code>); must be the same customer's, in the same currency, and not a term deposit (<code>400 INVALID_MATURITY_TARGET</code>)</td></tr>
+        <tr><td><code>interestPayout</code></td><td>enum</td><td></td><td><em>Deposit open items P.</em> <code>AT_MATURITY</code> (default) | <code>MONTHLY</code> | <code>QUARTERLY</code> — one the product offers (<code>allowedInterestPayouts</code>), else <code>400 PAYOUT_NOT_ALLOWED</code>; a recurring deposit pays at maturity only (same error). See <em>Periodic interest payouts</em> below</td></tr>
+        <tr><td><code>interestPayoutAccountId</code></td><td>UUID</td><td>for MONTHLY / QUARTERLY</td><td>Where the interest is paid (<code>400 PAYOUT_ACCOUNT_REQUIRED</code>); the same customer's, in the product's currency, not a term deposit (<code>400 INVALID_PAYOUT_ACCOUNT</code>)</td></tr>
       </tbody>
     </table>
     <pre>{ "customerId": "...", "productId": "&lt;FIXED_DEPOSIT product&gt;", "accountType": "FIXED_DEPOSIT",
@@ -1048,6 +1050,13 @@ Where:
       <li>the instruction is applied: <code>HOLD</code> — the money stays, free to withdraw; <code>TRANSFER_TO_SAVINGS</code> — everything moves to the target (<code>MATURITY_TRANSFER</code>) and the deposit is <code>CLOSED</code>; <code>RENEW_PRINCIPAL</code> — the net interest goes to the target and a new term starts on the principal; <code>RENEW_PRINCIPAL_AND_INTEREST</code> — a new term starts on principal + net interest. A renewal keeps the period and instruction, starts on the maturity date and books the product's rate <strong>on that date</strong>; <code>term.renewalCount</code> counts renewals.</li>
     </ol>
     <p><strong>An instruction that can't be carried out leaves the money held (<code>HOLD</code>)</strong>: a deposit that isn't ACTIVE (<code>ACCOUNT_NOT_ACTIVE</code> — a frozen or dormant deposit is matured and paid its interest, but nothing leaves it and its status is never changed), a hold (lien) on the deposit, a target that is gone, frozen, another customer's or another currency, or — for a renewal — a product that is inactive or no longer offers the amount or term. The audit entry (<code>TERM_MATURED</code>) records <code>instruction</code>, <code>applied</code> and <code>fallbackReason</code>; the job still succeeds. A rerun matures nothing twice. <code>RENEW_PRINCIPAL</code> needs <code>maturityTargetAccountId</code> (<code>400 MATURITY_TARGET_REQUIRED</code>) — the net interest has to go somewhere.</p>
+    <h4>Periodic interest payouts (deposit open items P)</h4>
+    <p>A fixed deposit opened with <code>interestPayout: MONTHLY</code> or <code>QUARTERLY</code> is paid its interest on each 1- or 3-month anniversary of its start date before maturity (counted from the start each time: a deposit started on the 31st pays on the last day of shorter months). The nightly <code>interestAccrualJob</code> does it after accruing, one deposit per transaction:</p>
+    <ol>
+      <li>the interest accrued and not yet paid, in whole minor units (the fraction waits for the next payout), is paid to <code>interestPayoutAccountId</code>: transaction <code>TERM_INTEREST_CREDIT</code> on that account, DR <strong>2003</strong> / CR its control;</li>
+      <li>withholding tax is taken there: <code>WITHHOLDING_TAX</code>, CR <strong>2600</strong> (same setting and exemption as at maturity).</li>
+    </ol>
+    <p>Both journals are recorded against the deposit, whose balance stays its principal. A payout that can't be made — the deposit frozen or under a lien, the payout account closed, frozen or no longer the customer's — keeps the interest accrued for the next payout or maturity; the audit entry <code>TERM_INTEREST_PAID_OUT</code> records <code>fallbackReason</code>. A rerun pays nothing twice. At maturity only what is still owed is paid. A renewal keeps the payout while the product still offers it. <code>term</code> shows <code>interestPayout</code>, <code>interestPayoutAccountId</code>, <code>interestPaid</code>, <code>interestPaidThrough</code> and <code>nextInterestPayoutDate</code> (null when the rest is paid at maturity).</p>
   </div>
 </details>
 
@@ -1059,7 +1068,9 @@ Where:
   </summary>
   <div class="endpoint-body">
     <p>Allowed while the term is pending or running, <strong>up to the day before maturity</strong> — on the maturity date the CoB run may already be applying the old one. Same rules as at opening. Returns the account with its <code>term</code>.</p>
-    <pre>{ "maturityInstruction": "TRANSFER_TO_SAVINGS", "maturityTargetAccountId": "savings-uuid" }</pre>
+    <pre>{ "maturityInstruction": "TRANSFER_TO_SAVINGS", "maturityTargetAccountId": "savings-uuid",
+  "interestPayout": "QUARTERLY", "interestPayoutAccountId": "savings-uuid" }</pre>
+    <p><code>interestPayout</code> and <code>interestPayoutAccountId</code> are optional (deposit open items P): left out, the payout stays as it is; sent, the same rules as at opening apply (<code>PAYOUT_NOT_ALLOWED</code>, <code>PAYOUT_ACCOUNT_REQUIRED</code>, <code>INVALID_PAYOUT_ACCOUNT</code>).</p>
     <table>
       <tr><th>Error</th><th>When</th></tr>
       <tr><td><code>400 MATURITY_INSTRUCTION_REQUIRED</code></td><td>no instruction</td></tr>
@@ -1084,8 +1095,9 @@ Where:
     <p>Nothing is posted. <code>date</code> (ISO, optional) defaults to today and must be on or after the start and before maturity (<code>400 PRECLOSURE_DATE_INVALID</code>). <strong>Penal rate</strong> = booked rate − the product's <code>preClosureRateReduction</code>, floored at 0. Interest is calculated for the days actually held, on the same day count as the nightly accrual.</p>
 <pre>{ "data": { "date": "2026-12-21", "daysHeld": 183, "principal": 5000.0000, "bookedRate": 5.0000, "penalRate": 3.0000,
   "interestAtBookedRate": 125.3425, "interestPaid": 75.2055, "reversal": 50.1370,
-  "withholdingTax": 7.52, "payout": 5067.6855 } }</pre>
-    <p><code>payout</code> = balance + <code>interestPaid</code> − <code>withholdingTax</code>: what the account holds (or the target receives) after <code>?command=prematureClose</code> on that date. <code>400 NOT_A_TERM_DEPOSIT</code>; <code>409 TERM_NOT_RUNNING</code>.</p>
+  "withholdingTax": 7.52, "payout": 5067.6855,
+  "interestAlreadyPaid": 0, "interestRecovered": 0, "withholdingTaxRefunded": 0 } }</pre>
+    <p><code>interestPaid</code> is the interest for the days held at the penal rate. A deposit that paid interest out monthly or quarterly (deposit open items P) has had <code>interestAlreadyPaid</code> of it: it gets the rest now, or — when more was paid out than the penal amount — <code>interestRecovered</code> is taken back and the withholding tax on it, <code>withholdingTaxRefunded</code>, given back. <code>withholdingTax</code> is the tax on what is paid now. <code>payout</code> = balance + (<code>interestPaid</code> − <code>interestAlreadyPaid</code>, if positive) − <code>withholdingTax</code> − <code>interestRecovered</code> + <code>withholdingTaxRefunded</code>: what the account holds (or the target receives) after <code>?command=prematureClose</code> on that date. <code>400 NOT_A_TERM_DEPOSIT</code>; <code>409 TERM_NOT_RUNNING</code>.</p>
     <h4>Required Role</h4><p>ADMIN, TELLER, or the CUSTOMER who owns the account</p>
   </div>
 </details>
@@ -1105,8 +1117,9 @@ Where:
       <li>Interest above the penal rate is reversed: DR 2003 / CR 5002 (profit or loss; foreign currency through the FX position).</li>
       <li>The penal interest is paid: <code>TERM_INTEREST_CREDIT</code>, DR 2003 / CR deposit.</li>
       <li>Withholding tax is taken from it: <code>WITHHOLDING_TAX</code>, CR 2600.</li>
+      <li><em>Deposit open items P:</em> if more interest was paid out than the penal amount, the excess comes back — <code>TERM_INTEREST_RECOVERY</code>, DR deposit / CR 2003 — and the tax taken on it is given back — <code>WITHHOLDING_TAX_REFUND</code>, DR 2600 / CR deposit.</li>
     </ol>
-    <p><strong>The principal is always paid in full.</strong> The term becomes <code>PRE_CLOSED</code>, with <code>closedOn</code> and <code>paidRate</code> (the penal rate).</p>
+    <p><strong>The principal is paid in full</strong>, except when interest already paid out is recovered (P3a — the customer received that money already). The term becomes <code>PRE_CLOSED</code>, with <code>closedOn</code> and <code>paidRate</code> (the penal rate).</p>
     <table>
       <tr><th>Error</th><th>When</th></tr>
       <tr><td><code>400 ACCOUNT_IN_LOCKIN_PERIOD</code></td><td>the product's lock-in is enforced and still running</td></tr>
@@ -2069,6 +2082,8 @@ X-Gateway-Signature: sha256=&lt;hex(HMAC-SHA256(secret, timestamp + "." + rawBod
         <tr><td><code>preClosureRateReduction</code></td><td>decimal 0–100</td><td></td><td>Percentage points taken off the booked rate if the customer closes the deposit early (floored at 0; principal is never reduced)</td></tr>
         <tr><td colspan="4" style="background:#f8f9fa;font-weight:600">Instalments (RECURRING_DEPOSIT products — PR 3e; the term fields above apply too, <code>min/maxDepositAmount</code> being the instalment range)</td></tr>
         <tr><td><code>recurringFrequency</code> + <code>recurringFrequencyType</code></td><td>int ≥ 1 + enum</td><td>for RECURRING_DEPOSIT</td><td>An instalment falls due every N <code>DAYS</code> | <code>WEEKS</code> | <code>MONTHS</code>. Missing, or <code>YEARS</code> → <code>400 RECURRING_FREQUENCY_REQUIRED</code>; on any other product type → <code>400 FREQUENCY_ONLY_FOR_RECURRING_DEPOSIT</code></td></tr>
+        <tr><td colspan="4" style="background:#f8f9fa;font-weight:600">Interest payout (FIXED_DEPOSIT products — deposit open items P)</td></tr>
+        <tr><td><code>allowedInterestPayouts</code></td><td>enum[]</td><td></td><td>What a deposit may choose: <code>AT_MATURITY</code> (always included) | <code>MONTHLY</code> | <code>QUARTERLY</code>. Left out of an update, the product keeps its current choices. <code>MONTHLY</code> / <code>QUARTERLY</code> on any other product type → <code>400 PAYOUT_ONLY_FOR_FIXED_DEPOSIT</code>. Returned on every deposit product</td></tr>
         <tr><td colspan="4">Any term field on a SAVINGS or CHECKING product → <code>400 TERM_ONLY_FOR_FIXED_DEPOSIT</code>.</td></tr>
       </tbody>
     </table>

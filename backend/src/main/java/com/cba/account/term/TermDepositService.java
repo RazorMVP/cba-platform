@@ -182,7 +182,15 @@ public class TermDepositService {
 
     /** A new maturity instruction for a term deposit (PR 3b). */
     public record MaturityInstructionRequest(DepositAccountTerm.MaturityInstruction maturityInstruction,
-                                             UUID maturityTargetAccountId) {}
+                                             UUID maturityTargetAccountId,
+                                             /** Optional (deposit open items P1a): left out, the payout stays as it is. */
+                                             com.cba.product.InterestPayoutFrequency interestPayout,
+                                             UUID interestPayoutAccountId) {
+        public MaturityInstructionRequest(DepositAccountTerm.MaturityInstruction maturityInstruction,
+                                          UUID maturityTargetAccountId) {
+            this(maturityInstruction, maturityTargetAccountId, null, null);
+        }
+    }
 
     /**
      * {@code PUT /accounts/{id}/term/maturity-instruction}: the customer changes what happens at maturity. Allowed
@@ -214,15 +222,32 @@ public class TermDepositService {
         UUID target = request == null ? null : request.maturityTargetAccountId();
         accountService.requireMaturityInstruction(instruction, target, deposit.getCustomer().getId(), deposit.getCurrencyCode(),
                 term.isRecurring());
+        // The payout is changed only when the request names one (P1a): a client from before P sends neither field.
+        com.cba.product.InterestPayoutFrequency payoutRequested = request == null ? null : request.interestPayout();
+        UUID payoutAccountRequested = request == null ? null : request.interestPayoutAccountId();
+        boolean payoutSent = payoutRequested != null || payoutAccountRequested != null;
+        com.cba.product.InterestPayoutFrequency payout = payoutSent
+                ? accountService.requireInterestPayout(payoutRequested, payoutAccountRequested,
+                        deposit.getCustomer().getId(), deposit.getProduct(), term.isRecurring())
+                : term.getInterestPayout();
+        UUID payoutAccount = payoutSent
+                ? (payout.isPeriodic() ? payoutAccountRequested : null)
+                : term.getInterestPayoutAccountId();
 
         DepositAccountTerm.MaturityInstruction before = term.getMaturityInstruction();
         UUID targetBefore = term.getMaturityTargetAccountId();
+        com.cba.product.InterestPayoutFrequency payoutBefore = term.getInterestPayout();
+        UUID payoutAccountBefore = term.getInterestPayoutAccountId();
         term.setMaturityInstruction(instruction);
         term.setMaturityTargetAccountId(target);
+        term.setInterestPayout(payout);
+        term.setInterestPayoutAccountId(payoutAccount);
         termRepository.save(term);
         auditLogService.log("ACCOUNT", accountId.toString(), "MATURITY_INSTRUCTION_CHANGED",
-                AuditValues.of("maturityInstruction", before, "maturityTargetAccountId", targetBefore),
-                AuditValues.of("maturityInstruction", instruction, "maturityTargetAccountId", target, "changedBy", actor));
+                AuditValues.of("maturityInstruction", before, "maturityTargetAccountId", targetBefore,
+                        "interestPayout", payoutBefore, "interestPayoutAccountId", payoutAccountBefore),
+                AuditValues.of("maturityInstruction", instruction, "maturityTargetAccountId", target,
+                        "interestPayout", payout, "interestPayoutAccountId", payoutAccount, "changedBy", actor));
         return accountService.getAccount(accountId);
     }
 

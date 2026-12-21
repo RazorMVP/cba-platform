@@ -57,6 +57,50 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 143) — 2026-12-21
+**Deposit open items P — a term deposit's interest can be paid out monthly or quarterly, net of withholding tax; pre-closure takes back interest paid above the penal rate.**
+
+Plan `docs/plans/2026-12-21-deposit-open-items.md` (P1a–P3a; user: "go P"). Found: a term deposit's interest was paid only at maturity or pre-closure, so a customer living on their deposit's interest had no way to receive it as it was earned.
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| NEW `V84__term_interest_payout.sql` | `deposit_products.allowed_interest_payouts varchar[]` (default `{AT_MATURITY}`; the demo USD FD product offers all three); `deposit_account_terms.interest_payout`, `interest_payout_account_id`, `interest_paid`, `interest_tax_withheld`, `interest_paid_through` + CHECKs (a periodic payout needs an account) |
+| NEW `product.InterestPayoutFrequency` | AT_MATURITY / MONTHLY (1) / QUARTERLY (3) |
+| NEW `account.term.PayoutDates` | payout dates = start + k × 1 or 3 months (counted from the start each time, so the 31st → last day of shorter months → 31st), never on or after maturity; `dueOn`, `lastDueOn`, `next` |
+| NEW `account.term.TermInterestPayoutService` | `payDue(termId, date)` REQUIRES_NEW: locks deposit + payout account (lower id first), re-reads the term, accrues, pays `interestOwed()` rounded down to the minor unit via `TermPayouts.payInterestTo`, records paid / withheld / paid-through; a payout that can't be made stays accrued (`fallbackReason`: ACCOUNT_NOT_ACTIVE, ACCOUNT_HAS_ACTIVE_HOLDS, INVALID_PAYOUT_ACCOUNT, PAYOUT_ACCOUNT_NOT_ACTIVE), date still handled; audit `TERM_INTEREST_PAID_OUT` |
+| `InterestAccrualJob` | third step `termInterestPayoutStep` (tasklet; one deposit per transaction; a failure is logged, the rest paid, then the step fails) |
+| `TermPayouts` | `payInterestTo` (DR 2003 / CR payout account, WHT DR it / CR 2600, both recorded against the deposit; balance set directly, no dormancy reset — as W), `recoverInterest` (`TERM_INTEREST_RECOVERY` DR deposit / CR 2003, `WITHHOLDING_TAX_REFUND` DR 2600 / CR deposit) |
+| `AccountGlPosting` | `postTermInterestPayout` / `postWithholdingTax` overloads taking the entity the journal is recorded against |
+| `TermMaturityService` | pays `interest_accrued − interest_paid`; a renewal keeps the payout while the product still offers it; audit `interestPaidBefore` |
+| `TermPreclosureService` | pays the penal interest not yet paid, or recovers the excess with its tax (P3a); quote + `interestAlreadyPaid`, `interestRecovered`, `withholdingTaxRefunded` |
+| `AccountService`, `OpenAccountRequest`, `TermDepositService` | `interestPayout` + `interestPayoutAccountId` at opening and in `PUT …/term/maturity-instruction` (left out = unchanged); `requireInterestPayout` → `400 PAYOUT_NOT_ALLOWED` / `PAYOUT_ACCOUNT_REQUIRED` / `INVALID_PAYOUT_ACCOUNT`; opening audit records the payout |
+| `ProductService`, `DepositProduct`, product DTOs | `allowedInterestPayouts` (AT_MATURITY always; periodic on FIXED_DEPOSIT only → `400 PAYOUT_ONLY_FOR_FIXED_DEPOSIT`; left out of an update = kept) |
+| `AccountResponse.Term` | `interestPayout`, `interestPayoutAccountId`, `interestPaid`, `interestPaidThrough`, `nextInterestPayoutDate` |
+| `TransactionType` | `TERM_INTEREST_RECOVERY`, `WITHHOLDING_TAX_REFUND` |
+| `OpeningBalanceService` | DEPOSITS 2003 = Σ (term accrued − paid) + savings accrued |
+| Tests | NEW `TermInterestPayoutIT` (7; commit A pinned AT_MATURITY on unchanged main), `PayoutDatesTest` (4); `ProductServiceTest` +3 |
+| `backend/docs/openapi-snapshot.yaml` | payout fields on product request/response, open request, maturity-instruction request, `Term`, `PreclosureQuote` |
+| api-reference + Postman (+ copies) | open fields, *Periodic interest payouts*, maturity-instruction body, quote fields and payout formula, pre-closure step 5, product field |
+| `docs/plans/` | P as-built notes; status; README row |
+
+#### Key Patterns / Decisions
+- **Accounting (cited before recommending, plan basis):** interest is an expense of every day the money is held (IFRS 9 §4.2.1, Appendix A), so a payout moves what is already owed out of 2003 and touches no P&L; WHT is deducted when interest is paid (Deduction of Tax at Source (Withholding) Regulations 2024; NTAA 2025 s.51). Pre-closure revises the estimate of interest earned to the penal rate (IFRS 9 B5.4.6): interest already paid above it is repaid from the deposit and the tax withheld on it returned — the customer loses exactly the net interest they received above the penal amount (P3a). The one case the payout is below the principal.
+- **Exact tax refund:** `interest_tax_withheld` is tracked so the refund is "taken − tax the penal interest bears", floored at 0 — never 10 % of the recovered amount recomputed (a minor unit off after rounding each payout).
+- **Whole minor units:** a payout rounds down, like savings credits (W); the fraction stays owed and goes with the next payout or maturity. 2003 for a deposit always equals accrued − paid.
+- **Journals recorded against the deposit**, though the money lands in another account: each deposit's 2003 reconciles on its own (`glNet(deposit, "2003")` ends at 0 at maturity and on pre-closure in the ITs).
+- **Fallback, not failure:** a frozen deposit, a lien, or a payout account that can't take money never fails the night — the interest waits, the date is handled, the audit says why (same rule as 3b maturity).
+- **Backwards compatible bodies:** a product update or a maturity-instruction change without the new fields keeps what is stored (3d's web edit had cleared FD term rules).
+- SpotBugs flagged `request` read without a null check in `changeMaturityInstruction` (High, NP_NULL_ON_SOME_PATH); unreachable in practice (the instruction check throws first) but made null-safe.
+
+#### Build Verification
+- Commit A: `TermInterestPayoutIT.atMaturityAccruesOnly` passed on unchanged main (31 nights accrue 21.2329 to 2003, nothing paid).
+- `./mvnw clean verify -Pfull-integration -Dupdate.api.snapshot=true`: **1350/1350**, coverage checks met; SpotBugs 1 (above) → fixed, `spotbugs:check` 0; `TermInterestPayoutIT` (7) and `TermMaturityIT` (10) rerun green after the fix.
+- Hand-checked figures (5,000 USD, 5 %, ACTUAL/365, from 2026-06-21): monthly 20.54 / 21.24 / 21.23 / 20.55 / 21.23 paid, 10.47 withheld; pre-closure on 12-21 at the penal 3 % = 75.2055 → 29.5845 recovered, 2.95 tax back, payout 4,973.3655; 2003 → 0, 5002 = 75.2055, 2600 = −7.52.
+
+#### Gate
+- Gate grep: no mapping/param change. Request/response shapes changed (open, maturity-instruction, product, `term`, quote) and new 400s → api-reference + Postman updated, `node scripts/check-doc-copies.mjs --write` (7 copies match).
+
 ### Session 125 (cont. 142) — 2026-12-21
 **Deposit open items W-2 — savings interest on screen: what is owed and when it is credited, a Post interest dialog with the tax, the customer's withholding tax exemption; product posting periods the backend accepts.**
 

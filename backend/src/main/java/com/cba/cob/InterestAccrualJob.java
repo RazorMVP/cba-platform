@@ -41,7 +41,8 @@ import java.util.Map;
  *
  * <p>Term deposits (PR 3a) earn no savings interest: a second step accrues each running term's interest at its
  * booked rate to Interest Payable (GL 2003) — owed, not credited, until maturity (IFRS 9 §4.2.1) — through
- * {@link TermDepositService#accrueThrough}, which posts only what wasn't accrued yet, so a rerun posts nothing.
+ * {@link TermDepositService#accrueThrough}, which posts only what wasn't accrued yet, so a rerun posts nothing. A
+ * third step pays deposits that chose monthly or quarterly payouts on their payout dates (deposit open items P).
  */
 @Configuration
 @RequiredArgsConstructor
@@ -52,15 +53,65 @@ public class InterestAccrualJob {
     private final SavingsInterestService savingsInterestService;
     private final DepositAccountTermRepository termRepository;
     private final TermDepositService termDepositService;
+    private final com.cba.account.term.TermInterestPayoutService termInterestPayoutService;
 
     @Bean("interestAccrualBatchJob")
     public Job interestAccrualJob(JobRepository jobRepository,
                                    Step interestAccrualStep,
-                                   Step termDepositAccrualStep) {
+                                   Step termDepositAccrualStep,
+                                   Step termInterestPayoutStep) {
         return new JobBuilder("interestAccrualJob", jobRepository)
                 .start(interestAccrualStep)
                 .next(termDepositAccrualStep)
+                .next(termInterestPayoutStep)
                 .build();
+    }
+
+    /**
+     * Deposit open items P: term deposits that pay interest monthly or quarterly are paid on their payout dates,
+     * after the night's accrual. One deposit per transaction ({@code REQUIRES_NEW}); a deposit that fails is logged,
+     * the others are still paid, and the step then fails so the CoB screen shows it. A payout the night missed is paid
+     * on the next run; a rerun pays nothing twice.
+     */
+    @Bean
+    public Step termInterestPayoutStep(JobRepository jobRepository,
+                                       org.springframework.batch.core.step.tasklet.Tasklet termInterestPayoutTasklet,
+                                       PlatformTransactionManager transactionManager) {
+        return new StepBuilder("termInterestPayoutStep", jobRepository)
+                .tasklet(termInterestPayoutTasklet, transactionManager)
+                .build();
+    }
+
+    @Bean
+    @StepScope
+    public org.springframework.batch.core.step.tasklet.Tasklet termInterestPayoutTasklet(
+            @Value("#{jobParameters['" + CobJobDefinition.BUSINESS_DATE + "']}") String businessDateParam) {
+        LocalDate businessDate = CobJobDefinition.businessDate(businessDateParam);
+        return (contribution, chunkContext) -> {
+            java.util.List<java.util.UUID> termIds = termInterestPayoutService.periodicTermIds();
+            int paid = 0;
+            int kept = 0;
+            int failed = 0;
+            for (java.util.UUID id : termIds) {
+                try {
+                    com.cba.account.term.TermInterestPayoutService.Outcome outcome =
+                            termInterestPayoutService.payDue(id, businessDate);
+                    if (!outcome.handled()) continue;
+                    contribution.incrementWriteCount(1);
+                    if (outcome.fallbackReason() != null) kept++;
+                    else paid++;
+                } catch (RuntimeException e) {
+                    failed++;
+                    log.error("Term deposit interest payout failed for term {} on {}: {}", id, businessDate, e.getMessage());
+                }
+            }
+            log.info("Term deposit interest payouts for {}: {} paid, {} kept accrued, {} failed of {} paying periodically",
+                    businessDate, paid, kept, failed, termIds.size());
+            if (failed > 0) {
+                throw new IllegalStateException(failed + " term deposit interest payouts failed on " + businessDate);
+            }
+            return org.springframework.batch.repeat.RepeatStatus.FINISHED;
+        };
     }
 
     @Bean

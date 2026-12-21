@@ -118,7 +118,9 @@ public class AccountService {
                                 "depositAmount", term.getPrincipal(), "bookedRate", term.getBookedRate(),
                                 "depositPeriod", term.getDepositPeriod(), "depositPeriodType", term.getDepositPeriodType(),
                                 "maturityInstruction", term.getMaturityInstruction(),
-                                "instalmentAmount", term.getInstalmentAmount()));
+                                "instalmentAmount", term.getInstalmentAmount(),
+                                "interestPayout", term.getInterestPayout(),
+                                "interestPayoutAccountId", term.getInterestPayoutAccountId()));
         eventPublisher.publishEvent(new AccountEvent(this, saved.getId(), AccountEvent.Type.OPENED));
 
         log.info("Account opened: {} for customer {}", saved.getAccountNumber(), customer.getExternalId());
@@ -140,7 +142,11 @@ public class AccountService {
                 product.getMaxDepositTerm(), product.getMaxDepositTermType());
         UUID target = request.maturityTargetAccountId();
         requireMaturityInstruction(request.maturityInstruction(), target, customer.getId(), product.getCurrencyCode());
+        com.cba.product.InterestPayoutFrequency payout = requireInterestPayout(request.interestPayout(),
+                request.interestPayoutAccountId(), customer.getId(), product, false);
         DepositAccountTerm term = new DepositAccountTerm();
+        term.setInterestPayout(payout);
+        term.setInterestPayoutAccountId(payout.isPeriodic() ? request.interestPayoutAccountId() : null);
         term.setPrincipal(request.depositAmount());
         term.setBookedRate(product.getInterestRate() == null ? BigDecimal.ZERO : product.getInterestRate());
         term.setDepositPeriod(request.depositPeriod());
@@ -170,6 +176,7 @@ public class AccountService {
                 product.getMaxDepositTerm(), product.getMaxDepositTermType());
         UUID target = request.maturityTargetAccountId();
         requireMaturityInstruction(request.maturityInstruction(), target, customer.getId(), product.getCurrencyCode(), true);
+        requireInterestPayout(request.interestPayout(), request.interestPayoutAccountId(), customer.getId(), product, true);
         DepositAccountTerm term = new DepositAccountTerm();
         term.setPrincipal(request.instalmentAmount());
         term.setInstalmentAmount(request.instalmentAmount());
@@ -223,6 +230,40 @@ public class AccountService {
                                 + ", that is not a term deposit");
             }
         }
+    }
+
+    /**
+     * When a term deposit's interest is paid (deposit open items P1a): one of the product's choices (null =
+     * AT_MATURITY); a recurring deposit pays at maturity only — it is still being paid in. MONTHLY and QUARTERLY need
+     * the account the interest goes to: the same customer's, in the product's currency, not a term deposit.
+     *
+     * @return the payout chosen
+     */
+    public com.cba.product.InterestPayoutFrequency requireInterestPayout(com.cba.product.InterestPayoutFrequency payout,
+                                                                         UUID payoutAccountId, UUID customerId,
+                                                                         DepositProduct product, boolean recurring) {
+        com.cba.product.InterestPayoutFrequency chosen =
+                payout == null ? com.cba.product.InterestPayoutFrequency.AT_MATURITY : payout;
+        if (!chosen.isPeriodic()) return chosen;
+        if (recurring || !product.getAllowedInterestPayouts().contains(chosen)) {
+            throw CbaException.badRequest("PAYOUT_NOT_ALLOWED", (recurring ? "A recurring deposit" : "Product "
+                    + product.getName()) + " pays interest " + (recurring ? "at maturity only"
+                    : "only " + product.getAllowedInterestPayouts()));
+        }
+        if (payoutAccountId == null) {
+            throw CbaException.badRequest("PAYOUT_ACCOUNT_REQUIRED",
+                    chosen + " needs interestPayoutAccountId: the account the interest is paid to");
+        }
+        Account t = accountRepository.findById(payoutAccountId)
+                .orElseThrow(() -> CbaException.badRequest("INVALID_PAYOUT_ACCOUNT",
+                        "interestPayoutAccountId " + payoutAccountId + " not found"));
+        if (!t.getCustomer().getId().equals(customerId) || !t.getCurrencyCode().equals(product.getCurrencyCode())
+                || t.isTermDeposit()) {
+            throw CbaException.badRequest("INVALID_PAYOUT_ACCOUNT",
+                    "Interest is paid to another account of the same customer, in " + product.getCurrencyCode()
+                            + ", that is not a term deposit");
+        }
+        return chosen;
     }
 
     /** The total of the account's active holds (liens). */
@@ -1261,7 +1302,10 @@ public class AccountService {
                 t.getRecurringFrequencyType() == null ? null : t.getRecurringFrequencyType().name(),
                 rd == null ? null : rd.instalmentsTotal(), rd == null ? null : rd.instalmentsPaid(),
                 rd == null ? null : rd.instalmentsMissed(), rd == null ? null : rd.amountOverdue(),
-                rd == null ? null : rd.nextDueDate(), rd == null ? null : rd.totalPaidIn());
+                rd == null ? null : rd.nextDueDate(), rd == null ? null : rd.totalPaidIn(),
+                t.getInterestPayout().name(), t.getInterestPayoutAccountId(), t.getInterestPaid(),
+                t.getInterestPaidThrough(),
+                t.getStatus() == DepositAccountTerm.Status.ACTIVE ? com.cba.account.term.PayoutDates.next(t) : null);
     }
 
     private AccountHoldResponse toHoldResponse(AccountHold h) {

@@ -3379,6 +3379,8 @@ components:
         cashierId:
           format: "uuid"
           type: "string"
+        createdBy:
+          type: "string"
         currencyCode:
           type: "string"
         description:
@@ -3449,6 +3451,8 @@ components:
           format: "uuid"
           type: "string"
         staffId:
+          type: "string"
+        staffName:
           type: "string"
         startDate:
           format: "date"
@@ -6859,6 +6863,12 @@ components:
           type: "array"
       required:
       - "accountIds"
+      type: "object"
+    LinkStaffRequest:
+      properties:
+        staffId:
+          format: "uuid"
+          type: "string"
       type: "object"
     LinkedAccountSummary:
       properties:
@@ -11365,6 +11375,8 @@ components:
         closedAt:
           format: "date-time"
           type: "string"
+        closedBy:
+          type: "string"
         closingBalance:
           type: "number"
         currencyCode:
@@ -11376,6 +11388,8 @@ components:
           type: "string"
         openedAt:
           format: "date-time"
+          type: "string"
+        openedBy:
           type: "string"
         openingBalance:
           type: "number"
@@ -12859,6 +12873,11 @@ components:
             type: "string"
           type: "array"
           uniqueItems: true
+        staffId:
+          format: "uuid"
+          type: "string"
+        staffName:
+          type: "string"
         username:
           type: "string"
       type: "object"
@@ -23590,6 +23609,36 @@ paths:
                 $ref: "#/components/schemas/ApiResponseVoid"
           description: "OK"
       summary: "Enable a user account"
+      tags:
+      - "User Management"
+  /api/v1/users/{id}/staff:
+    put:
+      description: "A till's cashier is a staff record; only the user linked to it\
+        \ can put cash through that till. A staff record has at most one user: 409\
+        \ STAFF_ALREADY_LINKED."
+      operationId: "linkStaff"
+      parameters:
+      - in: "path"
+        name: "id"
+        required: true
+        schema:
+          format: "uuid"
+          type: "string"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LinkStaffRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseUserResponse"
+          description: "OK"
+      summary: "Link a user to the staff record they are, or unlink them (staffId\
+        \ null)"
       tags:
       - "User Management"
   /api/v1/users/{userId}/twofactor:

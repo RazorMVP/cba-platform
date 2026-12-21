@@ -132,6 +132,22 @@ test.describe('dialog — Users "New User"', () => {
   });
 });
 
+test.describe('Users — link a user to a staff record (T.2)', () => {
+  test('sends exactly the chosen staff id to PUT /users/{id}/staff', async ({ page }, info) => {
+    await openScreen(page, '/admin/users', theme(info));
+    await page.getByRole('button', { name: 'Link oadebayo to a staff record' }).click();
+    const link = page.getByRole('dialog', { name: 'Link staff record' });
+    await expect(link).toBeVisible();
+    const select = link.getByLabel('Staff record');
+    // Amaka Okafor and Chinedu Udeh are linked to other users and Tunde Bakare isn't active.
+    await expect(select.locator('option')).toHaveText(['None (unlink)', 'Ngozi Eze']);
+    await select.selectOption({ label: 'Ngozi Eze' });
+    await expectRequest(page, 'PUT', '/api/v1/users/e1000000-0000-4000-8000-000000000001/staff',
+      () => link.getByRole('button', { name: 'Save' }).click(),
+      { staffId: '5a000000-0000-4000-8000-000000000003' }, { exact: true });
+  });
+});
+
 test.describe('form fields — Audit Log filters', () => {
   test('a date typed DD/MM/YYYY is sent as yyyy-MM-dd, day first', async ({ page }, info) => {
     await openScreen(page, '/admin/audit-log', theme(info));

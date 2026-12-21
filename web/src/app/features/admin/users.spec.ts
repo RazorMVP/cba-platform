@@ -6,15 +6,16 @@ import { UsersComponent } from './users';
 import { AdminService, PlatformUser } from './admin.service';
 
 type Svc = Record<
-  'listUsers' | 'listRoles' | 'listOffices' | 'createUser' | 'deleteUser' | 'enableUser' | 'disableUser',
+  'listUsers' | 'listRoles' | 'listOffices' | 'listStaff' | 'createUser' | 'deleteUser' | 'enableUser'
+  | 'disableUser' | 'linkUserStaff',
   ReturnType<typeof vi.fn>
 >;
 
 function user(over: Partial<PlatformUser> = {}): PlatformUser {
   return {
-    id: 'u1', username: 'jdoe', firstname: 'Jane', lastname: 'Doe', email: 'j@d.com',
-    officeId: 'o1', officeName: 'HQ', roles: [{ id: 'r1', name: 'ADMIN' }], enabled: true,
-    createdAt: '2026-01-01', ...over,
+    id: 'u1', keycloakId: 'kc1', username: 'jdoe', firstName: 'Jane', lastName: 'Doe', email: 'j@d.com',
+    officeId: 'o1', officeName: 'HQ', roles: ['ADMIN'], enabled: true, lastLoginAt: null,
+    staffId: null, staffName: null, ...over,
   };
 }
 
@@ -26,10 +27,16 @@ describe('UsersComponent', () => {
       listUsers: vi.fn().mockReturnValue(of([user()])),
       listRoles: vi.fn().mockReturnValue(of([{ id: 'r1', name: 'ADMIN' }])),
       listOffices: vi.fn().mockReturnValue(of([{ id: 'o1', name: 'HQ' }])),
+      listStaff: vi.fn().mockReturnValue(of([
+        { id: 's1', displayName: 'Ada Cashier', active: true },
+        { id: 's2', displayName: 'Ben Teller', active: true },
+        { id: 's3', displayName: 'Old Staff', active: false },
+      ])),
+      linkUserStaff: vi.fn().mockReturnValue(of(user({ staffId: 's1', staffName: 'Ada Cashier' }))),
       createUser: vi.fn().mockReturnValue(of(user({ id: 'u2', username: 'new' }))),
       deleteUser: vi.fn().mockReturnValue(of(void 0)),
-      enableUser: vi.fn().mockReturnValue(of(user({ enabled: true }))),
-      disableUser: vi.fn().mockReturnValue(of(user({ enabled: false }))),
+      enableUser: vi.fn().mockReturnValue(of(void 0)),
+      disableUser: vi.fn().mockReturnValue(of(void 0)),
     };
     TestBed.configureTestingModule({
       imports: [UsersComponent],
@@ -78,12 +85,12 @@ describe('UsersComponent', () => {
     });
   });
 
-  it('toggleRoleId adds then removes an id', () => {
+  it('toggleRole adds then removes a role name', () => {
     const c = make();
-    c.toggleRoleId('r1');
-    expect(c.selectedRoleIds).toEqual(['r1']);
-    c.toggleRoleId('r1');
-    expect(c.selectedRoleIds).toEqual([]);
+    c.toggleRole('ADMIN');
+    expect(c.selectedRoles).toEqual(['ADMIN']);
+    c.toggleRole('ADMIN');
+    expect(c.selectedRoles).toEqual([]);
   });
 
   describe('submitCreate', () => {
@@ -93,20 +100,24 @@ describe('UsersComponent', () => {
       c.submitCreate();
       expect(svc.createUser).not.toHaveBeenCalled();
     });
-    it('creates the user and appends it on success', () => {
+    it('creates the user with the backend field names, roles by name and the staff record', () => {
       const c = make();
       c.openCreateModal();
-      c.form = { username: 'new', firstname: 'N', lastname: 'U', email: 'n@u.com', password: 'pw', officeId: 'o1', roleIds: [] };
-      c.selectedRoleIds = ['r1'];
+      c.form = { username: 'new', firstName: 'N', lastName: 'U', email: 'n@u.com', password: 'pw',
+                 roles: [], officeId: '', staffId: 's1' };
+      c.selectedRoles = ['TELLER'];
       c.submitCreate();
-      expect(svc.createUser).toHaveBeenCalledWith(expect.objectContaining({ username: 'new', roleIds: ['r1'] }));
+      expect(svc.createUser).toHaveBeenCalledWith({ username: 'new', firstName: 'N', lastName: 'U', email: 'n@u.com',
+        password: 'pw', roles: ['TELLER'], officeId: null, staffId: 's1' });
       expect(c.users).toHaveLength(2);
       expect(c.activeModal).toBeNull();
     });
     it('surfaces an error on failure', () => {
       svc.createUser.mockReturnValue(throwError(() => new Error('x')));
       const c = make();
-      c.form = { username: 'new', firstname: 'N', lastname: 'U', email: 'n@u.com', password: 'pw', officeId: 'o1', roleIds: [] };
+      c.form = { username: 'new', firstName: 'N', lastName: 'U', email: 'n@u.com', password: 'pw',
+                 roles: [], officeId: 'o1', staffId: '' };
+      c.selectedRoles = ['ADMIN'];
       c.submitCreate();
       expect(c.modalError).toBe('Failed to create user.');
       expect(c.modalWorking).toBe(false);
@@ -122,12 +133,48 @@ describe('UsersComponent', () => {
     expect(c.activeModal).toBeNull();
   });
 
-  it('toggleEnabled calls disable when enabled, enable when disabled', () => {
+  it('toggleEnabled calls disable when enabled, enable when disabled, and flips the row', () => {
     const c = make();
-    c.toggleEnabled(user({ enabled: true }));
+    c.toggleEnabled(c.users[0]);
     expect(svc.disableUser).toHaveBeenCalledWith('u1');
-    c.toggleEnabled(user({ enabled: false }));
+    expect(c.users[0].enabled).toBe(false);
+    c.toggleEnabled(c.users[0]);
     expect(svc.enableUser).toHaveBeenCalledWith('u1');
+    expect(c.users[0].enabled).toBe(true);
+  });
+
+  describe('link staff (T.2)', () => {
+    it('offers active staff not linked to another user', () => {
+      const c = make();
+      c.users = [user(), user({ id: 'u2', username: 'ben', staffId: 's2', staffName: 'Ben Teller' })];
+      expect(c.staffChoices(c.users[0]).map(s => s.id)).toEqual(['s1']);
+      expect(c.staffChoices(c.users[1]).map(s => s.id)).toEqual(['s1', 's2']);
+    });
+    it('links the picked staff record and shows it in the row', () => {
+      const c = make();
+      c.openStaffModal(c.users[0]);
+      c.linkStaffId = 's1';
+      c.submitStaffLink();
+      expect(svc.linkUserStaff).toHaveBeenCalledWith('u1', 's1');
+      expect(c.users[0].staffName).toBe('Ada Cashier');
+      expect(c.activeModal).toBeNull();
+    });
+    it('sends null to unlink', () => {
+      const c = make();
+      c.openStaffModal(user({ staffId: 's1' }));
+      c.linkStaffId = '';
+      c.submitStaffLink();
+      expect(svc.linkUserStaff).toHaveBeenCalledWith('u1', null);
+    });
+    it('explains STAFF_ALREADY_LINKED in plain words', () => {
+      svc.linkUserStaff.mockReturnValue(throwError(() => ({ error: { errors: [{ code: 'STAFF_ALREADY_LINKED', message: 'x' }] } })));
+      const c = make();
+      c.openStaffModal(c.users[0]);
+      c.linkStaffId = 's1';
+      c.submitStaffLink();
+      expect(c.modalError).toContain('already linked to another user');
+      expect(c.activeModal).toBe('staff');
+    });
   });
 
   it('closeModal respects the working flag', () => {
@@ -177,7 +224,7 @@ describe('UsersComponent', () => {
 
   it('roleNames joins names or falls back to a dash', () => {
     const c = make();
-    expect(c.roleNames(user({ roles: [{ id: 'r1', name: 'ADMIN' }, { id: 'r2', name: 'TELLER' }] }))).toBe('ADMIN, TELLER');
+    expect(c.roleNames(user({ roles: ['ADMIN', 'TELLER'] }))).toBe('ADMIN, TELLER');
     expect(c.roleNames(user({ roles: [] }))).toBe('—');
   });
 });

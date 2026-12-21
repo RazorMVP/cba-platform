@@ -23,11 +23,18 @@ describe('AdminService', () => {
     service = TestBed.inject(AdminService);
   });
 
-  it('users enable/disable use the command pattern', () => {
+  it('users enable/disable POST to their own paths', () => {
     service.enableUser('u1').subscribe();
-    expect(api.command).toHaveBeenCalledWith('/users/u1', 'enable');
+    expect(api.post).toHaveBeenCalledWith('/users/u1/enable', {});
     service.disableUser('u1').subscribe();
-    expect(api.command).toHaveBeenCalledWith('/users/u1', 'disable');
+    expect(api.post).toHaveBeenCalledWith('/users/u1/disable', {});
+  });
+
+  it('links a user to a staff record, or unlinks with null (T.2)', () => {
+    service.linkUserStaff('u1', 's1').subscribe();
+    expect(api.put).toHaveBeenCalledWith('/users/u1/staff', { staffId: 's1' });
+    service.linkUserStaff('u1', null).subscribe();
+    expect(api.put).toHaveBeenCalledWith('/users/u1/staff', { staffId: null });
   });
 
   it('role permissions update PUTs the permission ids', () => {

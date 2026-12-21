@@ -39,6 +39,9 @@ class TellerServiceTest {
     @Mock com.cba.account.AccountService accountService;
     @Mock com.cba.account.AccountGlPosting accountGlPosting;
     @Mock AuditLogService auditLogService;
+    /** T.2: who may use a till — its own tests are TillOwnershipIT; here every caller is allowed. */
+    @Mock TillOperator tillOperator;
+    @Mock com.cba.office.StaffRepository staffRepository;
 
     /** Answers kind.format(42), e.g. CUST-000042 (2.1: references come from database sequences). */
     @Mock(strictness = Mock.Strictness.LENIENT) ReferenceNumbers referenceNumbers;
@@ -197,13 +200,42 @@ class TellerServiceTest {
         @Test
         @DisplayName("assigns cashier to active teller")
         void assignCashier_happyPath() {
-            CashierRequest req = new CashierRequest("STAFF-001", "Main cashier",
+            UUID staffId = UUID.randomUUID();
+            com.cba.office.Staff staff = new com.cba.office.Staff();
+            staff.setId(staffId);
+            staff.setDisplayName("Ada Cashier");
+            CashierRequest req = new CashierRequest(staffId.toString(), "Main cashier",
                     null, null, true, null, null);
             when(tellerRepository.findById(tellerId)).thenReturn(Optional.of(teller));
-            when(cashierRepository.save(any())).thenReturn(cashier);
+            when(staffRepository.findById(staffId)).thenReturn(Optional.of(staff));
+            when(cashierRepository.save(any())).thenAnswer(inv -> {
+                Cashier c = inv.getArgument(0);
+                c.setId(cashierId);
+                return c;
+            });
 
             var resp = tellerService.assignCashier(tellerId, req);
-            assertThat(resp).isNotNull();
+            assertThat(resp.staffId()).isEqualTo(staffId.toString());
+            assertThat(resp.staffName()).isEqualTo("Ada Cashier");
+        }
+
+        @Test
+        @DisplayName("a cashier must be a staff record (T.2): free text and inactive staff are refused")
+        void assignCashier_staffMustExistAndBeActive() {
+            when(tellerRepository.findById(tellerId)).thenReturn(Optional.of(teller));
+            assertThatThrownBy(() -> tellerService.assignCashier(tellerId,
+                    new CashierRequest("STF-0042", null, null, null, true, null, null)))
+                .isInstanceOf(CbaException.class).hasMessageContaining("staff record");
+
+            UUID staffId = UUID.randomUUID();
+            com.cba.office.Staff staff = new com.cba.office.Staff();
+            staff.setId(staffId);
+            staff.setActive(false);
+            when(staffRepository.findById(staffId)).thenReturn(Optional.of(staff));
+            assertThatThrownBy(() -> tellerService.assignCashier(tellerId,
+                    new CashierRequest(staffId.toString(), null, null, null, true, null, null)))
+                .isInstanceOf(CbaException.class).hasMessageContaining("not active");
+            verify(cashierRepository, never()).save(any());
         }
 
         @Test
@@ -391,6 +423,7 @@ class TellerServiceTest {
 
             var resp = tellerService.recordCashTransaction(sessionId, req);
             assertThat(resp).isNotNull();
+            verify(tillOperator).requireCashier(session);
             verify(accountService).deposit(eq(accountId), argThat(a -> a.compareTo(new BigDecimal("200.00")) == 0),
                 any(), eq("teller"));
             verify(accountService, never()).withdraw(any(), any(), any(), any());

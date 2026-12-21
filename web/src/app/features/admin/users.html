@@ -40,6 +40,7 @@
             <th>Email</th>
             <th>Office</th>
             <th>Roles</th>
+            <th>Staff</th>
             <th>Status</th>
             <th class="action-cell">Actions</th>
           </tr>
@@ -48,14 +49,19 @@
           @for (u of filtered; track u.id) {
             <tr class="table-row" [class.row--disabled]="!u.enabled">
               <td class="mono">{{ u.username }}</td>
-              <td>{{ u.firstname }} {{ u.lastname }}</td>
+              <td>{{ u.firstName }} {{ u.lastName }}</td>
               <td class="muted">{{ u.email }}</td>
               <td>{{ u.officeName }}</td>
               <td class="muted">{{ roleNames(u) }}</td>
+              <td [class.muted]="!u.staffName">{{ u.staffName ?? '—' }}</td>
               <td>
                 <app-status-badge [label]="u.enabled ? 'ACTIVE' : 'INACTIVE'" [variant]="u.enabled ? 'success' : 'neutral'"></app-status-badge>
               </td>
               <td class="action-cell">
+                <button class="btn-icon" (click)="openStaffModal(u)" title="Link staff"
+                  [attr.aria-label]="'Link ' + u.username + ' to a staff record'">
+                  <span class="material-icons">badge</span>
+                </button>
                 <button class="btn-icon" (click)="toggleEnabled(u)"
                   [title]="u.enabled ? 'Disable' : 'Enable'">
                   <span class="material-icons">{{ u.enabled ? 'block' : 'check_circle' }}</span>
@@ -79,11 +85,11 @@
     <div class="form-row">
       <div class="form-field form-field--half">
         <label class="form-label">First Name <span class="required">*</span></label>
-        <input class="form-input" [(ngModel)]="form.firstname" placeholder="First name">
+        <input class="form-input" [(ngModel)]="form.firstName" placeholder="First name">
       </div>
       <div class="form-field form-field--half">
         <label class="form-label">Last Name <span class="required">*</span></label>
-        <input class="form-input" [(ngModel)]="form.lastname" placeholder="Last name">
+        <input class="form-input" [(ngModel)]="form.lastName" placeholder="Last name">
       </div>
     </div>
     <div class="form-field">
@@ -99,21 +105,31 @@
       <input class="form-input" type="password" [(ngModel)]="form.password" placeholder="Temporary password">
     </div>
     <div class="form-field">
-      <label class="form-label">Office <span class="required">*</span></label>
+      <label class="form-label">Office</label>
       <select class="form-input" [(ngModel)]="form.officeId">
-        <option value="">Select office…</option>
+        <option value="">No office</option>
         @for (o of offices; track o.id) {
           <option [value]="o.id">{{ o.name }}</option>
         }
       </select>
     </div>
     <div class="form-field">
-      <label class="form-label">Roles</label>
+      <label class="form-label" for="new-user-staff">Staff record</label>
+      <select id="new-user-staff" class="form-input" [(ngModel)]="form.staffId">
+        <option value="">Not a staff member</option>
+        @for (s of staffChoices(null); track s.id) {
+          <option [value]="s.id">{{ s.displayName }}</option>
+        }
+      </select>
+      <p class="form-hint">A teller's user must be their staff record to use the till they are cashier of.</p>
+    </div>
+    <div class="form-field">
+      <label class="form-label">Roles <span class="required">*</span></label>
       <div class="role-chips">
         @for (r of roles; track r.id) {
-          <label class="role-chip" [class.role-chip--selected]="selectedRoleIds.includes(r.id)">
-            <input type="checkbox" [checked]="selectedRoleIds.includes(r.id)"
-              (change)="toggleRoleId(r.id)"> {{ r.name }}
+          <label class="role-chip" [class.role-chip--selected]="selectedRoles.includes(r.name)">
+            <input type="checkbox" [checked]="selectedRoles.includes(r.name)"
+              (change)="toggleRole(r.name)"> {{ r.name }}
           </label>
         }
       </div>
@@ -125,6 +141,29 @@
       <button class="btn-secondary" (click)="closeModal()" [disabled]="modalWorking">Cancel</button>
       <button class="btn-primary" (click)="submitCreate()" [disabled]="modalWorking">
         @if (modalWorking) { <span class="spinner"></span> } Create User
+      </button>
+    </ng-container>
+  </app-dialog>
+}
+
+<!-- Link staff (T.2) -->
+@if (activeModal === 'staff' && linkingUser) {
+  <app-dialog heading="Link staff record" icon="badge" size="sm" (dismiss)="closeModal()">
+    <p>Which staff member is <strong>{{ linkingUser.username }}</strong>? Only the user linked to a till's cashier can put cash through that till.</p>
+    <div class="form-field">
+      <label class="form-label" for="link-user-staff">Staff record</label>
+      <select id="link-user-staff" class="form-input" [(ngModel)]="linkStaffId">
+        <option value="">None (unlink)</option>
+        @for (s of staffChoices(linkingUser); track s.id) {
+          <option [value]="s.id">{{ s.displayName }}</option>
+        }
+      </select>
+    </div>
+    @if (modalError) { <div class="modal__error">{{ modalError }}</div> }
+    <ng-container dialogFooter>
+      <button class="btn-secondary" (click)="closeModal()" [disabled]="modalWorking">Cancel</button>
+      <button class="btn-primary" (click)="submitStaffLink()" [disabled]="modalWorking">
+        @if (modalWorking) { <span class="spinner"></span> } Save
       </button>
     </ng-container>
   </app-dialog>

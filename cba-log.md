@@ -57,6 +57,40 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 133) — 2026-12-21
+**T.2 — a till session belongs to its cashier.**
+
+Found by the automated security review of PR 3a (`recordTermDepositCash`, medium: the session isn't bound to the caller). The gap was older than 3a and wider: on all three cash paths — counter cash, loan cash, term-deposit funding — any ADMIN or TELLER could put cash through **any** open till by naming its session, and open or settle it. No cash row recorded who posted it (`cash_transactions.created_by` was never set). The one-line fix the review suggested couldn't be written: a cashier's `staff_id` was free text, so nothing tied a till to a person. Plan `docs/plans/2026-12-21-t2-till-ownership.md` (approved D1a–D4a). Commit A pinned today's behaviour in `TillOwnershipIT`; commit B flips it.
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| NEW `teller/TillOperator.java` | The one place that decides who may use a till. The caller is the Keycloak `sub` → `platform_users.keycloak_id`, else the signed-in name → `username`; their staff link is compared with the cashier's staff id. `requireCashier`: cash only by the cashier's own user (D1a). `requireCashierOrAdmin`: open and close by the cashier or an ADMIN (D2a). Refusals: `403 SESSION_NOT_OWNED`, `USER_NOT_LINKED`, `CASHIER_NOT_LINKED` (free text fails closed, D4a) |
+| `TellerService` | The checks in open, close and all three cash paths. Each cash row's `created_by` = the actor. Sessions record `opened_by` / `closed_by`, and the close audit records `byCashier`. `assignCashier` requires an active staff record (`STAFF_NOT_FOUND`, `STAFF_INACTIVE`). Responses gain `staffName`, `openedBy`, `closedBy` and `createdBy` |
+| `V78__till_ownership.sql` | `teller_sessions.opened_by` / `closed_by`. A unique partial index on `platform_users.staff_id`; the migration stops if two users already share one. Demo users `admin`/`teller1` renamed to their Keycloak names (D3a), only while untouched |
+| `UserService`, `UserController`, `UserResponse`, `PlatformUserRepository` | NEW `PUT /api/v1/users/{id}/staff` (link, or `null` to unlink; `409 STAFF_ALREADY_LINKED`; audited with ids only). Create checks the same rule. `UserResponse.staffId` / `staffName` |
+| Web `admin/users.*`, `admin.service.ts` | **The Users screen had never worked against the backend:** it read and sent `firstname`/`lastname`, role objects and `roleIds`, and enabled users through `POST /users/{id}?command=enable`, a path that doesn't exist. Now it uses the real contract. Added: a Staff column, a "Staff record" select on create, and a "Link staff" `app-dialog` |
+| Web `teller/*` | Assign cashier chooses a staff member (it was free text, "e.g. STF-0042"). The cashier table and session picker show staff names. `tillError` gives the new codes in plain words. Loan detail already shows the server's message for cash repayment and foreclosure |
+| Tests | `TillOwnershipIT` (4 tests): only the cashier posts on all three paths, an ADMIN can open and close but not post, a free-text cashier and an unlinked user are refused, and the link endpoint plus one-user-per-staff rule work over HTTP. NEW `TillFixture`; `LoanGlPostingIT`'s cash foreclosure uses a linked, signed-in cashier; `TellerServiceTest` (+1). Web: +8 unit tests, and a browser test checks the link request byte for byte |
+| Visual suite | `users.json` fixture moved to the real shape (it had copied the wrong one, which is why nothing caught it); NEW `staff.json`. `admin-users` baselines (v1, v2, list + create dialog) regenerated in the amd64 image and reviewed. The a11y known list has 15 selector renames (a column moved, a hash added) plus the new column's header, the same `th` contrast finding as every header |
+| Docs | api-reference (teller ownership rules, assign-cashier entry, matrix row), Postman (+ "Link user to staff record", notes on assign/open/close/cash, a 403 example), docs-site copies, runbook §9a go-live note + local-docker SQL, CLAUDE.md, plans README |
+
+#### Key Patterns / Decisions
+- **No ADMIN override for cash** (D1a): the till is the custody record behind the over/short posting. An override would bring the gap back for the accounts an auditor checks first. A head teller still opens floats and closes abandoned tills (D2a), and that is recorded.
+- **Identity comes from the token, never the request.** A cashier is matched to a person only through a staff record; text is never matched to a name (D4a).
+- The Users-screen contract fix is beyond the plan: the "Link staff" feature can't be used on a screen that can't list or create users.
+
+#### Raised, not fixed
+- Local docker under the dev auth bypass: tills need `dev-bypass-admin` linked to the cashier's staff record (runbook §9a has the SQL). This is the same limit as maker-checker.
+- The create-user roles come from `/roles` (application roles). The backend assigns them as Keycloak realm roles, which exist only for ADMIN, TELLER and CUSTOMER; any other role is skipped with a log warning, so a user created with only, say, ACCOUNTANT has no realm role and can't call the API.
+
+#### Build Verification
+- Backend `./mvnw clean verify -Pfull-integration -Dupdate.api.snapshot=true`: **1319/1319**, coverage met, SpotBugs 0. The snapshot change is additive (+49 lines).
+- Web: `ng test` **1369/1369**; `ng lint` 7 errors, 57 warnings (none new); Eager check, tokens and colour ratchet unchanged; production build clean. Visual suite (amd64): the Users tests in v1 and v2, list, dialogs and link request, pass.
+
+#### Gate
+- Endpoint surface: NEW `PUT /api/v1/users/{id}/staff`; new 403s on the teller session endpoints and new response fields. api-reference, Postman and their docs-site copies are updated.
+
 ### Session 125 (cont. 132) — 2026-12-21
 **GL posting PR 3a — a term deposit has a term, is funded once, earns its booked rate and stays locked.**
 

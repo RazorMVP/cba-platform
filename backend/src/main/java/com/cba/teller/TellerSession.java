@@ -66,6 +66,13 @@ public class TellerSession {
     @Column(name = "closed_at")
     private Instant closedAt;
 
+    /** The signed-in user who opened the till — its cashier or an ADMIN (T.2). */
+    @Column(name = "opened_by", length = 100, updatable = false)
+    private String openedBy;
+
+    @Column(name = "closed_by", length = 100)
+    private String closedBy;
+
     @Version
     @Column(nullable = false)
     private Long version = 0L;

@@ -4,10 +4,10 @@ import { FormsModule } from '@angular/forms';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge';
 import { DialogComponent } from '../../shared/ui/overlay';
 import {
-  AdminService, PlatformUser, CreateUserRequest, Role, Office,
+  AdminService, PlatformUser, CreateUserRequest, Role, Office, Staff,
 } from './admin.service';
 
-type ModalType = 'create' | 'delete' | null;
+type ModalType = 'create' | 'delete' | 'staff' | null;
 
 @Component({
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -23,6 +23,7 @@ export class UsersComponent implements OnInit {
   users:   PlatformUser[] = [];
   roles:   Role[]         = [];
   offices: Office[]       = [];
+  staff:   Staff[]        = [];
   loading = true;
   error   = '';
 
@@ -33,7 +34,8 @@ export class UsersComponent implements OnInit {
       ? this.users.filter(u =>
           u.username.toLowerCase().includes(q) ||
           u.email.toLowerCase().includes(q) ||
-          `${u.firstname} ${u.lastname}`.toLowerCase().includes(q))
+          `${u.firstName} ${u.lastName}`.toLowerCase().includes(q) ||
+          (u.staffName ?? '').toLowerCase().includes(q))
       : this.users;
   }
 
@@ -45,7 +47,11 @@ export class UsersComponent implements OnInit {
   modalError    = '';
 
   form: CreateUserRequest = this.blankForm();
-  selectedRoleIds: string[] = [];
+  selectedRoles: string[] = [];
+
+  /** "Link staff" dialog (T.2): the user being linked and the staff record picked ('' = none). */
+  linkingUser: PlatformUser | null = null;
+  linkStaffId = '';
 
   ngOnInit(): void {
     this.loadAll();
@@ -58,12 +64,47 @@ export class UsersComponent implements OnInit {
     });
     this.svc.listRoles().subscribe({ next: r => this.roles = r });
     this.svc.listOffices().subscribe({ next: o => this.offices = o });
+    this.svc.listStaff().subscribe({ next: s => this.staff = s });
+  }
+
+  /** Active staff not linked to another user — a staff record has one user (T.2). */
+  staffChoices(forUser: PlatformUser | null): Staff[] {
+    const taken = new Set(this.users.filter(u => u.id !== forUser?.id && u.staffId).map(u => u.staffId));
+    return this.staff.filter(s => s.active && !taken.has(s.id));
+  }
+
+  openStaffModal(u: PlatformUser): void {
+    this.activeModal  = 'staff';
+    this.linkingUser  = u;
+    this.linkStaffId  = u.staffId ?? '';
+    this.modalWorking = false;
+    this.modalError   = '';
+  }
+
+  submitStaffLink(): void {
+    const user = this.linkingUser;
+    if (!user) return;
+    this.modalWorking = true;
+    this.svc.linkUserStaff(user.id, this.linkStaffId || null).subscribe({
+      next: updated => {
+        this.users = this.users.map(x => x.id === updated.id ? updated : x);
+        this.modalWorking = false;
+        this.activeModal  = null;
+      },
+      error: err => {
+        const code = err?.error?.errors?.[0]?.code;
+        this.modalError = code === 'STAFF_ALREADY_LINKED'
+          ? 'That staff member is already linked to another user. Unlink them there first.'
+          : (err?.error?.errors?.[0]?.message ?? 'Could not link the staff record.');
+        this.modalWorking = false;
+      },
+    });
   }
 
   openCreateModal(): void {
     this.activeModal     = 'create';
     this.form            = this.blankForm();
-    this.selectedRoleIds = [];
+    this.selectedRoles   = [];
     this.modalWorking    = false;
     this.modalError      = '';
   }
@@ -76,23 +117,39 @@ export class UsersComponent implements OnInit {
     this.modalError   = '';
   }
 
-  toggleRoleId(id: string): void {
-    this.selectedRoleIds = this.selectedRoleIds.includes(id)
-      ? this.selectedRoleIds.filter(r => r !== id)
-      : [...this.selectedRoleIds, id];
+  /** Roles are sent by name: the backend assigns Keycloak realm roles. */
+  toggleRole(name: string): void {
+    this.selectedRoles = this.selectedRoles.includes(name)
+      ? this.selectedRoles.filter(r => r !== name)
+      : [...this.selectedRoles, name];
   }
 
   submitCreate(): void {
-    if (!this.form.username || !this.form.email || !this.form.password || !this.form.officeId) return;
+    if (!this.form.username || !this.form.email || !this.form.password || !this.form.firstName
+        || !this.form.lastName || this.selectedRoles.length === 0) {
+      this.modalError = 'Fill in the name, username, email, password and at least one role.';
+      return;
+    }
     this.modalWorking = true;
-    const req: CreateUserRequest = { ...this.form, roleIds: this.selectedRoleIds };
+    const req: CreateUserRequest = {
+      ...this.form,
+      roles: this.selectedRoles,
+      officeId: this.form.officeId || null,
+      staffId: this.form.staffId || null,
+    };
     this.svc.createUser(req).subscribe({
       next: u => {
         this.users = [...this.users, u];
         this.modalWorking = false;
         this.activeModal  = null;
       },
-      error: () => { this.modalError = 'Failed to create user.'; this.modalWorking = false; },
+      error: err => {
+        const code = err?.error?.errors?.[0]?.code;
+        this.modalError = code === 'STAFF_ALREADY_LINKED'
+          ? 'That staff member is already linked to another user.'
+          : (err?.error?.errors?.[0]?.message ?? 'Failed to create user.');
+        this.modalWorking = false;
+      },
     });
   }
 
@@ -109,10 +166,11 @@ export class UsersComponent implements OnInit {
   }
 
   toggleEnabled(u: PlatformUser): void {
+    const enabled = !u.enabled;
     const call = u.enabled ? this.svc.disableUser(u.id) : this.svc.enableUser(u.id);
     call.subscribe({
-      next: updated => {
-        this.users = this.users.map(x => x.id === updated.id ? updated : x);
+      next: () => {
+        this.users = this.users.map(x => x.id === u.id ? { ...x, enabled } : x);
       },
     });
   }
@@ -120,10 +178,10 @@ export class UsersComponent implements OnInit {
   closeModal(): void { if (!this.modalWorking) this.activeModal = null; }
 
   roleNames(u: PlatformUser): string {
-    return u.roles.map(r => r.name).join(', ') || '—';
+    return (u.roles ?? []).join(', ') || '—';
   }
 
   private blankForm(): CreateUserRequest {
-    return { username: '', firstname: '', lastname: '', email: '', password: '', officeId: '', roleIds: [] };
+    return { username: '', firstName: '', lastName: '', email: '', password: '', roles: [], officeId: '', staffId: '' };
   }
 }

@@ -38,6 +38,8 @@ public class TellerService {
     private final AccountGlPosting accountGlPosting;
     private final AuditLogService auditLogService;
     private final com.cba.accounting.FunctionalCurrency functionalCurrency;
+    private final TillOperator tillOperator;
+    private final com.cba.office.StaffRepository staffRepository;
 
     // ── Teller CRUD ──────────────────────────────────────────────────
 
@@ -94,7 +96,7 @@ public class TellerService {
     public List<CashierResponse> getCashiers(UUID tellerId) {
         findTellerById(tellerId);
         return cashierRepository.findByTellerId(tellerId)
-                .stream().map(CashierResponse::from).toList();
+                .stream().map(this::toResponse).toList();
     }
 
     @Transactional
@@ -105,9 +107,20 @@ public class TellerService {
                     "Teller " + tellerId + " is not active — cannot assign cashiers");
         }
 
+        // A cashier is a staff record (T.2, D4a): the till check matches the signed-in user to it through
+        // platform_users.staff_id, so free text would make the till unusable by anyone.
+        UUID staffId = TillOperator.parse(request.staffId());
+        com.cba.office.Staff staff = staffId == null ? null : staffRepository.findById(staffId).orElse(null);
+        if (staff == null) {
+            throw CbaException.badRequest("STAFF_NOT_FOUND", "staffId must be the id of a staff record");
+        }
+        if (!staff.isActive()) {
+            throw CbaException.badRequest("STAFF_INACTIVE", "Staff member " + staffId + " is not active");
+        }
+
         Cashier cashier = new Cashier();
         cashier.setTeller(teller);
-        cashier.setStaffId(request.staffId());
+        cashier.setStaffId(staffId.toString());
         cashier.setDescription(request.description());
         cashier.setStartDate(request.startDate() != null ? request.startDate() : BankTime.today());
         cashier.setEndDate(request.endDate());
@@ -117,7 +130,7 @@ public class TellerService {
 
         Cashier saved = cashierRepository.save(cashier);
         auditLogService.log("Cashier", saved.getId().toString(), "ASSIGN", null, auditOf(saved));
-        return CashierResponse.from(saved);
+        return CashierResponse.from(saved, staff.getDisplayName());
     }
 
     // ── Session lifecycle ────────────────────────────────────────────
@@ -145,20 +158,26 @@ public class TellerService {
         TellerSession session = new TellerSession();
         session.setTeller(teller);
         session.setCashier(cashier);
+        // The cashier opens their own till, or an ADMIN issues the float (T.2, D2a).
+        boolean byCashier = tillOperator.requireCashierOrAdmin(session);
+        session.setOpenedBy(tillOperator.actor());
         session.setSessionDate(today);
         session.setOpeningBalance(request.openingBalance());
         session.setCurrencyCode(functionalCurrency.resolve(request.currencyCode(), null));
         session.setStatus(SessionStatus.OPEN);
 
         TellerSession saved = sessionRepository.save(session);
-        auditLogService.log("TellerSession", saved.getId().toString(), "OPEN",
-                null, AuditValues.of("openingBalance", request.openingBalance()));
+        auditLogService.log("TellerSession", saved.getId().toString(), "OPEN", null,
+                AuditValues.of("openingBalance", request.openingBalance(), "openedBy", saved.getOpenedBy(),
+                        "byCashier", byCashier));
         return SessionResponse.from(saved);
     }
 
     @Transactional
     public SessionResponse closeSession(UUID sessionId, CloseSessionRequest request) {
         TellerSession session = findSessionById(sessionId);
+        // The cashier settles their own till, or an ADMIN closes an abandoned one (T.2, D2a).
+        boolean byCashier = tillOperator.requireCashierOrAdmin(session);
 
         if (session.getStatus() != SessionStatus.OPEN) {
             throw CbaException.conflict("SESSION_NOT_OPEN",
@@ -175,6 +194,7 @@ public class TellerService {
         session.setSettlementNote(request.settlementNote());
         session.setStatus(SessionStatus.CLOSED);
         session.setClosedAt(Instant.now());
+        session.setClosedBy(tillOperator.actor());
 
         TellerSession saved = sessionRepository.save(session);
         // The count is the fact: book the difference so Cash at Teller matches the till.
@@ -184,7 +204,8 @@ public class TellerService {
                     + " at session close", sessionId);
         }
         auditLogService.log("TellerSession", sessionId.toString(), "CLOSE",
-                null, AuditValues.of("closingBalance", expectedClosing, "difference", session.getDifference()));
+                null, AuditValues.of("closingBalance", expectedClosing, "difference", session.getDifference(),
+                        "closedBy", session.getClosedBy(), "byCashier", byCashier));
         return SessionResponse.from(saved);
     }
 
@@ -205,6 +226,7 @@ public class TellerService {
     @Transactional
     public CashTransactionResponse recordCashTransaction(UUID sessionId, CashTransactionRequest request) {
         TellerSession session = findSessionById(sessionId);
+        tillOperator.requireCashier(session);
 
         if (session.getStatus() != SessionStatus.OPEN) {
             throw CbaException.badRequest("SESSION_NOT_OPEN",
@@ -251,6 +273,7 @@ public class TellerService {
         tx.setCurrencyCode(currency);
         tx.setDescription(request.description());
         tx.setReferenceNumber(referenceNumbers.next(ReferenceKind.TELLER_CASH));
+        tx.setCreatedBy(tillOperator.actor());
 
         CashTransaction saved = cashTransactionRepository.save(tx);
         auditLogService.log("CashTransaction", saved.getId().toString(), "RECORD", null, auditOf(saved));
@@ -268,6 +291,7 @@ public class TellerService {
     public String recordLoanCash(UUID sessionId, CashTransactionType type, BigDecimal amount,
                                  String currency, UUID loanId, String description) {
         TellerSession session = findSessionById(sessionId);
+        tillOperator.requireCashier(session);
         if (session.getStatus() != SessionStatus.OPEN) {
             throw CbaException.badRequest("SESSION_NOT_OPEN",
                     "Session " + sessionId + " is closed — cannot record transactions");
@@ -286,6 +310,7 @@ public class TellerService {
         tx.setCurrencyCode(session.getCurrencyCode());
         tx.setDescription(description);
         tx.setReferenceNumber(referenceNumbers.next(ReferenceKind.TELLER_CASH));
+        tx.setCreatedBy(tillOperator.actor());
         CashTransaction saved = cashTransactionRepository.save(tx);
         auditLogService.log("CashTransaction", saved.getId().toString(), "RECORD", null,
                 AuditValues.of("loanId", loanId, "type", type, "amount", amount));
@@ -302,6 +327,7 @@ public class TellerService {
      */
     public String recordTermDepositCash(UUID sessionId, BigDecimal amount, Account account, String description) {
         TellerSession session = findSessionById(sessionId);
+        tillOperator.requireCashier(session);
         if (session.getStatus() != SessionStatus.OPEN) {
             throw CbaException.badRequest("SESSION_NOT_OPEN",
                     "Session " + sessionId + " is closed — cannot record transactions");
@@ -320,6 +346,7 @@ public class TellerService {
         tx.setCurrencyCode(session.getCurrencyCode());
         tx.setDescription(description);
         tx.setReferenceNumber(referenceNumbers.next(ReferenceKind.TELLER_CASH));
+        tx.setCreatedBy(tillOperator.actor());
         CashTransaction saved = cashTransactionRepository.save(tx);
         auditLogService.log("CashTransaction", saved.getId().toString(), "RECORD", null, auditOf(saved));
         return saved.getReferenceNumber();
@@ -333,6 +360,13 @@ public class TellerService {
     }
 
     // ── Private helpers ──────────────────────────────────────────────
+
+    private CashierResponse toResponse(Cashier c) {
+        UUID staffId = TillOperator.parse(c.getStaffId());
+        String name = staffId == null ? null
+                : staffRepository.findById(staffId).map(com.cba.office.Staff::getDisplayName).orElse(null);
+        return CashierResponse.from(c, name);
+    }
 
     private Teller findTellerById(UUID id) {
         return tellerRepository.findById(id)

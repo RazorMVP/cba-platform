@@ -66,9 +66,7 @@ public class UserService {
             user.setOffice(office);
         }
         if (req.staffId() != null) {
-            Staff staff = staffRepository.findById(req.staffId())
-                    .orElseThrow(() -> CbaException.notFound("Staff", req.staffId().toString()));
-            user.setStaff(staff);
+            user.setStaff(unlinkedStaff(req.staffId(), null));
         }
 
         PlatformUser saved = userRepository.save(user);
@@ -110,6 +108,35 @@ public class UserService {
         }
         userRepository.delete(user);
         auditLogService.log("USER", id.toString(), "DELETED", null, "username=" + user.getUsername());
+    }
+
+    /**
+     * Links a user to the staff record they are, or unlinks them ({@code staffId} null). A till's cashier is a staff
+     * record, and only the user linked to it can put cash through that till (T.2) — so a staff record has at most
+     * one user ({@code 409 STAFF_ALREADY_LINKED}).
+     */
+    @Transactional
+    public UserResponse linkStaff(UUID id, UUID staffId) {
+        PlatformUser user = findOrThrow(id);
+        UUID before = user.getStaff() == null ? null : user.getStaff().getId();
+        user.setStaff(staffId == null ? null : unlinkedStaff(staffId, id));
+        PlatformUser saved = userRepository.save(user);
+        auditLogService.log("USER", id.toString(), "STAFF_LINKED",
+                com.cba.audit.AuditValues.of("staffId", before), com.cba.audit.AuditValues.of("staffId", staffId));
+        return UserResponse.from(saved);
+    }
+
+    /** The staff record, provided no other user is linked to it. */
+    private Staff unlinkedStaff(UUID staffId, UUID userId) {
+        Staff staff = staffRepository.findById(staffId)
+                .orElseThrow(() -> CbaException.notFound("Staff", staffId.toString()));
+        userRepository.findByStaffId(staffId)
+                .filter(other -> !other.getId().equals(userId))
+                .ifPresent(other -> {
+                    throw CbaException.conflict("STAFF_ALREADY_LINKED",
+                            "Staff member " + staffId + " is already linked to another user");
+                });
+        return staff;
     }
 
     // ── Keycloak helpers ──────────────────────────────────────────────────────

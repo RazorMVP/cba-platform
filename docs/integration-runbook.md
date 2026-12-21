@@ -227,6 +227,15 @@ Legend for **State**:
 
 ### 9a. Before the first deploy — service-credential checklist
 
+> **Tills belong to their cashiers (T.2, cont. 133):** before anyone opens a till, link every teller's user to their
+> staff record (Admin → Users → Link staff, or `PUT /api/v1/users/{id}/staff`) and assign each cashier by choosing the
+> staff member. A cashier assigned before T.2 with free text answers `403 CASHIER_NOT_LINKED` until it is assigned
+> again; a user with no staff record gets `403 USER_NOT_LINKED`. Only the cashier's own user can put cash through a
+> till — an ADMIN can open and close it but not post. **Local docker:** under the dev auth bypass every request is
+> `dev-bypass-admin`, so link that name to the cashier's staff record to use a till locally:
+> `INSERT INTO platform_users (username, email, first_name, last_name, staff_id) VALUES ('dev-bypass-admin',
+> 'dev@example.com', 'Dev', 'Admin', '<staff id>');`
+
 > **The bank's time zone (Z.1, cont. 127; card-service Z.2, cont. 128):** set **`BANK_TIME_ZONE`** to the same value in backend `backend-config` **and** `card-service-config` (default `Africa/Lagos`)
 > to the zone of the bank's head office **before go-live**. It decides every business date, the nightly CoB (23:55 in that
 > zone) and SQL `CURRENT_DATE`; an unknown zone refuses to start. Changing it later is a restart and moves the day boundary

@@ -86,6 +86,18 @@ public class CustomerController {
         return ResponseEntity.ok(ApiResponse.ok(customerService.updateKycStatus(id, request)));
     }
 
+    /** Body of {@code PUT /customers/{id}/withholding-tax-exemption}. */
+    public record WithholdingTaxExemptionRequest(@jakarta.validation.constraints.NotNull Boolean exempt) {}
+
+    @PutMapping("/{id}/withholding-tax-exemption")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Exempt a customer from withholding tax on deposit interest, or end the exemption")
+    public ResponseEntity<ApiResponse<CustomerResponse>> setWithholdingTaxExemption(
+            @PathVariable UUID id,
+            @Valid @RequestBody WithholdingTaxExemptionRequest request) {
+        return ResponseEntity.ok(ApiResponse.ok(customerService.setWithholdingTaxExempt(id, request.exempt())));
+    }
+
     // ── Commands (Mifos pattern) ──────────────────────────────────────────────
 
     /**

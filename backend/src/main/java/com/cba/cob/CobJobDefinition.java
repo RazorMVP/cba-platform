@@ -28,7 +28,10 @@ public enum CobJobDefinition {
                      "holdExpiryBatchJob"),
     INTEREST_ACCRUAL("interestAccrualJob", "Interest Accrual",
                      "interestAccrualBatchJob"),
-    ARREARS         ("arrearsClassificationJob", "Arrears Classification",
+    /** After interest accrual: pays a term deposit's interest, takes withholding tax, applies its instruction. */
+    TERM_DEPOSIT_MATURITY("termDepositMaturityJob", "Term Deposit Maturity",
+                     "termDepositMaturityBatchJob"),
+    ARREARS        ("arrearsClassificationJob", "Arrears Classification",
                      "arrearsClassificationBatchJob"),
     /** After arrears (days past due are current); before FX revaluation (posts income). */
     LOAN_ACCRUAL    ("loanAccrualJob", "Loan Interest Accrual",

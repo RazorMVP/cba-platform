@@ -616,6 +616,108 @@
           ]
         },
         {
+          "name": "Set Withholding Tax Exemption",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"exempt\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/customers/:id/withholding-tax-exemption",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "customers",
+                ":id",
+                "withholding-tax-exemption"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{customerId}}"
+                }
+              ]
+            },
+            "description": "PR 3b. Exempts a customer from withholding tax on deposit interest (or ends the exemption) \u2014 on evidence the bank keeps outside the system. An exempt customer's term deposits are paid gross at maturity; otherwise withholding tax at the global configuration withholding-tax-on-deposit-interest (default 10 %) is taken and owed on GL 2600. The customer response carries withholdingTaxExempt. exempt missing \u2192 400. Audited WITHHOLDING_TAX_EXEMPTION_CHANGED. Role: ADMIN."
+          },
+          "response": [
+            {
+              "name": "200 OK \u2014 exempt",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"exempt\": true\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/customers/:id/withholding-tax-exemption",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "customers",
+                    ":id",
+                    "withholding-tax-exemption"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "{{customerId}}"
+                    }
+                  ]
+                },
+                "description": "PR 3b. Exempts a customer from withholding tax on deposit interest (or ends the exemption) \u2014 on evidence the bank keeps outside the system. An exempt customer's term deposits are paid gross at maturity; otherwise withholding tax at the global configuration withholding-tax-on-deposit-interest (default 10 %) is taken and owed on GL 2600. The customer response carries withholdingTaxExempt. exempt missing \u2192 400. Audited WITHHOLDING_TAX_EXEMPTION_CHANGED. Role: ADMIN."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": \"customer-uuid\",\n    \"kycStatus\": \"ACTIVE\",\n    \"withholdingTaxExempt\": true\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
+            }
+          ]
+        },
+        {
           "name": "Execute Customer Command",
           "request": {
             "method": "POST",
@@ -2697,6 +2799,166 @@
                 }
               ],
               "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": [\n    {\n      \"code\": \"FUNDING_REQUIRED\",\n      \"message\": \"A term deposit is activated with its principal: send exactly one of fundingAccountId or tellerSessionId\",\n      \"field\": null\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "Change Term Deposit Maturity Instruction",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"maturityInstruction\": \"TRANSFER_TO_SAVINGS\",\n  \"maturityTargetAccountId\": \"{{accountId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/accounts/:id/term/maturity-instruction",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts",
+                ":id",
+                "term",
+                "maturity-instruction"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{termDepositId}}"
+                }
+              ]
+            },
+            "description": "PR 3b. Changes what a term deposit does at maturity, while the term is pending or running and up to the day before the maturity date (on that date the nightly termDepositMaturityJob may already be applying the old one \u2192 409 MATURITY_INSTRUCTION_LOCKED). Same rules as at opening: no instruction \u2192 400 MATURITY_INSTRUCTION_REQUIRED; TRANSFER_TO_SAVINGS or RENEW_PRINCIPAL without maturityTargetAccountId \u2192 400 MATURITY_TARGET_REQUIRED; a target that isn't the same customer's, in the deposit's currency, or is a term deposit \u2192 400 INVALID_MATURITY_TARGET; not a term deposit \u2192 400 NOT_A_TERM_DEPOSIT; matured/renewed \u2192 409 TERM_NOT_RUNNING; a frozen, dormant, closed or rejected account \u2192 409 ACCOUNT_NOT_ACTIVE. Audited MATURITY_INSTRUCTION_CHANGED. Roles: ADMIN, TELLER."
+          },
+          "response": [
+            {
+              "name": "200 OK \u2014 instruction changed",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"maturityInstruction\": \"TRANSFER_TO_SAVINGS\",\n  \"maturityTargetAccountId\": \"{{accountId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/accounts/:id/term/maturity-instruction",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "accounts",
+                    ":id",
+                    "term",
+                    "maturity-instruction"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "{{termDepositId}}"
+                    }
+                  ]
+                },
+                "description": "PR 3b. Changes what a term deposit does at maturity, while the term is pending or running and up to the day before the maturity date (on that date the nightly termDepositMaturityJob may already be applying the old one \u2192 409 MATURITY_INSTRUCTION_LOCKED). Same rules as at opening: no instruction \u2192 400 MATURITY_INSTRUCTION_REQUIRED; TRANSFER_TO_SAVINGS or RENEW_PRINCIPAL without maturityTargetAccountId \u2192 400 MATURITY_TARGET_REQUIRED; a target that isn't the same customer's, in the deposit's currency, or is a term deposit \u2192 400 INVALID_MATURITY_TARGET; not a term deposit \u2192 400 NOT_A_TERM_DEPOSIT; matured/renewed \u2192 409 TERM_NOT_RUNNING. Audited MATURITY_INSTRUCTION_CHANGED. Roles: ADMIN, TELLER."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": \"fd-uuid\",\n    \"status\": \"ACTIVE\",\n    \"term\": {\n      \"status\": \"ACTIVE\",\n      \"maturityDate\": \"2027-12-21\",\n      \"maturityInstruction\": \"TRANSFER_TO_SAVINGS\",\n      \"maturityTargetAccountId\": \"savings-uuid\",\n      \"renewalCount\": 0\n    }\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
+            },
+            {
+              "name": "409 \u2014 on the maturity date",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"maturityInstruction\": \"TRANSFER_TO_SAVINGS\",\n  \"maturityTargetAccountId\": \"{{accountId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/accounts/:id/term/maturity-instruction",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "accounts",
+                    ":id",
+                    "term",
+                    "maturity-instruction"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "{{termDepositId}}"
+                    }
+                  ]
+                },
+                "description": "PR 3b. Changes what a term deposit does at maturity, while the term is pending or running and up to the day before the maturity date (on that date the nightly termDepositMaturityJob may already be applying the old one \u2192 409 MATURITY_INSTRUCTION_LOCKED). Same rules as at opening: no instruction \u2192 400 MATURITY_INSTRUCTION_REQUIRED; TRANSFER_TO_SAVINGS or RENEW_PRINCIPAL without maturityTargetAccountId \u2192 400 MATURITY_TARGET_REQUIRED; a target that isn't the same customer's, in the deposit's currency, or is a term deposit \u2192 400 INVALID_MATURITY_TARGET; not a term deposit \u2192 400 NOT_A_TERM_DEPOSIT; matured/renewed \u2192 409 TERM_NOT_RUNNING. Audited MATURITY_INSTRUCTION_CHANGED. Roles: ADMIN, TELLER."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": [\n    {\n      \"code\": \"MATURITY_INSTRUCTION_LOCKED\",\n      \"message\": \"The maturity instruction can be changed up to the day before maturity (2027-12-21)\",\n      \"field\": null\n    }\n  ]\n}"
             }
           ]
         },

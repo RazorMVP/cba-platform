@@ -33,5 +33,7 @@ public record CustomerResponse(
         String transferNote,
         // Timestamps
         Instant createdAt,
-        Instant updatedAt
+        Instant updatedAt,
+        /** No withholding tax on this customer's deposit interest (PR 3b). */
+        boolean withholdingTaxExempt
 ) {}

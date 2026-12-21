@@ -4891,6 +4891,8 @@ components:
           type: "string"
         withdrawalReason:
           type: "string"
+        withholdingTaxExempt:
+          type: "boolean"
       type: "object"
     CustomerCommandRequest:
       properties:
@@ -4974,6 +4976,8 @@ components:
           type: "string"
         withdrawalReason:
           type: "string"
+        withholdingTaxExempt:
+          type: "boolean"
       type: "object"
     CustomerRiskScore:
       properties:
@@ -8121,6 +8125,19 @@ components:
       - "currencyCode"
       - "debits"
       - "transactionDate"
+      type: "object"
+    MaturityInstructionRequest:
+      properties:
+        maturityInstruction:
+          enum:
+          - "HOLD"
+          - "TRANSFER_TO_SAVINGS"
+          - "RENEW_PRINCIPAL"
+          - "RENEW_PRINCIPAL_AND_INTEREST"
+          type: "string"
+        maturityTargetAccountId:
+          format: "uuid"
+          type: "string"
       type: "object"
     Note:
       properties:
@@ -12390,6 +12407,9 @@ components:
           - "PREPAID_CARD_LOAD"
           - "PREPAID_CARD_UNLOAD"
           - "TERM_DEPOSIT_FUNDING"
+          - "TERM_INTEREST_CREDIT"
+          - "WITHHOLDING_TAX"
+          - "MATURITY_TRANSFER"
           type: "string"
         valueDate:
           format: "date"
@@ -12935,6 +12955,13 @@ components:
           type: "string"
         name:
           type: "string"
+      type: "object"
+    WithholdingTaxExemptionRequest:
+      properties:
+        exempt:
+          type: "boolean"
+      required:
+      - "exempt"
       type: "object"
     WriteOffRequest:
       properties:
@@ -13723,6 +13750,35 @@ paths:
         \ this account"
       tags:
       - "Accounts"
+  /api/v1/accounts/{id}/term/maturity-instruction:
+    put:
+      operationId: "changeMaturityInstruction"
+      parameters:
+      - in: "path"
+        name: "id"
+        required: true
+        schema:
+          format: "uuid"
+          type: "string"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MaturityInstructionRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseAccountResponse"
+          description: "OK"
+      security:
+      - oauth2: []
+      summary: "Change a term deposit's maturity instruction (up to the day before\
+        \ maturity)"
+      tags:
+      - "Accounts"
   /api/v1/accounts/{id}/transactions:
     get:
       operationId: "getTransactions_1"
@@ -13753,6 +13809,9 @@ paths:
           - "PREPAID_CARD_LOAD"
           - "PREPAID_CARD_UNLOAD"
           - "TERM_DEPOSIT_FUNDING"
+          - "TERM_INTEREST_CREDIT"
+          - "WITHHOLDING_TAX"
+          - "MATURITY_TRANSFER"
           type: "string"
       - in: "query"
         name: "pageable"
@@ -15628,6 +15687,35 @@ paths:
       security:
       - oauth2: []
       summary: "Update customer KYC status (direct override)"
+      tags:
+      - "Customers"
+  /api/v1/customers/{id}/withholding-tax-exemption:
+    put:
+      operationId: "setWithholdingTaxExemption"
+      parameters:
+      - in: "path"
+        name: "id"
+        required: true
+        schema:
+          format: "uuid"
+          type: "string"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WithholdingTaxExemptionRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseCustomerResponse"
+          description: "OK"
+      security:
+      - oauth2: []
+      summary: "Exempt a customer from withholding tax on deposit interest, or end\
+        \ the exemption"
       tags:
       - "Customers"
   /api/v1/dashboard:

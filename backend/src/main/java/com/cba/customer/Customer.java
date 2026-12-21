@@ -76,6 +76,13 @@ public class Customer extends AuditableEntity {
     @Column(name = "notes", columnDefinition = "TEXT")
     private String notes;
 
+    /**
+     * No withholding tax is taken from this customer's deposit interest (PR 3b, D4a) — e.g. a body exempt under the
+     * Nigeria Tax Act 2025. Set only through {@code PUT /customers/{id}/withholding-tax-exemption} (ADMIN).
+     */
+    @Column(name = "withholding_tax_exempt", nullable = false)
+    private boolean withholdingTaxExempt;
+
     /** Keycloak user UUID (JWT `sub` claim) — set when customer registers for self-service. */
     @Column(name = "keycloak_id", unique = true, length = 100)
     private String keycloakId;

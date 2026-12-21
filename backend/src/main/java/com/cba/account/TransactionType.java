@@ -21,5 +21,11 @@ public enum TransactionType {
     /** A prepaid card wallet balance redeemed back to the account. */
     PREPAID_CARD_UNLOAD,
     /** A term deposit's principal moved in from the customer's own account when it is activated (PR 3a, D5a). */
-    TERM_DEPOSIT_FUNDING
+    TERM_DEPOSIT_FUNDING,
+    /** A term deposit's interest paid to the account at maturity (PR 3b): DR 2003 Interest Payable. */
+    TERM_INTEREST_CREDIT,
+    /** Withholding tax taken from deposit interest when it is paid (PR 3b, D4a): CR 2600. */
+    WITHHOLDING_TAX,
+    /** A matured term deposit's money moved to the account named in its maturity instruction (PR 3b). */
+    MATURITY_TRANSFER
 }

@@ -205,7 +205,7 @@ class CobJobsIT extends AbstractIntegrationTest {
 
         assertThat(executions).extracting(e -> e.getJobInstance().getJobName()).containsExactly(
                 "standingOrderExecutionJob", "dormancyClassificationJob", "holdExpiryJob",
-                "interestAccrualJob", "arrearsClassificationJob", "loanAccrualJob",
+                "interestAccrualJob", "termDepositMaturityJob", "arrearsClassificationJob", "loanAccrualJob",
                 "loanImpairmentJob", "regulatoryRiskReserveJob", "fxRevaluationJob");
         assertThat(executions).allSatisfy(e -> assertThat(e.getStatus()).isEqualTo(BatchStatus.COMPLETED));
         for (int i = 1; i < executions.size(); i++) {
@@ -226,7 +226,7 @@ class CobJobsIT extends AbstractIntegrationTest {
 
         assertThat(jobs).extracting(CobJobView::jobName).containsExactly(
                 "standingOrderExecutionJob", "dormancyClassificationJob", "holdExpiryJob",
-                "interestAccrualJob", "arrearsClassificationJob", "loanAccrualJob",
+                "interestAccrualJob", "termDepositMaturityJob", "arrearsClassificationJob", "loanAccrualJob",
                 "loanImpairmentJob", "regulatoryRiskReserveJob", "fxRevaluationJob");
         assertThat(jobs).allSatisfy(job -> {
             assertThat(job.displayName()).isNotBlank();

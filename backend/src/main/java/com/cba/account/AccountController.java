@@ -121,6 +121,17 @@ public class AccountController {
         return ResponseEntity.ok(ApiResponse.ok(response));
     }
 
+    @PutMapping("/{id}/term/maturity-instruction")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TELLER')")
+    @Operation(summary = "Change a term deposit's maturity instruction (up to the day before maturity)")
+    public ResponseEntity<ApiResponse<AccountResponse>> changeMaturityInstruction(
+            @PathVariable UUID id,
+            @RequestBody com.cba.account.term.TermDepositService.MaturityInstructionRequest body,
+            org.springframework.security.core.Authentication auth) {
+        String actor = auth != null ? auth.getName() : "system";
+        return ResponseEntity.ok(ApiResponse.ok(termDepositService.changeMaturityInstruction(id, body, actor)));
+    }
+
     @PutMapping("/{id}/status")
     @PreAuthorize("hasAnyRole('ADMIN', 'TELLER')")
     @Operation(summary = "Change account status (ACTIVE, FROZEN, DORMANT, CLOSED)")

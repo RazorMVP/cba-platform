@@ -20,4 +20,11 @@ public interface DepositAccountTermRepository extends JpaRepository<DepositAccou
 
     /** CoB reader: accrual changes amounts, never status, so paging is stable. */
     Page<DepositAccountTerm> findByStatus(DepositAccountTerm.Status status, Pageable pageable);
+
+    /** Running terms whose maturity date has come (PR 3b): the nightly maturity job's work, oldest first. */
+    @org.springframework.data.jpa.repository.Query("""
+            SELECT t.id FROM DepositAccountTerm t
+            WHERE t.status = com.cba.account.term.DepositAccountTerm.Status.ACTIVE AND t.maturityDate <= :date
+            ORDER BY t.maturityDate, t.id""")
+    java.util.List<UUID> findIdsDueForMaturity(@org.springframework.data.repository.query.Param("date") java.time.LocalDate date);
 }

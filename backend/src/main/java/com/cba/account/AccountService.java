@@ -134,25 +134,8 @@ public class AccountService {
                 request.depositPeriod() == null ? 0 : request.depositPeriod(), request.depositPeriodType(),
                 product.getMinDepositTerm() == null ? 0 : product.getMinDepositTerm(), product.getMinDepositTermType(),
                 product.getMaxDepositTerm(), product.getMaxDepositTermType());
-        if (request.maturityInstruction() == null) {
-            throw CbaException.badRequest("MATURITY_INSTRUCTION_REQUIRED",
-                    "A term deposit needs a maturityInstruction: HOLD, TRANSFER_TO_SAVINGS, RENEW_PRINCIPAL or RENEW_PRINCIPAL_AND_INTEREST");
-        }
         UUID target = request.maturityTargetAccountId();
-        if (request.maturityInstruction() == DepositAccountTerm.MaturityInstruction.TRANSFER_TO_SAVINGS && target == null) {
-            throw CbaException.badRequest("MATURITY_TARGET_REQUIRED",
-                    "TRANSFER_TO_SAVINGS needs maturityTargetAccountId: the account the money goes to at maturity");
-        }
-        if (target != null) {
-            Account t = accountRepository.findById(target)
-                    .orElseThrow(() -> CbaException.badRequest("INVALID_MATURITY_TARGET", "maturityTargetAccountId " + target + " not found"));
-            if (!t.getCustomer().getId().equals(customer.getId()) || !t.getCurrencyCode().equals(product.getCurrencyCode())
-                    || t.isTermDeposit()) {
-                throw CbaException.badRequest("INVALID_MATURITY_TARGET",
-                        "The maturity target must be another account of the same customer, in " + product.getCurrencyCode()
-                                + ", that is not a term deposit");
-            }
-        }
+        requireMaturityInstruction(request.maturityInstruction(), target, customer.getId(), product.getCurrencyCode());
         DepositAccountTerm term = new DepositAccountTerm();
         term.setPrincipal(request.depositAmount());
         term.setBookedRate(product.getInterestRate() == null ? BigDecimal.ZERO : product.getInterestRate());
@@ -162,6 +145,39 @@ public class AccountService {
         term.setMaturityTargetAccountId(target);
         term.setStatus(DepositAccountTerm.Status.PENDING);
         return term;
+    }
+
+    /**
+     * What a term deposit does at maturity, and where its money goes (PR 3a, 3b). TRANSFER_TO_SAVINGS and
+     * RENEW_PRINCIPAL need a target — the whole payout, or the net interest, has to go to an account the customer can
+     * use; it must be the same customer's, in the deposit's currency, and not a term deposit.
+     */
+    public void requireMaturityInstruction(DepositAccountTerm.MaturityInstruction instruction, UUID target,
+                                           UUID customerId, String currency) {
+        if (instruction == null) {
+            throw CbaException.badRequest("MATURITY_INSTRUCTION_REQUIRED",
+                    "A term deposit needs a maturityInstruction: HOLD, TRANSFER_TO_SAVINGS, RENEW_PRINCIPAL or RENEW_PRINCIPAL_AND_INTEREST");
+        }
+        if (target == null && (instruction == DepositAccountTerm.MaturityInstruction.TRANSFER_TO_SAVINGS
+                || instruction == DepositAccountTerm.MaturityInstruction.RENEW_PRINCIPAL)) {
+            throw CbaException.badRequest("MATURITY_TARGET_REQUIRED", instruction
+                    + " needs maturityTargetAccountId: the account the money goes to at maturity");
+        }
+        if (target != null) {
+            Account t = accountRepository.findById(target)
+                    .orElseThrow(() -> CbaException.badRequest("INVALID_MATURITY_TARGET", "maturityTargetAccountId " + target + " not found"));
+            if (!t.getCustomer().getId().equals(customerId) || !t.getCurrencyCode().equals(currency) || t.isTermDeposit()) {
+                throw CbaException.badRequest("INVALID_MATURITY_TARGET",
+                        "The maturity target must be another account of the same customer, in " + currency
+                                + ", that is not a term deposit");
+            }
+        }
+    }
+
+    /** The total of the account's active holds (liens). */
+    @Transactional(readOnly = true)
+    public BigDecimal activeHolds(UUID accountId) {
+        return accountHoldRepository.sumActiveHoldsByAccount(accountId);
     }
 
     @Transactional(readOnly = true)

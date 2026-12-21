@@ -108,6 +108,6 @@ public class CardController {
             @NotNull String pan,
             @NotNull String expiryDate,
             // No cvv: card-service doesn't store it (backlog 2 PR B, D1a); a cvv sent by an older client is ignored.
-            /** ISO 4217 numeric currency code for card limits (e.g. "840"=USD, "404"=KES, "288"=GHS). Required. */
-            @NotNull String currencyCode) {}
+            /** The card's currency, ISO 4217 numeric or alphabetic (566 or NGN; stored alphabetic). Required. */
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, example = "NGN") String currencyCode) {}
 }

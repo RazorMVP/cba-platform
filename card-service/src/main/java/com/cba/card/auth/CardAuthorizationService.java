@@ -917,22 +917,7 @@ public class CardAuthorizationService {
 
     /** An ISO 4217 currency from a numeric (DE49, "840") or alphabetic ("USD") code; null if unknown. */
     public static java.util.Currency currency(String code) {
-        if (code == null || code.isBlank()) return null;
-        String c = code.trim();
-        if (c.chars().allMatch(Character::isDigit)) {
-            int numeric = Integer.parseInt(c);
-            // "000" is no currency (JDK reports 0 for codes without an ISO number); a number shared by an old and a
-            // new code (532 ANG/XCG, 891) takes the alphabetically first, so the answer never depends on set order.
-            if (numeric <= 0) return null;
-            return java.util.Currency.getAvailableCurrencies().stream()
-                    .filter(cur -> cur.getNumericCode() == numeric)
-                    .min(java.util.Comparator.comparing(java.util.Currency::getCurrencyCode)).orElse(null);
-        }
-        try {
-            return java.util.Currency.getInstance(c.toUpperCase(java.util.Locale.ROOT));
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
+        return com.cba.card.common.CurrencyCodes.parse(code);
     }
 
     /** DE4 minor units → major units of the currency (2 decimals for USD, 0 for JPY, 3 for KWD). */

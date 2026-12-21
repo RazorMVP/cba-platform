@@ -59,7 +59,7 @@ public class InterchangeRate {
 
     /** Base currency for the fixed_fee (ISO 4217 numeric). */
     @Column(name = "currency_code", nullable = false, length = 3)
-    private String currencyCode = "USD";
+    private String currencyCode;
 
     @Column(name = "effective_from", nullable = false)
     private LocalDate effectiveFrom;

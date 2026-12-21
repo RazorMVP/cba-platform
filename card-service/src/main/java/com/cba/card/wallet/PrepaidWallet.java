@@ -30,7 +30,7 @@ public class PrepaidWallet {
     private BigDecimal balance = BigDecimal.ZERO;
 
     @Column(name = "currency_code", nullable = false, length = 3)
-    private String currencyCode = "USD";
+    private String currencyCode;
 
     @Column(nullable = false, length = 20)
     private String status = "ACTIVE";

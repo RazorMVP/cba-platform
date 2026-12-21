@@ -36,7 +36,7 @@ public class CardLimit {
     private BigDecimal monthlyLimit;
 
     @Column(name = "currency_code", nullable = false, length = 3)
-    private String currencyCode = "USD";
+    private String currencyCode;
 
     @Version
     private long version;

@@ -3,6 +3,7 @@ package com.cba.card.card;
 import com.cba.card.common.BankTime;
 import com.cba.card.bin.BinService;
 import com.cba.card.common.CbaException;
+import com.cba.card.common.CurrencyCodes;
 import com.cba.card.limits.CardLimit;
 import com.cba.card.limits.CardLimitRepository;
 import com.cba.card.openbanking.webhook.WebhookService;
@@ -39,9 +40,6 @@ public class CardService {
     @Value("${card.pan.hmac-key}")
     private String panHmacKey;
 
-    @Value("${card.simulator.default-currency:840}")
-    private String defaultCurrency;
-
     /** Injected lazily to avoid circular dependency with WebhookDeliveryService. */
     @Lazy @Autowired
     private WebhookService webhookService;
@@ -55,13 +53,15 @@ public class CardService {
      * In production this data comes from the card bureau; here we generate test values.
      */
     @Transactional
-    public Card issueCard(UUID productId, UUID customerId, UUID linkedEntityId, boolean virtual) {
+    public Card issueCard(UUID productId, UUID customerId, UUID linkedEntityId, boolean virtual,
+                          String currencyCode) {
+        CurrencyCodes.requireAlphabetic(currencyCode); // refused before a card number is drawn
         CardProduct product = cardProductRepository.findById(productId)
                 .orElseThrow(() -> CbaException.notFound("CARD_PRODUCT_NOT_FOUND",
                         "Card product not found: " + productId));
         String pan    = nextCardNumber(product.getBinRangeStart());
         String expiry = BankTime.month().plusYears(4).format(DateTimeFormatter.ofPattern("yyMM"));
-        Card saved    = issueCard(productId, customerId, linkedEntityId, virtual, pan, expiry, defaultCurrency);
+        Card saved    = issueCard(productId, customerId, linkedEntityId, virtual, pan, expiry, currencyCode);
         try {
             webhookService.publishEvent("CARD.ISSUED", Map.of("cardId", saved.getId(),
                     "customerId", customerId, "virtual", virtual));
@@ -75,6 +75,9 @@ public class CardService {
     public Card issueCard(UUID productId, UUID customerId, UUID linkedEntityId,
                           boolean virtual, String pan, String expiry,
                           String currencyCode) {
+        // The card's issue currency (card_limits.currency_code): never assumed — card-service doesn't know the
+        // bank's currency (C.4; the BaaS path stored the simulator's "840" until then).
+        String issueCurrency = CurrencyCodes.requireAlphabetic(currencyCode);
         CardProduct product = cardProductRepository.findById(productId)
                 .orElseThrow(() -> CbaException.notFound("CARD_PRODUCT_NOT_FOUND",
                         "Card product not found: " + productId));
@@ -106,11 +109,7 @@ public class CardService {
         limit.setDailyWithdrawalLimit(product.getDefaultDailyLimit().multiply(BigDecimal.valueOf(0.4)));
         limit.setPerTxnLimit(product.getDefaultDailyLimit().multiply(BigDecimal.valueOf(0.2)));
         limit.setMonthlyLimit(product.getDefaultDailyLimit().multiply(BigDecimal.valueOf(4)));
-        if (currencyCode == null || currencyCode.isBlank()) {
-            throw new IllegalArgumentException(
-                    "Currency code is required when issuing a card — the system is multi-currency");
-        }
-        limit.setCurrencyCode(currencyCode);
+        limit.setCurrencyCode(issueCurrency);
         cardLimitRepository.save(limit);
 
         // For physical cards, create an order record

@@ -44,6 +44,6 @@ Every change that goes through plan mode has its approved plan kept here, one fi
 | 2026-12-19 | [The dashboard shows each currency separately, never one mixed total (C.2)](2026-12-19-c2-dashboard-per-currency.md) | #378 | `b3a21e0` |
 | 2026-12-19 | [Open Banking reports every card amount in the card's real currency (C.3)](2026-12-19-c3-open-banking-card-currency.md) | #379 | `5eb9f25` |
 | 2026-12-19 | [Fixed deposit, recurring deposit and share accounts can be opened (A.1)](2026-12-19-a1-term-deposit-share-accounts.md) | #380 | `f131202` |
-| 2026-12-19 | [The bank's day in the backend and card-service (Z.1, Z.2), term deposits on the deposit-account engine (A.2), card-service without USD (C.4)](2026-12-19-z1-z2-bank-day-a2-c4.md) | (open) | — |
+| 2026-12-19 | [The bank's day in the backend and card-service (Z.1, Z.2), term deposits on the deposit-account engine (A.2), card-service without USD (C.4)](2026-12-19-z1-z2-bank-day-a2-c4.md) | #381, #382, #383, C.4 PR | `c39a630`, `7149aa4`, `a8ac009`, C.4 squash |
 
 **Not here:** work done without an approved plan, including the overdue fix (#150, `f3f22fe`) and everything before 2026-10-13. Plans from those sessions weren't kept. `cba-log.md` is the record for them.

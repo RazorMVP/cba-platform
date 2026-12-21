@@ -5,19 +5,13 @@ import com.cba.common.time.BankTime;
 import com.cba.audit.AuditLogService;
 import com.cba.audit.AuditValues;
 import com.cba.common.exception.CbaException;
-import com.cba.common.reference.ReferenceKind;
-import com.cba.common.reference.ReferenceNumbers;
-import com.cba.customer.Customer;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import jakarta.persistence.EntityManager;
-import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.util.UUID;
 
 @Service
@@ -31,16 +25,10 @@ public class RecurringDepositService {
         int minDepositTerm, Integer maxDepositTerm, boolean prePenaltyApplicable, BigDecimal prePenaltyInterest
     ) {}
 
-    public record SubmitRdRequest(
-        @NotNull UUID customerId, @NotNull UUID productId, @NotNull BigDecimal mandatoryRecommendedDepositAmount,
-        int depositPeriod, @NotNull RecurringDepositProduct.TermType depositPeriodType, LocalDate expectedFirstDepositOnDate
-    ) {}
 
     private final RecurringDepositProductRepository productRepository;
     private final RecurringDepositAccountRepository accountRepository;
-    private final EntityManager entityManager;
     private final com.cba.accounting.FunctionalCurrency functionalCurrency;
-    private final ReferenceNumbers referenceNumbers;
     private final AuditLogService auditLogService;
 
     @Transactional(readOnly = true)
@@ -107,41 +95,6 @@ public class RecurringDepositService {
     private RecurringDepositAccount getAccount(UUID id) {
         return accountRepository.findById(id)
             .orElseThrow(() -> CbaException.notFound("RecurringDepositAccount", id.toString()));
-    }
-
-    /**
-     * A.1, D3a: the customer has completed KYC, the product is active, the instalment is within the product's
-     * deposit amounts and the term within its terms.
-     */
-    @Transactional
-    public RecurringDepositAccountResponse submitApplication(SubmitRdRequest req) {
-        Customer customer = entityManager.find(Customer.class, req.customerId());
-        if (customer == null) throw CbaException.notFound("Customer", req.customerId().toString());
-        AccountApplicationRules.requireKycActive(customer);
-        RecurringDepositProduct product = getProduct(req.productId());
-        AccountApplicationRules.requireProductActive(product.isActive(), "Recurring deposit product " + product.getName());
-        AccountApplicationRules.requireAmountWithin(req.mandatoryRecommendedDepositAmount(),
-                product.getMinDepositAmount(), product.getMaxDepositAmount(), "mandatoryRecommendedDepositAmount");
-        LocalDate today = BankTime.today();
-        AccountApplicationRules.requireTermWithin(today, req.depositPeriod(), req.depositPeriodType(),
-                product.getMinDepositTerm(), product.getMinDepositTermType(),
-                product.getMaxDepositTerm(), product.getMaxDepositTermType());
-
-        RecurringDepositAccount account = new RecurringDepositAccount();
-        account.setAccountNumber(referenceNumbers.next(ReferenceKind.RECURRING_DEPOSIT));
-        account.setCustomer(customer);
-        account.setProduct(product);
-        account.setCurrencyCode(product.getCurrencyCode());
-        account.setMandatoryRecommendedDepositAmount(req.mandatoryRecommendedDepositAmount());
-        account.setDepositPeriod(req.depositPeriod());
-        account.setDepositPeriodType(req.depositPeriodType());
-        account.setExpectedFirstDepositOnDate(req.expectedFirstDepositOnDate());
-        account.setSubmittedOnDate(today);
-        account.setNominalAnnualInterestRate(product.getNominalAnnualInterestRate());
-        account.setStatus(RecurringDepositAccount.Status.SUBMITTED);
-        RecurringDepositAccount saved = accountRepository.save(account);
-        auditLogService.log("RecurringDepositAccount", saved.getId().toString(), "SUBMIT", null, auditOf(saved));
-        return RecurringDepositAccountResponse.of(saved);
     }
 
     /** {@code ?command=}: approve | reject decide the application; activate | prematureClose | mature move money (D1a: not built yet). */

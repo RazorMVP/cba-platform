@@ -2,7 +2,6 @@ package com.cba.deposit;
 
 import com.cba.common.exception.CbaException;
 import com.cba.customer.Customer;
-import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -16,7 +15,6 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -32,8 +30,6 @@ class RecurringDepositServiceTest {
 
     @Mock RecurringDepositProductRepository productRepository;
     @Mock RecurringDepositAccountRepository accountRepository;
-    @Mock EntityManager entityManager;
-    @Mock com.cba.common.reference.ReferenceNumbers referenceNumbers;
     @Mock com.cba.audit.AuditLogService auditLogService;
 
     @InjectMocks RecurringDepositService service;
@@ -161,15 +157,6 @@ class RecurringDepositServiceTest {
     @DisplayName("Accounts (A.1)")
     class Accounts {
 
-        private RecurringDepositService.SubmitRdRequest request(BigDecimal amount, int period, RecurringDepositProduct.TermType type) {
-            return new RecurringDepositService.SubmitRdRequest(customer.getId(), productId, amount, period, type, null);
-        }
-
-        private void submittable() {
-            when(entityManager.find(Customer.class, customer.getId())).thenReturn(customer);
-            when(productRepository.findById(productId)).thenReturn(Optional.of(product));
-        }
-
         @Test
         @DisplayName("listAccounts maps each account to the response — ids, never the customer")
         void listAccounts() {
@@ -191,53 +178,6 @@ class RecurringDepositServiceTest {
             UUID missing = UUID.randomUUID();
             when(accountRepository.findById(missing)).thenReturn(Optional.empty());
             assertThatThrownBy(() -> service.getAccountResponse(missing)).isInstanceOf(CbaException.class);
-        }
-
-        @Test
-        @DisplayName("submitApplication: number from the sequence, the product's currency and rate, audited")
-        void submit() {
-            submittable();
-            product.setCurrencyCode("KES");
-            when(referenceNumbers.next(com.cba.common.reference.ReferenceKind.RECURRING_DEPOSIT))
-                    .thenReturn("001-RD-0000042");
-            when(accountRepository.save(any())).thenAnswer(inv -> {
-                RecurringDepositAccount a = inv.getArgument(0);
-                a.setId(accountId);
-                return a;
-            });
-
-            RecurringDepositAccountResponse r = service.submitApplication(request(new BigDecimal("5000.00"), 12, RecurringDepositProduct.TermType.MONTHS));
-
-            assertThat(r.accountNumber()).isEqualTo("001-RD-0000042");
-            assertThat(r.status()).isEqualTo(RecurringDepositAccount.Status.SUBMITTED);
-            assertThat(r.currencyCode()).isEqualTo("KES");
-            assertThat(r.nominalAnnualInterestRate()).isEqualByComparingTo(product.getNominalAnnualInterestRate());
-            assertThat(r.maturityInstruction()).isEqualTo(RecurringDepositAccount.MaturityInstruction.HOLD_AMOUNT_IN_SAVINGS);
-            verify(auditLogService).log(eq("RecurringDepositAccount"), eq(accountId.toString()), eq("SUBMIT"),
-                    isNull(com.cba.audit.AuditValues.class), any(com.cba.audit.AuditValues.class));
-        }
-
-        @Test
-        @DisplayName("submitApplication refuses: unknown customer, KYC not done, inactive product, amount or term out of range")
-        void submitRefusals() {
-            when(entityManager.find(Customer.class, customer.getId())).thenReturn(null);
-            assertThatThrownBy(() -> service.submitApplication(request(new BigDecimal("5000.00"), 12, RecurringDepositProduct.TermType.MONTHS)))
-                    .isInstanceOf(CbaException.class);
-
-            submittable();
-            customer.setKycStatus(com.cba.customer.KycStatus.PENDING_KYC);
-            assertCode(() -> service.submitApplication(request(new BigDecimal("5000.00"), 12, RecurringDepositProduct.TermType.MONTHS)), "CUSTOMER_NOT_KYC_ACTIVE");
-            customer.setKycStatus(com.cba.customer.KycStatus.ACTIVE);
-
-            product.setActive(false);
-            assertCode(() -> service.submitApplication(request(new BigDecimal("5000.00"), 12, RecurringDepositProduct.TermType.MONTHS)), "PRODUCT_INACTIVE");
-            product.setActive(true);
-
-            assertCode(() -> service.submitApplication(request(new BigDecimal("999.99"), 12, RecurringDepositProduct.TermType.MONTHS)), "AMOUNT_OUT_OF_RANGE");
-            assertCode(() -> service.submitApplication(request(new BigDecimal("5000.00"), 11, RecurringDepositProduct.TermType.MONTHS)), "TERM_OUT_OF_RANGE");
-            assertCode(() -> service.submitApplication(request(new BigDecimal("5000.00"), 0, RecurringDepositProduct.TermType.MONTHS)), "TERM_OUT_OF_RANGE");
-            verify(accountRepository, never()).save(any());
-            verifyNoInteractions(referenceNumbers);
         }
 
         @Test

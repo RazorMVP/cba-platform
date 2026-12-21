@@ -57,6 +57,41 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 129) — 2026-12-19
+**A.2 — term deposits are deposit accounts (D3a): the fixed/recurring deposit module takes no new applications.**
+
+The open item from A.1: the platform had two fixed-deposit models.
+- **The deposit-account engine:** `accounts` rows of `account_type FIXED_DEPOSIT` on a deposit product (`001-FXD-`; demo products USD 5 % and KES 7 %). It has real balances, deposits and withdrawals, holds, lock-in, daily interest accrual, GL posting, statements, teller cash, Open Banking and screens, but no term or maturity.
+- **The separate module:** `fixed_deposit_accounts` / `recurring_deposit_accounts`. It has term, maturity-instruction and pre-closure fields, but no money, GL, interest or account screens. It never held a row before A.1, and its money commands are 501.
+
+**Decision D3a (user, 2026-12-19):** the bank's term deposit runs on the deposit-account engine, with the term in a side table — Apache Fineract's design. In Fineract `FixedDepositAccount extends SavingsAccount` (`@DiscriminatorValue("200")`), and the term and pre-closure live in `m_deposit_account_term_and_preclosure`. Term deposits stay a product of their own; only the engine and storage are shared. IFRS 9 §4.2.1 measures both at amortised cost. CBN returns report time deposits separately, which is a product → GL mapping, not a second engine.
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `FixedDepositAccountController`, `RecurringDepositAccountController` | `POST` → `410 OPEN_AS_FIXED_DEPOSIT_ACCOUNT` (open one with `POST /api/v1/accounts` on a FIXED_DEPOSIT product) / `410 RECURRING_DEPOSIT_NOT_AVAILABLE`. The body is not read, so a malformed one is still 410. GET and `?command=` are unchanged |
+| `FixedDepositService`, `RecurringDepositService` | `submitApplication`, `SubmitFdRequest` / `SubmitRdRequest` and the two fields only they used are removed, so no unreachable path is left that creates rows |
+| `AccountApplicationRules` | javadoc: `requireAmountWithin` / `requireTermWithin` wait for PR 3 |
+| `FixedDepositServiceTest`, `RecurringDepositServiceTest` | submit cases removed |
+| `TermDepositShareAccountsIT` | commit A (`22817c6`): lifecycle cases build their applications by SQL, which passes on main. Now: one 410 test (three FD bodies including a malformed one and none; RD; no rows written); KYC checked for shares only; the submit-rule and number-concurrency cases are gone with submission |
+| `backend/docs/openapi-snapshot.yaml` | the two request schemas are gone; the POSTs' summaries changed |
+| `docs/api-reference.html` (+ docs-site), Postman (+ docs-site) | FD/RD sections, matrix rows and the two submit items show the 410 |
+| `docs/deferred-backlog.md` | NEW item 25: PR 3 builds term deposits on `accounts` (term side table, maturity in CoB, pre-closure lowers the rate, `RECURRING_DEPOSIT` type, time-deposit GL), then removes the module and its two product screens |
+| `CLAUDE.md` | modules 19/20/21 record D3a; backend version row |
+
+#### Key Patterns / Decisions (plan `docs/plans/2026-12-19-z1-z2-bank-day-a2-c4.md`)
+- **410, not 404 or 400:** the resource existed and is permanently gone for new work. The code tells the client what to do instead.
+- **One code change from the plan:** recurring deposits answer `RECURRING_DEPOSIT_NOT_AVAILABLE`, not `OPEN_AS_FIXED_DEPOSIT_ACCOUNT`. There is no RD deposit-account type to open until PR 3, and the plan's code would have sent an RD client to the wrong product.
+- **Kept on purpose:** the module's product endpoints and two web screens (their term fields are what PR 3 moves; removing them now would drop data and change every visual baseline), the `fixed_deposit_number_seq` / `recurring_deposit_number_seq` sequences and `ReferenceKind` constants (rows already carry those numbers), and the term/amount rules.
+- Next in the plan: **C.4** (card-service: no silent USD).
+
+#### Build Verification
+- Commit A: `TermDepositShareAccountsIT` 10/10 on main.
+- `./mvnw clean verify -Pfull-integration -Dupdate.api.snapshot=true`: **1308/1308**, "All coverage checks have been met", SpotBugs `BugInstance size is 0`, BUILD SUCCESS.
+
+#### Gate
+- Endpoint behaviour changed for `POST /api/v1/fixeddepositaccounts` and `POST /api/v1/recurringdepositaccounts` (request body removed, 410). Updated in api-reference (section + matrix), Postman (both items: description, no body, a 410 example), OpenAPI snapshot, and the docs-site copies.
+
 ### Session 125 (cont. 128) — 2026-12-19
 **Z.2 — card-service's day is the bank's day, not the server's.**
 

@@ -1,9 +1,9 @@
 package com.cba.deposit;
 
+import com.cba.common.exception.CbaException;
 import com.cba.common.response.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -37,12 +37,16 @@ public class FixedDepositAccountController {
         return ApiResponse.ok(service.getAccountResponse(id));
     }
 
-    @Operation(summary = "Submit a new fixed deposit application")
+    @Operation(summary = "No longer opens new applications — 410 OPEN_AS_FIXED_DEPOSIT_ACCOUNT",
+            description = "A.2 (decision D3a): term deposits run on the deposit-account engine, not this module. "
+                    + "New fixed deposits are opened as deposit accounts: POST /api/v1/accounts with a FIXED_DEPOSIT deposit product. Their term and maturity are added in GL posting PR 3. "
+                    + "Applications already submitted can still be read and decided (approve | reject).")
     @PostMapping
-    @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAnyRole('ADMIN','TELLER') or (hasRole('CUSTOMER') and @customerAccess.isCustomer(#req.customerId()))")
-    public ApiResponse<FixedDepositAccountResponse> submit(@Valid @RequestBody FixedDepositService.SubmitFdRequest req) {
-        return ApiResponse.ok(service.submitApplication(req));
+    @PreAuthorize("hasAnyRole('ADMIN','TELLER')")
+    public ApiResponse<Void> submit() {
+        throw new CbaException("OPEN_AS_FIXED_DEPOSIT_ACCOUNT",
+                "New fixed deposits are opened as deposit accounts: POST /api/v1/accounts with a FIXED_DEPOSIT deposit product. Their term and maturity are added in GL posting PR 3.",
+                HttpStatus.GONE);
     }
 
     @Operation(summary = "Decide an application (?command=approve|reject)",

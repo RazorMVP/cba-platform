@@ -850,3 +850,41 @@ UK OB has a domestic-payment consent per payment (`InstructedAmount`, `CreditorA
 Since cont. 55 the payment must come from the consent customer's account, but its amount and destination are
 whatever the TPP sends, and the consent is reusable until revoked or expired. Needs the consent to store the
 initiation (amount, currency, creditor), the payment to match it, and the consent to be used once.
+
+---
+
+## 25. Term deposits on the deposit-account engine (GL posting PR 3) — decided A.2 (cont. 129, D3a)
+
+**Effort**: L · **Risk**: money path — a term deposit's cash, interest, maturity and pre-closure must post balanced journals
+
+**Decision (user, 2026-12-19, plan `docs/plans/2026-12-19-z1-z2-bank-day-a2-c4.md` D3a):** the bank's term deposit is
+an `accounts` row of `account_type FIXED_DEPOSIT` on a deposit product — the engine that already has the balance,
+deposits/withdrawals, holds, lock-in, daily interest accrual, GL posting, statements, teller cash, Open Banking and
+screens. The term lives beside it, as in Apache Fineract (`FixedDepositAccount extends SavingsAccount`,
+`@DiscriminatorValue("200")`; term and pre-closure in `m_deposit_account_term_and_preclosure`, keyed by
+`savings_account_id`). Term deposits stay a product of their own — only the engine and storage are shared.
+IFRS 9 §4.2.1: both are financial liabilities at amortised cost; CBN returns report time deposits apart from savings,
+which is a product → GL mapping (a time-deposit liability account), not a second engine.
+
+### Current state (after A.2)
+- `fixed_deposit_accounts` / `recurring_deposit_accounts` (the separate module) take **no new applications**:
+  `POST` → `410 OPEN_AS_FIXED_DEPOSIT_ACCOUNT` / `410 RECURRING_DEPOSIT_NOT_AVAILABLE`. Rows A.1 stored can still be
+  listed, read, approved and rejected; `activate|mature|prematureClose` are `501 NOT_BUILT_YET` (A.1, D1a).
+- `accounts` `FIXED_DEPOSIT` (`001-FXD-`) works as a deposit account but has **no term, maturity date, maturity
+  instruction or pre-closure**, so it never matures.
+- The module's product endpoints and the two web product screens (Fixed / Recurring Deposits under Products) remain;
+  their term fields are the input PR 3 moves to deposit products.
+
+### What's needed
+1. A term side table on FIXED_DEPOSIT accounts (term, term type, maturity date, maturity instruction, pre-closure
+   penalty), and its fields on FIXED_DEPOSIT deposit products; opening checks the term against the product
+   (`deposit.AccountApplicationRules.requireTermWithin` / `requireAmountWithin` — kept for this).
+2. Maturity in CoB: on the maturity date credit the interest and apply the maturity instruction (hold / transfer to
+   savings / renew), each with its journal.
+3. Pre-closure: the penalty **reduces the interest rate**, never the principal (the old module's "penalty" took a % of
+   the deposit — removed in A.1).
+4. A `RECURRING_DEPOSIT` account type with its instalment schedule.
+5. A time-deposit liability GL (separate from 2001 Customer Deposits) mapped by product, for CBN returns.
+6. Migrate any `fixed_deposit_accounts` / `recurring_deposit_accounts` rows (none in production), then drop the module,
+   its endpoints and the two product screens.
+

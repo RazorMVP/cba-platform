@@ -176,6 +176,14 @@ jobs:
       - name: Excluded paid-licence packages
         run: node scripts/check-excluded-packages.mjs
 
+      # The API reference pages and the Postman collection are edited in docs/ and copied
+      # into docs-site/static/ and partner-docs/static/. Nothing checked the copies, and
+      # partner-docs served a Postman collection from #228 and a card API reference from
+      # Session 117 (cont. 140). Here, not in a path-filtered workflow, so every PR is
+      # checked — a backend or card-service PR that edits docs/ included.
+      - name: Published API docs match docs/
+        run: node scripts/check-doc-copies.mjs
+
       - name: Dependency Review
         uses: actions/dependency-review-action@v4
         with:

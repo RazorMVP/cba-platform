@@ -137,6 +137,45 @@ public class TermDepositService {
         return accountService.getAccount(accountId);
     }
 
+    /** A new maturity instruction for a term deposit (PR 3b). */
+    public record MaturityInstructionRequest(DepositAccountTerm.MaturityInstruction maturityInstruction,
+                                             UUID maturityTargetAccountId) {}
+
+    /**
+     * {@code PUT /accounts/{id}/term/maturity-instruction}: the customer changes what happens at maturity. Allowed
+     * while the term is pending or running, up to the day before it matures — on the maturity date the CoB run may
+     * already be applying the old one ({@code 409 MATURITY_INSTRUCTION_LOCKED}). Same rules as at opening.
+     */
+    @Transactional
+    public AccountResponse changeMaturityInstruction(UUID accountId, MaturityInstructionRequest request, String actor) {
+        Account deposit = lock(accountId);
+        if (!deposit.isTermDeposit()) {
+            throw CbaException.badRequest("NOT_A_TERM_DEPOSIT", "Account " + deposit.getAccountNumber() + " is not a term deposit");
+        }
+        DepositAccountTerm term = termRepository.findFirstByAccountIdAndStatusIn(accountId,
+                        List.of(DepositAccountTerm.Status.PENDING, DepositAccountTerm.Status.ACTIVE))
+                .orElseThrow(() -> CbaException.conflict("TERM_NOT_RUNNING",
+                        "Account " + deposit.getAccountNumber() + " has no pending or running term"));
+        LocalDate today = BankTime.today();
+        if (term.getStatus() == DepositAccountTerm.Status.ACTIVE && !today.isBefore(term.getMaturityDate())) {
+            throw CbaException.conflict("MATURITY_INSTRUCTION_LOCKED",
+                    "The maturity instruction can be changed up to the day before maturity (" + term.getMaturityDate() + ")");
+        }
+        DepositAccountTerm.MaturityInstruction instruction = request == null ? null : request.maturityInstruction();
+        UUID target = request == null ? null : request.maturityTargetAccountId();
+        accountService.requireMaturityInstruction(instruction, target, deposit.getCustomer().getId(), deposit.getCurrencyCode());
+
+        DepositAccountTerm.MaturityInstruction before = term.getMaturityInstruction();
+        UUID targetBefore = term.getMaturityTargetAccountId();
+        term.setMaturityInstruction(instruction);
+        term.setMaturityTargetAccountId(target);
+        termRepository.save(term);
+        auditLogService.log("ACCOUNT", accountId.toString(), "MATURITY_INSTRUCTION_CHANGED",
+                AuditValues.of("maturityInstruction", before, "maturityTargetAccountId", targetBefore),
+                AuditValues.of("maturityInstruction", instruction, "maturityTargetAccountId", target, "changedBy", actor));
+        return accountService.getAccount(accountId);
+    }
+
     /**
      * Accrues a running term's interest through {@code businessDate} (never past maturity) and posts the difference
      * from what was already accrued. A rerun for the same date posts nothing.

@@ -891,6 +891,9 @@ which is a product → GL mapping (a time-deposit liability account), not a seco
 ### Progress (plan `docs/plans/2026-12-21-gl-pr3-term-deposits.md`, six PRs)
 - **3a (cont. 132):** items 1 and 5 — term side table, product terms, funded activation, lock, nightly accrual to
   GL 2003, time deposits on GL 2002, GL 2600 for WHT; transfers now respect lock-in.
-- Next: 3b maturity (CoB job, WHT, the four instructions), 3c pre-closure, 3d screens, 3e recurring deposits,
-  3f drop the old module.
+- **3b (cont. 134):** item 2 — nightly `termDepositMaturityJob`: interest paid (DR 2003), withholding tax at
+  `withholding-tax-on-deposit-interest` (10 %, CR 2600; per-customer exemption), the four instructions, renewal at
+  the product's rate; an instruction that can't be carried out falls back to HOLD; instruction changeable up to the
+  day before maturity.
+- Next: 3c pre-closure, 3d screens, 3e recurring deposits, 3f drop the old module.
 

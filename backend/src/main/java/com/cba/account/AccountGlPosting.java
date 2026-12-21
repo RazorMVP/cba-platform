@@ -274,6 +274,35 @@ public class AccountGlPosting {
         return gl.postJournal(lines, date, description, JournalEntry.EntityType.ACCOUNT, account.getId(), reference);
     }
 
+    /**
+     * A term deposit's interest paid at maturity (PR 3b, D2a): what was accrued to Interest Payable (2003) becomes the
+     * customer's balance — DR 2003 / CR the deposit. No profit or loss: the expense was recorded day by day.
+     */
+    public String postTermInterestPayout(Account deposit, BigDecimal balanceBefore, LocalDate date,
+                                         String description, String reference) {
+        List<JournalLine> lines = new ArrayList<>(balanceChangeLines(deposit, balanceBefore));
+        balanceInCurrency(lines, gl.activityAccount(FinancialActivity.LIABILITY_INTEREST_PAYABLE), deposit.getCurrencyCode());
+        return gl.postJournal(lines, date, description, JournalEntry.EntityType.ACCOUNT, deposit.getId(), reference);
+    }
+
+    /**
+     * Withholding tax taken from interest when it is paid (PR 3b, D4a): DR the deposit / CR Withholding Tax Payable
+     * (2600), in the deposit's currency, owed to the tax authority until remitted.
+     */
+    public String postWithholdingTax(Account deposit, BigDecimal balanceBefore, LocalDate date,
+                                     String description, String reference) {
+        List<JournalLine> lines = new ArrayList<>(balanceChangeLines(deposit, balanceBefore));
+        balanceInCurrency(lines, gl.activityAccount(FinancialActivity.LIABILITY_WITHHOLDING_TAX), deposit.getCurrencyCode());
+        return gl.postJournal(lines, date, description, JournalEntry.EntityType.ACCOUNT, deposit.getId(), reference);
+    }
+
+    /** A matured deposit's money moved to its maturity target (PR 3b): transfer lines, recorded against the deposit. */
+    public String postMaturityTransfer(Account deposit, BigDecimal depositBefore, Account target, BigDecimal targetBefore,
+                                       LocalDate date, String description, String reference) {
+        return postAccountToAccount(deposit, depositBefore, target, targetBefore, date, description,
+                reference, JournalEntry.EntityType.ACCOUNT, deposit.getId());
+    }
+
     private String postAccountToAccount(Account source, BigDecimal sourceBefore,
                                         Account destination, BigDecimal destinationBefore,
                                         LocalDate date, String description, String reference,
@@ -388,6 +417,18 @@ public class AccountGlPosting {
      * from it is revalued with the rest of the position, and the P&amp;L line is the
      * functional-currency equivalent.
      */
+    /**
+     * Balances the lines in their own currency on a balance-sheet account (2003, 2600): unlike {@link #balanceWith},
+     * nothing goes through the FX position — the liability is owed in that currency.
+     */
+    private static void balanceInCurrency(List<JournalLine> lines, GlAccount account, String currency) {
+        BigDecimal net = net(lines, currency);
+        if (net.signum() == 0) return;
+        lines.add(net.signum() > 0
+                ? JournalLine.credit(account, net, currency)
+                : JournalLine.debit(account, net.negate(), currency));
+    }
+
     private void balanceWith(List<JournalLine> lines, GlAccount incomeOrExpense, String currency) {
         String functional = functionalCurrency.get();
         if (!currency.equalsIgnoreCase(functional)) {

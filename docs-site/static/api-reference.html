@@ -814,6 +814,19 @@ Where:
     <h4>Required Role</h4><p>ADMIN</p>
   </div>
 </details>
+
+<details class="endpoint">
+  <summary class="endpoint-header">
+    <span class="method PUT">PUT</span>
+    <span class="endpoint-path">/api/v1/customers/{id}/withholding-tax-exemption</span>
+    <span class="endpoint-summary">Exempt a customer from withholding tax on deposit interest</span>
+  </summary>
+  <div class="endpoint-body">
+    <p>Exempt holders under the tax law are set here on evidence the bank keeps outside the system. An exempt customer's term deposits are paid their interest gross at maturity. The customer response carries <code>withholdingTaxExempt</code> (default <code>false</code>). <code>exempt</code> missing → <code>400</code>.</p>
+    <pre>{ "exempt": true }</pre>
+    <h4>Required Role</h4><p>ADMIN — audited (<code>WITHHOLDING_TAX_EXEMPTION_CHANGED</code>, old and new)</p>
+  </div>
+</details>
 </section>
 
 <!-- ACCOUNTS ────────────────────────────────────────────────────────────── -->
@@ -894,7 +907,7 @@ Where:
       <tbody>
         <tr><td><code>depositAmount</code></td><td>decimal</td><td>✓</td><td>Principal, within the product's <code>min/maxDepositAmount</code> (<code>400 AMOUNT_OUT_OF_RANGE</code>)</td></tr>
         <tr><td><code>depositPeriod</code> + <code>depositPeriodType</code></td><td>int + enum</td><td>✓</td><td>Term, within the product's range (<code>400 TERM_OUT_OF_RANGE</code>)</td></tr>
-        <tr><td><code>maturityInstruction</code></td><td>enum</td><td>✓</td><td><code>HOLD</code> | <code>TRANSFER_TO_SAVINGS</code> | <code>RENEW_PRINCIPAL</code> | <code>RENEW_PRINCIPAL_AND_INTEREST</code> (<code>400 MATURITY_INSTRUCTION_REQUIRED</code>). Applied at maturity from PR 3b</td></tr>
+        <tr><td><code>maturityInstruction</code></td><td>enum</td><td>✓</td><td><code>HOLD</code> | <code>TRANSFER_TO_SAVINGS</code> | <code>RENEW_PRINCIPAL</code> | <code>RENEW_PRINCIPAL_AND_INTEREST</code> (<code>400 MATURITY_INSTRUCTION_REQUIRED</code>). Applied at maturity — see <em>At maturity</em> below; can be changed up to the day before</td></tr>
         <tr><td><code>maturityTargetAccountId</code></td><td>UUID</td><td>for TRANSFER_TO_SAVINGS</td><td>Where the money goes at maturity (<code>400 MATURITY_TARGET_REQUIRED</code>); must be the same customer's, in the same currency, and not a term deposit (<code>400 INVALID_MATURITY_TARGET</code>)</td></tr>
       </tbody>
     </table>
@@ -1007,8 +1020,39 @@ Where:
   "term": { "status": "ACTIVE", "principal": 5000.0000, "bookedRate": 10.0000, "depositPeriod": 12, "depositPeriodType": "MONTHS",
             "startDate": "2026-12-21", "maturityDate": "2027-12-21", "maturityInstruction": "HOLD", "maturityTargetAccountId": null,
             "interestAccrued": 0.0000, "interestAccruedThrough": "2026-12-21", "renewalCount": 0 } } }</pre>
-    <p><strong>While the term runs</strong> no money moves in or out: deposit, withdraw, transfers (either side), teller cash, standing orders and card holds/debits answer <code>TERM_DEPOSIT_LOCKED</code> (card paths decline with that reason). Holds (liens) can still be placed. <code>?command=postInterest</code> and <code>GET /{id}/interest/calculate</code> → <code>400 TERM_DEPOSIT_INTEREST</code>: a term deposit's interest accrues nightly (<code>interestAccrualJob</code>) at the booked rate, DR 5002 Interest Expense / CR <strong>2003 Interest Payable on Deposits</strong>, and is paid at maturity (PR 3b). A running term deposit never becomes DORMANT.</p>
+    <p><strong>While the term runs</strong> no money moves in or out: deposit, withdraw, transfers (either side), teller cash, standing orders and card holds/debits answer <code>TERM_DEPOSIT_LOCKED</code> (card paths decline with that reason). Holds (liens) can still be placed. <code>?command=postInterest</code> and <code>GET /{id}/interest/calculate</code> → <code>400 TERM_DEPOSIT_INTEREST</code>: a term deposit's interest accrues nightly (<code>interestAccrualJob</code>) at the booked rate, DR 5002 Interest Expense / CR <strong>2003 Interest Payable on Deposits</strong>, and is paid at maturity by <code>termDepositMaturityJob</code> (below). A running term deposit never becomes DORMANT.</p>
     <p><strong>Also fixed in PR 3a:</strong> transfers did not check a product's lock-in period (withdrawals did); they now apply the same rule (<code>ACCOUNT_IN_LOCKIN_PERIOD</code>).</p>
+    <h4>At maturity (PR 3b)</h4>
+    <p>The nightly <code>termDepositMaturityJob</code> (after interest accrual) takes every running term whose maturity date has come, one deposit per transaction:</p>
+    <ol>
+      <li>interest accrues to the maturity date and the term becomes <code>MATURED</code> — the account is no longer locked;</li>
+      <li>the accrued interest is credited: transaction <code>TERM_INTEREST_CREDIT</code>, DR <strong>2003</strong> / CR the deposit (the expense was booked as it accrued — IFRS 9 §4.2.1);</li>
+      <li><strong>withholding tax</strong> is taken from it: transaction <code>WITHHOLDING_TAX</code>, DR the deposit / CR <strong>2600 Withholding Tax Payable</strong>. Rate = global configuration <code>withholding-tax-on-deposit-interest</code> (whole percent, default <strong>10</strong> — Deduction of Tax at Source Regulations 2024; Nigeria Tax Act / Nigeria Tax Administration Act 2025 s.51, foreign-currency deposits included), rounded half-up to the currency's minor unit; none when the setting is disabled or the customer is exempt (<code>PUT /customers/{id}/withholding-tax-exemption</code>);</li>
+      <li>the instruction is applied: <code>HOLD</code> — the money stays, free to withdraw; <code>TRANSFER_TO_SAVINGS</code> — everything moves to the target (<code>MATURITY_TRANSFER</code>) and the deposit is <code>CLOSED</code>; <code>RENEW_PRINCIPAL</code> — the net interest goes to the target and a new term starts on the principal; <code>RENEW_PRINCIPAL_AND_INTEREST</code> — a new term starts on principal + net interest. A renewal keeps the period and instruction, starts on the maturity date and books the product's rate <strong>on that date</strong>; <code>term.renewalCount</code> counts renewals.</li>
+    </ol>
+    <p><strong>An instruction that can't be carried out leaves the money held (<code>HOLD</code>)</strong>: a hold (lien) on the deposit, a target that is gone, frozen, another customer's or another currency, or — for a renewal — a product that is inactive or no longer offers the amount or term. The audit entry (<code>TERM_MATURED</code>) records <code>instruction</code>, <code>applied</code> and <code>fallbackReason</code>; the job still succeeds. A rerun matures nothing twice. <code>RENEW_PRINCIPAL</code> needs <code>maturityTargetAccountId</code> (<code>400 MATURITY_TARGET_REQUIRED</code>) — the net interest has to go somewhere.</p>
+  </div>
+</details>
+
+<details class="endpoint">
+  <summary class="endpoint-header">
+    <span class="method PUT">PUT</span>
+    <span class="endpoint-path">/api/v1/accounts/{id}/term/maturity-instruction</span>
+    <span class="endpoint-summary">Change a term deposit's maturity instruction</span>
+  </summary>
+  <div class="endpoint-body">
+    <p>Allowed while the term is pending or running, <strong>up to the day before maturity</strong> — on the maturity date the CoB run may already be applying the old one. Same rules as at opening. Returns the account with its <code>term</code>.</p>
+    <pre>{ "maturityInstruction": "TRANSFER_TO_SAVINGS", "maturityTargetAccountId": "savings-uuid" }</pre>
+    <table>
+      <tr><th>Error</th><th>When</th></tr>
+      <tr><td><code>400 MATURITY_INSTRUCTION_REQUIRED</code></td><td>no instruction</td></tr>
+      <tr><td><code>400 MATURITY_TARGET_REQUIRED</code></td><td><code>TRANSFER_TO_SAVINGS</code> or <code>RENEW_PRINCIPAL</code> without a target</td></tr>
+      <tr><td><code>400 INVALID_MATURITY_TARGET</code></td><td>target not found, another customer's, another currency, or a term deposit</td></tr>
+      <tr><td><code>400 NOT_A_TERM_DEPOSIT</code></td><td>the account has no term</td></tr>
+      <tr><td><code>409 TERM_NOT_RUNNING</code></td><td>the term has matured, renewed or been closed</td></tr>
+      <tr><td><code>409 MATURITY_INSTRUCTION_LOCKED</code></td><td>on or after the maturity date</td></tr>
+    </table>
+    <h4>Required Role</h4><p>ADMIN, TELLER — audited (<code>MATURITY_INSTRUCTION_CHANGED</code>, old and new)</p>
   </div>
 </details>
 
@@ -2430,14 +2474,14 @@ difference = actual_cash - closing_balance</pre>
 <!-- COB SCHEDULER ───────────────────────────────────────────────────────── -->
 <section id="cob">
 <h2>Close of Business (CoB) Scheduler <span style="font-size:.75rem;font-weight:400;color:#065f46;background:#d1fae5;padding:.15em .5em;border-radius:4px;margin-left:.5rem">Live</span></h2>
-<p>Spring Batch jobs run nightly <strong>in sequence</strong> from a single Quartz trigger at 23:55 server time: standing-order execution → dormancy classification → interest accrual → arrears classification → loan accrual → loan impairment → regulatory risk reserve → FX revaluation. Each job starts only when the previous one has finished; a failed job is logged and the next one still runs. All eight list entries therefore show the same <code>cronExpression</code> and <code>nextRunTime</code>. Each job is also manually triggerable via API. Every run carries a <code>businessDate</code> job parameter, and the jobs date their work by it rather than by the clock.</p>
+<p>Spring Batch jobs run nightly <strong>in sequence</strong> from a single Quartz trigger at 23:55 bank time: standing-order execution → dormancy classification → hold expiry → interest accrual → term deposit maturity → arrears classification → loan accrual → loan impairment → regulatory risk reserve → FX revaluation. Each job starts only when the previous one has finished; a failed job is logged and the next one still runs. All eight list entries therefore show the same <code>cronExpression</code> and <code>nextRunTime</code>. Each job is also manually triggerable via API. Every run carries a <code>businessDate</code> job parameter, and the jobs date their work by it rather than by the clock.</p>
 <table>
 <tr><th>Method</th><th>Path</th><th>Description</th><th>Role</th></tr>
-<tr><td>GET</td><td>/api/v1/jobs</td><td>List the eight CoB jobs in schedule order. Each entry: <code>jobName</code>, <code>displayName</code>, <code>cronExpression</code>, <code>nextRunTime</code>, <code>previousRunStartTime</code>, <code>previousRunEndTime</code>, <code>previousRunStatus</code> (<code>SUCCESS</code> / <code>FAILED</code> / <code>RUNNING</code>, null if never run), <code>active</code> (false when the Quartz trigger is paused), <code>currentlyRunning</code>. Covers scheduled and manual runs.</td><td>ADMIN</td></tr>
+<tr><td>GET</td><td>/api/v1/jobs</td><td>List the ten CoB jobs in schedule order. Each entry: <code>jobName</code>, <code>displayName</code>, <code>cronExpression</code>, <code>nextRunTime</code>, <code>previousRunStartTime</code>, <code>previousRunEndTime</code>, <code>previousRunStatus</code> (<code>SUCCESS</code> / <code>FAILED</code> / <code>RUNNING</code>, null if never run), <code>active</code> (false when the Quartz trigger is paused), <code>currentlyRunning</code>. Covers scheduled and manual runs.</td><td>ADMIN</td></tr>
 <tr><td>POST</td><td>/api/v1/jobs/{jobName}/run</td><td>Run a CoB job now, synchronously, for today's business date. Returns the finished run (same shape as a history entry) — <strong>check <code>status</code>: the call returns 200 even when the job itself ends <code>FAILED</code></strong>. <code>404</code> unknown job name; <code>409</code> <code>COB_JOB_ALREADY_RUNNING</code> if that job is running.</td><td>ADMIN</td></tr>
 <tr><td>GET</td><td>/api/v1/jobs/{jobName}/history</td><td>The 30 most recent runs, newest first, scheduled and manual alike. Each entry: <code>id</code> (Spring Batch execution id), <code>jobName</code>, <code>businessDate</code>, <code>startTime</code>, <code>endTime</code>, <code>status</code>, <code>errorMessage</code> (first line of the failure; null on success). <code>404</code> unknown job name.</td><td>ADMIN</td></tr>
 </table>
-<p><strong>Valid job names:</strong> <code>standingOrderExecutionJob</code>, <code>dormancyClassificationJob</code>, <code>holdExpiryJob</code>, <code>interestAccrualJob</code>, <code>arrearsClassificationJob</code>, <code>loanAccrualJob</code>, <code>loanImpairmentJob</code>, <code>regulatoryRiskReserveJob</code>, <code>fxRevaluationJob</code></p>
+<p><strong>Valid job names:</strong> <code>standingOrderExecutionJob</code>, <code>dormancyClassificationJob</code>, <code>holdExpiryJob</code>, <code>interestAccrualJob</code>, <code>termDepositMaturityJob</code>, <code>arrearsClassificationJob</code>, <code>loanAccrualJob</code>, <code>loanImpairmentJob</code>, <code>regulatoryRiskReserveJob</code>, <code>fxRevaluationJob</code></p>
 <p><strong>Implementation:</strong> the single trigger fires <code>CloseOfBusinessQuartzJob</code> (<code>@DisallowConcurrentExecution</code>), which calls <code>CobRunner.runAll(businessDate)</code> to launch the Spring Batch jobs one after another in <code>CobJobDefinition</code> order. <strong>Interest accrual posts to the GL</strong>: every credit writes DR <code>EXPENSE_INTEREST_ON_SAVINGS</code> / CR <code>LIABILITY_SAVINGS_CONTROL</code> in the same transaction as the balance change; if either activity has no GL mapping the job fails and credits nobody. Run history is read from Spring Batch's own execution tables (<code>batch_job_execution</code>), so nightly runs appear alongside manual ones; <code>cob_job_history</code> is still written by manual runs only. Standing orders run one transaction per order, so a failed order can't roll back the others and stays due for the next run. Quartz schema managed by Flyway V10 (<code>initialize-schema: never</code>). <strong>Arrears classification</strong> sets each open loan's <code>daysPastDue</code> from its oldest unpaid instalment (a part-paid one counts). <strong>Loan accrual</strong> (<code>loanAccrualJob</code>, after arrears) runs each open loan in its own transaction: at 90 or more days past due the loan becomes non-performing and its accrued unpaid interest and unpaid penalties move from income to <code>LIABILITY_INCOME_IN_SUSPENSE</code> (CBN; IFRS 9 B5.5.37 backstop); fees now due are recognised; then interest accrues day by day through the business date (DR interest receivable / CR interest income, or CR suspense when non-performing) and the origination fee is released (DR deferred loan fees / CR interest income). The first run catches up from each loan's disbursement date. A loan that fails is logged and the others still post; the run then ends <code>FAILED</code>. <strong>Loan impairment</strong> (<code>loanImpairmentJob</code>, after loan accrual) measures each open loan in its own transaction: stage 1 up to 30 days past due, 2 above 30 (IFRS 9 §5.5.11), 3 above 90 or non-performing (B5.5.37); expected credit loss = exposure (gross carrying amount) × PD (from <code>/api/v1/ecl/pd-rates</code>, 12-month for stage 1, lifetime for 2 and 3) × the product's LGD; the change in the loss allowance posts as an impairment gain or loss (§5.5.8). It also measures the CBN prudential provision from the active provisioning criteria. <strong>Regulatory risk reserve</strong> (<code>regulatoryRiskReserveJob</code>) moves retained earnings to a non-distributable reserve until it equals prudential provisions less the IFRS 9 allowance (never below zero; equity only, no profit or loss). The nightly run posts only on the last day of a month; a manual run posts whatever the date. <strong>FX revaluation</strong> runs last (IAS 21 §23, §28): for each foreign currency it moves the functional-currency carrying amount of the FX position (<code>ASSET_FX_POSITION_EQUIVALENT</code> lines tagged with that currency) to <code>−position × closing rate</code> and posts the difference to <code>INCOME_FX_GAIN_LOSS</code> (entity <code>FX_REVALUATION</code>, reference <code>FXREV-{date}-{currency}</code>). The closing rate is the active rate at run time (rates have no history). A rerun on the same day posts nothing; a currency with an open position and no active rate fails the run and nothing is posted.</p>
 </section>
 
@@ -3663,6 +3707,7 @@ V59 seeds placeholders: stage 1 0–30 days 2%, stage 2 31–90 20%, stage 3 91+
 <tr><td>POST</td><td>/api/v1/customers</td><td>Create customer</td><td>ADMIN</td></tr>
 <tr><td>PUT</td><td>/api/v1/customers/{id}</td><td>Update customer</td><td>ADMIN</td></tr>
 <tr><td>PUT</td><td>/api/v1/customers/{id}/kyc-status</td><td>Update KYC status</td><td>ADMIN</td></tr>
+<tr><td>PUT</td><td>/api/v1/customers/{id}/withholding-tax-exemption</td><td>Exempt from withholding tax on deposit interest (PR 3b)</td><td>ADMIN</td></tr>
 <tr><td>GET</td><td>/api/v1/clients/{id}/identifiers</td><td>List client identifiers</td><td>ADMIN, TELLER</td></tr>
 <tr><td>POST</td><td>/api/v1/clients/{id}/identifiers</td><td>Add identifier</td><td>ADMIN</td></tr>
 <tr><td>DELETE</td><td>/api/v1/clients/{id}/identifiers/{iId}</td><td>Remove identifier</td><td>ADMIN</td></tr>
@@ -3685,6 +3730,7 @@ V59 seeds placeholders: stage 1 0–30 days 2%, stage 2 31–90 20%, stage 3 91+
 <tr><td>POST</td><td>/api/v1/card-settlements</td><td>Card scheme net settlement (cash leg): DR 2300 / CR 1003 (or the reverse); a difference from <code>expectedAmount</code> within tolerance to 1004; idempotent on <code>reference</code></td><td>CARD_SERVICE</td></tr>
 <tr><td>POST</td><td>/api/v1/accounts</td><td>Open account</td><td>ADMIN, TELLER</td></tr>
 <tr><td>PUT</td><td>/api/v1/accounts/{id}/status</td><td>Change account status (ACTIVE/FROZEN/DORMANT/CLOSED)</td><td>ADMIN, TELLER</td></tr>
+<tr><td>PUT</td><td>/api/v1/accounts/{id}/term/maturity-instruction</td><td>Change a term deposit's maturity instruction, up to the day before maturity (PR 3b)</td><td>ADMIN, TELLER</td></tr>
 <tr><td>POST</td><td>/api/v1/accounts/{id}/deposit</td><td>Teller deposit — creates immutable Transaction ledger record</td><td>ADMIN, TELLER</td></tr>
 <tr><td>POST</td><td>/api/v1/accounts/{id}/withdraw</td><td>Teller withdrawal — enforces minimum balance rule</td><td>ADMIN, TELLER</td></tr>
 <tr><td>GET</td><td>/api/v1/accounts/{id}/transactions</td><td>Transaction ledger (paginated)</td><td>ADMIN, TELLER, CUSTOMER</td></tr>

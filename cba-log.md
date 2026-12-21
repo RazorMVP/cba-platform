@@ -57,6 +57,43 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 134) — 2026-12-21
+**GL posting PR 3b — a term deposit matures: interest paid, withholding tax taken, its instruction applied.**
+
+Plan `docs/plans/2026-12-21-gl-pr3-term-deposits.md` (D1a, D2a, D4a). Before 3b a term deposit past its maturity date stayed ACTIVE and locked for good; its interest accrued on 2003 and never reached the customer. Commit A pinned that (`TermMaturityIT.nothingHappensAtMaturity`, passing on main); commit B changes it.
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| NEW `account/term/TermMaturityService` | One deposit per call (`REQUIRES_NEW`): lock the account, re-read the term (`EntityManager.refresh`), skip anything not ACTIVE and due. Accrue to maturity, mark the term MATURED (saved and flushed before any money moves), credit the interest, take withholding tax, then apply the instruction. Every check runs before money leaves (holds on the deposit; target exists, ACTIVE, same customer and currency, not a term deposit; product active, amount and term in range). A failed check falls back to HOLD and is audited with `fallbackReason`. A renewal flushes the old term as RENEWED first (`uq_deposit_account_terms_live`), then inserts the next term: same period and instruction, the product's rate on the maturity date, `renewalCount` + 1 |
+| NEW `cob/TermDepositMaturityJob`, `CobJobDefinition` | `termDepositMaturityJob` (`termDepositMaturityBatchJob`), after interest accrual; it fails the run only if a deposit throws, and a fallback is not a failure |
+| `AccountGlPosting` | `postTermInterestPayout` (DR 2003 / CR deposit), `postWithholdingTax` (DR deposit / CR 2600), `postMaturityTransfer` (a transfer journal tagged with the deposit). NEW `balanceInCurrency`: 2003 and 2600 balance in the deposit's own currency, never through the FX position |
+| `TransactionType` | `TERM_INTEREST_CREDIT`, `WITHHOLDING_TAX`, `MATURITY_TRANSFER` |
+| `AccountService` | `requireMaturityInstruction` (shared by opening and the change endpoint). **RENEW_PRINCIPAL now needs a target**, because its net interest has to go somewhere the customer can use. `activeHolds` |
+| `TermDepositService`, `AccountController` | NEW `PUT /api/v1/accounts/{id}/term/maturity-instruction` (ADMIN, TELLER): while the term is pending or running, up to the day before maturity (`409 MATURITY_INSTRUCTION_LOCKED`), with `400 NOT_A_TERM_DEPOSIT` and `409 TERM_NOT_RUNNING`; audited `MATURITY_INSTRUCTION_CHANGED` |
+| `Customer`, `CustomerService`, `CustomerController`, `CustomerMapper`, `CustomerResponse` | `withholdingTaxExempt`; NEW `PUT /api/v1/customers/{id}/withholding-tax-exemption {exempt}` (ADMIN, audited) |
+| `V79__term_deposit_maturity.sql` | Global config `withholding-tax-on-deposit-interest` = 10 (whole percent; disabled = none) and `customers.withholding_tax_exempt` |
+| `DepositAccountTermRepository` | `findIdsDueForMaturity(date)`: ACTIVE terms with maturity on or before the date, so a missed night catches up |
+| Tests | `TermMaturityIT` (8): HOLD (5,000 + 250 − 25 = 5,225; 2003 nets to 0; 2600 = 25; account unlocked; a rerun pays nothing twice), TRANSFER (target + 5,225, deposit CLOSED at 0, nothing left on 2002), RENEW_PRINCIPAL (225 to the target, new term at the product rate, old term RENEWED, locked again), RENEW_P&I (principal 5,225), exempt customer (gross 250, no 2600), fallback to HOLD (frozen target → `MATURITY_TARGET_NOT_ACTIVE`, inactive product → `PRODUCT_INACTIVE`, job still COMPLETED), the change endpoint's rules over HTTP, and RENEW_PRINCIPAL without a target. NEW `TermMaturityServiceTest` (tax rounding in NGN/JPY/KWD; exempt, disabled, missing). `CobJobsIT` job lists |
+| Docs | api-reference: "At maturity" section, the two endpoints, matrix rows, CoB sequence and job list (it still said eight jobs and "server time"). Postman: + "Change Term Deposit Maturity Instruction", + "Set Withholding Tax Exemption". docs-site copies. CLAUDE.md (backend row, Customer, Account, GL, CoB). Backlog item 25 progress. Plans README: T.2 row filled |
+
+#### Key Patterns / Decisions
+- **Withholding tax** (D4a): 10 % is deducted when the interest is paid, not as it accrues (Deduction of Tax at Source (Withholding) Regulations 2024; Nigeria Tax Act 2025 / Nigeria Tax Administration Act 2025 s.51, foreign-currency deposit interest included). It is rounded half-up to the currency's minor unit. The interest credited is exactly what accrued, at 4 decimal places.
+- **The payout touches no P&L.** The expense was booked day by day (IFRS 9 §4.2.1), so maturity only moves 2003 to the customer. 2003 and 2600 are liabilities in the deposit's currency, which is why they don't go through `balanceWith`. That method sends a foreign-currency line through the FX position, which is right only for income and expense.
+- **Fall back, don't fail:** an instruction that can't be carried out leaves the money held (HOLD), the customer's money is never half-moved, and the audit says why. Exceptions are kept for real faults.
+- The product's lock-in period isn't applied to the payout; the term is the lock.
+
+#### Raised, not fixed
+- A matured deposit that is held keeps its balance on 2002 (the `term_deposit` flag stays). CBN returns should classify by term status, not the flag. This belongs with the returns work.
+- No withholding tax on savings interest yet; it should be its own item.
+- Notices to the customer before maturity or on renewal are not built (needs the notification work).
+
+#### Build Verification
+- Backend `./mvnw clean verify -Pfull-integration -Dupdate.api.snapshot=true`: **1329/1329**, coverage met. SpotBugs found one issue (BX_UNBOXING_IMMEDIATELY_REBOXED in the tax lambda); it is fixed, and SpotBugs plus `TermMaturityServiceTest` were rerun clean. The snapshot change is additive (two endpoints, `withholdingTaxExempt`, the request record).
+
+#### Gate
+- Endpoint surface: NEW `PUT /api/v1/accounts/{id}/term/maturity-instruction`, NEW `PUT /api/v1/customers/{id}/withholding-tax-exemption`, and the new `CustomerResponse.withholdingTaxExempt`. api-reference, Postman and their docs-site copies are updated.
+
 ### Session 125 (cont. 133) — 2026-12-21
 **T.2 — a till session belongs to its cashier.**
 

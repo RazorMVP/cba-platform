@@ -33,6 +33,8 @@ public interface CustomerMapper {
     @Mapping(target = "indexedNames", ignore = true)
     // Self-service login link — set when a Keycloak user is linked, never from the create request
     @Mapping(target = "keycloakId", ignore = true)
+    // Withholding-tax exemption — an ADMIN decision, never from the create request (PR 3b)
+    @Mapping(target = "withholdingTaxExempt", ignore = true)
     Customer toEntity(CreateCustomerRequest request);
 
     CustomerResponse toResponse(Customer customer);

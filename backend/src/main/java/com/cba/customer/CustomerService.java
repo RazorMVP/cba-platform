@@ -123,6 +123,22 @@ public class CustomerService {
         return customerMapper.toResponse(saved);
     }
 
+    /**
+     * Whether withholding tax is taken from the customer's deposit interest (GL posting PR 3b, D4a). Exempt holders
+     * under the tax law are set here by an administrator, on evidence the bank keeps outside the system; the change
+     * is audited.
+     */
+    @Transactional
+    public CustomerResponse setWithholdingTaxExempt(UUID id, boolean exempt) {
+        Customer customer = findById(id);
+        boolean before = customer.isWithholdingTaxExempt();
+        customer.setWithholdingTaxExempt(exempt);
+        Customer saved = customerRepository.save(customer);
+        auditLogService.log("CUSTOMER", id.toString(), "WITHHOLDING_TAX_EXEMPTION_CHANGED",
+                String.valueOf(before), String.valueOf(exempt));
+        return customerMapper.toResponse(saved);
+    }
+
     // ── Commands ─────────────────────────────────────────────────────────────
 
     @Transactional

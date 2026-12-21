@@ -319,6 +319,45 @@ class ProductServiceTest {
     }
 
     @Nested
+    @DisplayName("interest payouts (deposit open items P1a)")
+    class InterestPayouts {
+
+        @Test
+        @DisplayName("a fixed deposit product offers what it lists, AT_MATURITY always")
+        void fixedDepositKeepsAtMaturity() {
+            when(depositProductRepository.findById(depositProductId)).thenReturn(Optional.of(depositProduct));
+            when(depositProductRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+
+            productService.updateDepositProduct(depositProductId,
+                    buildDepositRequest(DepositAccountType.FIXED_DEPOSIT, List.of(InterestPayoutFrequency.QUARTERLY)));
+            assertThat(depositProduct.getAllowedInterestPayouts())
+                    .containsExactly(InterestPayoutFrequency.AT_MATURITY, InterestPayoutFrequency.QUARTERLY);
+        }
+
+        @Test
+        @DisplayName("left out of an update, the product keeps its choices (a client from before P can't wipe them)")
+        void leftOutKeeps() {
+            depositProduct.setAllowedInterestPayouts(List.of(InterestPayoutFrequency.MONTHLY));
+            when(depositProductRepository.findById(depositProductId)).thenReturn(Optional.of(depositProduct));
+            when(depositProductRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+
+            productService.updateDepositProduct(depositProductId, buildDepositRequest(DepositAccountType.FIXED_DEPOSIT, null));
+            assertThat(depositProduct.getAllowedInterestPayouts())
+                    .containsExactly(InterestPayoutFrequency.AT_MATURITY, InterestPayoutFrequency.MONTHLY);
+        }
+
+        @Test
+        @DisplayName("periodic payouts on any other product are refused")
+        void onlyFixedDeposits() {
+            when(depositProductRepository.findById(depositProductId)).thenReturn(Optional.of(depositProduct));
+            assertThatThrownBy(() -> productService.updateDepositProduct(depositProductId,
+                    buildDepositRequest(DepositAccountType.SAVINGS, List.of(InterestPayoutFrequency.MONTHLY))))
+                    .isInstanceOf(CbaException.class)
+                    .extracting(e -> ((CbaException) e).getErrorCode()).isEqualTo("PAYOUT_ONLY_FOR_FIXED_DEPOSIT");
+        }
+    }
+
+    @Nested
     @DisplayName("deactivateDepositProduct")
     class DeactivateDepositProduct {
 
@@ -365,9 +404,13 @@ class ProductServiceTest {
     }
 
     private DepositProductRequest buildValidDepositRequest() {
+        return buildDepositRequest(DepositAccountType.SAVINGS, null);
+    }
+
+    private DepositProductRequest buildDepositRequest(DepositAccountType type, List<InterestPayoutFrequency> payouts) {
         return new DepositProductRequest(
             "Standard Savings", "SAVI", null,
-            DepositAccountType.SAVINGS, "USD",
+            type, "USD",
             BigDecimal.ZERO, BigDecimal.ZERO,
             new BigDecimal("3.50"),
             null, null, null, null,
@@ -378,7 +421,8 @@ class ProductServiceTest {
             null, null, null, null, null, null, null, null,
             null,
             null, null, null, null, null, null, null,
-            null, null
+            null, null,
+            payouts
         );
     }
 }

@@ -30,6 +30,11 @@ import java.util.UUID;
  * adjustment goes to profit or loss), the penal interest is paid (DR 2003 / CR deposit), withholding tax is taken
  * on it (2600, D4a), and the principal is always paid in full. The money goes to a target account (the deposit is
  * closed) or stays in the deposit, unlocked.
+ *
+ * <p>A deposit that paid interest out monthly or quarterly (deposit open items P) gets only the penal interest not yet
+ * paid; if more was paid out than the penal amount, the excess is taken back from the deposit (DR it / CR 2003) and
+ * the withholding tax on it given back (DR 2600 / CR it) — P3a, the one case where the payout is below the principal:
+ * the customer received that interest already.
  */
 @Service
 @Slf4j
@@ -45,10 +50,24 @@ public class TermPreclosureService {
     private final DecisionReasonService decisionReasonService;
     private final AuditLogService auditLogService;
 
-    /** What closing the deposit on {@code date} would pay. */
+    /**
+     * What closing the deposit on {@code date} would pay. {@code interestPaid} is the interest for the days held at the
+     * penal rate; a deposit that paid interest out monthly or quarterly (deposit open items P) has had
+     * {@code interestAlreadyPaid} of it, so it gets the rest now — or, when more was paid out than the penal amount,
+     * {@code interestRecovered} is taken back and the withholding tax on it ({@code withholdingTaxRefunded}) given
+     * back (P3a). {@code withholdingTax} is the tax on what is paid now.
+     */
     public record PreclosureQuote(LocalDate date, long daysHeld, BigDecimal principal, BigDecimal bookedRate,
                                   BigDecimal penalRate, BigDecimal interestAtBookedRate, BigDecimal interestPaid,
-                                  BigDecimal reversal, BigDecimal withholdingTax, BigDecimal payout) {}
+                                  BigDecimal reversal, BigDecimal withholdingTax, BigDecimal payout,
+                                  BigDecimal interestAlreadyPaid, BigDecimal interestRecovered,
+                                  BigDecimal withholdingTaxRefunded) {
+
+        /** The penal interest still to pay now: what the days held earned, less what was already paid out. */
+        public BigDecimal interestPayableNow() {
+            return interestPaid.subtract(interestAlreadyPaid).max(BigDecimal.ZERO);
+        }
+    }
 
     /** {@code ?command=prematureClose}: where the money goes (null = stays in the deposit) and why. */
     public record PrecloseRequest(UUID targetAccountId, String reason) {}
@@ -123,7 +142,13 @@ public class TermPreclosureService {
         term.setPaidRate(quote.penalRate());
         termRepository.saveAndFlush(term);
 
-        BigDecimal tax = payouts.payInterest(deposit, quote.interestPaid(), today, tag, "on pre-closure");
+        BigDecimal tax = payouts.payInterest(deposit, quote.interestPayableNow(), today, tag, "on pre-closure");
+        // P3a: interest paid out above the penal amount comes back, with the tax taken on it. The one case where the
+        // deposit can end below its principal — the customer had that money already.
+        payouts.recoverInterest(deposit, quote.interestRecovered(), quote.withholdingTaxRefunded(), today, tag);
+        term.setInterestPaid(quote.interestPaid());
+        term.setInterestTaxWithheld(term.getInterestTaxWithheld().add(tax).subtract(quote.withholdingTaxRefunded()));
+        termRepository.save(term);
         if (targetId != null) {
             payouts.payOut(deposit, targetId, deposit.getBalance(), today, "on pre-closure");
             deposit.setStatus(AccountStatus.CLOSED);
@@ -141,6 +166,9 @@ public class TermPreclosureService {
                 .put("interestPaid", quote.interestPaid())
                 .put("reversal", quote.reversal())
                 .put("withholdingTax", tax)
+                .put("interestAlreadyPaid", quote.interestAlreadyPaid())
+                .put("interestRecovered", quote.interestRecovered())
+                .put("withholdingTaxRefunded", quote.withholdingTaxRefunded())
                 .put("targetAccountId", targetId)
                 .put("accountStatus", deposit.getStatus())
                 .put("reasonId", reasonId)
@@ -158,10 +186,18 @@ public class TermPreclosureService {
         List<TermDepositContribution> contributions = termDepositService.contributionsOf(term);
         BigDecimal atBooked = TermDepositService.interestFor(term, term.getBookedRate(), on, contributions);
         BigDecimal paid = TermDepositService.interestFor(term, penalRate, on, contributions);
-        BigDecimal tax = payouts.withholdingTax(deposit, paid);
+        BigDecimal alreadyPaid = term.getInterestPaid();
+        BigDecimal now = paid.subtract(alreadyPaid).max(BigDecimal.ZERO);
+        BigDecimal recovered = alreadyPaid.subtract(paid).max(BigDecimal.ZERO);
+        BigDecimal tax = payouts.withholdingTax(deposit, now);
+        // The tax already taken, less the tax the penal interest bears in total; never more than was taken.
+        BigDecimal refund = recovered.signum() > 0
+                ? term.getInterestTaxWithheld().subtract(payouts.withholdingTax(deposit, paid)).max(BigDecimal.ZERO)
+                : BigDecimal.ZERO;
         return new PreclosureQuote(on, ChronoUnit.DAYS.between(term.getStartDate(), on), term.getPrincipal(),
                 term.getBookedRate(), penalRate, atBooked, paid, atBooked.subtract(paid), tax,
-                deposit.getBalance().add(paid).subtract(tax));
+                deposit.getBalance().add(now).subtract(tax).subtract(recovered).add(refund),
+                alreadyPaid, recovered, refund);
     }
 
     private DepositAccountTerm runningTerm(Account deposit) {

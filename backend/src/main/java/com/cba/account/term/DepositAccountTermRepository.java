@@ -27,4 +27,11 @@ public interface DepositAccountTermRepository extends JpaRepository<DepositAccou
             WHERE t.status = com.cba.account.term.DepositAccountTerm.Status.ACTIVE AND t.maturityDate <= :date
             ORDER BY t.maturityDate, t.id""")
     java.util.List<UUID> findIdsDueForMaturity(@org.springframework.data.repository.query.Param("date") java.time.LocalDate date);
+
+    /** Running terms that pay interest monthly or quarterly (deposit open items P): the nightly payout step's work. */
+    @org.springframework.data.jpa.repository.Query("SELECT t.id FROM DepositAccountTerm t"
+            + " WHERE t.status = com.cba.account.term.DepositAccountTerm.Status.ACTIVE"
+            + " AND t.interestPayout <> com.cba.product.InterestPayoutFrequency.AT_MATURITY"
+            + " ORDER BY t.startDate, t.id")
+    java.util.List<UUID> findIdsPayingPeriodically();
 }

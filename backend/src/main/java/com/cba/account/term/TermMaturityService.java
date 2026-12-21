@@ -25,7 +25,8 @@ import java.util.UUID;
  * <ol>
  *   <li>Interest accrues to the maturity date, then the term is MATURED — the account is no longer locked.</li>
  *   <li>The accrued interest is paid to the account: DR 2003 Interest Payable / CR the deposit (D2a). The expense was
- *       recorded day by day (IFRS 9 §4.2.1), so the payout touches no profit or loss.</li>
+ *       recorded day by day (IFRS 9 §4.2.1), so the payout touches no profit or loss. A deposit that paid its interest
+ *       out monthly or quarterly (deposit open items P) gets only what is still owed.</li>
  *   <li>Withholding tax is taken from it: DR the deposit / CR 2600 (D4a) — deducted when interest is paid, not as it
  *       accrues; rate from {@code withholding-tax-on-deposit-interest}; none for an exempt customer.</li>
  *   <li>The maturity instruction is applied (D1a): HOLD leaves the money in the account; TRANSFER_TO_SAVINGS moves it
@@ -78,7 +79,8 @@ public class TermMaturityService {
         termRepository.saveAndFlush(term);
 
         String number = deposit.getAccountNumber();
-        BigDecimal interest = term.getInterestAccrued();
+        // What is still owed: a deposit paid out monthly or quarterly (deposit open items P) has had the rest already.
+        BigDecimal interest = term.interestOwed();
         BigDecimal tax = payouts.payInterest(deposit, interest, businessDate, String.valueOf(term.getMaturityDate()),
                 "at maturity");
         BigDecimal netInterest = interest.subtract(tax);
@@ -110,6 +112,7 @@ public class TermMaturityService {
                 .put("maturityDate", term.getMaturityDate())
                 .put("interest", interest)
                 .put("withholdingTax", tax)
+                .put("interestPaidBefore", term.getInterestPaid())
                 .put("instruction", instruction)
                 .put("applied", applied)
                 .put("fallbackReason", refusal)
@@ -180,6 +183,10 @@ public class TermMaturityService {
         next.setMaturityDate(AccountApplicationRules.endOf(start, old.getDepositPeriod(), old.getDepositPeriodType()));
         next.setMaturityInstruction(old.getMaturityInstruction());
         next.setMaturityTargetAccountId(old.getMaturityTargetAccountId());
+        // The payout choice carries over while the product still offers it; otherwise the new term pays at maturity.
+        boolean payoutOffered = product.getAllowedInterestPayouts().contains(old.getInterestPayout());
+        next.setInterestPayout(payoutOffered ? old.getInterestPayout() : com.cba.product.InterestPayoutFrequency.AT_MATURITY);
+        next.setInterestPayoutAccountId(payoutOffered ? old.getInterestPayoutAccountId() : null);
         next.setInterestAccrued(BigDecimal.ZERO);
         next.setInterestAccruedThrough(start);
         next.setStatus(DepositAccountTerm.Status.ACTIVE);

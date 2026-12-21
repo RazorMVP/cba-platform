@@ -220,6 +220,7 @@ public class ProductService {
         boolean anyTermField = r.minDepositTerm() != null || r.maxDepositTerm() != null
                 || r.minDepositAmount() != null || r.maxDepositAmount() != null || r.preClosureRateReduction() != null;
         boolean recurring = r.accountType() == DepositAccountType.RECURRING_DEPOSIT;
+        applyInterestPayouts(p, r);
         boolean anyFrequencyField = r.recurringFrequency() != null || r.recurringFrequencyType() != null;
         if (!recurring && anyFrequencyField) {
             throw CbaException.badRequest("FREQUENCY_ONLY_FOR_RECURRING_DEPOSIT",
@@ -267,6 +268,26 @@ public class ProductService {
         p.setMinDepositAmount(r.minDepositAmount());
         p.setMaxDepositAmount(r.maxDepositAmount());
         p.setPreClosureRateReduction(r.preClosureRateReduction());
+    }
+
+    /**
+     * The interest payouts a deposit on the product may choose (deposit open items P1a). Periodic payouts are for
+     * FIXED_DEPOSIT products only: a recurring deposit is still being paid in. Left out of the request, the product
+     * keeps what it offers — a client that doesn't know the field must not take the choices away (the trap 3d hit
+     * with term rules); a product that stops being a fixed deposit offers AT_MATURITY only.
+     */
+    private static void applyInterestPayouts(DepositProduct p, DepositProductRequest r) {
+        java.util.List<InterestPayoutFrequency> requested = r.allowedInterestPayouts();
+        boolean fixed = r.accountType() == DepositAccountType.FIXED_DEPOSIT;
+        if (requested != null && !fixed && requested.stream().anyMatch(InterestPayoutFrequency::isPeriodic)) {
+            throw CbaException.badRequest("PAYOUT_ONLY_FOR_FIXED_DEPOSIT",
+                    "Monthly and quarterly interest payouts apply to FIXED_DEPOSIT products only");
+        }
+        if (!fixed) {
+            p.setAllowedInterestPayouts(null);
+        } else if (requested != null) {
+            p.setAllowedInterestPayouts(requested);
+        }
     }
 
     private static void requireTermType(Integer term, LockInFrequencyType type, String field) {

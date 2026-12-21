@@ -271,9 +271,19 @@ public class AccountGlPosting {
      */
     public String postTermInterestPayout(Account deposit, BigDecimal balanceBefore, LocalDate date,
                                          String description, String reference) {
-        List<JournalLine> lines = new ArrayList<>(balanceChangeLines(deposit, balanceBefore));
-        balanceInCurrency(lines, gl.activityAccount(FinancialActivity.LIABILITY_INTEREST_PAYABLE), deposit.getCurrencyCode());
-        return gl.postJournal(lines, date, description, JournalEntry.EntityType.ACCOUNT, deposit.getId(), reference);
+        return postTermInterestPayout(deposit, balanceBefore, deposit.getId(), date, description, reference);
+    }
+
+    /**
+     * As above, on {@code credited} but recorded against {@code entityId}: a term deposit's periodic payout (deposit
+     * open items P2a) lands in another account of the customer, and is recorded against the deposit whose 2003 it
+     * settles. A balance that went down is a recovery (P3a): DR the account / CR 2003.
+     */
+    public String postTermInterestPayout(Account credited, BigDecimal balanceBefore, UUID entityId, LocalDate date,
+                                         String description, String reference) {
+        List<JournalLine> lines = new ArrayList<>(balanceChangeLines(credited, balanceBefore));
+        balanceInCurrency(lines, gl.activityAccount(FinancialActivity.LIABILITY_INTEREST_PAYABLE), credited.getCurrencyCode());
+        return gl.postJournal(lines, date, description, JournalEntry.EntityType.ACCOUNT, entityId, reference);
     }
 
     /**
@@ -282,9 +292,18 @@ public class AccountGlPosting {
      */
     public String postWithholdingTax(Account deposit, BigDecimal balanceBefore, LocalDate date,
                                      String description, String reference) {
-        List<JournalLine> lines = new ArrayList<>(balanceChangeLines(deposit, balanceBefore));
-        balanceInCurrency(lines, gl.activityAccount(FinancialActivity.LIABILITY_WITHHOLDING_TAX), deposit.getCurrencyCode());
-        return gl.postJournal(lines, date, description, JournalEntry.EntityType.ACCOUNT, deposit.getId(), reference);
+        return postWithholdingTax(deposit, balanceBefore, deposit.getId(), date, description, reference);
+    }
+
+    /**
+     * As above, on {@code taxed} but recorded against {@code entityId} (a periodic payout's account, P2a). A balance
+     * that went up is a refund of tax taken (P3a): DR 2600 / CR the account.
+     */
+    public String postWithholdingTax(Account taxed, BigDecimal balanceBefore, UUID entityId, LocalDate date,
+                                     String description, String reference) {
+        List<JournalLine> lines = new ArrayList<>(balanceChangeLines(taxed, balanceBefore));
+        balanceInCurrency(lines, gl.activityAccount(FinancialActivity.LIABILITY_WITHHOLDING_TAX), taxed.getCurrencyCode());
+        return gl.postJournal(lines, date, description, JournalEntry.EntityType.ACCOUNT, entityId, reference);
     }
 
     /** A matured deposit's money moved to its maturity target (PR 3b): transfer lines, recorded against the deposit. */

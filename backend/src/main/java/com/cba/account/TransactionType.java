@@ -29,5 +29,12 @@ public enum TransactionType {
     /** A matured term deposit's money moved to the account named in its maturity instruction (PR 3b). */
     MATURITY_TRANSFER,
     /** An instalment paid into a recurring deposit through {@code ?command=payInstalment} (PR 3e), on both sides. */
-    RECURRING_DEPOSIT_INSTALMENT
+    RECURRING_DEPOSIT_INSTALMENT,
+    /**
+     * Pre-closure of a deposit that paid its interest out (deposit open items P3a): interest already paid above the
+     * early-closure rate taken back from the deposit, DR the deposit / CR 2003.
+     */
+    TERM_INTEREST_RECOVERY,
+    /** The withholding tax taken on that recovered interest given back: DR 2600 / CR the deposit (P3a). */
+    WITHHOLDING_TAX_REFUND
 }

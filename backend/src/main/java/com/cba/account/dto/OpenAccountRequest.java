@@ -33,11 +33,15 @@ public record OpenAccountRequest(
         DepositAccountTerm.MaturityInstruction maturityInstruction,
         UUID maturityTargetAccountId,
         /** RECURRING_DEPOSIT only: the amount due each period (PR 3e). */
-        BigDecimal instalmentAmount
+        BigDecimal instalmentAmount,
+        /** FIXED_DEPOSIT only: when interest is paid (deposit open items P1a); null = AT_MATURITY. */
+        com.cba.product.InterestPayoutFrequency interestPayout,
+        /** Where MONTHLY / QUARTERLY payouts go: another account of the customer, same currency. */
+        UUID interestPayoutAccountId
 ) {
     /** A savings, checking or (legacy) account without a term. */
     public OpenAccountRequest(UUID customerId, UUID productId, AccountType accountType, String currencyCode) {
-        this(customerId, productId, accountType, currencyCode, null, null, null, null, null, null);
+        this(customerId, productId, accountType, currencyCode, null, null, null, null, null, null, null, null);
     }
 
     /** A fixed (term) deposit (PR 3a). */
@@ -45,6 +49,6 @@ public record OpenAccountRequest(
                               BigDecimal depositAmount, Integer depositPeriod, LockInFrequencyType depositPeriodType,
                               DepositAccountTerm.MaturityInstruction maturityInstruction, UUID maturityTargetAccountId) {
         this(customerId, productId, accountType, currencyCode, depositAmount, depositPeriod, depositPeriodType,
-                maturityInstruction, maturityTargetAccountId, null);
+                maturityInstruction, maturityTargetAccountId, null, null, null);
     }
 }

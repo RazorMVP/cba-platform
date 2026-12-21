@@ -87,5 +87,15 @@ public record AccountResponse(
             BigDecimal amountOverdue,
             /** The first instalment due today or later that isn't fully paid. */
             LocalDate nextDueDate,
-            BigDecimal totalPaidIn) {}
+            BigDecimal totalPaidIn,
+            // ── Interest payout (deposit open items P1a) ──
+            /** AT_MATURITY, MONTHLY or QUARTERLY. */
+            String interestPayout,
+            java.util.UUID interestPayoutAccountId,
+            /** Gross interest paid out so far; {@code interestAccrued − interestPaid} is still owed. */
+            BigDecimal interestPaid,
+            /** The last payout date handled; null before the first. */
+            LocalDate interestPaidThrough,
+            /** The next payout date, or null when the rest is paid at maturity. */
+            LocalDate nextInterestPayoutDate) {}
 }

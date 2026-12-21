@@ -5150,6 +5150,14 @@ components:
           type: "boolean"
         allowOverdraft:
           type: "boolean"
+        allowedInterestPayouts:
+          items:
+            enum:
+            - "AT_MATURITY"
+            - "MONTHLY"
+            - "QUARTERLY"
+            type: "string"
+          type: "array"
         charges:
           items:
             $ref: "#/components/schemas/ChargeDefinition"
@@ -5299,6 +5307,14 @@ components:
           type: "string"
         allowOverdraft:
           type: "boolean"
+        allowedInterestPayouts:
+          items:
+            enum:
+            - "AT_MATURITY"
+            - "MONTHLY"
+            - "QUARTERLY"
+            type: "string"
+          type: "array"
         chargeIds:
           items:
             format: "uuid"
@@ -5466,6 +5482,14 @@ components:
           type: "boolean"
         allowOverdraft:
           type: "boolean"
+        allowedInterestPayouts:
+          items:
+            enum:
+            - "AT_MATURITY"
+            - "MONTHLY"
+            - "QUARTERLY"
+            type: "string"
+          type: "array"
         charges:
           items:
             $ref: "#/components/schemas/ChargeRef"
@@ -7929,6 +7953,15 @@ components:
       type: "object"
     MaturityInstructionRequest:
       properties:
+        interestPayout:
+          enum:
+          - "AT_MATURITY"
+          - "MONTHLY"
+          - "QUARTERLY"
+          type: "string"
+        interestPayoutAccountId:
+          format: "uuid"
+          type: "string"
         maturityInstruction:
           enum:
           - "HOLD"
@@ -8133,6 +8166,15 @@ components:
           type: "string"
         instalmentAmount:
           type: "number"
+        interestPayout:
+          enum:
+          - "AT_MATURITY"
+          - "MONTHLY"
+          - "QUARTERLY"
+          type: "string"
+        interestPayoutAccountId:
+          format: "uuid"
+          type: "string"
         maturityInstruction:
           enum:
           - "HOLD"
@@ -10117,9 +10159,13 @@ components:
         daysHeld:
           format: "int64"
           type: "integer"
+        interestAlreadyPaid:
+          type: "number"
         interestAtBookedRate:
           type: "number"
         interestPaid:
+          type: "number"
+        interestRecovered:
           type: "number"
         payout:
           type: "number"
@@ -10130,6 +10176,8 @@ components:
         reversal:
           type: "number"
         withholdingTax:
+          type: "number"
+        withholdingTaxRefunded:
           type: "number"
       type: "object"
     PrepaidClearingRequest:
@@ -11954,6 +12002,16 @@ components:
         interestAccruedThrough:
           format: "date"
           type: "string"
+        interestPaid:
+          type: "number"
+        interestPaidThrough:
+          format: "date"
+          type: "string"
+        interestPayout:
+          type: "string"
+        interestPayoutAccountId:
+          format: "uuid"
+          type: "string"
         maturityDate:
           format: "date"
           type: "string"
@@ -11963,6 +12021,9 @@ components:
           format: "uuid"
           type: "string"
         nextDueDate:
+          format: "date"
+          type: "string"
+        nextInterestPayoutDate:
           format: "date"
           type: "string"
         paidRate:
@@ -12032,6 +12093,8 @@ components:
           - "WITHHOLDING_TAX"
           - "MATURITY_TRANSFER"
           - "RECURRING_DEPOSIT_INSTALMENT"
+          - "TERM_INTEREST_RECOVERY"
+          - "WITHHOLDING_TAX_REFUND"
           type: "string"
         valueDate:
           format: "date"
@@ -13494,6 +13557,8 @@ paths:
           - "WITHHOLDING_TAX"
           - "MATURITY_TRANSFER"
           - "RECURRING_DEPOSIT_INSTALMENT"
+          - "TERM_INTEREST_RECOVERY"
+          - "WITHHOLDING_TAX_REFUND"
           type: "string"
       - in: "query"
         name: "pageable"

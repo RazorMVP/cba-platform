@@ -67,7 +67,10 @@ public record DepositProductResponse(
 
         // Instalments (RECURRING_DEPOSIT products, PR 3e)
         Integer recurringFrequency,
-        LockInFrequencyType recurringFrequencyType
+        LockInFrequencyType recurringFrequencyType,
+
+        // Interest payout (FIXED_DEPOSIT products, deposit open items P1a); AT_MATURITY always
+        java.util.List<com.cba.product.InterestPayoutFrequency> allowedInterestPayouts
 ) {
     public record GlAccountRef(UUID id, String glCode, String name) {
         public static GlAccountRef of(GlAccount a) {
@@ -107,7 +110,8 @@ public record DepositProductResponse(
                 p.getMaxDepositTerm(), p.getMaxDepositTermType(),
                 p.getMinDepositAmount(), p.getMaxDepositAmount(),
                 p.getPreClosureRateReduction(),
-                p.getRecurringFrequency(), p.getRecurringFrequencyType()
+                p.getRecurringFrequency(), p.getRecurringFrequencyType(),
+                p.getAllowedInterestPayouts()
         );
     }
 }

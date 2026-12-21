@@ -900,5 +900,10 @@ which is a product → GL mapping (a time-deposit liability account), not a seco
 - **3d (cont. 136):** the screens — deposit product Term section (it had cleared an FD product's term rules on every
   web edit), term fields on New Account, funding choice at activation (own account or till), the account's Term card,
   Change instruction and Close early (quote first) dialogs; deposit/withdraw/close hidden while the term runs.
-- Next: 3e recurring deposits, 3f drop the old module.
+- **3e (cont. 137):** item 4 — `RECURRING_DEPOSIT` account and product type (instalment range + frequency); the first
+  instalment at activation, then `?command=payInstalment`, a counter deposit or a transfer (standing orders), no more
+  than the schedule; missed instalments derived, never stored; interest on each payment from the day it arrived
+  (`term_deposit_contributions`, V81); HOLD / TRANSFER_TO_SAVINGS only; a payment into a running term deposit can't
+  be reversed. Screens follow in 3e-2.
+- Next: 3e-2 recurring-deposit screens, 3f drop the old module (item 6).
 

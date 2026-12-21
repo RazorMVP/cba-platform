@@ -10,6 +10,7 @@ components:
           - "SAVINGS"
           - "CHECKING"
           - "FIXED_DEPOSIT"
+          - "RECURRING_DEPOSIT"
           type: "string"
         balance:
           type: "number"
@@ -62,6 +63,8 @@ components:
       type: "object"
     AccountCommandRequest:
       properties:
+        amount:
+          type: "number"
         fundingAccountId:
           format: "uuid"
           type: "string"
@@ -163,6 +166,7 @@ components:
           - "SAVINGS"
           - "CHECKING"
           - "FIXED_DEPOSIT"
+          - "RECURRING_DEPOSIT"
           type: "string"
         allowOverdraft:
           type: "boolean"
@@ -2655,6 +2659,17 @@ components:
       properties:
         data:
           $ref: "#/components/schemas/Role"
+        errors:
+          items:
+            $ref: "#/components/schemas/ApiError"
+          type: "array"
+        meta:
+          $ref: "#/components/schemas/PageMeta"
+      type: "object"
+    ApiResponseSchedule:
+      properties:
+        data:
+          $ref: "#/components/schemas/Schedule"
         errors:
           items:
             $ref: "#/components/schemas/ApiError"
@@ -5261,6 +5276,7 @@ components:
           - "SAVINGS"
           - "CHECKING"
           - "FIXED_DEPOSIT"
+          - "RECURRING_DEPOSIT"
           type: "string"
         accountingType:
           enum:
@@ -5370,6 +5386,16 @@ components:
           $ref: "#/components/schemas/GlAccount"
         preClosureRateReduction:
           type: "number"
+        recurringFrequency:
+          format: "int32"
+          type: "integer"
+        recurringFrequencyType:
+          enum:
+          - "DAYS"
+          - "WEEKS"
+          - "MONTHS"
+          - "YEARS"
+          type: "string"
         savingsControlAccount:
           $ref: "#/components/schemas/GlAccount"
         savingsReferenceAccount:
@@ -5401,6 +5427,7 @@ components:
           - "SAVINGS"
           - "CHECKING"
           - "FIXED_DEPOSIT"
+          - "RECURRING_DEPOSIT"
           type: "string"
         accountingType:
           enum:
@@ -5524,6 +5551,17 @@ components:
           maximum: 100.0
           minimum: 0.0
           type: "number"
+        recurringFrequency:
+          format: "int32"
+          minimum: 1
+          type: "integer"
+        recurringFrequencyType:
+          enum:
+          - "DAYS"
+          - "WEEKS"
+          - "MONTHS"
+          - "YEARS"
+          type: "string"
         savingsControlAccountId:
           format: "uuid"
           type: "string"
@@ -5554,6 +5592,7 @@ components:
           - "SAVINGS"
           - "CHECKING"
           - "FIXED_DEPOSIT"
+          - "RECURRING_DEPOSIT"
           type: "string"
         accountingType:
           enum:
@@ -5658,6 +5697,16 @@ components:
           $ref: "#/components/schemas/GlAccountRef"
         preClosureRateReduction:
           type: "number"
+        recurringFrequency:
+          format: "int32"
+          type: "integer"
+        recurringFrequencyType:
+          enum:
+          - "DAYS"
+          - "WEEKS"
+          - "MONTHS"
+          - "YEARS"
+          type: "string"
         savingsControlAccount:
           $ref: "#/components/schemas/GlAccountRef"
         savingsReferenceAccount:
@@ -6794,6 +6843,27 @@ components:
           - "PAYMENT_COMPLETED"
           - "PAYMENT_FAILED"
           - "SYSTEM_ALERT"
+          type: "string"
+      type: "object"
+    Instalment:
+      properties:
+        amount:
+          type: "number"
+        dueDate:
+          format: "date"
+          type: "string"
+        number:
+          format: "int32"
+          type: "integer"
+        paid:
+          type: "number"
+        status:
+          enum:
+          - "PAID"
+          - "PARTLY_PAID"
+          - "MISSED"
+          - "DUE"
+          - "UPCOMING"
           type: "string"
       type: "object"
     IssueKeyRequest:
@@ -8327,6 +8397,7 @@ components:
           - "SAVINGS"
           - "CHECKING"
           - "FIXED_DEPOSIT"
+          - "RECURRING_DEPOSIT"
           type: "string"
         currencyCode:
           type: "string"
@@ -8345,6 +8416,8 @@ components:
           - "MONTHS"
           - "YEARS"
           type: "string"
+        instalmentAmount:
+          type: "number"
         maturityInstruction:
           enum:
           - "HOLD"
@@ -11259,6 +11332,43 @@ components:
           format: "int32"
           type: "integer"
       type: "object"
+    Schedule:
+      properties:
+        amountOverdue:
+          type: "number"
+        instalmentAmount:
+          type: "number"
+        instalments:
+          items:
+            $ref: "#/components/schemas/Instalment"
+          type: "array"
+        instalmentsMissed:
+          format: "int32"
+          type: "integer"
+        instalmentsPaid:
+          format: "int32"
+          type: "integer"
+        instalmentsTotal:
+          format: "int32"
+          type: "integer"
+        nextDueDate:
+          format: "date"
+          type: "string"
+        recurringFrequency:
+          format: "int32"
+          type: "integer"
+        recurringFrequencyType:
+          enum:
+          - "DAYS"
+          - "WEEKS"
+          - "MONTHS"
+          - "YEARS"
+          type: "string"
+        remaining:
+          type: "number"
+        totalPaidIn:
+          type: "number"
+      type: "object"
     ScoreEntry:
       properties:
         questionId:
@@ -12374,6 +12484,8 @@ components:
       type: "object"
     Term:
       properties:
+        amountOverdue:
+          type: "number"
         bookedRate:
           type: "number"
         closedOn:
@@ -12384,6 +12496,17 @@ components:
           type: "integer"
         depositPeriodType:
           type: "string"
+        instalmentAmount:
+          type: "number"
+        instalmentsMissed:
+          format: "int32"
+          type: "integer"
+        instalmentsPaid:
+          format: "int32"
+          type: "integer"
+        instalmentsTotal:
+          format: "int32"
+          type: "integer"
         interestAccrued:
           type: "number"
         interestAccruedThrough:
@@ -12397,10 +12520,18 @@ components:
         maturityTargetAccountId:
           format: "uuid"
           type: "string"
+        nextDueDate:
+          format: "date"
+          type: "string"
         paidRate:
           type: "number"
         principal:
           type: "number"
+        recurringFrequency:
+          format: "int32"
+          type: "integer"
+        recurringFrequencyType:
+          type: "string"
         renewalCount:
           format: "int32"
           type: "integer"
@@ -12409,6 +12540,8 @@ components:
           type: "string"
         status:
           type: "string"
+        totalPaidIn:
+          type: "number"
       type: "object"
     TestRequest:
       properties:
@@ -12456,6 +12589,7 @@ components:
           - "TERM_INTEREST_CREDIT"
           - "WITHHOLDING_TAX"
           - "MATURITY_TRANSFER"
+          - "RECURRING_DEPOSIT_INSTALMENT"
           type: "string"
         valueDate:
           format: "date"
@@ -13249,6 +13383,7 @@ paths:
           - "SAVINGS"
           - "CHECKING"
           - "FIXED_DEPOSIT"
+          - "RECURRING_DEPOSIT"
           type: "string"
       - in: "query"
         name: "template"
@@ -13381,7 +13516,9 @@ paths:
           \ customer's own account, same currency) or tellerSessionId (cash at an\
           \ open till). prematureClose: reason (required) and targetAccountId (optional\
           \ — the customer's account the money goes to; without it the money stays\
-          \ in the deposit). Other commands take no body"
+          \ in the deposit). payInstalment (recurring deposit): exactly one of fundingAccountId\
+          \ or tellerSessionId, and amount (optional, default one instalment; no more\
+          \ than the schedule still expects). Other commands take no body"
       responses:
         "200":
           content:
@@ -13392,7 +13529,7 @@ paths:
       security:
       - oauth2: []
       summary: "Execute account lifecycle command (approve, activate, reject, reactivate,\
-        \ postInterest, prematureClose)"
+        \ postInterest, payInstalment, prematureClose)"
       tags:
       - "Accounts"
   /api/v1/accounts/{id}/balance:
@@ -13857,6 +13994,30 @@ paths:
         \ nothing is posted"
       tags:
       - "Accounts"
+  /api/v1/accounts/{id}/term/schedule:
+    get:
+      operationId: "instalmentSchedule"
+      parameters:
+      - in: "path"
+        name: "id"
+        required: true
+        schema:
+          format: "uuid"
+          type: "string"
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseSchedule"
+          description: "OK"
+      security:
+      - oauth2: []
+      summary: "A recurring deposit's instalments: due date, amount, paid and status\
+        \ (PAID, PARTLY_PAID, MISSED, DUE, UPCOMING — derived from the total paid\
+        \ in, oldest first)"
+      tags:
+      - "Accounts"
   /api/v1/accounts/{id}/transactions:
     get:
       operationId: "getTransactions_1"
@@ -13890,6 +14051,7 @@ paths:
           - "TERM_INTEREST_CREDIT"
           - "WITHHOLDING_TAX"
           - "MATURITY_TRANSFER"
+          - "RECURRING_DEPOSIT_INSTALMENT"
           type: "string"
       - in: "query"
         name: "pageable"
@@ -16494,9 +16656,9 @@ paths:
     post:
       description: "A.2 (decision D3a): term deposits run on the deposit-account engine,\
         \ not this module. New fixed deposits are opened as deposit accounts: POST\
-        \ /api/v1/accounts with a FIXED_DEPOSIT deposit product. Their term and maturity\
-        \ are added in GL posting PR 3. Applications already submitted can still be\
-        \ read and decided (approve | reject)."
+        \ /api/v1/accounts with a FIXED_DEPOSIT deposit product (term, maturity and\
+        \ pre-closure: GL posting PR 3a–3c). Applications already submitted can still\
+        \ be read and decided (approve | reject)."
       operationId: "submit_1"
       responses:
         "200":
@@ -20819,9 +20981,10 @@ paths:
       - "Recurring Deposit Accounts"
     post:
       description: "A.2 (decision D3a): term deposits run on the deposit-account engine,\
-        \ not this module. New recurring deposits are not taken until they move to\
-        \ deposit accounts (a RECURRING_DEPOSIT account type, GL posting PR 3). Applications\
-        \ already submitted can still be read and decided (approve | reject)."
+        \ not this module. New recurring deposits are opened as deposit accounts:\
+        \ POST /api/v1/accounts with a RECURRING_DEPOSIT deposit product (GL posting\
+        \ PR 3e). Applications already submitted can still be read and decided (approve\
+        \ | reject)."
       operationId: "submit"
       responses:
         "200":

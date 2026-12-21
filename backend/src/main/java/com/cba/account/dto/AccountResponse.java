@@ -61,5 +61,18 @@ public record AccountResponse(
             /** When the term ended (maturity or pre-closure); null while it runs. */
             LocalDate closedOn,
             /** The rate the interest was paid at: booked at maturity, the penal rate on pre-closure. */
-            BigDecimal paidRate) {}
+            BigDecimal paidRate,
+            // ── Recurring deposits (PR 3e); null for a fixed deposit ──
+            /** The amount due each period; {@code principal} is what has been paid in so far. */
+            BigDecimal instalmentAmount,
+            Integer recurringFrequency,
+            String recurringFrequencyType,
+            Integer instalmentsTotal,
+            Integer instalmentsPaid,
+            /** Due dates passed without the instalment fully paid (derived on every read, never stored). */
+            Integer instalmentsMissed,
+            BigDecimal amountOverdue,
+            /** The first instalment due today or later that isn't fully paid. */
+            LocalDate nextDueDate,
+            BigDecimal totalPaidIn) {}
 }

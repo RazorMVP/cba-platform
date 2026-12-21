@@ -27,5 +27,7 @@ public enum TransactionType {
     /** Withholding tax taken from deposit interest when it is paid (PR 3b, D4a): CR 2600. */
     WITHHOLDING_TAX,
     /** A matured term deposit's money moved to the account named in its maturity instruction (PR 3b). */
-    MATURITY_TRANSFER
+    MATURITY_TRANSFER,
+    /** An instalment paid into a recurring deposit through {@code ?command=payInstalment} (PR 3e), on both sides. */
+    RECURRING_DEPOSIT_INSTALMENT
 }

@@ -219,17 +219,34 @@ public class ProductService {
     private static void applyDepositTerm(DepositProduct p, DepositProductRequest r) {
         boolean anyTermField = r.minDepositTerm() != null || r.maxDepositTerm() != null
                 || r.minDepositAmount() != null || r.maxDepositAmount() != null || r.preClosureRateReduction() != null;
-        if (r.accountType() != DepositAccountType.FIXED_DEPOSIT) {
+        boolean recurring = r.accountType() == DepositAccountType.RECURRING_DEPOSIT;
+        boolean anyFrequencyField = r.recurringFrequency() != null || r.recurringFrequencyType() != null;
+        if (!recurring && anyFrequencyField) {
+            throw CbaException.badRequest("FREQUENCY_ONLY_FOR_RECURRING_DEPOSIT",
+                    "recurringFrequency applies to RECURRING_DEPOSIT products only");
+        }
+        if (r.accountType() != DepositAccountType.FIXED_DEPOSIT && !recurring) {
             if (anyTermField) {
                 throw CbaException.badRequest("TERM_ONLY_FOR_FIXED_DEPOSIT",
-                        "Deposit terms, amounts and pre-closure rates apply to FIXED_DEPOSIT products only");
+                        "Deposit terms, amounts and pre-closure rates apply to FIXED_DEPOSIT and RECURRING_DEPOSIT products only");
             }
             p.setMinDepositTerm(null); p.setMinDepositTermType(null);
             p.setMaxDepositTerm(null); p.setMaxDepositTermType(null);
             p.setMinDepositAmount(null); p.setMaxDepositAmount(null);
             p.setPreClosureRateReduction(null);
+            p.setRecurringFrequency(null); p.setRecurringFrequencyType(null);
             return;
         }
+        if (recurring) {
+            // Instalments fall due every N days, weeks or months; a yearly instalment is a fixed deposit renewed.
+            if (r.recurringFrequency() == null || r.recurringFrequencyType() == null
+                    || r.recurringFrequencyType() == LockInFrequencyType.YEARS) {
+                throw CbaException.badRequest("RECURRING_FREQUENCY_REQUIRED",
+                        "A RECURRING_DEPOSIT product needs recurringFrequency and recurringFrequencyType (DAYS, WEEKS or MONTHS)");
+            }
+        }
+        p.setRecurringFrequency(recurring ? r.recurringFrequency() : null);
+        p.setRecurringFrequencyType(recurring ? r.recurringFrequencyType() : null);
         requireTermType(r.minDepositTerm(), r.minDepositTermType(), "minDepositTerm");
         requireTermType(r.maxDepositTerm(), r.maxDepositTermType(), "maxDepositTerm");
         if (r.minDepositTerm() != null && r.maxDepositTerm() != null) {

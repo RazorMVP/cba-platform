@@ -148,6 +148,8 @@ public class TermMaturityService {
 
     /** A renewal is a new deposit on the product's terms today: the product must still offer it. */
     private static String renewalRefusal(DepositAccountTerm term, DepositProduct product, BigDecimal principal) {
+        // Refused at opening and on change (PR 3e, R5a); kept here so a recurring deposit can never renew.
+        if (term.isRecurring()) return "MATURITY_INSTRUCTION_NOT_ALLOWED";
         if (!product.isActive()) return "PRODUCT_INACTIVE";
         try {
             AccountApplicationRules.requireAmountWithin(principal, product.getMinDepositAmount(),

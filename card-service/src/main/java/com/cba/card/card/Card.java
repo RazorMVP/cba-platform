@@ -29,7 +29,12 @@ public class Card {
     @Column(name = "pan_encrypted", nullable = false)
     private String panEncrypted;
 
-    /** HMAC-SHA256(PAN, hmac_key) — used for O(1) lookup without decrypting. */
+    /**
+     * HMAC-SHA256(PAN, hmac_key) — used for O(1) lookup without decrypting. Never serialised: it isn't reversible
+     * without {@code CARD_PAN_HMAC_KEY}, but it is a stable identifier of the card number that links a card across
+     * systems and token-vault rows, and no client needs it (use {@code id}, or {@code panPrefix}/{@code panSuffix}).
+     */
+    @JsonIgnore
     @Column(name = "pan_hash", nullable = false, unique = true, length = 64)
     private String panHash;
 

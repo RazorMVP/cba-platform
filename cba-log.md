@@ -57,6 +57,34 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 139) — 2026-12-21
+**GL posting PR 3f — the old fixed / recurring deposit module is removed; term deposits live only on the deposit-account engine.**
+
+Plan `docs/plans/2026-12-21-gl-pr3-term-deposits.md` (3f; backlog item 25, item 6). The separate module had taken no new applications since A.2 (410) and never moved money (A.1: activate / mature / prematureClose answered 501); fixed deposits have been `accounts` FIXED_DEPOSIT since 3a and recurring deposits RECURRING_DEPOSIT since 3e. Commit A pinned what was still there (`OldDepositModuleIT`: 4 endpoints 200, 5 tables + 2 sequences exist — passing on main); commit B removes it.
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `deposit/*` | Deleted: 4 controllers, 2 services, 4 entities + `DepositAccountTransaction`, 4 repositories, 2 response DTOs (17 files); `AccountApplicationRules` stays (shares; term deposits' amount / term checks) — javadoc updated |
+| NEW `V82__drop_old_term_deposit_module.sql` | Refuses (`RAISE EXCEPTION 'V82: <table> still has N row(s)…'`) if any of the 5 tables holds a row; then drops `deposit_account_transactions`, `fixed_deposit_accounts`, `recurring_deposit_accounts`, `fixed_deposit_products`, `recurring_deposit_products` and the sequences `fixed_deposit_number_seq`, `recurring_deposit_number_seq`. Nothing seeded them; nothing else references them (no FK, no reporting view) |
+| `ReferenceKind`, `CustomerAccess` | `FIXED_DEPOSIT` / `RECURRING_DEPOSIT` kinds and `isFixedDepositOwner` / `isRecurringDepositOwner` removed |
+| Tests | `OldDepositModuleIT` flipped: 4 paths → 404, tables and sequences gone, and **V82's check run against a stand-in table with one row raises, an empty one passes** (rolled back); `TermDepositShareAccountsIT` → `ShareAccountsIT` (share tests only); `BankCurrencyDefaultsIT` FD/RD product tests now create FIXED_DEPOSIT / RECURRING_DEPOSIT **deposit** products without a currency (bank's currency); `FixedDepositServiceTest`, `RecurringDepositServiceTest` deleted; `AccountApplicationRulesTest` uses `LockInFrequencyType`; `ReferenceKindTest`, `CustomerAccessTest`, `CustomerOwnershipIT` lose the FD/RD lines |
+| `docs/openapi-snapshot.yaml` | 8 paths and their schemas removed (operationId suffixes renumber — springdoc numbers duplicates) |
+| Web | `features/products/fixed-deposits/`, `recurring-deposits/` deleted (lists, details, routes, specs); 2 lazy routes, 2 sidebar entries and the 10 `ProductService` calls + 4 interfaces removed; colour ratchet 1,758 → 1,743 |
+| Docs | api-reference: the two sections become one "removed" note pointing at Accounts, 17 matrix rows removed; Postman: folders "13 · Fixed Deposit Accounts" / "14 · Recurring Deposit Accounts" (19 requests) removed from docs, docs-site and partner-docs copies; runbook §9 (V82 refusal and what to do); CLAUDE.md (version rows, modules 19/20 rewritten as removed, module 21, RBAC line, 4 component-map rows); backlog item 25 ✅; plans README (3e-2 #397 `6106ae2`) |
+
+#### Key Patterns / Decisions
+- **Refuse, don't destroy:** the plan's rule — V82 drops a table only when empty. A product or application typed in through the old module is data someone may need; the error names the table and count and the runbook says how to move it. Proven by running V82's own check block (read from the migration file) against a stand-in table.
+- **Found, not fixed:** the partner-docs Postman copy has drifted from `docs/` since #228 (missing filters, descriptions). 3f removed only the FD/RD requests there; a full re-sync is a separate change (noted in backlog item 25).
+- Postman folder numbers keep a gap (12 → 15) rather than renumbering every later folder.
+
+#### Build Verification
+- Backend `./mvnw clean verify -Pfull-integration`: **1327/1327** (was 1348: the FD/RD module's own tests went with it), coverage check met, SpotBugs clean, OpenAPI snapshot matches (regenerated in the run before).
+- Web: `ng test` 123 files / **1381** tests; lint 7 errors / 57 warnings (unchanged); production build; change-detection (99 components); tokens + ratchet; script tests 14/14. Visual suite (Docker amd64): **234/234**, pixel-identical — the Products group is collapsed on every captured screen, and the a11y known lists are unchanged.
+
+#### Gate
+- Endpoint surface: 8 paths removed (`/api/v1/fixeddepositproducts[/{id}]`, `/fixeddepositaccounts[/{id}]`, `/recurringdepositproducts[/{id}]`, `/recurringdepositaccounts[/{id}]`). api-reference, Postman and their docs-site / partner-docs copies are updated.
+
 ### Session 125 (cont. 138) — 2026-12-21
 **GL posting PR 3e-2 — recurring deposits on screen: product frequency, instalment amount at opening, the Schedule tab, Pay instalment.**
 

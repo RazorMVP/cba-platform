@@ -782,28 +782,6 @@ components:
         meta:
           $ref: "#/components/schemas/PageMeta"
       type: "object"
-    ApiResponseFixedDepositAccountResponse:
-      properties:
-        data:
-          $ref: "#/components/schemas/FixedDepositAccountResponse"
-        errors:
-          items:
-            $ref: "#/components/schemas/ApiError"
-          type: "array"
-        meta:
-          $ref: "#/components/schemas/PageMeta"
-      type: "object"
-    ApiResponseFixedDepositProduct:
-      properties:
-        data:
-          $ref: "#/components/schemas/FixedDepositProduct"
-        errors:
-          items:
-            $ref: "#/components/schemas/ApiError"
-          type: "array"
-        meta:
-          $ref: "#/components/schemas/PageMeta"
-      type: "object"
     ApiResponseFloatingRate:
       properties:
         data:
@@ -2094,28 +2072,6 @@ components:
         meta:
           $ref: "#/components/schemas/PageMeta"
       type: "object"
-    ApiResponsePageFixedDepositAccountResponse:
-      properties:
-        data:
-          $ref: "#/components/schemas/PageFixedDepositAccountResponse"
-        errors:
-          items:
-            $ref: "#/components/schemas/ApiError"
-          type: "array"
-        meta:
-          $ref: "#/components/schemas/PageMeta"
-      type: "object"
-    ApiResponsePageFixedDepositProduct:
-      properties:
-        data:
-          $ref: "#/components/schemas/PageFixedDepositProduct"
-        errors:
-          items:
-            $ref: "#/components/schemas/ApiError"
-          type: "array"
-        meta:
-          $ref: "#/components/schemas/PageMeta"
-      type: "object"
     ApiResponsePageFloatingRate:
       properties:
         data:
@@ -2329,28 +2285,6 @@ components:
       properties:
         data:
           $ref: "#/components/schemas/PageRecentTransactionResponse"
-        errors:
-          items:
-            $ref: "#/components/schemas/ApiError"
-          type: "array"
-        meta:
-          $ref: "#/components/schemas/PageMeta"
-      type: "object"
-    ApiResponsePageRecurringDepositAccountResponse:
-      properties:
-        data:
-          $ref: "#/components/schemas/PageRecurringDepositAccountResponse"
-        errors:
-          items:
-            $ref: "#/components/schemas/ApiError"
-          type: "array"
-        meta:
-          $ref: "#/components/schemas/PageMeta"
-      type: "object"
-    ApiResponsePageRecurringDepositProduct:
-      properties:
-        data:
-          $ref: "#/components/schemas/PageRecurringDepositProduct"
         errors:
           items:
             $ref: "#/components/schemas/ApiError"
@@ -2593,28 +2527,6 @@ components:
       properties:
         data:
           $ref: "#/components/schemas/QrResponse"
-        errors:
-          items:
-            $ref: "#/components/schemas/ApiError"
-          type: "array"
-        meta:
-          $ref: "#/components/schemas/PageMeta"
-      type: "object"
-    ApiResponseRecurringDepositAccountResponse:
-      properties:
-        data:
-          $ref: "#/components/schemas/RecurringDepositAccountResponse"
-        errors:
-          items:
-            $ref: "#/components/schemas/ApiError"
-          type: "array"
-        meta:
-          $ref: "#/components/schemas/PageMeta"
-      type: "object"
-    ApiResponseRecurringDepositProduct:
-      properties:
-        data:
-          $ref: "#/components/schemas/RecurringDepositProduct"
         errors:
           items:
             $ref: "#/components/schemas/ApiError"
@@ -4264,33 +4176,6 @@ components:
         storagePath:
           type: "string"
       type: "object"
-    CreateFdProductRequest:
-      properties:
-        currencyCode:
-          type: "string"
-        description:
-          type: "string"
-        maxDepositAmount:
-          type: "number"
-        maxDepositTerm:
-          format: "int32"
-          type: "integer"
-        minDepositAmount:
-          type: "number"
-        minDepositTerm:
-          format: "int32"
-          type: "integer"
-        name:
-          type: "string"
-        nominalAnnualInterestRate:
-          type: "number"
-        prePenaltyApplicable:
-          type: "boolean"
-        prePenaltyInterest:
-          type: "number"
-        shortName:
-          type: "string"
-      type: "object"
     CreateFloatingRateRequest:
       properties:
         active:
@@ -4534,35 +4419,6 @@ components:
         position:
           format: "int32"
           type: "integer"
-      type: "object"
-    CreateRdProductRequest:
-      properties:
-        currencyCode:
-          type: "string"
-        description:
-          type: "string"
-        mandatoryRecommendedDepositAmount:
-          type: "number"
-        maxDepositAmount:
-          type: "number"
-        maxDepositTerm:
-          format: "int32"
-          type: "integer"
-        minDepositAmount:
-          type: "number"
-        minDepositTerm:
-          format: "int32"
-          type: "integer"
-        name:
-          type: "string"
-        nominalAnnualInterestRate:
-          type: "number"
-        prePenaltyApplicable:
-          type: "boolean"
-        prePenaltyInterest:
-          type: "number"
-        shortName:
-          type: "string"
       type: "object"
     CreateRequest:
       properties:
@@ -6036,154 +5892,6 @@ components:
         glAccountId:
           format: "uuid"
           type: "string"
-      type: "object"
-    FixedDepositAccountResponse:
-      properties:
-        accountNumber:
-          type: "string"
-        activatedOnDate:
-          format: "date"
-          type: "string"
-        approvedOnDate:
-          format: "date"
-          type: "string"
-        closedOnDate:
-          format: "date"
-          type: "string"
-        currencyCode:
-          type: "string"
-        customerId:
-          format: "uuid"
-          type: "string"
-        depositAmount:
-          type: "number"
-        depositPeriod:
-          format: "int32"
-          type: "integer"
-        depositPeriodType:
-          enum:
-          - "DAYS"
-          - "WEEKS"
-          - "MONTHS"
-          - "YEARS"
-          type: "string"
-        expectedFirstDepositOnDate:
-          format: "date"
-          type: "string"
-        id:
-          format: "uuid"
-          type: "string"
-        maturityAmount:
-          type: "number"
-        maturityDate:
-          format: "date"
-          type: "string"
-        maturityInstruction:
-          enum:
-          - "HOLD_AMOUNT_IN_SAVINGS"
-          - "TRANSFER_TO_SAVINGS"
-          type: "string"
-        nominalAnnualInterestRate:
-          type: "number"
-        productId:
-          format: "uuid"
-          type: "string"
-        productName:
-          type: "string"
-        rejectedOnDate:
-          format: "date"
-          type: "string"
-        status:
-          enum:
-          - "SUBMITTED"
-          - "APPROVED"
-          - "ACTIVE"
-          - "MATURED"
-          - "PREMATURE_CLOSURE"
-          - "CLOSED"
-          - "REJECTED"
-          - "WITHDRAWN"
-          type: "string"
-        submittedOnDate:
-          format: "date"
-          type: "string"
-      type: "object"
-    FixedDepositProduct:
-      properties:
-        active:
-          type: "boolean"
-        calculationType:
-          enum:
-          - "DAILY_BALANCE"
-          - "AVERAGE_DAILY_BALANCE"
-          type: "string"
-        compoundingPeriod:
-          enum:
-          - "DAILY"
-          - "MONTHLY"
-          - "QUARTERLY"
-          - "ANNUALLY"
-          type: "string"
-        createdAt:
-          format: "date-time"
-          type: "string"
-        currencyCode:
-          type: "string"
-        description:
-          type: "string"
-        id:
-          format: "uuid"
-          type: "string"
-        maxDepositAmount:
-          type: "number"
-        maxDepositTerm:
-          format: "int32"
-          type: "integer"
-        maxDepositTermType:
-          enum:
-          - "DAYS"
-          - "WEEKS"
-          - "MONTHS"
-          - "YEARS"
-          type: "string"
-        minDepositAmount:
-          type: "number"
-        minDepositTerm:
-          format: "int32"
-          type: "integer"
-        minDepositTermType:
-          enum:
-          - "DAYS"
-          - "WEEKS"
-          - "MONTHS"
-          - "YEARS"
-          type: "string"
-        name:
-          type: "string"
-        nominalAnnualInterestRate:
-          type: "number"
-        postingPeriod:
-          enum:
-          - "MONTHLY"
-          - "QUARTERLY"
-          - "BIANNUAL"
-          - "ANNUAL"
-          type: "string"
-        prePenaltyApplicable:
-          type: "boolean"
-        prePenaltyInterest:
-          type: "number"
-        shortName:
-          type: "string"
-        tenantId:
-          format: "uuid"
-          type: "string"
-        updatedAt:
-          format: "date-time"
-          type: "string"
-        version:
-          format: "int64"
-          type: "integer"
       type: "object"
     FloatingRate:
       properties:
@@ -9003,70 +8711,6 @@ components:
           format: "int32"
           type: "integer"
       type: "object"
-    PageFixedDepositAccountResponse:
-      properties:
-        content:
-          items:
-            $ref: "#/components/schemas/FixedDepositAccountResponse"
-          type: "array"
-        empty:
-          type: "boolean"
-        first:
-          type: "boolean"
-        last:
-          type: "boolean"
-        number:
-          format: "int32"
-          type: "integer"
-        numberOfElements:
-          format: "int32"
-          type: "integer"
-        pageable:
-          $ref: "#/components/schemas/PageableObject"
-        size:
-          format: "int32"
-          type: "integer"
-        sort:
-          $ref: "#/components/schemas/SortObject"
-        totalElements:
-          format: "int64"
-          type: "integer"
-        totalPages:
-          format: "int32"
-          type: "integer"
-      type: "object"
-    PageFixedDepositProduct:
-      properties:
-        content:
-          items:
-            $ref: "#/components/schemas/FixedDepositProduct"
-          type: "array"
-        empty:
-          type: "boolean"
-        first:
-          type: "boolean"
-        last:
-          type: "boolean"
-        number:
-          format: "int32"
-          type: "integer"
-        numberOfElements:
-          format: "int32"
-          type: "integer"
-        pageable:
-          $ref: "#/components/schemas/PageableObject"
-        size:
-          format: "int32"
-          type: "integer"
-        sort:
-          $ref: "#/components/schemas/SortObject"
-        totalElements:
-          format: "int64"
-          type: "integer"
-        totalPages:
-          format: "int32"
-          type: "integer"
-      type: "object"
     PageFloatingRate:
       properties:
         content:
@@ -9695,70 +9339,6 @@ components:
         content:
           items:
             $ref: "#/components/schemas/RecentTransactionResponse"
-          type: "array"
-        empty:
-          type: "boolean"
-        first:
-          type: "boolean"
-        last:
-          type: "boolean"
-        number:
-          format: "int32"
-          type: "integer"
-        numberOfElements:
-          format: "int32"
-          type: "integer"
-        pageable:
-          $ref: "#/components/schemas/PageableObject"
-        size:
-          format: "int32"
-          type: "integer"
-        sort:
-          $ref: "#/components/schemas/SortObject"
-        totalElements:
-          format: "int64"
-          type: "integer"
-        totalPages:
-          format: "int32"
-          type: "integer"
-      type: "object"
-    PageRecurringDepositAccountResponse:
-      properties:
-        content:
-          items:
-            $ref: "#/components/schemas/RecurringDepositAccountResponse"
-          type: "array"
-        empty:
-          type: "boolean"
-        first:
-          type: "boolean"
-        last:
-          type: "boolean"
-        number:
-          format: "int32"
-          type: "integer"
-        numberOfElements:
-          format: "int32"
-          type: "integer"
-        pageable:
-          $ref: "#/components/schemas/PageableObject"
-        size:
-          format: "int32"
-          type: "integer"
-        sort:
-          $ref: "#/components/schemas/SortObject"
-        totalElements:
-          format: "int64"
-          type: "integer"
-        totalPages:
-          format: "int32"
-          type: "integer"
-      type: "object"
-    PageRecurringDepositProduct:
-      properties:
-        content:
-          items:
-            $ref: "#/components/schemas/RecurringDepositProduct"
           type: "array"
         empty:
           type: "boolean"
@@ -10807,164 +10387,6 @@ components:
           type: "string"
       required:
       - "status"
-      type: "object"
-    RecurringDepositAccountResponse:
-      properties:
-        accountNumber:
-          type: "string"
-        activatedOnDate:
-          format: "date"
-          type: "string"
-        approvedOnDate:
-          format: "date"
-          type: "string"
-        closedOnDate:
-          format: "date"
-          type: "string"
-        currencyCode:
-          type: "string"
-        customerId:
-          format: "uuid"
-          type: "string"
-        depositPeriod:
-          format: "int32"
-          type: "integer"
-        depositPeriodType:
-          enum:
-          - "DAYS"
-          - "WEEKS"
-          - "MONTHS"
-          - "YEARS"
-          type: "string"
-        expectedFirstDepositOnDate:
-          format: "date"
-          type: "string"
-        id:
-          format: "uuid"
-          type: "string"
-        mandatoryRecommendedDepositAmount:
-          type: "number"
-        maturityAmount:
-          type: "number"
-        maturityDate:
-          format: "date"
-          type: "string"
-        maturityInstruction:
-          enum:
-          - "HOLD_AMOUNT_IN_SAVINGS"
-          - "TRANSFER_TO_SAVINGS"
-          type: "string"
-        nominalAnnualInterestRate:
-          type: "number"
-        productId:
-          format: "uuid"
-          type: "string"
-        productName:
-          type: "string"
-        rejectedOnDate:
-          format: "date"
-          type: "string"
-        status:
-          enum:
-          - "SUBMITTED"
-          - "APPROVED"
-          - "ACTIVE"
-          - "MATURED"
-          - "PREMATURE_CLOSURE"
-          - "CLOSED"
-          - "REJECTED"
-          - "WITHDRAWN"
-          type: "string"
-        submittedOnDate:
-          format: "date"
-          type: "string"
-      type: "object"
-    RecurringDepositProduct:
-      properties:
-        active:
-          type: "boolean"
-        calculationType:
-          enum:
-          - "DAILY_BALANCE"
-          - "AVERAGE_DAILY_BALANCE"
-          type: "string"
-        compoundingPeriod:
-          enum:
-          - "DAILY"
-          - "MONTHLY"
-          - "QUARTERLY"
-          - "ANNUALLY"
-          type: "string"
-        createdAt:
-          format: "date-time"
-          type: "string"
-        currencyCode:
-          type: "string"
-        depositFrequency:
-          enum:
-          - "DAILY"
-          - "WEEKLY"
-          - "MONTHLY"
-          - "QUARTERLY"
-          - "ANNUALLY"
-          type: "string"
-        description:
-          type: "string"
-        id:
-          format: "uuid"
-          type: "string"
-        mandatoryRecommendedDepositAmount:
-          type: "number"
-        maxDepositAmount:
-          type: "number"
-        maxDepositTerm:
-          format: "int32"
-          type: "integer"
-        maxDepositTermType:
-          enum:
-          - "DAYS"
-          - "WEEKS"
-          - "MONTHS"
-          - "YEARS"
-          type: "string"
-        minDepositAmount:
-          type: "number"
-        minDepositTerm:
-          format: "int32"
-          type: "integer"
-        minDepositTermType:
-          enum:
-          - "DAYS"
-          - "WEEKS"
-          - "MONTHS"
-          - "YEARS"
-          type: "string"
-        name:
-          type: "string"
-        nominalAnnualInterestRate:
-          type: "number"
-        postingPeriod:
-          enum:
-          - "MONTHLY"
-          - "QUARTERLY"
-          - "BIANNUAL"
-          - "ANNUAL"
-          type: "string"
-        prePenaltyApplicable:
-          type: "boolean"
-        prePenaltyInterest:
-          type: "number"
-        shortName:
-          type: "string"
-        tenantId:
-          format: "uuid"
-          type: "string"
-        updatedAt:
-          format: "date-time"
-          type: "string"
-        version:
-          format: "int64"
-          type: "integer"
       type: "object"
     RedactRequest:
       properties:
@@ -13212,7 +12634,7 @@ paths:
       - "GL Accounting"
   /api/v1/accountingrules:
     get:
-      operationId: "list_34"
+      operationId: "list_30"
       parameters:
       - in: "query"
         name: "pageable"
@@ -13230,7 +12652,7 @@ paths:
       tags:
       - "Accounting Rules"
     post:
-      operationId: "create_31"
+      operationId: "create_29"
       requestBody:
         content:
           application/json:
@@ -13249,7 +12671,7 @@ paths:
       - "Accounting Rules"
   /api/v1/accountingrules/{id}:
     delete:
-      operationId: "delete_19"
+      operationId: "delete_17"
       parameters:
       - in: "path"
         name: "id"
@@ -13264,7 +12686,7 @@ paths:
       tags:
       - "Accounting Rules"
     get:
-      operationId: "get_20"
+      operationId: "get_18"
       parameters:
       - in: "path"
         name: "id"
@@ -13283,7 +12705,7 @@ paths:
       tags:
       - "Accounting Rules"
     put:
-      operationId: "update_21"
+      operationId: "update_19"
       parameters:
       - in: "path"
         name: "id"
@@ -13309,7 +12731,7 @@ paths:
       - "Accounting Rules"
   /api/v1/accountnumberformats:
     get:
-      operationId: "list_39"
+      operationId: "list_35"
       responses:
         "200":
           content:
@@ -13322,7 +12744,7 @@ paths:
       - "Account Number Formats"
   /api/v1/accountnumberformats/{id}:
     get:
-      operationId: "get_19"
+      operationId: "get_17"
       parameters:
       - in: "path"
         name: "id"
@@ -13341,7 +12763,7 @@ paths:
       tags:
       - "Account Number Formats"
     put:
-      operationId: "update_20"
+      operationId: "update_18"
       parameters:
       - in: "path"
         name: "id"
@@ -14105,7 +13527,7 @@ paths:
       - "Accounts"
   /api/v1/audits:
     get:
-      operationId: "list_38"
+      operationId: "list_34"
       parameters:
       - in: "query"
         name: "pageable"
@@ -14170,7 +13592,7 @@ paths:
       - "Audit Log"
   /api/v1/audits/{id}:
     get:
-      operationId: "get_31"
+      operationId: "get_27"
       parameters:
       - in: "path"
         name: "id"
@@ -14666,7 +14088,7 @@ paths:
       - "Groups & Centers"
   /api/v1/charges:
     get:
-      operationId: "list_33"
+      operationId: "list_29"
       parameters:
       - in: "query"
         name: "appliesTo"
@@ -14694,7 +14116,7 @@ paths:
       tags:
       - "Charges"
     post:
-      operationId: "create_30"
+      operationId: "create_28"
       requestBody:
         content:
           application/json:
@@ -14713,7 +14135,7 @@ paths:
       - "Charges"
   /api/v1/charges/{id}:
     delete:
-      operationId: "delete_18"
+      operationId: "delete_16"
       parameters:
       - in: "path"
         name: "id"
@@ -14728,7 +14150,7 @@ paths:
       tags:
       - "Charges"
     get:
-      operationId: "get_18"
+      operationId: "get_16"
       parameters:
       - in: "path"
         name: "id"
@@ -14747,7 +14169,7 @@ paths:
       tags:
       - "Charges"
     put:
-      operationId: "update_19"
+      operationId: "update_17"
       parameters:
       - in: "path"
         name: "id"
@@ -14773,7 +14195,7 @@ paths:
       - "Charges"
   /api/v1/clients/{customerId}/addresses:
     get:
-      operationId: "list_32"
+      operationId: "list_28"
       parameters:
       - in: "path"
         name: "customerId"
@@ -14797,7 +14219,7 @@ paths:
       tags:
       - "Client Addresses"
     post:
-      operationId: "create_29"
+      operationId: "create_27"
       parameters:
       - in: "path"
         name: "customerId"
@@ -14823,7 +14245,7 @@ paths:
       - "Client Addresses"
   /api/v1/clients/{customerId}/addresses/{addressId}:
     delete:
-      operationId: "delete_29"
+      operationId: "delete_27"
       parameters:
       - in: "path"
         name: "customerId"
@@ -14845,7 +14267,7 @@ paths:
       - "Client Addresses"
   /api/v1/clients/{customerId}/beneficiaries:
     get:
-      operationId: "list_31"
+      operationId: "list_27"
       parameters:
       - in: "path"
         name: "customerId"
@@ -14864,7 +14286,7 @@ paths:
       tags:
       - "Client Beneficiaries"
     post:
-      operationId: "create_28"
+      operationId: "create_26"
       parameters:
       - in: "path"
         name: "customerId"
@@ -14890,7 +14312,7 @@ paths:
       - "Client Beneficiaries"
   /api/v1/clients/{customerId}/beneficiaries/{id}:
     delete:
-      operationId: "delete_17"
+      operationId: "delete_15"
       parameters:
       - in: "path"
         name: "customerId"
@@ -14911,7 +14333,7 @@ paths:
       tags:
       - "Client Beneficiaries"
     get:
-      operationId: "get_17"
+      operationId: "get_15"
       parameters:
       - in: "path"
         name: "customerId"
@@ -14937,7 +14359,7 @@ paths:
       tags:
       - "Client Beneficiaries"
     put:
-      operationId: "update_18"
+      operationId: "update_16"
       parameters:
       - in: "path"
         name: "customerId"
@@ -14969,7 +14391,7 @@ paths:
       - "Client Beneficiaries"
   /api/v1/clients/{customerId}/charges:
     get:
-      operationId: "list_30"
+      operationId: "list_26"
       parameters:
       - in: "path"
         name: "customerId"
@@ -15045,7 +14467,7 @@ paths:
       - "Client Charges"
   /api/v1/clients/{customerId}/identifiers:
     get:
-      operationId: "list_29"
+      operationId: "list_25"
       parameters:
       - in: "path"
         name: "customerId"
@@ -15069,7 +14491,7 @@ paths:
       tags:
       - "Client Identifiers"
     post:
-      operationId: "create_27"
+      operationId: "create_25"
       parameters:
       - in: "path"
         name: "customerId"
@@ -15095,7 +14517,7 @@ paths:
       - "Client Identifiers"
   /api/v1/clients/{customerId}/identifiers/{identifierId}:
     delete:
-      operationId: "delete_28"
+      operationId: "delete_26"
       parameters:
       - in: "path"
         name: "customerId"
@@ -15117,7 +14539,7 @@ paths:
       - "Client Identifiers"
   /api/v1/clients/{customerId}/images:
     delete:
-      operationId: "delete_16"
+      operationId: "delete_14"
       parameters:
       - in: "path"
         name: "customerId"
@@ -15205,7 +14627,7 @@ paths:
       - "Client Images"
   /api/v1/codes:
     get:
-      operationId: "list_28"
+      operationId: "list_24"
       parameters:
       - in: "query"
         name: "pageable"
@@ -15223,7 +14645,7 @@ paths:
       tags:
       - "Codes & Code Values"
     post:
-      operationId: "create_26"
+      operationId: "create_24"
       requestBody:
         content:
           application/json:
@@ -15242,7 +14664,7 @@ paths:
       - "Codes & Code Values"
   /api/v1/codes/{id}:
     delete:
-      operationId: "delete_24"
+      operationId: "delete_22"
       parameters:
       - in: "path"
         name: "id"
@@ -15257,7 +14679,7 @@ paths:
       tags:
       - "Codes & Code Values"
     get:
-      operationId: "get_30"
+      operationId: "get_26"
       parameters:
       - in: "path"
         name: "id"
@@ -15459,7 +14881,7 @@ paths:
       - "Compliance Reports"
   /api/v1/configurations:
     get:
-      operationId: "list_37"
+      operationId: "list_33"
       responses:
         "200":
           content:
@@ -15488,7 +14910,7 @@ paths:
       - "Global Configuration"
   /api/v1/configurations/{id}:
     get:
-      operationId: "get_16"
+      operationId: "get_14"
       parameters:
       - in: "path"
         name: "id"
@@ -15507,7 +14929,7 @@ paths:
       tags:
       - "Global Configuration"
     put:
-      operationId: "update_17"
+      operationId: "update_15"
       parameters:
       - in: "path"
         name: "id"
@@ -15533,7 +14955,7 @@ paths:
       - "Global Configuration"
   /api/v1/creditbureaus:
     get:
-      operationId: "list_27"
+      operationId: "list_23"
       parameters:
       - in: "query"
         name: "pageable"
@@ -15551,7 +14973,7 @@ paths:
       tags:
       - "Credit Bureaus"
     post:
-      operationId: "create_25"
+      operationId: "create_23"
       requestBody:
         content:
           application/json:
@@ -15593,7 +15015,7 @@ paths:
       - "Credit Bureaus"
   /api/v1/creditbureaus/{id}:
     delete:
-      operationId: "delete_15"
+      operationId: "delete_13"
       parameters:
       - in: "path"
         name: "id"
@@ -15608,7 +15030,7 @@ paths:
       tags:
       - "Credit Bureaus"
     get:
-      operationId: "get_15"
+      operationId: "get_13"
       parameters:
       - in: "path"
         name: "id"
@@ -15651,7 +15073,7 @@ paths:
       tags:
       - "Credit Bureaus"
     put:
-      operationId: "update_16"
+      operationId: "update_14"
       parameters:
       - in: "path"
         name: "id"
@@ -16013,7 +15435,7 @@ paths:
       - "Dashboard"
   /api/v1/datatables:
     get:
-      operationId: "list_26"
+      operationId: "list_22"
       parameters:
       - in: "query"
         name: "applicationTableName"
@@ -16036,7 +15458,7 @@ paths:
       tags:
       - "DataTables"
     post:
-      operationId: "create_24"
+      operationId: "create_22"
       requestBody:
         content:
           application/json:
@@ -16055,7 +15477,7 @@ paths:
       - "DataTables"
   /api/v1/datatables/{id}:
     delete:
-      operationId: "delete_23"
+      operationId: "delete_21"
       parameters:
       - in: "path"
         name: "id"
@@ -16070,7 +15492,7 @@ paths:
       tags:
       - "DataTables"
     get:
-      operationId: "get_29"
+      operationId: "get_25"
       parameters:
       - in: "path"
         name: "id"
@@ -16117,7 +15539,7 @@ paths:
     get:
       description: "By the reasonId an audit entry records. A redacted reason has\
         \ reason = null and redacted = true."
-      operationId: "get_28"
+      operationId: "get_24"
       parameters:
       - in: "path"
         name: "id"
@@ -16430,7 +15852,7 @@ paths:
       tags:
       - "Field Configuration"
     post:
-      operationId: "create_23"
+      operationId: "create_21"
       requestBody:
         content:
           application/json:
@@ -16494,7 +15916,7 @@ paths:
       - "Field Configuration"
   /api/v1/fieldconfiguration/{id}:
     delete:
-      operationId: "delete_14"
+      operationId: "delete_12"
       parameters:
       - in: "path"
         name: "id"
@@ -16509,7 +15931,7 @@ paths:
       tags:
       - "Field Configuration"
     put:
-      operationId: "update_15"
+      operationId: "update_13"
       parameters:
       - in: "path"
         name: "id"
@@ -16628,196 +16050,9 @@ paths:
       summary: "Update the GL account linked to a financial activity"
       tags:
       - "GL Accounting"
-  /api/v1/fixeddepositaccounts:
-    get:
-      operationId: "list_25"
-      parameters:
-      - in: "query"
-        name: "customerId"
-        required: false
-        schema:
-          format: "uuid"
-          type: "string"
-      - in: "query"
-        name: "pageable"
-        required: true
-        schema:
-          $ref: "#/components/schemas/Pageable"
-      responses:
-        "200":
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponsePageFixedDepositAccountResponse"
-          description: "OK"
-      summary: "List fixed deposit accounts (optionally filtered by ?customerId=)"
-      tags:
-      - "Fixed Deposit Accounts"
-    post:
-      description: "A.2 (decision D3a): term deposits run on the deposit-account engine,\
-        \ not this module. New fixed deposits are opened as deposit accounts: POST\
-        \ /api/v1/accounts with a FIXED_DEPOSIT deposit product (term, maturity and\
-        \ pre-closure: GL posting PR 3a–3c). Applications already submitted can still\
-        \ be read and decided (approve | reject)."
-      operationId: "submit_1"
-      responses:
-        "200":
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseVoid"
-          description: "OK"
-      summary: "No longer opens new applications — 410 OPEN_AS_FIXED_DEPOSIT_ACCOUNT"
-      tags:
-      - "Fixed Deposit Accounts"
-  /api/v1/fixeddepositaccounts/{id}:
-    get:
-      operationId: "get_24"
-      parameters:
-      - in: "path"
-        name: "id"
-        required: true
-        schema:
-          format: "uuid"
-          type: "string"
-      responses:
-        "200":
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseFixedDepositAccountResponse"
-          description: "OK"
-      summary: "Get a fixed deposit account by ID"
-      tags:
-      - "Fixed Deposit Accounts"
-    post:
-      description: "approve and reject need a SUBMITTED application (else 409 INVALID_ACCOUNT_STATE).\
-        \ activate, prematureClose and mature move money and answer 501 NOT_BUILT_YET\
-        \ until the cash and its journal are built (GL posting PR 3). Any other command\
-        \ is 400 UNKNOWN_COMMAND."
-      operationId: "command_8"
-      parameters:
-      - in: "path"
-        name: "id"
-        required: true
-        schema:
-          format: "uuid"
-          type: "string"
-      - in: "query"
-        name: "command"
-        required: true
-        schema:
-          type: "string"
-      responses:
-        "200":
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseFixedDepositAccountResponse"
-          description: "OK"
-      summary: "Decide an application (?command=approve|reject)"
-      tags:
-      - "Fixed Deposit Accounts"
-  /api/v1/fixeddepositproducts:
-    get:
-      operationId: "list_24"
-      parameters:
-      - in: "query"
-        name: "pageable"
-        required: true
-        schema:
-          $ref: "#/components/schemas/Pageable"
-      responses:
-        "200":
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponsePageFixedDepositProduct"
-          description: "OK"
-      summary: "List all fixed deposit products"
-      tags:
-      - "Fixed Deposit Products"
-    post:
-      operationId: "create_22"
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/CreateFdProductRequest"
-        required: true
-      responses:
-        "201":
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseFixedDepositProduct"
-          description: "Created"
-      summary: "Create a new fixed deposit product"
-      tags:
-      - "Fixed Deposit Products"
-  /api/v1/fixeddepositproducts/{id}:
-    delete:
-      operationId: "delete_13"
-      parameters:
-      - in: "path"
-        name: "id"
-        required: true
-        schema:
-          format: "uuid"
-          type: "string"
-      responses:
-        "204":
-          description: "No Content"
-      summary: "Delete a fixed deposit product"
-      tags:
-      - "Fixed Deposit Products"
-    get:
-      operationId: "get_14"
-      parameters:
-      - in: "path"
-        name: "id"
-        required: true
-        schema:
-          format: "uuid"
-          type: "string"
-      responses:
-        "200":
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseFixedDepositProduct"
-          description: "OK"
-      summary: "Get a fixed deposit product by ID"
-      tags:
-      - "Fixed Deposit Products"
-    put:
-      operationId: "update_14"
-      parameters:
-      - in: "path"
-        name: "id"
-        required: true
-        schema:
-          format: "uuid"
-          type: "string"
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/CreateFdProductRequest"
-        required: true
-      responses:
-        "200":
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseFixedDepositProduct"
-          description: "OK"
-      summary: "Update a fixed deposit product"
-      tags:
-      - "Fixed Deposit Products"
   /api/v1/floatingrates:
     get:
-      operationId: "list_23"
+      operationId: "list_21"
       parameters:
       - in: "query"
         name: "activeOnly"
@@ -16841,7 +16076,7 @@ paths:
       tags:
       - "Floating Rates"
     post:
-      operationId: "create_21"
+      operationId: "create_20"
       requestBody:
         content:
           application/json:
@@ -16860,7 +16095,7 @@ paths:
       - "Floating Rates"
   /api/v1/floatingrates/{id}:
     delete:
-      operationId: "delete_12"
+      operationId: "delete_11"
       parameters:
       - in: "path"
         name: "id"
@@ -16875,7 +16110,7 @@ paths:
       tags:
       - "Floating Rates"
     get:
-      operationId: "get_13"
+      operationId: "get_12"
       parameters:
       - in: "path"
         name: "id"
@@ -16894,7 +16129,7 @@ paths:
       tags:
       - "Floating Rates"
     put:
-      operationId: "update_13"
+      operationId: "update_12"
       parameters:
       - in: "path"
         name: "id"
@@ -17454,7 +16689,7 @@ paths:
       - "Fraud & Risk Management"
   /api/v1/funds:
     get:
-      operationId: "list_22"
+      operationId: "list_20"
       parameters:
       - in: "query"
         name: "pageable"
@@ -17472,7 +16707,7 @@ paths:
       tags:
       - "Funds"
     post:
-      operationId: "create_20"
+      operationId: "create_19"
       requestBody:
         content:
           application/json:
@@ -17491,7 +16726,7 @@ paths:
       - "Funds"
   /api/v1/funds/{id}:
     delete:
-      operationId: "delete_11"
+      operationId: "delete_10"
       parameters:
       - in: "path"
         name: "id"
@@ -17506,7 +16741,7 @@ paths:
       tags:
       - "Funds"
     get:
-      operationId: "get_12"
+      operationId: "get_11"
       parameters:
       - in: "path"
         name: "id"
@@ -17525,7 +16760,7 @@ paths:
       tags:
       - "Funds"
     put:
-      operationId: "update_12"
+      operationId: "update_11"
       parameters:
       - in: "path"
         name: "id"
@@ -17848,7 +17083,7 @@ paths:
       - "Groups & Centers"
   /api/v1/holidays:
     get:
-      operationId: "list_21"
+      operationId: "list_19"
       parameters:
       - in: "query"
         name: "pageable"
@@ -17866,7 +17101,7 @@ paths:
       tags:
       - "Holidays"
     post:
-      operationId: "create_19"
+      operationId: "create_18"
       requestBody:
         content:
           application/json:
@@ -17885,7 +17120,7 @@ paths:
       - "Holidays"
   /api/v1/holidays/{id}:
     delete:
-      operationId: "delete_22"
+      operationId: "delete_20"
       parameters:
       - in: "path"
         name: "id"
@@ -17900,7 +17135,7 @@ paths:
       tags:
       - "Holidays"
     get:
-      operationId: "get_27"
+      operationId: "get_23"
       parameters:
       - in: "path"
         name: "id"
@@ -17940,7 +17175,7 @@ paths:
       - "Holidays"
   /api/v1/hooks:
     get:
-      operationId: "list_20"
+      operationId: "list_18"
       parameters:
       - in: "query"
         name: "pageable"
@@ -17958,7 +17193,7 @@ paths:
       tags:
       - "Hooks"
     post:
-      operationId: "create_18"
+      operationId: "create_17"
       requestBody:
         content:
           application/json:
@@ -17977,7 +17212,7 @@ paths:
       - "Hooks"
   /api/v1/hooks/{id}:
     delete:
-      operationId: "delete_10"
+      operationId: "delete_9"
       parameters:
       - in: "path"
         name: "id"
@@ -17992,7 +17227,7 @@ paths:
       tags:
       - "Hooks"
     get:
-      operationId: "get_11"
+      operationId: "get_10"
       parameters:
       - in: "path"
         name: "id"
@@ -18011,7 +17246,7 @@ paths:
       tags:
       - "Hooks"
     put:
-      operationId: "update_11"
+      operationId: "update_10"
       parameters:
       - in: "path"
         name: "id"
@@ -18329,7 +17564,7 @@ paths:
       - "Products"
   /api/v1/loanreschedule:
     get:
-      operationId: "list_19"
+      operationId: "list_17"
       parameters:
       - in: "query"
         name: "loanId"
@@ -18353,7 +17588,7 @@ paths:
       tags:
       - "Loan Reschedule"
     post:
-      operationId: "create_17"
+      operationId: "create_16"
       parameters:
       - in: "query"
         name: "loanId"
@@ -18381,7 +17616,7 @@ paths:
     post:
       description: "Records the decision only: the repayment schedule is not changed\
         \ yet. Loan must be ACTIVE or IN_ARREARS; the request must be PENDING."
-      operationId: "command_7"
+      operationId: "command_6"
       parameters:
       - in: "path"
         name: "id"
@@ -18771,7 +18006,7 @@ paths:
       - "Loans"
   /api/v1/loans/{loanId}/charges:
     get:
-      operationId: "list_18"
+      operationId: "list_16"
       parameters:
       - in: "path"
         name: "loanId"
@@ -18821,7 +18056,7 @@ paths:
       - "Loan Charges"
   /api/v1/loans/{loanId}/charges/{chargeId}:
     delete:
-      operationId: "delete_27"
+      operationId: "delete_25"
       parameters:
       - in: "path"
         name: "loanId"
@@ -18904,7 +18139,7 @@ paths:
       - "Loan Charges"
   /api/v1/loans/{loanId}/collaterals:
     get:
-      operationId: "list_17"
+      operationId: "list_15"
       parameters:
       - in: "path"
         name: "loanId"
@@ -18928,7 +18163,7 @@ paths:
       tags:
       - "Loan Collateral"
     post:
-      operationId: "create_16"
+      operationId: "create_15"
       parameters:
       - in: "path"
         name: "loanId"
@@ -18954,7 +18189,7 @@ paths:
       - "Loan Collateral"
   /api/v1/loans/{loanId}/collaterals/{collateralId}:
     delete:
-      operationId: "delete_26"
+      operationId: "delete_24"
       parameters:
       - in: "path"
         name: "loanId"
@@ -18976,7 +18211,7 @@ paths:
       - "Loan Collateral"
   /api/v1/loans/{loanId}/guarantors:
     get:
-      operationId: "list_16"
+      operationId: "list_14"
       parameters:
       - in: "path"
         name: "loanId"
@@ -19000,7 +18235,7 @@ paths:
       tags:
       - "Loan Guarantors"
     post:
-      operationId: "create_15"
+      operationId: "create_14"
       parameters:
       - in: "path"
         name: "loanId"
@@ -19026,7 +18261,7 @@ paths:
       - "Loan Guarantors"
   /api/v1/loans/{loanId}/guarantors/{guarantorId}:
     delete:
-      operationId: "delete_25"
+      operationId: "delete_23"
       parameters:
       - in: "path"
         name: "loanId"
@@ -19048,7 +18283,7 @@ paths:
       - "Loan Guarantors"
   /api/v1/loans/{loanId}/reaging:
     get:
-      operationId: "list_15"
+      operationId: "list_13"
       parameters:
       - in: "path"
         name: "loanId"
@@ -19072,7 +18307,7 @@ paths:
       tags:
       - "Loan Re-aging"
     post:
-      operationId: "create_14"
+      operationId: "create_13"
       parameters:
       - in: "path"
         name: "loanId"
@@ -19126,7 +18361,7 @@ paths:
       - "Loan Re-aging"
   /api/v1/loans/{loanId}/reamortization:
     get:
-      operationId: "list_14"
+      operationId: "list_12"
       parameters:
       - in: "path"
         name: "loanId"
@@ -19150,7 +18385,7 @@ paths:
       tags:
       - "Loan Re-amortization"
     post:
-      operationId: "create_13"
+      operationId: "create_12"
       parameters:
       - in: "path"
         name: "loanId"
@@ -19235,7 +18470,7 @@ paths:
     post:
       description: "The maker is the signed-in user. commandAsJson must be a JSON\
         \ object (400 INVALID_COMMAND_JSON)."
-      operationId: "create_12"
+      operationId: "create_11"
       requestBody:
         content:
           application/json:
@@ -19255,7 +18490,7 @@ paths:
   /api/v1/makercheckers/{id}:
     delete:
       description: "By the user who made it, or an ADMIN (403 NOT_MAKER otherwise)."
-      operationId: "delete_20"
+      operationId: "delete_18"
       parameters:
       - in: "path"
         name: "id"
@@ -19270,7 +18505,7 @@ paths:
       tags:
       - "Maker-Checker"
     get:
-      operationId: "get_23"
+      operationId: "get_20"
       parameters:
       - in: "path"
         name: "id"
@@ -19291,7 +18526,7 @@ paths:
     post:
       description: "The checker is the signed-in user and must not be the maker (403\
         \ SAME_USER). Records the decision; the command is not executed."
-      operationId: "command_6"
+      operationId: "command_5"
       parameters:
       - in: "path"
         name: "id"
@@ -19682,7 +18917,7 @@ paths:
     get:
       description: "Optional filters: customerId, tppClientId (the partner organisation\
         \ id), status, type (AISP | PISP | CBPII). Newest first by default."
-      operationId: "list_36"
+      operationId: "list_32"
       parameters:
       - in: "query"
         name: "customerId"
@@ -19730,7 +18965,7 @@ paths:
       - "Open Banking — Staff"
   /api/v1/open-banking/consents/{consentId}:
     get:
-      operationId: "get_26"
+      operationId: "get_22"
       parameters:
       - in: "path"
         name: "consentId"
@@ -20578,7 +19813,7 @@ paths:
       - "Payments"
   /api/v1/paymenttypes:
     get:
-      operationId: "list_13"
+      operationId: "list_11"
       parameters:
       - in: "query"
         name: "pageable"
@@ -20596,7 +19831,7 @@ paths:
       tags:
       - "Payment Types"
     post:
-      operationId: "create_11"
+      operationId: "create_10"
       requestBody:
         content:
           application/json:
@@ -20615,7 +19850,7 @@ paths:
       - "Payment Types"
   /api/v1/paymenttypes/{id}:
     delete:
-      operationId: "delete_9"
+      operationId: "delete_8"
       parameters:
       - in: "path"
         name: "id"
@@ -20630,7 +19865,7 @@ paths:
       tags:
       - "Payment Types"
     get:
-      operationId: "get_10"
+      operationId: "get_9"
       parameters:
       - in: "path"
         name: "id"
@@ -20649,7 +19884,7 @@ paths:
       tags:
       - "Payment Types"
     put:
-      operationId: "update_10"
+      operationId: "update_9"
       parameters:
       - in: "path"
         name: "id"
@@ -20675,7 +19910,7 @@ paths:
       - "Payment Types"
   /api/v1/pockets:
     get:
-      operationId: "list_12"
+      operationId: "list_10"
       parameters:
       - in: "query"
         name: "customerId"
@@ -20694,7 +19929,7 @@ paths:
       tags:
       - "Pockets"
     post:
-      operationId: "create_10"
+      operationId: "create_9"
       requestBody:
         content:
           application/json:
@@ -20738,7 +19973,7 @@ paths:
       tags:
       - "Pockets"
     get:
-      operationId: "get_9"
+      operationId: "get_8"
       parameters:
       - in: "path"
         name: "id"
@@ -20763,7 +19998,7 @@ paths:
       tags:
       - "Pockets"
     put:
-      operationId: "update_9"
+      operationId: "update_8"
       parameters:
       - in: "path"
         name: "id"
@@ -20859,7 +20094,7 @@ paths:
       - "Pockets"
   /api/v1/provisioningcriteria:
     get:
-      operationId: "list_11"
+      operationId: "list_9"
       parameters:
       - in: "query"
         name: "pageable"
@@ -20877,7 +20112,7 @@ paths:
       tags:
       - "Provisioning Criteria"
     post:
-      operationId: "create_9"
+      operationId: "create_8"
       requestBody:
         content:
           application/json:
@@ -20896,7 +20131,7 @@ paths:
       - "Provisioning Criteria"
   /api/v1/provisioningcriteria/{id}:
     delete:
-      operationId: "delete_8"
+      operationId: "delete_7"
       parameters:
       - in: "path"
         name: "id"
@@ -20911,7 +20146,7 @@ paths:
       tags:
       - "Provisioning Criteria"
     get:
-      operationId: "get_8"
+      operationId: "get_7"
       parameters:
       - in: "path"
         name: "id"
@@ -20930,7 +20165,7 @@ paths:
       tags:
       - "Provisioning Criteria"
     put:
-      operationId: "update_8"
+      operationId: "update_7"
       parameters:
       - in: "path"
         name: "id"
@@ -20954,193 +20189,6 @@ paths:
       summary: "Update a provisioning criteria and replace all age-band definitions"
       tags:
       - "Provisioning Criteria"
-  /api/v1/recurringdepositaccounts:
-    get:
-      operationId: "list_10"
-      parameters:
-      - in: "query"
-        name: "customerId"
-        required: false
-        schema:
-          format: "uuid"
-          type: "string"
-      - in: "query"
-        name: "pageable"
-        required: true
-        schema:
-          $ref: "#/components/schemas/Pageable"
-      responses:
-        "200":
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponsePageRecurringDepositAccountResponse"
-          description: "OK"
-      summary: "List recurring deposit accounts (optionally filtered by ?customerId=)"
-      tags:
-      - "Recurring Deposit Accounts"
-    post:
-      description: "A.2 (decision D3a): term deposits run on the deposit-account engine,\
-        \ not this module. New recurring deposits are opened as deposit accounts:\
-        \ POST /api/v1/accounts with a RECURRING_DEPOSIT deposit product (GL posting\
-        \ PR 3e). Applications already submitted can still be read and decided (approve\
-        \ | reject)."
-      operationId: "submit"
-      responses:
-        "200":
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseVoid"
-          description: "OK"
-      summary: "No longer opens new applications — 410 RECURRING_DEPOSIT_NOT_AVAILABLE"
-      tags:
-      - "Recurring Deposit Accounts"
-  /api/v1/recurringdepositaccounts/{id}:
-    get:
-      operationId: "get_22"
-      parameters:
-      - in: "path"
-        name: "id"
-        required: true
-        schema:
-          format: "uuid"
-          type: "string"
-      responses:
-        "200":
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseRecurringDepositAccountResponse"
-          description: "OK"
-      summary: "Get a recurring deposit account by ID"
-      tags:
-      - "Recurring Deposit Accounts"
-    post:
-      description: "approve and reject need a SUBMITTED application (else 409 INVALID_ACCOUNT_STATE).\
-        \ activate, prematureClose and mature move money and answer 501 NOT_BUILT_YET\
-        \ until the cash and its journal are built (GL posting PR 3). Any other command\
-        \ is 400 UNKNOWN_COMMAND."
-      operationId: "command_5"
-      parameters:
-      - in: "path"
-        name: "id"
-        required: true
-        schema:
-          format: "uuid"
-          type: "string"
-      - in: "query"
-        name: "command"
-        required: true
-        schema:
-          type: "string"
-      responses:
-        "200":
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseRecurringDepositAccountResponse"
-          description: "OK"
-      summary: "Decide an application (?command=approve|reject)"
-      tags:
-      - "Recurring Deposit Accounts"
-  /api/v1/recurringdepositproducts:
-    get:
-      operationId: "list_9"
-      parameters:
-      - in: "query"
-        name: "pageable"
-        required: true
-        schema:
-          $ref: "#/components/schemas/Pageable"
-      responses:
-        "200":
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponsePageRecurringDepositProduct"
-          description: "OK"
-      summary: "List all recurring deposit products"
-      tags:
-      - "Recurring Deposit Products"
-    post:
-      operationId: "create_8"
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/CreateRdProductRequest"
-        required: true
-      responses:
-        "201":
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseRecurringDepositProduct"
-          description: "Created"
-      summary: "Create a new recurring deposit product"
-      tags:
-      - "Recurring Deposit Products"
-  /api/v1/recurringdepositproducts/{id}:
-    delete:
-      operationId: "delete_7"
-      parameters:
-      - in: "path"
-        name: "id"
-        required: true
-        schema:
-          format: "uuid"
-          type: "string"
-      responses:
-        "204":
-          description: "No Content"
-      summary: "Delete a recurring deposit product"
-      tags:
-      - "Recurring Deposit Products"
-    get:
-      operationId: "get_7"
-      parameters:
-      - in: "path"
-        name: "id"
-        required: true
-        schema:
-          format: "uuid"
-          type: "string"
-      responses:
-        "200":
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseRecurringDepositProduct"
-          description: "OK"
-      summary: "Get a recurring deposit product by ID"
-      tags:
-      - "Recurring Deposit Products"
-    put:
-      operationId: "update_7"
-      parameters:
-      - in: "path"
-        name: "id"
-        required: true
-        schema:
-          format: "uuid"
-          type: "string"
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/CreateRdProductRequest"
-        required: true
-      responses:
-        "200":
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseRecurringDepositProduct"
-          description: "OK"
-      summary: "Update a recurring deposit product"
-      tags:
-      - "Recurring Deposit Products"
   /api/v1/reportmailingjobs:
     get:
       operationId: "list_8"
@@ -21977,7 +21025,7 @@ paths:
       - "Share Accounts"
   /api/v1/shareaccounts/{id}:
     get:
-      operationId: "get_21"
+      operationId: "get_19"
       parameters:
       - in: "path"
         name: "id"
@@ -23972,7 +23020,7 @@ paths:
       - "User Management"
   /api/v1/users/{userId}/twofactor:
     get:
-      operationId: "list_35"
+      operationId: "list_31"
       parameters:
       - in: "path"
         name: "userId"
@@ -24052,7 +23100,7 @@ paths:
       - "Documents"
   /api/v1/{entityType}/{entityId}/documents/{id}:
     delete:
-      operationId: "delete_21"
+      operationId: "delete_19"
       parameters:
       - in: "path"
         name: "entityType"
@@ -24078,7 +23126,7 @@ paths:
       tags:
       - "Documents"
     get:
-      operationId: "get_25"
+      operationId: "get_21"
       parameters:
       - in: "path"
         name: "entityType"
@@ -24594,9 +23642,6 @@ servers:
 tags:
 - description: "Execute multiple API requests in a single HTTP call (Mifos-compatible)"
   name: "Batch API"
-- description: "Fixed-term deposit account lifecycle — open, approve, activate, premature\
-    \ close and maturity"
-  name: "Fixed Deposit Accounts"
 - description: "Manage collateral items pledged against a loan"
   name: "Loan Collateral"
 - description: "PPI / welfare survey engine — define question-response surveys and\
@@ -24697,9 +23742,6 @@ tags:
   name: "Accounting Rules"
 - description: "Batch CSV ingestion for customers and loans"
   name: "Bulk Import"
-- description: "Recurring savings plan product catalogue — installment frequency,\
-    \ term limits and maturity rules"
-  name: "Recurring Deposit Products"
 - description: "Move overdue installments to future dates without changing the loan\
     \ amount"
   name: "Loan Re-aging"
@@ -24774,9 +23816,6 @@ tags:
   name: "Funds"
 - description: "Generate and redeem QR payment codes"
   name: "QR Payments"
-- description: "Recurring savings plan account lifecycle — open, approve, activate,\
-    \ premature close and maturity"
-  name: "Recurring Deposit Accounts"
 - description: "Customer profile image management — upload (max 5 MB JPEG/PNG, resized\
     \ to 500×500), retrieve metadata, download raw bytes and delete"
   name: "Client Images"
@@ -24794,9 +23833,6 @@ tags:
 - description: "Treasury management — fixed-term investment placements and interbank\
     \ lending/borrowing positions with lifecycle commands"
   name: "Treasury"
-- description: "Term deposit product catalogue — define rates, term limits and penalty\
-    \ rules"
-  name: "Fixed Deposit Products"
 - description: "Manage guarantors associated with a loan"
   name: "Loan Guarantors"
 - description: "Recalculate the repayment schedule after partial forgiveness or modification"

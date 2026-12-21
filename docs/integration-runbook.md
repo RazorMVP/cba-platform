@@ -160,6 +160,12 @@ Legend for **State**:
   the text goes, and so does the decision record's own copy where it still holds the same text; who gave it, when, and
   the redaction (who, when, basis, ticket reference) stay. Audit entries written **before cont. 102** still contain the
   reason text — they come under the go-live decision in the bullet above.
+- **Old fixed / recurring deposit tables** (GL posting PR 3f, cont. 139): migration V82 drops `fixed_deposit_products`,
+  `fixed_deposit_accounts`, `recurring_deposit_products`, `recurring_deposit_accounts` and `deposit_account_transactions`
+  **only when they are empty**; otherwise it stops with `V82: <table> still has N row(s)` and the backend does not start.
+  Nothing seeds them, so a row there was typed in through the old module. Re-create the product as a deposit product
+  (FIXED_DEPOSIT / RECURRING_DEPOSIT), open the customer's deposit with `POST /api/v1/accounts`, delete the old rows,
+  restart. The old module never moved money (its money commands answered 501), so there is no balance to carry over.
 - **Customer name search index** (cont. 98): `CUSTOMER_NAME_INDEX_KEY` (k8s `backend-secret`), ≥ 32 bytes, **its own
   value** — `openssl rand -base64 48`. Names are encrypted, so the backend keeps keyed hashes (HMAC-SHA256) of each name
   word and its 3–12-letter prefixes in `customers.name_index` to search them. With the key, anyone holding a database copy

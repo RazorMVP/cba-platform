@@ -7,10 +7,10 @@ import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-import static com.cba.deposit.FixedDepositProduct.TermType.DAYS;
-import static com.cba.deposit.FixedDepositProduct.TermType.MONTHS;
-import static com.cba.deposit.FixedDepositProduct.TermType.WEEKS;
-import static com.cba.deposit.FixedDepositProduct.TermType.YEARS;
+import static com.cba.product.LockInFrequencyType.DAYS;
+import static com.cba.product.LockInFrequencyType.MONTHS;
+import static com.cba.product.LockInFrequencyType.WEEKS;
+import static com.cba.product.LockInFrequencyType.YEARS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

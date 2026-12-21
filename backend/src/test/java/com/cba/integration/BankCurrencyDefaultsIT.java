@@ -137,21 +137,21 @@ class BankCurrencyDefaultsIT extends AbstractIntegrationTest {
     }
 
     @Test
-    @DisplayName("fixed deposit product without a currency is in the bank's currency (was a 500)")
+    @DisplayName("a fixed deposit product without a currency is in the bank's currency (the old module's was a 500)")
     void fixedDepositProduct() throws Exception {
-        JsonNode p = created("/api/v1/fixeddepositproducts", body(
-                "name", "C1 FD " + tag, "shortName", "F" + tag.substring(0, 3),
-                "minDepositAmount", 100, "nominalAnnualInterestRate", 5, "minDepositTerm", 3));
+        JsonNode p = created("/api/v1/deposit-products", body(
+                "name", "C1 FD " + tag, "shortName", "F" + tag.substring(0, 3), "accountType", "FIXED_DEPOSIT",
+                "minDepositAmount", 100, "minDepositTerm", 3, "minDepositTermType", "MONTHS"));
         assertThat(p.get("currencyCode").asText()).isEqualTo("NGN");
     }
 
     @Test
-    @DisplayName("recurring deposit product without a currency is in the bank's currency (was a 500)")
+    @DisplayName("a recurring deposit product without a currency is in the bank's currency (the old module's was a 500)")
     void recurringDepositProduct() throws Exception {
-        JsonNode p = created("/api/v1/recurringdepositproducts", body(
-                "name", "C1 RD " + tag, "shortName", "R" + tag.substring(0, 3),
-                "mandatoryRecommendedDepositAmount", 100, "minDepositAmount", 100,
-                "nominalAnnualInterestRate", 5, "minDepositTerm", 3));
+        JsonNode p = created("/api/v1/deposit-products", body(
+                "name", "C1 RD " + tag, "shortName", "R" + tag.substring(0, 3), "accountType", "RECURRING_DEPOSIT",
+                "minDepositAmount", 100, "minDepositTerm", 3, "minDepositTermType", "MONTHS",
+                "recurringFrequency", 1, "recurringFrequencyType", "MONTHS"));
         assertThat(p.get("currencyCode").asText()).isEqualTo("NGN");
     }
 

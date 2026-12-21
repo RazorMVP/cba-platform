@@ -58,14 +58,6 @@ export const routes: Routes = [
             loadChildren: () => import('./features/products/deposit-products/deposit-products.routes').then(m => m.DEPOSIT_PRODUCTS_ROUTES),
           },
           {
-            path: 'fixed-deposits',
-            loadChildren: () => import('./features/products/fixed-deposits/fixed-deposits.routes').then(m => m.FIXED_DEPOSITS_ROUTES),
-          },
-          {
-            path: 'recurring-deposits',
-            loadChildren: () => import('./features/products/recurring-deposits/recurring-deposits.routes').then(m => m.RECURRING_DEPOSITS_ROUTES),
-          },
-          {
             path: 'shares',
             loadChildren: () => import('./features/products/shares/shares.routes').then(m => m.SHARES_ROUTES),
           },

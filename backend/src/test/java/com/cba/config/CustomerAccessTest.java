@@ -83,8 +83,8 @@ class CustomerAccessTest {
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
                 "dev", "n/a", List.of(new SimpleGrantedAuthority("ROLE_CUSTOMER"))));
         assertThat(access.isCustomer(me)).isFalse();
-        assertThat(access.isFixedDepositOwner(resource)).isFalse();
-        verify(jdbc, never()).queryForList(contains("fixed_deposit_accounts"), eq(UUID.class), any());
+        assertThat(access.isShareAccountOwner(resource)).isFalse();
+        verify(jdbc, never()).queryForList(contains("share_accounts"), eq(UUID.class), any());
     }
 
     private void signedInAs(String subject) {

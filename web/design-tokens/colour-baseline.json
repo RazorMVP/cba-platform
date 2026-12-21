@@ -1,6 +1,6 @@
 {
   "$description": "Hard-coded colours per file under src/app (restyle phase 3 ratchet). Written by `node scripts/colour-ratchet.mjs --update`; a count may only fall. Phase 4 needs it empty.",
-  "total": 1758,
+  "total": 1743,
   "files": {
     "src/app/features/accounting/accounting-rules.scss": 23,
     "src/app/features/accounting/financial-activity-accounts.scss": 1,
@@ -64,14 +64,8 @@
     "src/app/features/products/deposit-products/deposit-product-detail/deposit-product-detail.html": 3,
     "src/app/features/products/deposit-products/deposit-product-detail/deposit-product-detail.scss": 3,
     "src/app/features/products/deposit-products/deposit-products-list.scss": 2,
-    "src/app/features/products/fixed-deposits/fixed-deposit-detail/fixed-deposit-detail.html": 2,
-    "src/app/features/products/fixed-deposits/fixed-deposit-detail/fixed-deposit-detail.scss": 3,
-    "src/app/features/products/fixed-deposits/fixed-deposits-list.scss": 2,
     "src/app/features/products/loan-products/loan-product-detail/loan-product-detail.scss": 3,
     "src/app/features/products/loan-products/loan-products-list.scss": 2,
-    "src/app/features/products/recurring-deposits/recurring-deposit-detail/recurring-deposit-detail.html": 3,
-    "src/app/features/products/recurring-deposits/recurring-deposit-detail/recurring-deposit-detail.scss": 3,
-    "src/app/features/products/recurring-deposits/recurring-deposits-list.scss": 2,
     "src/app/features/products/shares/share-detail/share-detail.html": 5,
     "src/app/features/products/shares/share-detail/share-detail.scss": 3,
     "src/app/features/products/shares/shares-list.scss": 2,

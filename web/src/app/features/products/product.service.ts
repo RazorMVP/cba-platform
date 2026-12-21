@@ -173,6 +173,16 @@ export interface DepositProduct {
 
   charges: ChargeRef[];
   active: boolean;
+
+  // Term (FIXED_DEPOSIT products only, GL posting PR 3a): the range a deposit's term and amount must fall in, and the
+  // percentage points taken off the booked rate when the customer closes early (3c).
+  minDepositTerm?: number | null;
+  minDepositTermType?: string | null;
+  maxDepositTerm?: number | null;
+  maxDepositTermType?: string | null;
+  minDepositAmount?: number | null;
+  maxDepositAmount?: number | null;
+  preClosureRateReduction?: number | null;
 }
 
 export interface DepositProductCreateRequest {
@@ -205,6 +215,14 @@ export interface DepositProductCreateRequest {
   writeOffAccountId?: string;
   overdraftPortfolioControlAccountId?: string;
   chargeIds?: string[];
+  /** FIXED_DEPOSIT only — any of these on another product type is refused (TERM_ONLY_FOR_FIXED_DEPOSIT). */
+  minDepositTerm?: number | null;
+  minDepositTermType?: string | null;
+  maxDepositTerm?: number | null;
+  maxDepositTermType?: string | null;
+  minDepositAmount?: number | null;
+  maxDepositAmount?: number | null;
+  preClosureRateReduction?: number | null;
 }
 
 // ── Fixed Deposit Product ─────────────────────────────────────────────────────

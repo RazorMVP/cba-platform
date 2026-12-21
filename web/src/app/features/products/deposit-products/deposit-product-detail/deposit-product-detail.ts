@@ -4,15 +4,22 @@ import { RouterLink, ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { StatusBadgeComponent } from '../../../../shared/components/status-badge/status-badge';
 import { ProductService, DepositProduct, DepositProductCreateRequest } from '../../product.service';
+import { MoneyPipe } from '../../../../shared/ui/money';
 import { BankCurrencyService } from '../../../../core/currency/bank-currency.service';
 
-type DetailSection = 'core' | 'interest' | 'lockin' | 'overdraft' | 'accounting';
+type DetailSection = 'core' | 'interest' | 'lockin' | 'term' | 'overdraft' | 'accounting';
+
+/** A FIXED_DEPOSIT product's term rules (GL PR 3a): sent for that type only. */
+const TERM_FIELDS = [
+  'minDepositTerm', 'minDepositTermType', 'maxDepositTerm', 'maxDepositTermType',
+  'minDepositAmount', 'maxDepositAmount', 'preClosureRateReduction',
+] as const satisfies readonly (keyof DepositProductCreateRequest)[];
 
 @Component({
   changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-deposit-product-detail',
   standalone: true,
-  imports: [CommonModule, RouterLink, FormsModule, StatusBadgeComponent],
+  imports: [CommonModule, RouterLink, FormsModule, StatusBadgeComponent, MoneyPipe],
   templateUrl: './deposit-product-detail.html',
   styleUrl: './deposit-product-detail.scss',
 })
@@ -97,6 +104,13 @@ export class DepositProductDetailComponent implements OnInit {
         writeOffAccountId:                  p.writeOffAccount?.id,
         overdraftPortfolioControlAccountId: p.overdraftPortfolioControlAccount?.id,
         chargeIds: p.charges.map(c => c.id),
+        minDepositTerm: p.minDepositTerm,
+        minDepositTermType: p.minDepositTermType,
+        maxDepositTerm: p.maxDepositTerm,
+        maxDepositTermType: p.maxDepositTermType,
+        minDepositAmount: p.minDepositAmount,
+        maxDepositAmount: p.maxDepositAmount,
+        preClosureRateReduction: p.preClosureRateReduction,
       };
     }
     if (blank || !this.product) this.bankCurrency.fillIfEmpty(this.form, 'currencyCode');
@@ -113,9 +127,10 @@ export class DepositProductDetailComponent implements OnInit {
   save(): void {
     this.saving = true;
     this.saveError = '';
+    const body = this.requestBody();
     const req$ = this.isNew
-      ? this.svc.createDepositProduct(this.form)
-      : this.svc.updateDepositProduct(this.product!.id, this.form);
+      ? this.svc.createDepositProduct(body)
+      : this.svc.updateDepositProduct(this.product!.id, body);
 
     req$.subscribe({
       next: p => {
@@ -129,6 +144,22 @@ export class DepositProductDetailComponent implements OnInit {
       },
       error: () => { this.saveError = 'Save failed. Check all required fields.'; this.saving = false; },
     });
+  }
+
+  /**
+   * The form as sent. A FIXED_DEPOSIT product sends its term rules — the backend replaces them on every save, so leaving
+   * them out cleared them (this form never sent them before GL PR 3d). Other types send none: the backend refuses term
+   * fields on them (TERM_ONLY_FOR_FIXED_DEPOSIT).
+   */
+  requestBody(): DepositProductCreateRequest {
+    if (this.form.accountType === 'FIXED_DEPOSIT') return this.form;
+    const body = { ...this.form };
+    for (const field of TERM_FIELDS) delete body[field];
+    return body;
+  }
+
+  get isFixedDeposit(): boolean {
+    return (this.editMode ? this.form?.accountType : this.product?.accountType) === 'FIXED_DEPOSIT';
   }
 
   confirmDeactivate(): void { this.showDeactivateConfirm = true; }

@@ -1,0 +1,16 @@
+{
+  "data": {
+    "date": "2026-12-15",
+    "daysHeld": 183,
+    "principal": 5000000,
+    "bookedRate": 12,
+    "penalRate": 10,
+    "interestAtBookedRate": 300821.9178,
+    "interestPaid": 250684.9315,
+    "reversal": 50136.9863,
+    "withholdingTax": 25068.49,
+    "payout": 5225616.4415
+  },
+  "meta": {},
+  "errors": []
+}

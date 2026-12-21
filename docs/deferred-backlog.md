@@ -897,5 +897,8 @@ which is a product → GL mapping (a time-deposit liability account), not a seco
   day before maturity.
 - **3c (cont. 135):** item 3 — pre-closure at the penal rate (booked − product reduction, floored at 0), over-accrual
   reversed to 5002 (IFRS 9 B5.4.6), principal in full, quote endpoint; `closed_on` / `paid_rate` on the term.
-- Next: 3d screens, 3e recurring deposits, 3f drop the old module.
+- **3d (cont. 136):** the screens — deposit product Term section (it had cleared an FD product's term rules on every
+  web edit), term fields on New Account, funding choice at activation (own account or till), the account's Term card,
+  Change instruction and Close early (quote first) dialogs; deposit/withdraw/close hidden while the term runs.
+- Next: 3e recurring deposits, 3f drop the old module.
 

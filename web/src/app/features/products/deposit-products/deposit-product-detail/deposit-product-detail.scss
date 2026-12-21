@@ -56,6 +56,8 @@
 // ── Detail rows ───────────────────────────────────────────────────────────────
 .detail-row { display: flex; justify-content: space-between; align-items: center; padding: 7px 0; border-bottom: 1px solid rgba(0,0,0,0.04); &:last-child { border-bottom: none; } }
 .detail-key { font-size: var(--cba-text-xs); color: var(--cba-color-text-muted); }
+// New labels start in text-secondary (text-muted is under 4.5:1 on white — known a11y findings for phase 3).
+.term-card .detail-key { color: var(--cba-color-text-secondary); }
 .detail-val { font-size: var(--cba-text-sm); font-weight: var(--cba-font-weight-medium); text-align: right; }
 .gl-val     { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 .mono       { font-family: monospace; font-size: var(--cba-text-xs); }

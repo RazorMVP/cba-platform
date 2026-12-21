@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ApiService } from '../../../core/api/api.service';
 import { PageResponse } from '../../../core/models/api-response.model';
+import { tillError } from '../teller/teller.service';
 
 export interface Account {
   id: string;
@@ -24,6 +25,8 @@ export interface Account {
   minimumBalance?: number;
   /** ISO date string; null when the product has no lock-in period. */
   lockinExpiryDate?: string;
+  /** A term deposit's current term (GL PR 3a); null for every other account. */
+  term?: AccountTerm | null;
 }
 
 export interface AccountHold {
@@ -62,6 +65,111 @@ export interface AccountCreateRequest {
   productId: string;
   accountType: Account['accountType'];
   currencyCode?: string;
+  /** FIXED_DEPOSIT only (GL PR 3a): principal, term and what happens at maturity. */
+  depositAmount?: number;
+  depositPeriod?: number;
+  depositPeriodType?: TermUnit;
+  maturityInstruction?: MaturityInstruction;
+  maturityTargetAccountId?: string;
+}
+
+export type TermUnit = 'DAYS' | 'WEEKS' | 'MONTHS' | 'YEARS';
+export type MaturityInstruction = 'HOLD' | 'TRANSFER_TO_SAVINGS' | 'RENEW_PRINCIPAL' | 'RENEW_PRINCIPAL_AND_INTEREST';
+
+/** Backend `AccountResponse.Term`. `interestAccrued` is owed, not yet paid. */
+export interface AccountTerm {
+  status: 'PENDING' | 'ACTIVE' | 'MATURED' | 'PRE_CLOSED' | 'RENEWED';
+  principal: number;
+  bookedRate: number;
+  depositPeriod: number;
+  depositPeriodType: TermUnit;
+  startDate: string | null;
+  maturityDate: string | null;
+  maturityInstruction: MaturityInstruction;
+  maturityTargetAccountId: string | null;
+  interestAccrued: number;
+  interestAccruedThrough: string | null;
+  renewalCount: number;
+  /** When the term ended (maturity or pre-closure); null while it runs (3c). */
+  closedOn?: string | null;
+  /** The rate the interest was paid at: booked at maturity, the penal rate on pre-closure (3c). */
+  paidRate?: number | null;
+}
+
+/** `?command=activate` of a term deposit: exactly one funding source (GL PR 3a, D5a). */
+export interface ActivateTermRequest {
+  fundingAccountId?: string;
+  tellerSessionId?: string;
+}
+
+/** `PUT /accounts/{id}/term/maturity-instruction` (GL PR 3b). */
+export interface MaturityInstructionRequest {
+  maturityInstruction: MaturityInstruction;
+  maturityTargetAccountId?: string;
+}
+
+/** `GET /accounts/{id}/term/preclosure-quote` (GL PR 3c): what closing early on `date` pays. */
+export interface PreclosureQuote {
+  date: string;
+  daysHeld: number;
+  principal: number;
+  bookedRate: number;
+  penalRate: number;
+  interestAtBookedRate: number;
+  interestPaid: number;
+  reversal: number;
+  withholdingTax: number;
+  payout: number;
+}
+
+/** `?command=prematureClose` (GL PR 3c). Without a target the money stays in the deposit. */
+export interface PrecloseRequest {
+  reason: string;
+  targetAccountId?: string;
+}
+
+/**
+ * Plain words for a term deposit's refusals (GL PR 3a–3c), the till's (T.2) for cash funding, else the server's
+ * message, else the fallback.
+ */
+export function termError(err: unknown, fallback: string): string {
+  const e = (err as { error?: { errors?: { code?: string; message?: string }[] } })?.error?.errors?.[0];
+  switch (e?.code) {
+    case 'FUNDING_REQUIRED':
+      return "Choose where the principal comes from: one of the customer's accounts, or cash at your till.";
+    case 'FUNDING_ACCOUNT_NOT_OWN':
+      return "The principal can only come from the customer's own account.";
+    case 'CURRENCY_MISMATCH':
+      return "That account or till is in another currency than the deposit.";
+    case 'INSUFFICIENT_AVAILABLE_BALANCE':
+    case 'INSUFFICIENT_BALANCE':
+    case 'INSUFFICIENT_FUNDS':
+      return "There isn't enough money in that account for the principal.";
+    case 'MATURITY_TARGET_REQUIRED':
+      return 'Choose the account the money goes to at maturity.';
+    case 'INVALID_MATURITY_TARGET':
+      return "The payout account must be another account of the same customer, in the deposit's currency, that isn't a term deposit.";
+    case 'MATURITY_TARGET_NOT_ACTIVE':
+      return 'The payout account is not active.';
+    case 'MATURITY_INSTRUCTION_LOCKED':
+      return 'The deposit matures today or has matured: its instruction can no longer be changed.';
+    case 'TERM_NOT_RUNNING':
+      return 'This deposit has no running term (it has matured or been closed).';
+    case 'TERM_MATURED':
+      return 'The deposit has reached its maturity date: it matures at the close of business instead.';
+    case 'ACCOUNT_NOT_ACTIVE':
+      return 'The deposit is not active (frozen or dormant). Lift the freeze first.';
+    case 'ACCOUNT_IN_LOCKIN_PERIOD':
+      return "The product's lock-in period is still running.";
+    case 'ACCOUNT_HAS_ACTIVE_HOLDS':
+      return 'A hold (lien) is on the deposit. Release it first.';
+    case 'REASON_REQUIRED':
+      return 'Give a reason.';
+    case 'PRECLOSURE_DATE_INVALID':
+      return 'Choose a date within the term, before maturity.';
+    default:
+      return tillError(err, fallback);
+  }
 }
 
 @Injectable({ providedIn: 'root' })
@@ -88,8 +196,21 @@ export class AccountService {
     return this.api.post<Account>(`/accounts/${id}?command=approve`, {});
   }
 
-  activate(id: string): Observable<Account> {
-    return this.api.post<Account>(`/accounts/${id}?command=activate`, {});
+  /** A term deposit is activated with its funding (GL PR 3a); other accounts send an empty body. */
+  activate(id: string, funding?: ActivateTermRequest): Observable<Account> {
+    return this.api.post<Account>(`/accounts/${id}?command=activate`, funding ?? {});
+  }
+
+  changeMaturityInstruction(id: string, body: MaturityInstructionRequest): Observable<Account> {
+    return this.api.put<Account>(`/accounts/${id}/term/maturity-instruction`, body);
+  }
+
+  preclosureQuote(id: string, date?: string): Observable<PreclosureQuote> {
+    return this.api.get<PreclosureQuote>(`/accounts/${id}/term/preclosure-quote`, date ? { date } : undefined);
+  }
+
+  prematureClose(id: string, body: PrecloseRequest): Observable<Account> {
+    return this.api.post<Account>(`/accounts/${id}?command=prematureClose`, body);
   }
 
   reject(id: string): Observable<Account> {
@@ -166,6 +287,8 @@ export class AccountService {
 export interface DepositProductSummary {
   id: string;
   name: string;
+  /** The product's account type (SAVINGS, CHECKING, FIXED_DEPOSIT). */
+  accountType?: string;
   interestRate: number;
   minimumBalance: number;
   currencyCode: string;

@@ -183,6 +183,10 @@ export interface DepositProduct {
   minDepositAmount?: number | null;
   maxDepositAmount?: number | null;
   preClosureRateReduction?: number | null;
+  // RECURRING_DEPOSIT products (GL posting PR 3e): an instalment falls due every recurringFrequency × type; the term
+  // fields above apply too, min/maxDepositAmount being the instalment range.
+  recurringFrequency?: number | null;
+  recurringFrequencyType?: string | null;
 }
 
 export interface DepositProductCreateRequest {
@@ -215,7 +219,7 @@ export interface DepositProductCreateRequest {
   writeOffAccountId?: string;
   overdraftPortfolioControlAccountId?: string;
   chargeIds?: string[];
-  /** FIXED_DEPOSIT only — any of these on another product type is refused (TERM_ONLY_FOR_FIXED_DEPOSIT). */
+  /** FIXED_DEPOSIT and RECURRING_DEPOSIT only — refused on other types (TERM_ONLY_FOR_FIXED_DEPOSIT). */
   minDepositTerm?: number | null;
   minDepositTermType?: string | null;
   maxDepositTerm?: number | null;
@@ -223,6 +227,9 @@ export interface DepositProductCreateRequest {
   minDepositAmount?: number | null;
   maxDepositAmount?: number | null;
   preClosureRateReduction?: number | null;
+  /** RECURRING_DEPOSIT only, and required there (RECURRING_FREQUENCY_REQUIRED; DAYS, WEEKS or MONTHS). */
+  recurringFrequency?: number | null;
+  recurringFrequencyType?: string | null;
 }
 
 // ── Fixed Deposit Product ─────────────────────────────────────────────────────

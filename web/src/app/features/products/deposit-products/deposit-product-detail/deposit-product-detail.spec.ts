@@ -99,7 +99,7 @@ describe('DepositProductDetailComponent', () => {
     const c = make('d1');
     c.enterEditMode();
     c.save();
-    expect(svc.updateDepositProduct).toHaveBeenCalledWith('d1', c.form);
+    expect(svc.updateDepositProduct).toHaveBeenCalledWith('d1', c.requestBody());
     expect(c.product?.name).toBe('Updated');
     expect(c.editMode).toBe(false);
   });
@@ -109,7 +109,7 @@ describe('DepositProductDetailComponent', () => {
     const nav = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     c.form.name = 'Fresh';
     c.save();
-    expect(svc.createDepositProduct).toHaveBeenCalledWith(c.form);
+    expect(svc.createDepositProduct).toHaveBeenCalledWith(c.requestBody());
     expect(c.product?.id).toBe('new1');
     expect(c.isNew).toBe(false);
     expect(nav).toHaveBeenCalled();
@@ -163,7 +163,8 @@ describe('DepositProductDetailComponent', () => {
       svc.getDepositProduct.mockReturnValue(of(fd()));
       const c = make('d1');
       c.enterEditMode();
-      expect(c.isFixedDeposit).toBe(true);
+      expect(c.isTermProduct).toBe(true);
+      expect(c.isRecurring).toBe(false);
       c.save();
       const body = svc.updateDepositProduct.mock.calls[0][1];
       expect(body).toMatchObject({
@@ -179,10 +180,21 @@ describe('DepositProductDetailComponent', () => {
       c.save();
       const body = svc.updateDepositProduct.mock.calls[0][1];
       for (const field of ['minDepositTerm', 'minDepositTermType', 'maxDepositTerm', 'maxDepositTermType',
-                           'minDepositAmount', 'maxDepositAmount', 'preClosureRateReduction']) {
+                           'minDepositAmount', 'maxDepositAmount', 'preClosureRateReduction',
+                           'recurringFrequency', 'recurringFrequencyType']) {
         expect(field in body, field).toBe(false);
       }
       expect(c.form.minDepositTerm).toBe(6);
+    });
+
+    it('a fixed-deposit product sends no instalment frequency (the backend refuses it)', () => {
+      svc.getDepositProduct.mockReturnValue(of(fd()));
+      const c = make('d1');
+      c.enterEditMode();
+      c.save();
+      const body = svc.updateDepositProduct.mock.calls[0][1];
+      expect('recurringFrequency' in body).toBe(false);
+      expect('recurringFrequencyType' in body).toBe(false);
     });
 
     it('the Term section shows for a fixed-deposit product only', () => {
@@ -192,6 +204,47 @@ describe('DepositProductDetailComponent', () => {
       fixture.detectChanges();
       const el = fixture.nativeElement as HTMLElement;
       expect(el.querySelector('.term-card')?.textContent).toContain('2 percentage points off the booked rate');
+    });
+  });
+
+  describe('instalments (RECURRING_DEPOSIT, GL PR 3e-2)', () => {
+    const rd = () => product({
+      accountType: 'RECURRING_DEPOSIT', minDepositTerm: 6, minDepositTermType: 'MONTHS', maxDepositTerm: 24,
+      maxDepositTermType: 'MONTHS', minDepositAmount: 50, maxDepositAmount: 10000, preClosureRateReduction: 2,
+      recurringFrequency: 1, recurringFrequencyType: 'MONTHS',
+    });
+
+    it('an edit sends the term rules and the frequency', () => {
+      svc.getDepositProduct.mockReturnValue(of(rd()));
+      const c = make('d1');
+      c.enterEditMode();
+      expect(c.isTermProduct).toBe(true);
+      expect(c.isRecurring).toBe(true);
+      c.save();
+      expect(svc.updateDepositProduct.mock.calls[0][1]).toMatchObject({
+        minDepositTerm: 6, minDepositAmount: 50, maxDepositAmount: 10000, recurringFrequency: 1, recurringFrequencyType: 'MONTHS',
+      });
+    });
+
+    it('a new product defaults the frequency unit to months', () => {
+      const c = make('new');
+      expect(c.form.recurringFrequencyType).toBe('MONTHS');
+    });
+
+    it('the view card shows the instalment frequency and range', () => {
+      svc.getDepositProduct.mockReturnValue(of(rd()));
+      configure('d1', svc);
+      const fixture = TestBed.createComponent(DepositProductDetailComponent);
+      fixture.detectChanges();
+      const text = (fixture.nativeElement as HTMLElement).querySelector('.term-card')?.textContent ?? '';
+      expect(text).toContain('Every Month');
+      expect(text).toContain('Instalment Amount');
+    });
+
+    it('everyLabel reads as words', () => {
+      const c = make('d1');
+      expect(c.everyLabel(1, 'MONTHS')).toBe('every month');
+      expect(c.everyLabel(2, 'WEEKS')).toBe('every 2 weeks');
     });
   });
 });

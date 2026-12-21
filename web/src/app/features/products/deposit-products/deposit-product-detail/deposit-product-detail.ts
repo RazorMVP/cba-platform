@@ -9,11 +9,14 @@ import { BankCurrencyService } from '../../../../core/currency/bank-currency.ser
 
 type DetailSection = 'core' | 'interest' | 'lockin' | 'term' | 'overdraft' | 'accounting';
 
-/** A FIXED_DEPOSIT product's term rules (GL PR 3a): sent for that type only. */
+/** A term product's rules (GL PR 3a): sent for FIXED_DEPOSIT and RECURRING_DEPOSIT products only. */
 const TERM_FIELDS = [
   'minDepositTerm', 'minDepositTermType', 'maxDepositTerm', 'maxDepositTermType',
   'minDepositAmount', 'maxDepositAmount', 'preClosureRateReduction',
 ] as const satisfies readonly (keyof DepositProductCreateRequest)[];
+
+/** A recurring product's instalment frequency (GL PR 3e): sent for RECURRING_DEPOSIT products only. */
+const FREQUENCY_FIELDS = ['recurringFrequency', 'recurringFrequencyType'] as const satisfies readonly (keyof DepositProductCreateRequest)[];
 
 @Component({
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -44,7 +47,9 @@ export class DepositProductDetailComponent implements OnInit {
 
   activeSection: DetailSection = 'core';
 
-  readonly accountTypes          = ['SAVINGS', 'CHECKING', 'FIXED_DEPOSIT'];
+  readonly accountTypes          = ['SAVINGS', 'CHECKING', 'FIXED_DEPOSIT', 'RECURRING_DEPOSIT'];
+  /** An instalment falls due every N days, weeks or months (a yearly one is a fixed deposit renewed). */
+  readonly frequencyTypes        = ['MONTHS', 'WEEKS', 'DAYS'];
   readonly interestCompoundings  = ['DAILY', 'MONTHLY', 'QUARTERLY', 'ANNUALLY'];
   readonly interestPostingTypes  = ['MONTHLY', 'QUARTERLY', 'ANNUALLY', 'SEMI_ANNUAL'];
   readonly daysInYearTypes       = ['ACTUAL', 'DAYS_360', 'DAYS_364', 'DAYS_365'];
@@ -111,8 +116,12 @@ export class DepositProductDetailComponent implements OnInit {
         minDepositAmount: p.minDepositAmount,
         maxDepositAmount: p.maxDepositAmount,
         preClosureRateReduction: p.preClosureRateReduction,
+        recurringFrequency: p.recurringFrequency,
+        recurringFrequencyType: p.recurringFrequencyType,
       };
     }
+    // A recurring product needs a frequency; monthly is the common one.
+    this.form.recurringFrequencyType ??= 'MONTHS';
     if (blank || !this.product) this.bankCurrency.fillIfEmpty(this.form, 'currencyCode');
     this.editMode = true;
     this.saveError = '';
@@ -147,19 +156,37 @@ export class DepositProductDetailComponent implements OnInit {
   }
 
   /**
-   * The form as sent. A FIXED_DEPOSIT product sends its term rules — the backend replaces them on every save, so leaving
-   * them out cleared them (this form never sent them before GL PR 3d). Other types send none: the backend refuses term
-   * fields on them (TERM_ONLY_FOR_FIXED_DEPOSIT).
+   * The form as sent. A FIXED_DEPOSIT or RECURRING_DEPOSIT product sends its term rules — the backend replaces them on
+   * every save, so leaving them out cleared them (this form never sent them before GL PR 3d) — and a recurring one its
+   * frequency too. Other types send neither: the backend refuses them (TERM_ONLY_FOR_FIXED_DEPOSIT,
+   * FREQUENCY_ONLY_FOR_RECURRING_DEPOSIT).
    */
   requestBody(): DepositProductCreateRequest {
-    if (this.form.accountType === 'FIXED_DEPOSIT') return this.form;
+    const type = this.form.accountType;
+    if (type === 'RECURRING_DEPOSIT') return this.form;
     const body = { ...this.form };
-    for (const field of TERM_FIELDS) delete body[field];
+    for (const field of FREQUENCY_FIELDS) delete body[field];
+    if (type !== 'FIXED_DEPOSIT') for (const field of TERM_FIELDS) delete body[field];
     return body;
   }
 
-  get isFixedDeposit(): boolean {
-    return (this.editMode ? this.form?.accountType : this.product?.accountType) === 'FIXED_DEPOSIT';
+  private get shownType(): string | undefined {
+    return this.editMode ? this.form?.accountType : this.product?.accountType;
+  }
+
+  /** A term product: fixed or recurring deposit. */
+  get isTermProduct(): boolean {
+    return this.shownType === 'FIXED_DEPOSIT' || this.shownType === 'RECURRING_DEPOSIT';
+  }
+
+  get isRecurring(): boolean {
+    return this.shownType === 'RECURRING_DEPOSIT';
+  }
+
+  /** "every month", "every 2 weeks". */
+  everyLabel(n: number | null | undefined, type: string | null | undefined): string {
+    const unit = (type ?? '').toLowerCase().replace(/s$/, '');
+    return !n || n === 1 ? `every ${unit}` : `every ${n} ${unit}s`;
   }
 
   confirmDeactivate(): void { this.showDeactivateConfirm = true; }
@@ -178,7 +205,7 @@ export class DepositProductDetailComponent implements OnInit {
   label(map: Record<string, string>, key: string): string { return map[key] ?? key; }
 
   readonly accountTypeLabels: Record<string, string> = {
-    SAVINGS: 'Savings', CHECKING: 'Checking', FIXED_DEPOSIT: 'Fixed Deposit',
+    SAVINGS: 'Savings', CHECKING: 'Checking', FIXED_DEPOSIT: 'Fixed Deposit', RECURRING_DEPOSIT: 'Recurring Deposit',
   };
   readonly compoundingLabels: Record<string, string> = {
     DAILY: 'Daily', MONTHLY: 'Monthly', QUARTERLY: 'Quarterly', ANNUALLY: 'Annually',

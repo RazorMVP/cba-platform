@@ -6,7 +6,7 @@ import { of, throwError } from 'rxjs';
 import { AccountDetailComponent } from './account-detail';
 import {
   AccountService, Account, AccountTerm, Transaction, AccountHold, InterestCalculation, OpenAccountTemplate,
-  PreclosureQuote,
+  InstalmentSchedule, PreclosureQuote,
 } from '../account.service';
 import { CustomerService } from '../../customers/customer.service';
 import { ProductService } from '../../../products/product.service';
@@ -17,7 +17,8 @@ type AccSvc = Record<
   'get' | 'getOpenAccountTemplate' | 'create' | 'approve' | 'activate' | 'reject' |
   'freeze' | 'unfreeze' | 'close' | 'getTransactions' | 'deposit' | 'withdraw' |
   'reactivate' | 'postInterest' | 'calculateInterest' | 'getHolds' | 'placeHold' |
-  'releaseHold' | 'getStatement' | 'list' | 'changeMaturityInstruction' | 'preclosureQuote' | 'prematureClose',
+  'releaseHold' | 'getStatement' | 'list' | 'changeMaturityInstruction' | 'preclosureQuote' | 'prematureClose' |
+  'instalmentSchedule' | 'payInstalment',
   ReturnType<typeof vi.fn>
 >;
 type CustSvc = Record<'getImageMeta' | 'uploadImage', ReturnType<typeof vi.fn>>;
@@ -40,6 +41,27 @@ function term(over: Partial<AccountTerm> = {}): AccountTerm {
 function termDeposit(over: Partial<Account> = {}, termOver: Partial<AccountTerm> = {}): Account {
   return account({ id: 'fd-1', accountNumber: '001-FXD-0001', accountType: 'FIXED_DEPOSIT', term: term(termOver), ...over });
 }
+/** 12 monthly instalments of 50; two paid, one missed (GL PR 3e). */
+function recurringDeposit(over: Partial<Account> = {}, termOver: Partial<AccountTerm> = {}): Account {
+  return account({
+    id: 'rd-1', accountNumber: '001-RCD-0001', accountType: 'RECURRING_DEPOSIT', balance: 100,
+    term: term({
+      principal: 100, instalmentAmount: 50, recurringFrequency: 1, recurringFrequencyType: 'MONTHS',
+      instalmentsTotal: 12, instalmentsPaid: 2, instalmentsMissed: 1, amountOverdue: 50,
+      nextDueDate: '2026-12-21', totalPaidIn: 100, ...termOver,
+    }),
+    ...over,
+  });
+}
+const schedule: InstalmentSchedule = {
+  instalmentAmount: 50, recurringFrequency: 1, recurringFrequencyType: 'MONTHS', instalmentsTotal: 3,
+  instalmentsPaid: 1, instalmentsMissed: 1, amountOverdue: 50, nextDueDate: '2026-12-21', totalPaidIn: 50, remaining: 100,
+  instalments: [
+    { number: 1, dueDate: '2026-10-21', amount: 50, paid: 50, status: 'PAID' },
+    { number: 2, dueDate: '2026-11-21', amount: 50, paid: 0, status: 'MISSED' },
+    { number: 3, dueDate: '2026-12-21', amount: 50, paid: 0, status: 'DUE' },
+  ],
+};
 const quote: PreclosureQuote = {
   date: '2026-12-21', daysHeld: 183, principal: 5000, bookedRate: 5, penalRate: 3, interestAtBookedRate: 125.3425,
   interestPaid: 75.2055, reversal: 50.137, withholdingTax: 7.52, payout: 5067.6855,
@@ -105,6 +127,8 @@ describe('AccountDetailComponent', () => {
       changeMaturityInstruction: vi.fn().mockReturnValue(of(termDeposit())),
       preclosureQuote: vi.fn().mockReturnValue(of(quote)),
       prematureClose: vi.fn().mockReturnValue(of(termDeposit({ balance: 5067.6855 }, { status: 'PRE_CLOSED' }))),
+      instalmentSchedule: vi.fn().mockReturnValue(of(schedule)),
+      payInstalment: vi.fn().mockReturnValue(of(recurringDeposit({ balance: 150 }, { instalmentsPaid: 3, instalmentsMissed: 0, amountOverdue: 0, totalPaidIn: 150 }))),
     };
     productSvc = { getDepositProduct: vi.fn().mockReturnValue(of({ id: 'fd-p', accountType: 'FIXED_DEPOSIT', minDepositTerm: 12 })) };
     tellerSvc = {
@@ -382,6 +406,16 @@ describe('AccountDetailComponent', () => {
       expect(c.isCredit(txn({ transactionType: 'TERM_DEPOSIT_FUNDING' }))).toBe(false);
       expect(c.isCredit(txn({ transactionType: 'MATURITY_TRANSFER' }))).toBe(true);
     });
+
+    it('an instalment is money into the recurring deposit and out of the account that paid it', () => {
+      const c = make();
+      c.account = recurringDeposit();
+      expect(c.isCredit(txn({ transactionType: 'RECURRING_DEPOSIT_INSTALMENT' }))).toBe(true);
+      expect(c.isCredit(txn({ transactionType: 'TERM_DEPOSIT_FUNDING' }))).toBe(true);
+      expect(c.isCredit(txn({ transactionType: 'MATURITY_TRANSFER' }))).toBe(false);
+      c.account = account();
+      expect(c.isCredit(txn({ transactionType: 'RECURRING_DEPOSIT_INSTALMENT' }))).toBe(false);
+    });
   });
 
   describe('opening a term deposit', () => {
@@ -570,6 +604,172 @@ describe('AccountDetailComponent', () => {
       expect(c.activeModal).toBe('activate');
       c.doActivate();
       expect(svc.activate).toHaveBeenCalledWith('acc-1');
+    });
+  });
+
+  describe('opening a recurring deposit (GL PR 3e-2)', () => {
+    beforeEach(() => { TestBed.resetTestingModule(); configure('new'); });
+
+    it('a RECURRING_DEPOSIT product sets the type, fetches its frequency and drops a renewal instruction', () => {
+      productSvc.getDepositProduct.mockReturnValue(of({ id: 'rd-p', accountType: 'RECURRING_DEPOSIT', recurringFrequency: 1, recurringFrequencyType: 'MONTHS' }));
+      const c = make();
+      c.templateProducts = [{ id: 'rd-p', name: 'RD', accountType: 'RECURRING_DEPOSIT', interestRate: 6, minimumBalance: 0, currencyCode: 'USD' }];
+      c.newForm.maturityInstruction = 'RENEW_PRINCIPAL';
+      c.onProductSelected('rd-p');
+      expect(c.newForm.accountType).toBe('RECURRING_DEPOSIT');
+      expect(c.newForm.maturityInstruction).toBe('HOLD');
+      expect(c.selectedProduct?.recurringFrequency).toBe(1);
+      expect(c.instructionsFor('RECURRING_DEPOSIT')).toEqual(['HOLD', 'TRANSFER_TO_SAVINGS']);
+      expect(c.instructionsFor('FIXED_DEPOSIT')).toHaveLength(4);
+    });
+
+    it('sends the instalment amount, never a deposit amount', () => {
+      const c = make();
+      Object.assign(c.newForm, {
+        customerId: 'cust-1', productId: 'rd-p', accountType: 'RECURRING_DEPOSIT', currencyCode: 'USD',
+        instalmentAmount: 50, depositAmount: 5000, depositPeriod: 12, depositPeriodType: 'MONTHS',
+        maturityInstruction: 'TRANSFER_TO_SAVINGS', maturityTargetAccountId: 'sav-1',
+      });
+      expect(JSON.stringify(c.createBody())).toBe(JSON.stringify({
+        customerId: 'cust-1', productId: 'rd-p', accountType: 'RECURRING_DEPOSIT', currencyCode: 'USD',
+        instalmentAmount: 50, depositPeriod: 12, depositPeriodType: 'MONTHS',
+        maturityInstruction: 'TRANSFER_TO_SAVINGS', maturityTargetAccountId: 'sav-1',
+      }));
+    });
+
+    it('needs the instalment amount and the term', () => {
+      const c = make();
+      Object.assign(c.newForm, { accountType: 'RECURRING_DEPOSIT', depositAmount: 5000, depositPeriod: 12, maturityInstruction: 'HOLD' });
+      expect(c.termFieldsReady).toBe(false);
+      c.newForm.instalmentAmount = 50;
+      expect(c.termFieldsReady).toBe(true);
+    });
+
+    it('the form shows the instalment field and only the two instructions', () => {
+      const fixture = TestBed.createComponent(AccountDetailComponent);
+      fixture.detectChanges();
+      fixture.componentInstance.newForm.accountType = 'RECURRING_DEPOSIT';
+      fixture.detectChanges();
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('#td-instalment')).not.toBeNull();
+      expect(el.querySelector('#td-amount')).toBeNull();
+      expect(el.querySelectorAll('#td-instruction option')).toHaveLength(2);
+      expect(el.querySelector('.term-fieldset legend')!.textContent).toContain('Recurring deposit');
+    });
+
+    it('payout accounts are never a recurring deposit', () => {
+      svc.list.mockReturnValue(page([account({ id: 'sav-1' }), recurringDeposit({ id: 'rd-other' })]));
+      const c = make();
+      c.newForm.customerId = 'cust-1';
+      c.onCustomerIdChange();
+      expect(c.payoutAccounts('USD').map(a => a.id)).toEqual(['sav-1']);
+    });
+  });
+
+  describe('a running recurring deposit (GL PR 3e-2)', () => {
+    beforeEach(() => { svc.get.mockReturnValue(of(recurringDeposit())); });
+
+    it('shows Pay instalment and the schedule summary on the Term card; Deposit / Withdraw stay hidden', () => {
+      const fixture = TestBed.createComponent(AccountDetailComponent);
+      fixture.detectChanges();
+      const c = fixture.componentInstance;
+      const el = fixture.nativeElement as HTMLElement;
+      expect(c.isRecurring).toBe(true);
+      expect(c.instalmentsLeft).toBe(500);
+      expect(c.canPayInstalment).toBe(true);
+      const actions = el.querySelector('.acct-header__actions')!.textContent!;
+      expect(actions).toContain('Pay instalment');
+      expect(actions).not.toContain('Deposit');
+      const card = el.querySelector('.term-card')!.textContent!;
+      expect(card).toContain('every month');
+      expect(c.everyLabel(2, 'WEEKS')).toBe('every 2 weeks');
+      expect(card).toContain('2 of 12 paid');
+      expect(card).toContain('overdue');
+      expect(card).not.toContain('Principal');
+      expect(el.querySelector('.tab-bar')!.textContent).toContain('1 missed');
+    });
+
+    it('nothing left to pay: no Pay instalment', () => {
+      svc.get.mockReturnValue(of(recurringDeposit({}, { totalPaidIn: 600, instalmentsPaid: 12 })));
+      const c = make();
+      expect(c.instalmentsLeft).toBe(0);
+      expect(c.canPayInstalment).toBe(false);
+    });
+
+    it('the Schedule tab loads once and lists each instalment with its status', () => {
+      const fixture = TestBed.createComponent(AccountDetailComponent);
+      fixture.detectChanges();
+      const c = fixture.componentInstance;
+      c.setTab('schedule');
+      c.setTab('overview');
+      c.setTab('schedule');
+      fixture.detectChanges();
+      expect(svc.instalmentSchedule).toHaveBeenCalledTimes(1);
+      expect(svc.instalmentSchedule).toHaveBeenCalledWith('rd-1');
+      const rows = (fixture.nativeElement as HTMLElement).querySelectorAll('.schedule-table tbody tr');
+      expect(rows).toHaveLength(3);
+      expect(rows[1].classList).toContain('schedule-row--missed');
+      expect(rows[1].textContent).toContain('Missed');
+      expect(c.instalmentVariant('PAID')).toBe('success');
+      expect(c.instalmentVariant('MISSED')).toBe('error');
+      expect(c.instalmentVariant('UPCOMING')).toBe('neutral');
+    });
+
+    it('a fixed deposit has no Schedule tab', () => {
+      svc.get.mockReturnValue(of(termDeposit()));
+      const fixture = TestBed.createComponent(AccountDetailComponent);
+      fixture.detectChanges();
+      expect((fixture.nativeElement as HTMLElement).querySelector('.tab-bar')!.textContent).not.toContain('Schedule');
+    });
+
+    it("pays from the customer's account: { amount, fundingAccountId }, defaulting to one instalment", () => {
+      const c = make();
+      c.openTermDialog('instalment');
+      expect(c.instalmentPayAmount).toBe(50);
+      expect(c.instalmentReady).toBe(false);
+      c.fundingAccountId = 'sav-1';
+      expect(c.instalmentReady).toBe(true);
+      c.doPayInstalment();
+      expect(svc.payInstalment.mock.calls[0][0]).toBe('rd-1');
+      expect(JSON.stringify(svc.payInstalment.mock.calls[0][1])).toBe(JSON.stringify({ amount: 50, fundingAccountId: 'sav-1' }));
+      expect(c.termDialog).toBeNull();
+      expect(c.account?.term?.instalmentsMissed).toBe(0);
+    });
+
+    it('pays cash at a till: { amount, tellerSessionId }', () => {
+      const c = make();
+      c.openTermDialog('instalment');
+      c.instalmentPayAmount = 100;
+      c.fundingSource = 'CASH';
+      c.tellerSessionId = 's-open';
+      c.doPayInstalment();
+      expect(JSON.stringify(svc.payInstalment.mock.calls[0][1])).toBe(JSON.stringify({ amount: 100, tellerSessionId: 's-open' }));
+    });
+
+    it('more than the schedule expects is not sent', () => {
+      const c = make();
+      c.openTermDialog('instalment');
+      c.fundingAccountId = 'sav-1';
+      c.instalmentPayAmount = 550;
+      expect(c.instalmentReady).toBe(false);
+      c.doPayInstalment();
+      expect(svc.payInstalment).not.toHaveBeenCalled();
+    });
+
+    it('a refusal is shown in plain words and the dialog stays open', () => {
+      svc.payInstalment.mockReturnValue(throwError(() => ({ error: { errors: [{ code: 'EXCEEDS_SCHEDULE' }] } })));
+      const c = make();
+      c.openTermDialog('instalment');
+      c.fundingAccountId = 'sav-1';
+      c.doPayInstalment();
+      expect(c.termErrorText).toContain('more than the deposit still expects');
+      expect(c.termDialog).toBe('instalment');
+    });
+
+    it('the instruction dialog offers only keeping or paying out', () => {
+      const fixture = TestBed.createComponent(AccountDetailComponent);
+      fixture.detectChanges();
+      expect(fixture.componentInstance.instructionsFor(fixture.componentInstance.account!.accountType)).toEqual(['HOLD', 'TRANSFER_TO_SAVINGS']);
     });
   });
 });

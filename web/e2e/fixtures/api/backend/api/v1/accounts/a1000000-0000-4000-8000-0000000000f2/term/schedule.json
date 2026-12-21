@@ -1,0 +1,102 @@
+{
+  "data": {
+    "instalmentAmount": 50000,
+    "recurringFrequency": 1,
+    "recurringFrequencyType": "MONTHS",
+    "instalmentsTotal": 12,
+    "instalmentsPaid": 3,
+    "instalmentsMissed": 1,
+    "amountOverdue": 50000,
+    "nextDueDate": "2026-12-15",
+    "totalPaidIn": 150000,
+    "remaining": 450000,
+    "instalments": [
+      {
+        "number": 1,
+        "dueDate": "2026-08-15",
+        "amount": 50000,
+        "paid": 50000,
+        "status": "PAID"
+      },
+      {
+        "number": 2,
+        "dueDate": "2026-09-15",
+        "amount": 50000,
+        "paid": 50000,
+        "status": "PAID"
+      },
+      {
+        "number": 3,
+        "dueDate": "2026-10-15",
+        "amount": 50000,
+        "paid": 50000,
+        "status": "PAID"
+      },
+      {
+        "number": 4,
+        "dueDate": "2026-11-15",
+        "amount": 50000,
+        "paid": 0,
+        "status": "MISSED"
+      },
+      {
+        "number": 5,
+        "dueDate": "2026-12-15",
+        "amount": 50000,
+        "paid": 0,
+        "status": "DUE"
+      },
+      {
+        "number": 6,
+        "dueDate": "2027-01-15",
+        "amount": 50000,
+        "paid": 0,
+        "status": "UPCOMING"
+      },
+      {
+        "number": 7,
+        "dueDate": "2027-02-15",
+        "amount": 50000,
+        "paid": 0,
+        "status": "UPCOMING"
+      },
+      {
+        "number": 8,
+        "dueDate": "2027-03-15",
+        "amount": 50000,
+        "paid": 0,
+        "status": "UPCOMING"
+      },
+      {
+        "number": 9,
+        "dueDate": "2027-04-15",
+        "amount": 50000,
+        "paid": 0,
+        "status": "UPCOMING"
+      },
+      {
+        "number": 10,
+        "dueDate": "2027-05-15",
+        "amount": 50000,
+        "paid": 0,
+        "status": "UPCOMING"
+      },
+      {
+        "number": 11,
+        "dueDate": "2027-06-15",
+        "amount": 50000,
+        "paid": 0,
+        "status": "UPCOMING"
+      },
+      {
+        "number": 12,
+        "dueDate": "2027-07-15",
+        "amount": 50000,
+        "paid": 0,
+        "status": "UPCOMING"
+      }
+    ]
+  },
+  "meta": {},
+  "errors": []
+}

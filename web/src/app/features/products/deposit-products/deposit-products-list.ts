@@ -36,10 +36,11 @@ export class DepositProductsListComponent implements OnInit, OnDestroy {
     { value: 'SAVINGS',       label: 'Savings'      },
     { value: 'CHECKING',      label: 'Checking'     },
     { value: 'FIXED_DEPOSIT', label: 'Fixed Deposit'},
+    { value: 'RECURRING_DEPOSIT', label: 'Recurring Deposit'},
   ];
 
   readonly accountTypeLabels: Record<string, string> = {
-    SAVINGS: 'Savings', CHECKING: 'Checking', FIXED_DEPOSIT: 'Fixed Deposit',
+    SAVINGS: 'Savings', CHECKING: 'Checking', FIXED_DEPOSIT: 'Fixed Deposit', RECURRING_DEPOSIT: 'Recurring Deposit',
   };
 
   readonly interestCompoundingLabels: Record<string, string> = {

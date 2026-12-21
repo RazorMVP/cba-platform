@@ -905,5 +905,7 @@ which is a product → GL mapping (a time-deposit liability account), not a seco
   than the schedule; missed instalments derived, never stored; interest on each payment from the day it arrived
   (`term_deposit_contributions`, V81); HOLD / TRANSFER_TO_SAVINGS only; a payment into a running term deposit can't
   be reversed. Screens follow in 3e-2.
-- Next: 3e-2 recurring-deposit screens, 3f drop the old module (item 6).
+- **3e-2 (cont. 138):** the recurring-deposit screens — product frequency + instalment range, instalment amount at
+  opening, the Term card's instalment summary, a Schedule tab with missed instalments, a Pay instalment dialog.
+- Next: 3f drop the old module (item 6).
 

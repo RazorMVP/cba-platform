@@ -357,3 +357,57 @@ test.describe('term deposit (GL PR 3d)', () => {
     expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
   });
 });
+
+/**
+ * GL posting PR 3e-2 — a recurring deposit (0123456791): NGN 50,000 a month for 12 months from 15 Aug 2026,
+ * three paid, November's missed, December's due on the suite's day. Money screen: the body is checked byte for byte.
+ */
+const RECURRING_DEPOSIT = 'a1000000-0000-4000-8000-0000000000f2';
+
+test.describe('recurring deposit (GL PR 3e-2)', () => {
+  test('the Term card shows the instalments; Pay instalment, no Deposit/Withdraw', async ({ page }, info) => {
+    await openScreen(page, `/operations/accounts/${RECURRING_DEPOSIT}`, theme(info));
+    const actions = page.locator('.acct-header__actions');
+    await expect(actions.getByRole('button', { name: 'Pay instalment' })).toBeVisible();
+    await expect(actions.getByRole('button', { name: /Deposit|Withdraw/ })).toHaveCount(0);
+    await expect(page.locator('.term-card')).toContainText('3 of 12 paid');
+    await expect(page.locator('.term-card')).toContainText('NGN 50,000.00 overdue');
+  });
+
+  test('looks right on the Schedule tab, with the missed instalment marked', async ({ page }, info) => {
+    await openScreen(page, `/operations/accounts/${RECURRING_DEPOSIT}`, theme(info));
+    await page.getByRole('button', { name: /Schedule/ }).click();
+    const table = page.getByRole('table', { name: 'Instalment schedule' });
+    await expect(table.locator('tbody tr')).toHaveCount(12);
+    await expect(table.locator('tbody tr').nth(3)).toContainText('Missed');
+    await expect(page).toHaveScreenshot('account-recurring-schedule.png');
+  });
+
+  test("Pay instalment posts the amount and the customer's account, nothing else", async ({ page }, info) => {
+    await openScreen(page, `/operations/accounts/${RECURRING_DEPOSIT}`, theme(info));
+    await page.locator('.acct-header__actions').getByRole('button', { name: 'Pay instalment' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Pay instalment' });
+    await expect(dialog.getByRole('spinbutton', { name: 'Amount' })).toHaveValue('50000');
+    await dialog.getByRole('spinbutton', { name: 'Amount' }).fill('100000');
+    await dialog.getByRole('combobox', { name: 'Account' }).click();
+    await page.getByRole('option', { name: /^0123456781/ }).click();
+    await expectRequest(
+      page, 'POST', `/api/v1/accounts/${RECURRING_DEPOSIT}`,
+      () => dialog.getByRole('button', { name: 'Pay instalment' }).click(),
+      { amount: 100000, fundingAccountId: SAVINGS },
+      { exact: true, query: { command: 'payInstalment' } },
+    );
+  });
+
+  test('looks right with the Pay instalment dialog open, and adds no accessibility findings', async ({ page }, info) => {
+    await openScreen(page, `/operations/accounts/${RECURRING_DEPOSIT}`, theme(info));
+    await page.locator('.acct-header__actions').getByRole('button', { name: 'Pay instalment' }).click();
+    await expect(page.getByRole('dialog', { name: 'Pay instalment' })).toContainText('One instalment is');
+    await expect(page).toHaveScreenshot('account-recurring-instalment-dialog.png');
+    const results = await new AxeBuilder({ page })
+      .include('.cdk-overlay-container')
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
+  });
+});

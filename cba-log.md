@@ -57,6 +57,36 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 138) — 2026-12-21
+**GL posting PR 3e-2 — recurring deposits on screen: product frequency, instalment amount at opening, the Schedule tab, Pay instalment.**
+
+Plan `docs/plans/2026-12-21-gl-pr3e-recurring-deposits.md`, R6a (the screens split from the 3e backend, #396). Web only.
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `products/product.service.ts` | `DepositProduct` / request: `recurringFrequency`, `recurringFrequencyType` (RECURRING_DEPOSIT only) |
+| `deposit-product-detail.{ts,html,spec.ts}` | RECURRING_DEPOSIT in the type list; Term tab and view card for FD **and** RD (`isTermProduct`); RD adds "an instalment every N days / weeks / months" (MONTHS by default) and labels the amount range as the instalment's; `requestBody()` sends the frequency for RD only and the term rules for FD/RD only; save specs compare against `requestBody()` |
+| `deposit-products-list.ts` | Recurring Deposit filter and label |
+| `operations/accounts/account.service.ts` | `RECURRING_DEPOSIT` type; `instalmentAmount` on open; the term block's instalment summary; `InstalmentSchedule` / `Instalment`; `instalmentSchedule()` (`GET /accounts/{id}/term/schedule`), `payInstalment()` (`?command=payInstalment`); `termError` for `EXCEEDS_SCHEDULE`, `MATURITY_INSTRUCTION_NOT_ALLOWED`, `INVALID_AMOUNT`; funding messages no longer say "activate" (they serve instalments too) |
+| `account-detail.{ts,html,scss}` | New Account: instalment amount instead of deposit amount for an RD product, product frequency in the limits line, Keep / Pay out only (a renewal instruction is reset to HOLD on choosing an RD product); activation copy for RD (first instalment now); header **Pay instalment**; Term card: instalment + frequency, paid in, "n of N paid", missed + overdue, next due (no Principal line for RD); **Schedule** tab (lazy, once; summary + table, missed rows tinted, "n missed" tab badge); **Pay instalment** `app-dialog` (amount defaults to one instalment or what is left, source = own account or till, refused above what the schedule still expects); change-instruction dialog offers only Keep / Pay out for RD; payout and funding lists exclude every term account; `isCredit`: `RECURRING_DEPOSIT_INSTALMENT` like `TERM_DEPOSIT_FUNDING` (credit on the deposit, debit on the payer) |
+| Specs | account-detail +15 (RD opening body byte for byte, required fields, form fields, payout list; running RD: card, header, tab badge, Schedule tab loads once, no tab on an FD, pay by account / by till byte for byte, over-schedule not sent, refusal in plain words, instruction list; money direction); account.service +3; deposit-product-detail +5 |
+| Visual | Fixtures: RD account `…0f2` (NGN 50,000 a month, 3 paid, November missed, December due on the suite's day), its `term/schedule`, RD product `…0f2`; routes `account-recurring-deposit`, `deposit-product-recurring`; `operations.spec.ts` "recurring deposit": card + header, Schedule tab shot, Pay instalment body checked byte for byte, dialog shot + axe on the dialog (0) |
+| Docs | CLAUDE.md (web row, component map: account detail, deposit products list + detail), backlog item 25 (3e-2), plans README (3e row filled: #396 `73d9107`) |
+
+#### Key Patterns / Decisions
+- **The schedule is the server's, never recomputed in the browser:** the Schedule tab shows `GET …/term/schedule` as sent; the only client-side figure is "what is left" (instalment × count − paid in, from the term block), used to cap the dialog — the backend still decides (`EXCEEDS_SCHEDULE`).
+- **One gate for "a term account":** `isTermType` (FD or RD) drives the payout / funding lists, `isCredit` and the opening fieldset, so a recurring deposit can never be offered as a source or a payout target.
+- **Deposit stays hidden on a running RD** although the backend accepts a counter deposit as an instalment: the dialog shows the schedule and the cap; a teller who uses Deposit would get no figures. Transfers and standing orders still count (backend, 3e).
+
+#### Build Verification
+- `CI=true npx ng test --no-watch`: **127 files, 1419 tests** passed.
+- `ng lint`: 7 errors, 57 warnings (unchanged); production build clean (initial 488.55 kB); `check:change-detection` OK (103 components); `tokens:check` (colour ratchet 1758, none added); `test:scripts` 14/14.
+- Visual suite (Docker, linux/amd64): full run 232/234 — the 2 failures were the Schedule shots, regenerated after padding the summary row (then 16/16 recurring-deposit tests) — 8 new baselines (account overview, Schedule tab, Pay instalment dialog, RD product; v1 + v2), every other screen unchanged; a11y known lists gain only the two new routes (v1 +62: the same existing findings as the FD routes plus the new Schedule tab's `.tab-item` — the shared inactive-tab colour, phase 3; v2 +1 `.btn-warning`), and the Pay instalment dialog adds none. The "every 1 months" note was reworded ("every month") and moved to `text-secondary` after the first run flagged its contrast.
+
+#### Gate
+- API surface unchanged — verified via gate grep; no api-reference/postman edits owed.
+
 ### Session 125 (cont. 137) — 2026-12-21
 **GL posting PR 3e — recurring deposits on the deposit-account engine: instalments, a derived schedule, interest on each payment.**
 

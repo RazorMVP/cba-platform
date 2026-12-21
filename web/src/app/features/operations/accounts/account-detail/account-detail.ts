@@ -12,7 +12,7 @@ import { provideFormFieldDefaults } from '../../../../shared/ui/form-field';
 import { MoneyPipe } from '../../../../shared/ui/money';
 import {
   AccountService, Account, Transaction, AccountCreateRequest, AccountHold, AccountHoldRequest, DepositProductSummary,
-  InterestCalculation, MaturityInstruction, PreclosureQuote, TermUnit, termError,
+  InstalmentSchedule, InstalmentStatus, InterestCalculation, MaturityInstruction, PreclosureQuote, TermUnit, termError,
 } from '../account.service';
 import { ProductService, DepositProduct } from '../../../products/product.service';
 import { TellerService, Teller, TellerSession } from '../../teller/teller.service';
@@ -21,9 +21,15 @@ import { PageResponse } from '../../../../core/models/api-response.model';
 import { environment } from '../../../../../environments/environment';
 import { toIsoDate } from '../../../../shared/ui/form-field/dmy-date';
 
-type ActiveTab = 'overview' | 'transactions' | 'interest' | 'holds' | 'qr';
-/** The term-deposit dialogs (GL PR 3d), on `app-dialog`. */
-type TermDialog = 'fund' | 'instruction' | 'preclose' | null;
+type ActiveTab = 'overview' | 'transactions' | 'interest' | 'holds' | 'qr' | 'schedule';
+/** The term-deposit dialogs (GL PR 3d; `instalment` 3e-2), on `app-dialog`. */
+type TermDialog = 'fund' | 'instruction' | 'preclose' | 'instalment' | null;
+
+/** Account types with a term (GL PR 3a, 3e): locked while it runs, never a payout target. */
+const TERM_TYPES = new Set(['FIXED_DEPOSIT', 'RECURRING_DEPOSIT']);
+const ALL_INSTRUCTIONS: readonly MaturityInstruction[] = ['HOLD', 'TRANSFER_TO_SAVINGS', 'RENEW_PRINCIPAL', 'RENEW_PRINCIPAL_AND_INTEREST'];
+/** A recurring deposit is kept or paid out at maturity, never renewed (GL PR 3e, R5a). */
+const RECURRING_INSTRUCTIONS: readonly MaturityInstruction[] = ['HOLD', 'TRANSFER_TO_SAVINGS'];
 
 /** Credits to the account. Every other type is a debit, except the two whose side depends on the account. */
 const CREDIT_TYPES = new Set([
@@ -85,7 +91,7 @@ export class AccountDetailComponent implements OnInit {
     customerId: '', productId: '', accountType: 'SAVINGS',
     depositPeriodType: 'MONTHS', maturityInstruction: 'HOLD',
   };
-  /** The chosen FIXED_DEPOSIT product, for its term and amount limits. */
+  /** The chosen FIXED_DEPOSIT / RECURRING_DEPOSIT product, for its term, amount and frequency. */
   selectedProduct: DepositProduct | null = null;
 
   // ── Term deposits (GL PR 3d) ────────────────────────────────────────────────
@@ -104,6 +110,8 @@ export class AccountDetailComponent implements OnInit {
   // Change the maturity instruction
   instructionForm: { maturityInstruction: MaturityInstruction; maturityTargetAccountId: string } =
     { maturityInstruction: 'HOLD', maturityTargetAccountId: '' };
+  // Pay an instalment (GL PR 3e-2); the source fields are the funding dialog's
+  instalmentPayAmount: number | null = null;
   // Close early
   quote: PreclosureQuote | null = null;
   quoteLoading = false;
@@ -113,7 +121,6 @@ export class AccountDetailComponent implements OnInit {
 
   readonly termUnits: TermUnit[] = ['DAYS', 'WEEKS', 'MONTHS', 'YEARS'];
   readonly termUnitLabels: Record<TermUnit, string> = { DAYS: 'days', WEEKS: 'weeks', MONTHS: 'months', YEARS: 'years' };
-  readonly instructions: MaturityInstruction[] = ['HOLD', 'TRANSFER_TO_SAVINGS', 'RENEW_PRINCIPAL', 'RENEW_PRINCIPAL_AND_INTEREST'];
   readonly instructionLabels: Record<MaturityInstruction, string> = {
     HOLD: 'Keep in the deposit',
     TRANSFER_TO_SAVINGS: 'Pay everything to another account',
@@ -123,7 +130,7 @@ export class AccountDetailComponent implements OnInit {
 
   // Open-account template (product dropdown)
   templateProducts: DepositProductSummary[] = [];
-  templateAccountTypes: Account['accountType'][] = ['SAVINGS', 'CHECKING', 'FIXED_DEPOSIT'];
+  templateAccountTypes: Account['accountType'][] = ['SAVINGS', 'CHECKING', 'FIXED_DEPOSIT', 'RECURRING_DEPOSIT'];
   templateLoading = false;
 
   // ── Photo (mandatory at account opening) ──────────────────────────────────
@@ -153,6 +160,15 @@ export class AccountDetailComponent implements OnInit {
   // Interest actions
   interestPreview: InterestCalculation | null = null;
   interestPreviewLoading = false;
+
+  // Schedule tab (recurring deposit, lazy-loaded)
+  schedule: InstalmentSchedule | null = null;
+  scheduleLoading = false;
+  scheduleLoaded  = false;
+  scheduleError   = '';
+  readonly instalmentStatusLabels: Record<InstalmentStatus, string> = {
+    PAID: 'Paid', PARTLY_PAID: 'Part paid', MISSED: 'Missed', DUE: 'Due today', UPCOMING: 'Upcoming',
+  };
 
   // Holds tab (lazy-loaded)
   holds: AccountHold[]    = [];
@@ -184,10 +200,10 @@ export class AccountDetailComponent implements OnInit {
   stmtError   = '';
 
   readonly typeLabels: Record<string, string> = {
-    SAVINGS: 'Savings', CHECKING: 'Checking', FIXED_DEPOSIT: 'Fixed Deposit',
+    SAVINGS: 'Savings', CHECKING: 'Checking', FIXED_DEPOSIT: 'Fixed Deposit', RECURRING_DEPOSIT: 'Recurring Deposit',
   };
   readonly typeIcons: Record<string, string> = {
-    SAVINGS: 'savings', CHECKING: 'account_balance_wallet', FIXED_DEPOSIT: 'lock_clock',
+    SAVINGS: 'savings', CHECKING: 'account_balance_wallet', FIXED_DEPOSIT: 'lock_clock', RECURRING_DEPOSIT: 'event_repeat',
   };
 
   ngOnInit(): void {
@@ -220,21 +236,33 @@ export class AccountDetailComponent implements OnInit {
     const product = this.templateProducts.find(p => p.id === productId);
     if (product?.currencyCode) this.newForm.currencyCode = product.currencyCode;
     this.selectedProduct = null;
-    if (product?.accountType === 'FIXED_DEPOSIT') {
-      this.newForm.accountType = 'FIXED_DEPOSIT';
+    if (product && this.isTermType(product.accountType)) {
+      this.newForm.accountType = product.accountType as Account['accountType'];
+      if (!this.instructionsFor(product.accountType).includes(this.newForm.maturityInstruction!)) {
+        this.newForm.maturityInstruction = 'HOLD';
+      }
       this.productSvc.getDepositProduct(product.id).subscribe({ next: p => { this.selectedProduct = p; } });
     }
   }
 
-  /** The new account's body: term fields only for a FIXED_DEPOSIT, the payout account only when it is used. */
+  isTermType(type: string | null | undefined): boolean { return !!type && TERM_TYPES.has(type); }
+
+  /** The maturity instructions an account type may have. */
+  instructionsFor(type: string | null | undefined): readonly MaturityInstruction[] {
+    return type === 'RECURRING_DEPOSIT' ? RECURRING_INSTRUCTIONS : ALL_INSTRUCTIONS;
+  }
+
+  /** The new account's body: term fields only for a term deposit, the payout account only when it is used. */
   createBody(): AccountCreateRequest {
     const f = this.newForm;
     const body: AccountCreateRequest = {
       customerId: f.customerId.trim(), productId: f.productId, accountType: f.accountType,
     };
     if (f.currencyCode) body.currencyCode = f.currencyCode;
-    if (f.accountType === 'FIXED_DEPOSIT') {
-      body.depositAmount = f.depositAmount;
+    if (this.isTermType(f.accountType)) {
+      // A fixed deposit is funded once with its amount; a recurring deposit takes an instalment each period.
+      if (f.accountType === 'RECURRING_DEPOSIT') body.instalmentAmount = f.instalmentAmount;
+      else body.depositAmount = f.depositAmount;
       body.depositPeriod = f.depositPeriod;
       body.depositPeriodType = f.depositPeriodType;
       body.maturityInstruction = f.maturityInstruction;
@@ -247,14 +275,21 @@ export class AccountDetailComponent implements OnInit {
 
   get termFieldsReady(): boolean {
     const f = this.newForm;
-    if (f.accountType !== 'FIXED_DEPOSIT') return true;
-    if (!f.depositAmount || f.depositAmount <= 0 || !f.depositPeriod || f.depositPeriod <= 0) return false;
+    if (!this.isTermType(f.accountType)) return true;
+    const amount = f.accountType === 'RECURRING_DEPOSIT' ? f.instalmentAmount : f.depositAmount;
+    if (!amount || amount <= 0 || !f.depositPeriod || f.depositPeriod <= 0) return false;
     return !this.needsTarget(f.maturityInstruction) || !!f.maturityTargetAccountId;
   }
 
   /** A product's term unit (a plain string there) in words. */
   unitLabel(unit: string | null | undefined): string {
     return unit && unit in this.termUnitLabels ? this.termUnitLabels[unit as TermUnit] : '';
+  }
+
+  /** "every month", "every 2 weeks" — a recurring deposit's frequency in words. */
+  everyLabel(n: number | null | undefined, type: string | null | undefined): string {
+    const unit = (type ?? '').toLowerCase().replace(/s$/, '');
+    return !n || n === 1 ? `every ${unit}` : `every ${n} ${unit}s`;
   }
 
   needsTarget(instruction: MaturityInstruction | undefined): boolean {
@@ -264,7 +299,7 @@ export class AccountDetailComponent implements OnInit {
   /** The customer's accounts that can receive a deposit's money: active, same currency, not a term deposit. */
   payoutAccounts(currencyCode: string | undefined, excludeId?: string): Account[] {
     return this.customerAccounts.filter(a => a.id !== excludeId && a.status === 'ACTIVE'
-      && a.accountType !== 'FIXED_DEPOSIT' && (!currencyCode || a.currencyCode === currencyCode));
+      && !this.isTermType(a.accountType) && (!currencyCode || a.currencyCode === currencyCode));
   }
 
   accountNumberOf(id: string | null | undefined): string {
@@ -347,6 +382,17 @@ export class AccountDetailComponent implements OnInit {
     if (tab === 'interest'     && !this.intLoaded) this.loadIntTxns();
     if (tab === 'holds' && !this.holdsLoaded)       this.loadHolds();
     if (tab === 'qr'    && !this.qrLoaded)          this.loadQr();
+    if (tab === 'schedule' && !this.scheduleLoaded) this.loadSchedule();
+  }
+
+  private loadSchedule(): void {
+    if (!this.account) return;
+    this.scheduleLoading = true;
+    this.scheduleError = '';
+    this.svc.instalmentSchedule(this.account.id).subscribe({
+      next: s => { this.schedule = s; this.scheduleLoading = false; this.scheduleLoaded = true; },
+      error: err => { this.scheduleError = termError(err, 'Could not load the schedule.'); this.scheduleLoading = false; },
+    });
   }
 
   // ── QR Payment ──────────────────────────────────────────────────────────────
@@ -648,12 +694,14 @@ export class AccountDetailComponent implements OnInit {
 
   /**
    * Money into the account. It used to be "the type contains CREDIT", which showed every DEPOSIT, disbursement and
-   * refund as money out. Funding and maturity payouts are one type on both sides: the term deposit receives the
-   * funding and pays out at maturity (a payout target is never a term deposit).
+   * refund as money out. Funding, instalments and maturity payouts are one type on both sides: the term deposit
+   * receives the funding and instalments and pays out at maturity (a source or payout target is never a term deposit).
    */
   isCredit(t: Transaction): boolean {
-    const termDeposit = this.account?.accountType === 'FIXED_DEPOSIT';
-    if (t.transactionType === 'TERM_DEPOSIT_FUNDING') return termDeposit;
+    const termDeposit = this.isTermType(this.account?.accountType);
+    if (t.transactionType === 'TERM_DEPOSIT_FUNDING' || t.transactionType === 'RECURRING_DEPOSIT_INSTALMENT') {
+      return termDeposit;
+    }
     if (t.transactionType === 'MATURITY_TRANSFER') return !termDeposit;
     return CREDIT_TYPES.has(t.transactionType);
   }
@@ -662,6 +710,21 @@ export class AccountDetailComponent implements OnInit {
 
   /** The term runs: money is locked until maturity or pre-closure. */
   get termRunning(): boolean { return this.account?.term?.status === 'ACTIVE'; }
+
+  get isRecurring(): boolean { return this.account?.accountType === 'RECURRING_DEPOSIT'; }
+
+  /** What the schedule still expects, from the term summary (the backend refuses more: EXCEEDS_SCHEDULE). */
+  get instalmentsLeft(): number {
+    const t = this.account?.term;
+    if (!t?.instalmentAmount || !t.instalmentsTotal) return 0;
+    const left = t.instalmentAmount * t.instalmentsTotal - (t.totalPaidIn ?? 0);
+    return Math.max(0, Math.round(left * 100) / 100);
+  }
+
+  /** A running recurring deposit with something left to pay (GL PR 3e). */
+  get canPayInstalment(): boolean {
+    return this.isRecurring && this.account?.status === 'ACTIVE' && this.termRunning && this.instalmentsLeft > 0;
+  }
 
   /** Pending or running, and before the maturity date (the backend's rule for changing the instruction). */
   get canChangeInstruction(): boolean {
@@ -690,12 +753,16 @@ export class AccountDetailComponent implements OnInit {
     this.termWorking = false;
     this.termErrorText = '';
     if (!this.customerAccounts.length) this.loadCustomerAccounts(this.account.customerId);
-    if (dialog === 'fund') {
+    if (dialog === 'fund' || dialog === 'instalment') {
       this.fundingSource = 'ACCOUNT';
       this.fundingAccountId = '';
       this.tellerId = '';
       this.tellerSessionId = '';
       this.tellerSessions = [];
+    }
+    if (dialog === 'instalment') {
+      const t = this.account.term!;
+      this.instalmentPayAmount = Math.min(t.instalmentAmount ?? 0, this.instalmentsLeft) || null;
     }
     if (dialog === 'instruction') {
       const t = this.account.term!;
@@ -745,6 +812,40 @@ export class AccountDetailComponent implements OnInit {
     this.svc.activate(this.account.id, body).subscribe({
       next: a => { this.account = a; this.termWorking = false; this.termDialog = null; },
       error: err => { this.termErrorText = termError(err, 'Activation failed.'); this.termWorking = false; },
+    });
+  }
+
+  instalmentVariant(s: InstalmentStatus): 'success' | 'warning' | 'error' | 'neutral' | 'info' {
+    if (s === 'PAID') return 'success';
+    if (s === 'MISSED') return 'error';
+    if (s === 'DUE' || s === 'PARTLY_PAID') return 'warning';
+    return 'neutral';
+  }
+
+  get instalmentReady(): boolean {
+    const amount = this.instalmentPayAmount;
+    return this.fundReady && !!amount && amount > 0 && amount <= this.instalmentsLeft;
+  }
+
+  doPayInstalment(): void {
+    if (!this.account || !this.instalmentReady) return;
+    this.termWorking = true;
+    this.termErrorText = '';
+    const amount = this.instalmentPayAmount!;
+    const body = this.fundingSource === 'ACCOUNT'
+      ? { amount, fundingAccountId: this.fundingAccountId }
+      : { amount, tellerSessionId: this.tellerSessionId };
+    this.svc.payInstalment(this.account.id, body).subscribe({
+      next: a => {
+        this.account = a;
+        this.termWorking = false;
+        this.termDialog = null;
+        this.txnLoaded = false;
+        this.scheduleLoaded = false;
+        if (this.activeTab === 'schedule') this.loadSchedule();
+        this.loadCustomerAccounts(a.customerId);
+      },
+      error: err => { this.termErrorText = termError(err, 'The instalment could not be paid.'); this.termWorking = false; },
     });
   }
 

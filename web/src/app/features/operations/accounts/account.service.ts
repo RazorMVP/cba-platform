@@ -9,7 +9,7 @@ export interface Account {
   accountNumber: string;
   customerId: string;
   customerName?: string;
-  accountType: 'SAVINGS' | 'CHECKING' | 'FIXED_DEPOSIT';
+  accountType: 'SAVINGS' | 'CHECKING' | 'FIXED_DEPOSIT' | 'RECURRING_DEPOSIT';
   status: 'SUBMITTED' | 'APPROVED' | 'ACTIVE' | 'FROZEN' | 'DORMANT' | 'REJECTED' | 'CLOSED';
   balance: number;
   availableBalance?: number;
@@ -71,6 +71,8 @@ export interface AccountCreateRequest {
   depositPeriodType?: TermUnit;
   maturityInstruction?: MaturityInstruction;
   maturityTargetAccountId?: string;
+  /** RECURRING_DEPOSIT only (GL PR 3e): the amount due each period, instead of depositAmount. */
+  instalmentAmount?: number;
 }
 
 export type TermUnit = 'DAYS' | 'WEEKS' | 'MONTHS' | 'YEARS';
@@ -94,6 +96,50 @@ export interface AccountTerm {
   closedOn?: string | null;
   /** The rate the interest was paid at: booked at maturity, the penal rate on pre-closure (3c). */
   paidRate?: number | null;
+  // Recurring deposits (GL PR 3e); null for a fixed deposit. `principal` is what has been paid in.
+  instalmentAmount?: number | null;
+  recurringFrequency?: number | null;
+  recurringFrequencyType?: TermUnit | null;
+  instalmentsTotal?: number | null;
+  instalmentsPaid?: number | null;
+  /** Due dates passed without the instalment fully paid — derived on every read, never stored. */
+  instalmentsMissed?: number | null;
+  amountOverdue?: number | null;
+  /** The first instalment due today or later that isn't fully paid. */
+  nextDueDate?: string | null;
+  totalPaidIn?: number | null;
+}
+
+export type InstalmentStatus = 'PAID' | 'PARTLY_PAID' | 'MISSED' | 'DUE' | 'UPCOMING';
+
+export interface Instalment {
+  number: number;
+  dueDate: string;
+  amount: number;
+  paid: number;
+  status: InstalmentStatus;
+}
+
+/** `GET /accounts/{id}/term/schedule` (GL PR 3e): a recurring deposit's instalments, derived from the total paid in. */
+export interface InstalmentSchedule {
+  instalmentAmount: number;
+  recurringFrequency: number;
+  recurringFrequencyType: TermUnit;
+  instalmentsTotal: number;
+  instalmentsPaid: number;
+  instalmentsMissed: number;
+  amountOverdue: number;
+  nextDueDate: string | null;
+  totalPaidIn: number;
+  remaining: number;
+  instalments: Instalment[];
+}
+
+/** `?command=payInstalment` (GL PR 3e): exactly one source; amount defaults to one instalment. */
+export interface PayInstalmentRequest {
+  amount?: number;
+  fundingAccountId?: string;
+  tellerSessionId?: string;
 }
 
 /** `?command=activate` of a term deposit: exactly one funding source (GL PR 3a, D5a). */
@@ -136,7 +182,7 @@ export function termError(err: unknown, fallback: string): string {
   const e = (err as { error?: { errors?: { code?: string; message?: string }[] } })?.error?.errors?.[0];
   switch (e?.code) {
     case 'FUNDING_REQUIRED':
-      return "Choose where the principal comes from: one of the customer's accounts, or cash at your till.";
+      return "Choose where the money comes from: one of the customer's accounts, or cash at your till.";
     case 'FUNDING_ACCOUNT_NOT_OWN':
       return "The principal can only come from the customer's own account.";
     case 'CURRENCY_MISMATCH':
@@ -144,7 +190,7 @@ export function termError(err: unknown, fallback: string): string {
     case 'INSUFFICIENT_AVAILABLE_BALANCE':
     case 'INSUFFICIENT_BALANCE':
     case 'INSUFFICIENT_FUNDS':
-      return "There isn't enough money in that account for the principal.";
+      return "There isn't enough money in that account.";
     case 'MATURITY_TARGET_REQUIRED':
       return 'Choose the account the money goes to at maturity.';
     case 'INVALID_MATURITY_TARGET':
@@ -167,6 +213,12 @@ export function termError(err: unknown, fallback: string): string {
       return 'Give a reason.';
     case 'PRECLOSURE_DATE_INVALID':
       return 'Choose a date within the term, before maturity.';
+    case 'EXCEEDS_SCHEDULE':
+      return 'That is more than the deposit still expects under its schedule.';
+    case 'MATURITY_INSTRUCTION_NOT_ALLOWED':
+      return 'A recurring deposit is kept or paid out at maturity; it is not renewed.';
+    case 'INVALID_AMOUNT':
+      return 'Enter an amount above zero.';
     default:
       return tillError(err, fallback);
   }
@@ -211,6 +263,16 @@ export class AccountService {
 
   prematureClose(id: string, body: PrecloseRequest): Observable<Account> {
     return this.api.post<Account>(`/accounts/${id}?command=prematureClose`, body);
+  }
+
+  /** A recurring deposit's instalments (GL PR 3e). */
+  instalmentSchedule(id: string): Observable<InstalmentSchedule> {
+    return this.api.get<InstalmentSchedule>(`/accounts/${id}/term/schedule`);
+  }
+
+  /** Pays into a recurring deposit from the customer's own account or a till (GL PR 3e). */
+  payInstalment(id: string, body: PayInstalmentRequest): Observable<Account> {
+    return this.api.post<Account>(`/accounts/${id}?command=payInstalment`, body);
   }
 
   reject(id: string): Observable<Account> {
@@ -287,7 +349,7 @@ export class AccountService {
 export interface DepositProductSummary {
   id: string;
   name: string;
-  /** The product's account type (SAVINGS, CHECKING, FIXED_DEPOSIT). */
+  /** The product's account type (SAVINGS, CHECKING, FIXED_DEPOSIT, RECURRING_DEPOSIT). */
   accountType?: string;
   interestRate: number;
   minimumBalance: number;

@@ -717,3 +717,25 @@
 .quote-table__total {
   th, td { font-weight: 600; color: var(--cba-color-text-primary); border-bottom: none; }
 }
+
+// ── Recurring deposits (GL PR 3e-2) ─────────────────────────────────────────
+.term-note { color: var(--cba-color-text-secondary); }
+.term-missed { color: var(--cba-color-error-800); font-weight: var(--cba-font-weight-medium); }
+
+.schedule-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--cba-space-4);
+  margin: 0;
+  padding: var(--cba-space-4) var(--cba-space-6);
+
+  dt { font-size: var(--cba-text-xs); color: var(--cba-color-text-secondary); margin-bottom: var(--cba-space-1); }
+  dd { margin: 0; font-weight: var(--cba-font-weight-medium); }
+}
+
+.schedule-row--missed td { background: var(--cba-color-error-50); }
+
+.schedule-note { font-size: var(--cba-text-sm); color: var(--cba-color-text-secondary); margin: 0; padding: var(--cba-space-4) var(--cba-space-6); }
+.schedule-count { font-weight: 400; font-size: var(--cba-text-sm); }
+
+.tab-badge--alert { background: var(--cba-color-error-100); color: var(--cba-color-error-800); }

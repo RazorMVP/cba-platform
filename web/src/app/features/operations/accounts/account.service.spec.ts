@@ -158,4 +158,23 @@ describe('AccountService', () => {
       expect(termError(new Error('network'), 'fallback')).toBe('fallback');
     });
   });
+
+  describe('recurring deposits (GL PR 3e)', () => {
+    it('instalmentSchedule() GETs /term/schedule', () => {
+      service.instalmentSchedule('rd1').subscribe();
+      expect(api.get).toHaveBeenCalledWith('/accounts/rd1/term/schedule');
+    });
+
+    it('payInstalment() posts the command with the amount and source', () => {
+      service.payInstalment('rd1', { amount: 50, tellerSessionId: 's1' }).subscribe();
+      expect(api.post).toHaveBeenCalledWith('/accounts/rd1?command=payInstalment', { amount: 50, tellerSessionId: 's1' });
+    });
+
+    it('termError explains the recurring-deposit refusals', () => {
+      const e = (code: string) => ({ error: { errors: [{ code }] } });
+      expect(termError(e('EXCEEDS_SCHEDULE'), 'x')).toContain('more than the deposit still expects');
+      expect(termError(e('MATURITY_INSTRUCTION_NOT_ALLOWED'), 'x')).toContain('not renewed');
+      expect(termError(e('INVALID_AMOUNT'), 'x')).toContain('above zero');
+    });
+  });
 });

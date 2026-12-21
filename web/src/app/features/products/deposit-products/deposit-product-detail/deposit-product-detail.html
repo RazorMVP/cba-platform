@@ -157,8 +157,8 @@
         </div>
       </div>
 
-      <!-- Term (fixed deposits) -->
-      @if (product.accountType === 'FIXED_DEPOSIT') {
+      <!-- Term (fixed and recurring deposits) -->
+      @if (isTermProduct) {
         <div class="card term-card">
           <div class="card__header"><span class="card__title">Term</span></div>
           <div class="card__body">
@@ -174,8 +174,16 @@
                 } @else { Any }
               </span>
             </div>
+            @if (isRecurring) {
+              <div class="detail-row">
+                <span class="detail-key">Instalments</span>
+                <span class="detail-val">
+                  @if (product.recurringFrequency) { {{ everyLabel(product.recurringFrequency, product.recurringFrequencyType) | titlecase }} } @else { Not set }
+                </span>
+              </div>
+            }
             <div class="detail-row">
-              <span class="detail-key">Deposit Amount</span>
+              <span class="detail-key">{{ isRecurring ? 'Instalment Amount' : 'Deposit Amount' }}</span>
               <span class="detail-val">
                 @if ((product.minDepositAmount ?? null) !== null || (product.maxDepositAmount ?? null) !== null) {
                   {{ (product.minDepositAmount ?? 0) | money:product.currencyCode }}
@@ -304,7 +312,7 @@
               (click)="setSection('lockin')">
         <span class="material-icons">lock_clock</span> Lock-in
       </button>
-      @if (isFixedDeposit) {
+      @if (isTermProduct) {
         <button class="section-tab" [class.section-tab--active]="activeSection === 'term'"
                 (click)="setSection('term')">
           <span class="material-icons">event</span> Term
@@ -465,14 +473,30 @@
       </div>
     }
 
-    <!-- ── Term section (fixed deposits) ──────────────────────────────── -->
-    @if (activeSection === 'term' && isFixedDeposit) {
+    <!-- ── Term section (fixed and recurring deposits) ──────────────────── -->
+    @if (activeSection === 'term' && isTermProduct) {
       <div class="card edit-card">
         <div class="form-section">
           <p class="section-title">Term</p>
           <p style="font-size: 13px; color: var(--cba-color-text-secondary); margin: 0 0 16px;">
             A deposit opened on this product must fall within these limits. Leave a field blank for no limit.
           </p>
+          @if (isRecurring) {
+            <div class="form-row">
+              <div class="form-group form-group--sm">
+                <label class="form-label" for="dp-rec-freq">Instalment every <span class="required">*</span></label>
+                <input id="dp-rec-freq" class="form-input" type="number" min="1" [(ngModel)]="form.recurringFrequency" placeholder="e.g. 1" />
+              </div>
+              <div class="form-group form-group--sm">
+                <label class="form-label" for="dp-rec-freq-type">Unit</label>
+                <select id="dp-rec-freq-type" class="form-input" [(ngModel)]="form.recurringFrequencyType">
+                  @for (t of frequencyTypes; track t) {
+                    <option [value]="t">{{ label(lockinFreqLabels, t) }}</option>
+                  }
+                </select>
+              </div>
+            </div>
+          }
           <div class="form-row">
             <div class="form-group form-group--sm">
               <label class="form-label" for="dp-min-term">Shortest term</label>
@@ -501,11 +525,11 @@
           </div>
           <div class="form-row">
             <div class="form-group">
-              <label class="form-label" for="dp-min-amount">Smallest deposit ({{ form.currencyCode }})</label>
+              <label class="form-label" for="dp-min-amount">{{ isRecurring ? 'Smallest instalment' : 'Smallest deposit' }} ({{ form.currencyCode }})</label>
               <input id="dp-min-amount" class="form-input" type="number" min="0" step="0.01" [(ngModel)]="form.minDepositAmount" />
             </div>
             <div class="form-group">
-              <label class="form-label" for="dp-max-amount">Largest deposit ({{ form.currencyCode }})</label>
+              <label class="form-label" for="dp-max-amount">{{ isRecurring ? 'Largest instalment' : 'Largest deposit' }} ({{ form.currencyCode }})</label>
               <input id="dp-max-amount" class="form-input" type="number" min="0" step="0.01" [(ngModel)]="form.maxDepositAmount" />
             </div>
             <div class="form-group">

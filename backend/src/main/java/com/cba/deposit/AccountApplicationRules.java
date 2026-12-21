@@ -10,10 +10,10 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 
 /**
- * The rules an application for a fixed deposit, recurring deposit or share account must meet, and the
- * lifecycle refusals they share (A.1, decisions D1a and D3a). Since A.2 the fixed/recurring deposit module takes no
- * new applications, so {@link #requireAmountWithin} and {@link #requireTermWithin} wait for GL posting PR 3, which
- * checks a FIXED_DEPOSIT deposit account's amount and term against its product with them (backlog item 25).
+ * The rules an account application must meet, and the lifecycle refusals they share (A.1, decisions D1a and D3a):
+ * a share account application, and a term deposit's amount and term against its deposit product
+ * ({@link #requireAmountWithin}, {@link #requireTermWithin}, {@link #endOf} — GL posting PR 3a / 3e). The separate
+ * fixed / recurring deposit module these were written for was removed in PR 3f.
  */
 public final class AccountApplicationRules {
 

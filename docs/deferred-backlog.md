@@ -853,7 +853,7 @@ initiation (amount, currency, creditor), the payment to match it, and the consen
 
 ---
 
-## 25. Term deposits on the deposit-account engine (GL posting PR 3) — decided A.2 (cont. 129, D3a)
+## 25. Term deposits on the deposit-account engine (GL posting PR 3) — ✅ DONE (3a–3f, cont. 132–139)
 
 **Effort**: L · **Risk**: money path — a term deposit's cash, interest, maturity and pre-closure must post balanced journals
 
@@ -907,5 +907,10 @@ which is a product → GL mapping (a time-deposit liability account), not a seco
   be reversed. Screens follow in 3e-2.
 - **3e-2 (cont. 138):** the recurring-deposit screens — product frequency + instalment range, instalment amount at
   opening, the Term card's instalment summary, a Schedule tab with missed instalments, a Pay instalment dialog.
-- Next: 3f drop the old module (item 6).
+- **3f (cont. 139):** item 6 — the old module is removed: its 4 controllers, services and entities (paths now 404),
+  `ReferenceKind.FIXED_DEPOSIT/RECURRING_DEPOSIT`, the FD/RD ownership checks, the two web product screens; V82 drops its
+  5 tables and 2 sequences only when empty (none were seeded; no production rows), so no migration of rows was needed.
+- Raised, not in PR 3: WHT on savings interest, periodic interest payout, rate charts (plan "Raised, not in PR 3");
+  instalment reminders (3e plan). The partner-docs Postman copy had drifted since #228 — 3f removed only the FD/RD
+  requests there; a full re-sync is its own change.
 

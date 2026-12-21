@@ -131,8 +131,7 @@ details.endpoint[open] .endpoint-body{display:block}
     <a href="#accounting">GL Accounting</a>
     <div class="section-head">New — Mifos Parity</div>
     <a href="#charges">Charges</a>
-    <a href="#fixed-deposits">Fixed Deposits</a>
-    <a href="#recurring-deposits">Recurring Deposits</a>
+    <a href="#fixed-deposits">Fixed &amp; Recurring Deposits (removed)</a>
     <a href="#shares">Share Products/Accounts</a>
     <a href="#loan-extensions">Loan Extensions</a>
     <a href="#floating-rates">Floating Rates</a>
@@ -2687,67 +2686,11 @@ difference = actual_cash - closing_balance</pre>
 <p><strong>Charge types:</strong> <code>LOAN</code>, <code>SAVINGS</code>, <code>CLIENT</code>, <code>SHARE</code> — <strong>Time types:</strong> <code>DISBURSEMENT</code>, <code>SPECIFIED_DUE_DATE</code>, <code>INSTALLMENT_FEE</code>, <code>OVERDUE_INSTALLMENT</code>, <code>ANNUAL_FEE</code>, <code>MONTHLY_FEE</code> — <strong>Calculations:</strong> <code>FLAT</code>, <code>PERCENT_OF_AMOUNT</code>, <code>PERCENT_OF_INTEREST</code></p>
 </section>
 
-<!-- FIXED DEPOSITS ──────────────────────────────────────────────────────── -->
+<!-- FIXED & RECURRING DEPOSITS (removed, GL posting PR 3f) ───────────────── -->
 <section id="fixed-deposits">
-<h2>Fixed Deposit Products &amp; Accounts</h2>
-<p>Term deposits with configurable minimum/maximum deposit amounts, nominal annual interest rates, and optional pre-closure penalty interest.</p>
-<div class="status-flow"><span class="status-pill">SUBMITTED</span>→<span class="status-pill">APPROVED</span>→<span class="status-pill">ACTIVE</span>→<span class="status-pill">MATURED</span>→<span class="status-pill">CLOSED</span></div>
-<table>
-<tr><th>Method</th><th>Path</th><th>Description</th><th>Role</th></tr>
-<tr><td>GET</td><td>/api/v1/fixeddepositproducts</td><td>List FD products</td><td>Authenticated</td></tr>
-<tr><td>POST</td><td>/api/v1/fixeddepositproducts</td><td>Create FD product</td><td>ADMIN</td></tr>
-<tr><td>PUT</td><td>/api/v1/fixeddepositproducts/{id}</td><td>Update FD product</td><td>ADMIN</td></tr>
-<tr><td>DELETE</td><td>/api/v1/fixeddepositproducts/{id}</td><td>Delete FD product</td><td>ADMIN</td></tr>
-<tr><td>GET</td><td>/api/v1/fixeddepositaccounts</td><td>List FD accounts (<code>?customerId=</code>)</td><td>ADMIN, TELLER; CUSTOMER own</td></tr>
-<tr><td>GET</td><td>/api/v1/fixeddepositaccounts/{id}</td><td>Get an FD account</td><td>ADMIN, TELLER; CUSTOMER own</td></tr>
-<tr><td>POST</td><td>/api/v1/fixeddepositaccounts</td><td><code>410 OPEN_AS_FIXED_DEPOSIT_ACCOUNT</code> — no new applications (A.2); open a term deposit with <code>POST /api/v1/accounts</code> on a FIXED_DEPOSIT deposit product</td><td>ADMIN, TELLER</td></tr>
-<tr><td>POST</td><td>/api/v1/fixeddepositaccounts/{id}?command=approve|reject</td><td>Decide a SUBMITTED application</td><td>ADMIN, TELLER</td></tr>
-<tr><td>POST</td><td>/api/v1/fixeddepositaccounts/{id}?command=activate|mature|prematureClose</td><td><code>501 NOT_BUILT_YET</code> — moves money (GL posting PR 3)</td><td>ADMIN, TELLER</td></tr>
-</table>
-<p><strong>Term deposits are deposit accounts (A.2, 2026-12-19, decision D3a).</strong> A term deposit stays a product of its own (its own term, rate, maturity and pre-closure terms), but it runs on the deposit-account engine — <code>accounts</code> of type <code>FIXED_DEPOSIT</code> on a deposit product, the same engine as savings: balance, deposits and withdrawals, holds, interest, GL posting, statements, teller cash, Open Banking (Apache Fineract's design: a fixed deposit account is a savings account with a term). This module therefore takes <strong>no new applications</strong>: <code>POST /api/v1/fixeddepositaccounts</code> answers <code>410 OPEN_AS_FIXED_DEPOSIT_ACCOUNT</code> whatever the body. Applications already submitted can still be listed, read and decided. The term, maturity date, maturity instruction and pre-closure move to deposit products and accounts in GL posting PR 3, which then removes this module.</p>
-<p><strong>Accounts (A.1, 2026-12-19).</strong> Until A.1 no fixed deposit account could be opened (every submission was a 500) and the endpoints returned the stored record with its customer. A.1 then:</p>
-<ul>
-<li><strong>Submit</strong> (A.1 only — replaced by the 410 above) gave the account a number from a database sequence (<code>001-FD-0000001</code>), the product's currency and its nominal rate; the amount must be within the product's minimum and maximum (<code>AMOUNT_OUT_OF_RANGE</code>) and the term within its minimum and maximum term (<code>TERM_OUT_OF_RANGE</code> — terms in different units are compared by the date they end on). It is refused with <code>400</code> when the customer hasn't completed KYC (<code>CUSTOMER_NOT_KYC_ACTIVE</code>) or the product is inactive (<code>PRODUCT_INACTIVE</code>). A missing required field is <code>400 VALIDATION_ERROR</code>; an unknown <code>depositPeriodType</code> is <code>400 INVALID_FIELD</code>.</li>
-<li><strong>Responses</strong> carry ids (<code>customerId</code>, <code>productId</code>), <code>productName</code>, the number, status, currency, amounts and dates — <strong>never customer fields</strong>.</li>
-<li><code>?command=approve</code> and <code>?command=reject</code> decide a <code>SUBMITTED</code> application only (else <code>409 INVALID_ACCOUNT_STATE</code>); an unknown command is <code>400 UNKNOWN_COMMAND</code>.</li>
-<li><strong>activate, mature and prematureClose move money and answer <code>501 NOT_BUILT_YET</code></strong> until the cash and its journal are built (GL posting PR 3). They used to change a status or a share count with no money behind it.</li>
-</ul>
-<pre><code>POST /api/v1/fixeddepositaccounts
-410 {"data":null,"errors":[{"code":"OPEN_AS_FIXED_DEPOSIT_ACCOUNT","message":"New fixed deposits are opened as deposit accounts: POST /api/v1/accounts with a FIXED_DEPOSIT deposit product. Their term and maturity are added in GL posting PR 3."}]}
-
-GET /api/v1/fixeddepositaccounts/{id}
-200 {"data":{"id":"…","accountNumber":"001-FD-0000001","customerId":"…","productId":"…",
-  "productName":"12-month naira FD","status":"SUBMITTED","currencyCode":"NGN","depositAmount":50000.0000,
-  "depositPeriod":12,"depositPeriodType":"MONTHS","nominalAnnualInterestRate":12.0000,
-  "maturityInstruction":"HOLD_AMOUNT_IN_SAVINGS","submittedOnDate":"2026-12-19", …}}
-
-POST /api/v1/fixeddepositaccounts/{id}?command=activate
-501 {"data":null,"errors":[{"code":"NOT_BUILT_YET","message":"'activate' on fixed deposit 001-FD-0000001 moves money, which isn't built yet (…)"}]}</code></pre>
-</section>
-
-<!-- RECURRING DEPOSITS ───────────────────────────────────────────────────── -->
-<section id="recurring-deposits">
-<h2>Recurring Deposit Products &amp; Accounts</h2>
-<p>Regular installment savings accounts with a mandatory recommended deposit amount and optional pre-closure penalty.</p>
-<table>
-<tr><th>Method</th><th>Path</th><th>Description</th><th>Role</th></tr>
-<tr><td>GET</td><td>/api/v1/recurringdepositproducts</td><td>List RD products</td><td>Authenticated</td></tr>
-<tr><td>POST</td><td>/api/v1/recurringdepositproducts</td><td>Create RD product</td><td>ADMIN</td></tr>
-<tr><td>GET</td><td>/api/v1/recurringdepositaccounts</td><td>List RD accounts (<code>?customerId=</code>)</td><td>ADMIN, TELLER; CUSTOMER own</td></tr>
-<tr><td>GET</td><td>/api/v1/recurringdepositaccounts/{id}</td><td>Get an RD account</td><td>ADMIN, TELLER; CUSTOMER own</td></tr>
-<tr><td>POST</td><td>/api/v1/recurringdepositaccounts</td><td><code>410 RECURRING_DEPOSIT_NOT_AVAILABLE</code> — no new applications (A.2); open a <code>RECURRING_DEPOSIT</code> deposit account instead (PR 3e)</td><td>ADMIN, TELLER</td></tr>
-<tr><td>POST</td><td>/api/v1/recurringdepositaccounts/{id}?command=approve|reject</td><td>Decide a SUBMITTED application</td><td>ADMIN, TELLER</td></tr>
-<tr><td>POST</td><td>/api/v1/recurringdepositaccounts/{id}?command=activate|mature|prematureClose</td><td><code>501 NOT_BUILT_YET</code> — moves money (GL posting PR 3)</td><td>ADMIN, TELLER</td></tr>
-</table>
-<p><strong>No new applications (A.2, 2026-12-19, decision D3a).</strong> Like fixed deposits, recurring deposits run on the deposit-account engine: since GL posting PR 3e they are opened with <code>POST /api/v1/accounts</code> on a <code>RECURRING_DEPOSIT</code> deposit product. <code>POST /api/v1/recurringdepositaccounts</code> answers <code>410 RECURRING_DEPOSIT_NOT_AVAILABLE</code> whatever the body; applications already submitted can still be listed, read and decided (the module goes in PR 3f).</p>
-<p><strong>Accounts (A.1, 2026-12-19).</strong> Until A.1 no recurring deposit account could be opened (every submission was a 500) and the endpoints returned the stored record with its customer. A.1 then:</p>
-<ul>
-<li><strong>Submit</strong> (A.1 only — replaced by the 410 above) gave the account a number from a database sequence (<code>001-RD-0000001</code>), the product's currency and its nominal rate; the instalment (<code>mandatoryRecommendedDepositAmount</code>) must be within the product's minimum and maximum deposit amount (<code>AMOUNT_OUT_OF_RANGE</code>) and the term within its terms (<code>TERM_OUT_OF_RANGE</code>). It is refused with <code>400</code> when the customer hasn't completed KYC (<code>CUSTOMER_NOT_KYC_ACTIVE</code>) or the product is inactive (<code>PRODUCT_INACTIVE</code>). A missing required field is <code>400 VALIDATION_ERROR</code>; an unknown <code>depositPeriodType</code> is <code>400 INVALID_FIELD</code>.</li>
-<li><strong>Responses</strong> carry ids (<code>customerId</code>, <code>productId</code>), <code>productName</code>, the number, status, currency, amounts and dates — <strong>never customer fields</strong>.</li>
-<li><code>?command=approve</code> and <code>?command=reject</code> decide a <code>SUBMITTED</code> application only (else <code>409 INVALID_ACCOUNT_STATE</code>); an unknown command is <code>400 UNKNOWN_COMMAND</code>.</li>
-<li><strong>activate, mature and prematureClose move money and answer <code>501 NOT_BUILT_YET</code></strong> until the cash and its journal are built (GL posting PR 3). They used to change a status or a share count with no money behind it.</li>
-</ul>
-
+<h2>Fixed &amp; Recurring Deposits — the old module (removed)</h2>
+<p><strong>Removed in GL posting PR 3f (2026-12-21).</strong> The separate fixed / recurring deposit module — <code>/api/v1/fixeddepositproducts</code>, <code>/api/v1/fixeddepositaccounts</code>, <code>/api/v1/recurringdepositproducts</code>, <code>/api/v1/recurringdepositaccounts</code> — is gone; every path answers <code>404 NOT_FOUND</code>. It had taken no new applications since A.2 (<code>410</code>) and never moved money (its activate / mature / prematureClose answered <code>501</code>). Its tables are dropped by migration V82, which refuses to run while any of them still holds a row.</p>
+<p><strong>Term deposits are deposit accounts</strong> (A.2, decision D3a — Apache Fineract's design): a fixed deposit is an account of type <code>FIXED_DEPOSIT</code> and a recurring deposit an account of type <code>RECURRING_DEPOSIT</code>, opened with <code>POST /api/v1/accounts</code> on a deposit product of that type, which carries the term range, amount (or instalment) range, early-closure rate reduction and, for a recurring deposit, the instalment frequency. Funding, instalments, nightly accrual, maturity, withholding tax and pre-closure are under <a href="#accounts">Accounts</a> (GL posting PR 3a–3e).</p>
 </section>
 
 <!-- SHARES ──────────────────────────────────────────────────────────────── -->
@@ -3919,25 +3862,7 @@ V59 seeds placeholders: stage 1 0–30 days 2%, stage 2 31–90 20%, stage 3 91+
 <tr><td>POST</td><td>/api/v1/deposit-products</td><td>Create deposit product (full Mifos field set)</td><td>ADMIN</td></tr>
 <tr><td>PUT</td><td>/api/v1/deposit-products/{id}</td><td>Update deposit product</td><td>ADMIN</td></tr>
 <tr><td>DELETE</td><td>/api/v1/deposit-products/{id}</td><td>Deactivate deposit product</td><td>ADMIN</td></tr>
-<!-- Fixed Deposit -->
-<tr><td>GET</td><td>/api/v1/fixeddepositproducts</td><td>List FD products</td><td>All roles</td></tr>
-<tr><td>POST</td><td>/api/v1/fixeddepositproducts</td><td>Create FD product</td><td>ADMIN</td></tr>
-<tr><td>PUT</td><td>/api/v1/fixeddepositproducts/{id}</td><td>Update FD product</td><td>ADMIN</td></tr>
-<tr><td>DELETE</td><td>/api/v1/fixeddepositproducts/{id}</td><td>Delete FD product</td><td>ADMIN</td></tr>
-<tr><td>GET</td><td>/api/v1/fixeddepositaccounts</td><td>List FD accounts</td><td>ADMIN, TELLER; CUSTOMER own</td></tr>
-<tr><td>GET</td><td>/api/v1/fixeddepositaccounts/{id}</td><td>Get FD account</td><td>ADMIN, TELLER; CUSTOMER own</td></tr>
-<tr><td>POST</td><td>/api/v1/fixeddepositaccounts</td><td>410 OPEN_AS_FIXED_DEPOSIT_ACCOUNT (A.2)</td><td>ADMIN, TELLER</td></tr>
-<tr><td>POST</td><td>/api/v1/fixeddepositaccounts/{id}?command=approve|reject</td><td>Decide FD application</td><td>ADMIN, TELLER</td></tr>
-<tr><td>POST</td><td>/api/v1/fixeddepositaccounts/{id}?command=activate|mature|prematureClose</td><td>501 NOT_BUILT_YET (A.1)</td><td>ADMIN, TELLER</td></tr>
-<!-- Recurring Deposit -->
-<tr><td>GET</td><td>/api/v1/recurringdepositproducts</td><td>List RD products</td><td>All roles</td></tr>
-<tr><td>POST</td><td>/api/v1/recurringdepositproducts</td><td>Create RD product</td><td>ADMIN</td></tr>
-<tr><td>PUT</td><td>/api/v1/recurringdepositproducts/{id}</td><td>Update RD product</td><td>ADMIN</td></tr>
-<tr><td>GET</td><td>/api/v1/recurringdepositaccounts</td><td>List RD accounts</td><td>ADMIN, TELLER; CUSTOMER own</td></tr>
-<tr><td>GET</td><td>/api/v1/recurringdepositaccounts/{id}</td><td>Get RD account</td><td>ADMIN, TELLER; CUSTOMER own</td></tr>
-<tr><td>POST</td><td>/api/v1/recurringdepositaccounts</td><td>410 RECURRING_DEPOSIT_NOT_AVAILABLE (A.2)</td><td>ADMIN, TELLER</td></tr>
-<tr><td>POST</td><td>/api/v1/recurringdepositaccounts/{id}?command=approve|reject</td><td>Decide RD application</td><td>ADMIN, TELLER</td></tr>
-<tr><td>POST</td><td>/api/v1/recurringdepositaccounts/{id}?command=activate|mature|prematureClose</td><td>501 NOT_BUILT_YET (A.1)</td><td>ADMIN, TELLER</td></tr>
+<!-- Fixed / Recurring Deposit (old module) removed in GL posting PR 3f: term deposits are /api/v1/accounts -->
 <!-- Shares -->
 <tr><td>GET</td><td>/api/v1/shareproducts</td><td>List share products</td><td>All roles</td></tr>
 <tr><td>POST</td><td>/api/v1/shareproducts</td><td>Create share product</td><td>ADMIN</td></tr>

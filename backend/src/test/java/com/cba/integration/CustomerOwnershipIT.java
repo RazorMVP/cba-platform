@@ -155,8 +155,6 @@ class CustomerOwnershipIT extends AbstractIntegrationTest {
         assertThat(customerAccess.callerCustomerId()).contains(DEMO_CUSTOMER);
         assertThat(customerAccess.isAccountOwner(myAccount)).isTrue();
         assertThat(customerAccess.isPaymentParty(unknown)).isFalse();
-        assertThat(customerAccess.isFixedDepositOwner(unknown)).isFalse();
-        assertThat(customerAccess.isRecurringDepositOwner(unknown)).isFalse();
         assertThat(customerAccess.isShareAccountOwner(unknown)).isFalse();
     }
 

@@ -57,14 +57,6 @@ public class CustomerAccess {
         return ownerIs("SELECT customer_id FROM loans WHERE id = ?", loanId);
     }
 
-    public boolean isFixedDepositOwner(UUID id) {
-        return ownerIs("SELECT customer_id FROM fixed_deposit_accounts WHERE id = ?", id);
-    }
-
-    public boolean isRecurringDepositOwner(UUID id) {
-        return ownerIs("SELECT customer_id FROM recurring_deposit_accounts WHERE id = ?", id);
-    }
-
     public boolean isShareAccountOwner(UUID id) {
         return ownerIs("SELECT customer_id FROM share_accounts WHERE id = ?", id);
     }

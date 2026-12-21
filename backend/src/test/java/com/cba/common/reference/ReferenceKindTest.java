@@ -28,8 +28,6 @@ class ReferenceKindTest {
         assertThat(ReferenceKind.CARD_RELEASE_TOMBSTONE.format(7)).isEqualTo("CRV-00000007");
         assertThat(ReferenceKind.TELLER_CASH.format(7)).isEqualTo("CASH-00000007");
         assertThat(ReferenceKind.FRAUD_CASE.format(7)).isEqualTo("CASE-000007");
-        assertThat(ReferenceKind.FIXED_DEPOSIT.format(7)).isEqualTo("001-FD-0000007");
-        assertThat(ReferenceKind.RECURRING_DEPOSIT.format(7)).isEqualTo("001-RD-0000007");
         assertThat(ReferenceKind.SHARE_ACCOUNT.format(7)).isEqualTo("001-SH-0000007");
     }
 

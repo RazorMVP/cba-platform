@@ -26,10 +26,6 @@ describe('ProductService', () => {
     expect(api.get).toHaveBeenCalledWith('/loan-products', { activeOnly: 'true' });
     service.listDepositProducts().subscribe();
     expect(api.get).toHaveBeenCalledWith('/deposit-products', { activeOnly: 'false' });
-    service.listFixedDepositProducts(true).subscribe();
-    expect(api.get).toHaveBeenCalledWith('/fixeddepositproducts', { activeOnly: 'true' });
-    service.listRecurringDepositProducts().subscribe();
-    expect(api.get).toHaveBeenCalledWith('/recurringdepositproducts', { activeOnly: 'false' });
     service.listShareProducts(true).subscribe();
     expect(api.get).toHaveBeenCalledWith('/shareproducts', { activeOnly: 'true' });
   });
@@ -46,13 +42,9 @@ describe('ProductService', () => {
     expect(api.delete).toHaveBeenCalledWith('/loan-products/lp1');
   });
 
-  it('deposit / fixed / recurring / share product reads route to distinct paths', () => {
+  it('deposit / share product reads route to distinct paths', () => {
     service.getDepositProduct('d1').subscribe();
     expect(api.get).toHaveBeenCalledWith('/deposit-products/d1');
-    service.getFixedDepositProduct('f1').subscribe();
-    expect(api.get).toHaveBeenCalledWith('/fixeddepositproducts/f1');
-    service.getRecurringDepositProduct('r1').subscribe();
-    expect(api.get).toHaveBeenCalledWith('/recurringdepositproducts/r1');
     service.getShareProduct('s1').subscribe();
     expect(api.get).toHaveBeenCalledWith('/shareproducts/s1');
   });

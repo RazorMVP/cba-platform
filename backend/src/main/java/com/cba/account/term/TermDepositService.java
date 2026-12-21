@@ -152,6 +152,12 @@ public class TermDepositService {
         if (!deposit.isTermDeposit()) {
             throw CbaException.badRequest("NOT_A_TERM_DEPOSIT", "Account " + deposit.getAccountNumber() + " is not a term deposit");
         }
+        if (deposit.getStatus() != AccountStatus.SUBMITTED && deposit.getStatus() != AccountStatus.APPROVED
+                && deposit.getStatus() != AccountStatus.ACTIVE) {
+            // A frozen deposit's instruction is not changed until the freeze is lifted: it could redirect the payout.
+            throw CbaException.conflict("ACCOUNT_NOT_ACTIVE",
+                    "Account " + deposit.getAccountNumber() + " is " + deposit.getStatus() + "; its maturity instruction can't be changed");
+        }
         DepositAccountTerm term = termRepository.findFirstByAccountIdAndStatusIn(accountId,
                         List.of(DepositAccountTerm.Status.PENDING, DepositAccountTerm.Status.ACTIVE))
                 .orElseThrow(() -> CbaException.conflict("TERM_NOT_RUNNING",

@@ -186,6 +186,39 @@ class TermMaturityIT extends AbstractIntegrationTest {
     }
 
     @Test
+    @DisplayName("a frozen deposit matures and is paid its interest, but nothing leaves it and it stays FROZEN")
+    void frozenDepositIsHeld() throws Exception {
+        UUID customer = activeCustomer();
+        UUID savings = savings(customer, "10000.00");
+        UUID fd = runningDeposit(customer, savings, DepositAccountTerm.MaturityInstruction.TRANSFER_TO_SAVINGS, savings);
+        jdbc.update("UPDATE accounts SET status = 'FROZEN' WHERE id = ?", fd);
+
+        assertThat(mature().getStatus()).isEqualTo(BatchStatus.COMPLETED);
+
+        assertThat(status(fd)).as("the maturity run never lifts or overwrites a freeze").isEqualTo("FROZEN");
+        assertThat(termStatus(fd)).isEqualTo("MATURED");
+        assertThat(balance(fd)).isEqualByComparingTo("5225.00");
+        assertThat(balance(savings)).as("nothing paid out").isEqualByComparingTo("5000.00");
+        assertThat(fallbackReason(fd)).isEqualTo("ACCOUNT_NOT_ACTIVE");
+    }
+
+    @Test
+    @DisplayName("a frozen deposit's maturity instruction can't be changed")
+    void frozenInstructionLocked() throws Exception {
+        UUID customer = activeCustomer();
+        UUID savings = savings(customer, "10000.00");
+        UUID fd = runningDeposit(customer, savings, DepositAccountTerm.MaturityInstruction.HOLD, null);
+        jdbc.update("UPDATE deposit_account_terms SET maturity_date = ? WHERE account_id = ?",
+                BankTime.today().plusDays(10), fd);
+        jdbc.update("UPDATE accounts SET status = 'FROZEN' WHERE id = ?", fd);
+
+        ResponseEntity<String> refused = send(HttpMethod.PUT, "/api/v1/accounts/" + fd + "/term/maturity-instruction",
+                body("maturityInstruction", "TRANSFER_TO_SAVINGS", "maturityTargetAccountId", savings));
+        assertThat(refused.getStatusCode().value()).isEqualTo(409);
+        assertThat(errorCode(refused)).isEqualTo("ACCOUNT_NOT_ACTIVE");
+    }
+
+    @Test
     @DisplayName("the maturity instruction can be changed up to the day before maturity, under the opening rules")
     void changeInstruction() throws Exception {
         UUID customer = activeCustomer();

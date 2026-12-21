@@ -2845,7 +2845,7 @@
                 }
               ]
             },
-            "description": "PR 3b. Changes what a term deposit does at maturity, while the term is pending or running and up to the day before the maturity date (on that date the nightly termDepositMaturityJob may already be applying the old one \u2192 409 MATURITY_INSTRUCTION_LOCKED). Same rules as at opening: no instruction \u2192 400 MATURITY_INSTRUCTION_REQUIRED; TRANSFER_TO_SAVINGS or RENEW_PRINCIPAL without maturityTargetAccountId \u2192 400 MATURITY_TARGET_REQUIRED; a target that isn't the same customer's, in the deposit's currency, or is a term deposit \u2192 400 INVALID_MATURITY_TARGET; not a term deposit \u2192 400 NOT_A_TERM_DEPOSIT; matured/renewed \u2192 409 TERM_NOT_RUNNING. Audited MATURITY_INSTRUCTION_CHANGED. Roles: ADMIN, TELLER."
+            "description": "PR 3b. Changes what a term deposit does at maturity, while the term is pending or running and up to the day before the maturity date (on that date the nightly termDepositMaturityJob may already be applying the old one \u2192 409 MATURITY_INSTRUCTION_LOCKED). Same rules as at opening: no instruction \u2192 400 MATURITY_INSTRUCTION_REQUIRED; TRANSFER_TO_SAVINGS or RENEW_PRINCIPAL without maturityTargetAccountId \u2192 400 MATURITY_TARGET_REQUIRED; a target that isn't the same customer's, in the deposit's currency, or is a term deposit \u2192 400 INVALID_MATURITY_TARGET; not a term deposit \u2192 400 NOT_A_TERM_DEPOSIT; matured/renewed \u2192 409 TERM_NOT_RUNNING; a frozen, dormant, closed or rejected account \u2192 409 ACCOUNT_NOT_ACTIVE. Audited MATURITY_INSTRUCTION_CHANGED. Roles: ADMIN, TELLER."
           },
           "response": [
             {

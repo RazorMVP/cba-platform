@@ -42,7 +42,7 @@ import java.util.UUID;
  *       net interest to the target; RENEW_PRINCIPAL_AND_INTEREST starts a new term with both. A renewal books the
  *       product's rate on the maturity date.</li>
  * </ol>
- * An instruction that can't be carried out — a lien on the deposit, a target that can't take money, a product that
+ * An instruction that can't be carried out — a deposit that isn't ACTIVE (frozen, dormant), a lien on the deposit, a target that can't take money, a product that
  * is inactive or no longer offers the amount or term — leaves the money held instead (HOLD), and the audit entry
  * says why; the customer's money is never left half-moved. One deposit per call, in its own transaction; a term
  * that isn't ACTIVE and due is skipped, so a rerun does nothing.
@@ -153,6 +153,9 @@ public class TermMaturityService {
     private String refusal(DepositAccountTerm term, Account deposit, BigDecimal netInterest) {
         DepositAccountTerm.MaturityInstruction instruction = term.getMaturityInstruction();
         if (instruction == DepositAccountTerm.MaturityInstruction.HOLD) return null;
+        // A frozen or dormant deposit is matured and paid its interest, but nothing leaves it and its status is never
+        // overwritten: a freeze (e.g. a court order) is lifted by a person, not by the maturity run.
+        if (deposit.getStatus() != AccountStatus.ACTIVE) return "ACCOUNT_NOT_ACTIVE";
         boolean paysOut = instruction == DepositAccountTerm.MaturityInstruction.TRANSFER_TO_SAVINGS
                 || (instruction == DepositAccountTerm.MaturityInstruction.RENEW_PRINCIPAL && netInterest.signum() > 0);
         if (paysOut) {

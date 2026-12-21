@@ -2301,8 +2301,7 @@ components:
           minimum: 0.0
         currencyCode:
           type: string
-          maxLength: 3
-          minLength: 3
+          example: NGN
         effectiveFrom:
           type: string
           format: date
@@ -2410,9 +2409,9 @@ components:
           type: boolean
         currencyCode:
           type: string
-          maxLength: 3
-          minLength: 0
+          example: NGN
       required:
+      - currencyCode
       - effectiveFrom
       - feeType
       - fixedFee
@@ -2683,6 +2682,11 @@ components:
           format: uuid
         virtual:
           type: boolean
+        currencyCode:
+          type: string
+          example: NGN
+      required:
+      - currencyCode
     PinChangeRequest:
       type: object
       properties:
@@ -2995,6 +2999,7 @@ components:
           type: string
         currencyCode:
           type: string
+          example: NGN
       required:
       - currencyCode
       - customerId

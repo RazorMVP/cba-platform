@@ -57,6 +57,48 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 130) — 2026-12-21
+**C.4 — card-service: no silent USD. A currency left out is refused, never assumed.**
+
+card-service doesn't know the bank's functional currency (that lives in the backend), yet five paths filled a missing currency with USD:
+- **Column defaults** `DEFAULT 'USD'` on `card_limits`, `prepaid_wallets`, `interchange_rates` (V1, V3) and `scheme_fees` (V13), plus the matching entity initializers `= "USD"` on `CardLimit`, `PrepaidWallet`, `InterchangeRate` and `SchemeFee`.
+- **A scheme fee without `currencyCode`** was stored as USD by `InterchangeService`. Its fixed fee then applied only to USD transactions, so a naira fee was silently skipped.
+- **An interchange rate took any three letters** (`XYZ`).
+- **Every card issued through the BaaS API** (`POST /card-api/v1/cards`): the request had no currency field, so `CardService` stored `card.simulator.default-currency` ("840") as the card's issue currency. The balance endpoint reports that currency since C.3.
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `card/common/CurrencyCodes.java` | NEW. `parse` (numeric or alphabetic; `"000"` refused; a number shared by two codes resolves to the alphabetically first), moved from `CardAuthorizationService.currency`, which now delegates. `requireAlphabetic` → `400 CURRENCY_REQUIRED` / `INVALID_CURRENCY` |
+| `InterchangeService`, `InterchangeRateRequest`, `SchemeFeeRequest` | rate and fee create/update go through `requireAlphabetic` and store the alphabetic form. A stored `566` would never match `fixedFeeApplies`, which compares alphabetic codes. The request fields are `@Schema(requiredMode = REQUIRED)` instead of bean-validation length rules, so both endpoints answer with the same codes |
+| `CardService`, `CardApiController`, `CardController` | both issue endpoints require `currencyCode`, checked before a card number is drawn and stored alphabetic. The BaaS `IssueCardRequest` gains the field. The `defaultCurrency` field is removed (the terminal simulator keeps its own). The old blank check threw `IllegalArgumentException`, a 500 |
+| `CardLimit`, `PrepaidWallet`, `InterchangeRate`, `SchemeFee` | `= "USD"` initializers removed |
+| `db/migration/V27__no_usd_currency_defaults.sql` | NEW. Drops the four column defaults. Existing rows are kept: a USD row can be a real USD card, wallet or rate (the seeded scheme rates are USD rates) |
+| `NoSilentUsdIntegrationTest` | NEW. Commit A (`61af3ae`) pinned the four USD paths, 4/4 on main. Now 5 tests: no column defaults; fee without currency → 400 and no row, `566` → NGN; rate `XYZ` / `000` → `INVALID_CURRENCY`, none → `CURRENCY_REQUIRED`, `ngn` → NGN; BaaS card without currency → 400 and nothing issued, `NGN` → NGN limit; staff issue `001` → 400, `566` → NGN |
+| `CurrencyCodesTest` | NEW (4) |
+| `CardServiceTest`, `CardNumbersIntegrationTest` | follow the removed field and the new BaaS signature |
+| `card-service/docs/openapi-snapshot.yaml` | `currencyCode` required on `SchemeFeeRequest` and the BaaS `IssueCardRequest`; the rate's 3-character rule is gone (`566` and `NGN` are both accepted) |
+| `docs/card-api-reference.html` (+ docs-site), Postman (+ docs-site) | issue (staff and BaaS), rate and fee rows; the interchange section ("optional, default USD" → required); the Postman fee and BaaS issue bodies carry `currencyCode` |
+| `partner-docs/docs/card-api.md` | the issue example sent `accountId` / `cardType: VIRTUAL`, which don't exist, and showed an invented response (`panMasked`). Now the real body with `currencyCode` and the real fields |
+| `CLAUDE.md` | card-service version row, the Multi-Currency C.4 note and the Card API endpoint table |
+| `docs/plans/README.md` | the Z.1/Z.2/A.2/C.4 plan row is filled in |
+
+#### Key Patterns / Decisions (plan `docs/plans/2026-12-19-z1-z2-bank-day-a2-c4.md`)
+- **Refuse, don't fill in.** card-service has no reading of the bank's functional currency (decision D2a of C.1 keeps it in the backend), so a missing currency is a `400`. The backend can default to its functional currency; card-service can't.
+- **Beyond the plan's list:**
+  - the fourth column default (`interchange_rates`, V3), which the plan missed;
+  - the BaaS issue path. Requiring `currencyCode` there is **breaking for API-key partners who omit it**. The same reasoning as the plan's rates and fees applies, and the staff endpoint already required it.
+- **Stored alphabetic.** Numeric codes are accepted (that's what ISO 8583 sends) and converted, because the fee engine compares alphabetic codes.
+- **`XXX` (999) and `XTS` are still accepted**, as in the backend's `CurrencyCodes.require`. The two services stay in step.
+- **Raised, not changed:** `Card` serialises `panHash` (the keyed HMAC of the PAN) in every card response. It isn't reversible without `CARD_PAN_HMAC_KEY`, but it is a stable card identifier that doesn't need to leave the service. A small follow-up.
+
+#### Build Verification
+- Commit A: `NoSilentUsdIntegrationTest` 4/4 on main.
+- `./mvnw clean verify -Pfull-integration -Dupdate.api.snapshot=true`: **435/435** (426 + 5 + 4), BUILD SUCCESS.
+
+#### Gate
+- Request contracts changed for `POST /card-api/v1/cards`, `POST /api/v1/cards`, `POST|PUT /api/v1/interchange/rates` and `POST|PUT /api/v1/interchange/fees`. Updated in card-api-reference, Postman, the OpenAPI snapshot, partner-docs and the docs-site copies. No backend endpoint changed.
+
 ### Session 125 (cont. 129) — 2026-12-19
 **A.2 — term deposits are deposit accounts (D3a): the fixed/recurring deposit module takes no new applications.**
 

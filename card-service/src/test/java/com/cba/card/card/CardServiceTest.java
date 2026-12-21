@@ -46,7 +46,6 @@ class CardServiceTest {
     @BeforeEach
     void setUp() {
         ReflectionTestUtils.setField(service, "panHmacKey", "unit-test-hmac-key");
-        ReflectionTestUtils.setField(service, "defaultCurrency", "840");
         // @InjectMocks uses constructor injection for the repos and does NOT also
         // field-inject the @Lazy @Autowired webhookService — wire it explicitly.
         ReflectionTestUtils.setField(service, "webhookService", webhookService);

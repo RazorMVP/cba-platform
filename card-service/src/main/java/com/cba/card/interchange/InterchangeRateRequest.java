@@ -1,6 +1,7 @@
 package com.cba.card.interchange;
 
 import com.cba.card.card.CardType;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.*;
 
 import java.math.BigDecimal;
@@ -22,7 +23,8 @@ public record InterchangeRateRequest(
 
         @NotNull @DecimalMin("0.0") BigDecimal fixedFee,
 
-        @NotBlank @Size(min = 3, max = 3) String currencyCode,
+        /** ISO 4217 currency of {@code fixedFee} (NGN or 566; stored alphabetic). Required — no default (C.4). */
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED, example = "NGN") String currencyCode,
 
         @NotNull LocalDate effectiveFrom,
 

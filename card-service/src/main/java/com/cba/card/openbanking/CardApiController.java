@@ -105,7 +105,7 @@ public class CardApiController {
 
         Card card = cardService.issueCard(
                 req.productId(), req.customerId(), req.linkedEntityId(),
-                req.virtual() != null && req.virtual());
+                req.virtual() != null && req.virtual(), req.currencyCode());
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(card));
     }
 
@@ -293,7 +293,11 @@ public class CardApiController {
     public record IssueKeyResponse(ApiKey apiKey, String rawKey) {}
 
     public record IssueCardRequest(
-            UUID productId, UUID customerId, UUID linkedEntityId, Boolean virtual) {}
+            UUID productId, UUID customerId, UUID linkedEntityId, Boolean virtual,
+            /** The card's currency, ISO 4217 (NGN or 566). Required — no default (C.4). */
+            @io.swagger.v3.oas.annotations.media.Schema(
+                    requiredMode = io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED,
+                    example = "NGN") String currencyCode) {}
 
     public record CardControlsRequest(
             Boolean freeze,

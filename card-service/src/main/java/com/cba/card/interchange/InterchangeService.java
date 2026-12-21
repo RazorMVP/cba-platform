@@ -1,5 +1,7 @@
 package com.cba.card.interchange;
 
+import com.cba.card.common.CurrencyCodes;
+
 import com.cba.card.common.CbaException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -126,7 +128,7 @@ public class InterchangeService {
         target.setChannel(req.channel());
         target.setRatePercent(req.ratePercent());
         target.setFixedFee(req.fixedFee());
-        target.setCurrencyCode(req.currencyCode().toUpperCase());
+        target.setCurrencyCode(CurrencyCodes.requireAlphabetic(req.currencyCode()));
         target.setEffectiveFrom(req.effectiveFrom());
         target.setEffectiveTo(req.effectiveTo());
         target.setActive(req.active());
@@ -134,8 +136,7 @@ public class InterchangeService {
 
     private void applyFeeRequest(SchemeFee target, SchemeFeeRequest req) {
         target.setScheme(Schemes.normalize(req.scheme()));
-        target.setCurrencyCode(req.currencyCode() == null || req.currencyCode().isBlank()
-                ? "USD" : req.currencyCode().trim().toUpperCase(java.util.Locale.ROOT));
+        target.setCurrencyCode(CurrencyCodes.requireAlphabetic(req.currencyCode()));
         target.setFeeType(req.feeType());
         target.setRatePercent(req.ratePercent());
         target.setFixedFee(req.fixedFee());

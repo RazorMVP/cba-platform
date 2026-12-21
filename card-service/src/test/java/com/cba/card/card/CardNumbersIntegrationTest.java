@@ -45,7 +45,7 @@ class CardNumbersIntegrationTest extends AbstractCardIntegrationTest {
         UUID product = product();
         List<Callable<Card>> issue = new ArrayList<>();
         for (int i = 0; i < 300; i++) {
-            issue.add(() -> cardService.issueCard(product, UUID.randomUUID(), null, true));
+            issue.add(() -> cardService.issueCard(product, UUID.randomUUID(), null, true, "NGN"));
         }
         ExecutorService pool = Executors.newFixedThreadPool(6);
         List<Card> cards = new ArrayList<>();

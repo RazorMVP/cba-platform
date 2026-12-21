@@ -32,26 +32,31 @@ curl -X POST https://sandbox.nubbank.com/card-api/v1/cards \
   -H "Authorization: ApiKey cba_YOUR_KEY" \
   -H "Content-Type: application/json" \
   -d '{
-    "customerId": "cust_demo_001",
-    "accountId": "acct_demo_savings",
-    "productId": "prod_debit_standard",
-    "cardType": "VIRTUAL"
+    "productId": "11111111-0001-0001-0001-000000000002",
+    "customerId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+    "linkedEntityId": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+    "virtual": true,
+    "currencyCode": "NGN"
   }'
 ```
+
+`currencyCode` is required: the card's currency, ISO 4217 (`NGN` or `566`). A request without it is refused with `400 CURRENCY_REQUIRED`, and one that isn't a currency with `400 INVALID_CURRENCY` — the platform never assumes a currency. `linkedEntityId` is the bank account a debit card spends from; `virtual: false` orders a physical card.
 
 **Response:**
 
 ```json
 {
   "data": {
-    "id": "card_abc123",
-    "panMasked": "****1234",
-    "expiryDate": "04/29",
+    "id": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
+    "panPrefix": "42000012",
+    "panSuffix": "4821",
+    "expiryDate": "3012",
     "cardType": "DEBIT",
     "virtualFlag": true,
     "status": "ACTIVE",
-    "customerId": "cust_demo_001",
-    "createdAt": "2026-04-26T10:00:00Z"
+    "customerId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+    "linkedEntityId": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+    "createdAt": "2026-12-21T10:00:00+01:00"
   }
 }
 ```

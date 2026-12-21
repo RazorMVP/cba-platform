@@ -44,7 +44,7 @@ public class SchemeFee {
 
     /** ISO 4217 alphabetic currency of {@link #fixedFee} (V13). */
     @Column(name = "currency_code", nullable = false, length = 3)
-    private String currencyCode = "USD";
+    private String currencyCode;
 
     @Column(name = "effective_from", nullable = false)
     private LocalDate effectiveFrom;

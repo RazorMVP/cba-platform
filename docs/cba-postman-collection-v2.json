@@ -28579,7 +28579,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"scheme\": \"VISA\",\n  \"feeType\": \"ASSESSMENT\",\n  \"ratePercent\": 0.11,\n  \"fixedFee\": 0.0,\n  \"effectiveFrom\": \"2026-01-01\",\n  \"effectiveTo\": null,\n  \"active\": true\n}"
+                  "raw": "{\n  \"scheme\": \"VISA\",\n  \"feeType\": \"ASSESSMENT\",\n  \"ratePercent\": 0.11,\n  \"fixedFee\": 0.0,\n  \"effectiveFrom\": \"2026-01-01\",\n  \"effectiveTo\": null,\n  \"active\": true,\n  \"currencyCode\": \"NGN\"\n}"
                 },
                 "url": {
                   "raw": "{{base_url}}/api/v1/interchange/fees",
@@ -28593,7 +28593,7 @@
                     "fees"
                   ]
                 },
-                "description": "Create scheme fee. feeType: ASSESSMENT|NETWORK|CROSS_BORDER|INTERNATIONAL_SERVICE."
+                "description": "Create scheme fee. feeType: ASSESSMENT|NETWORK|CROSS_BORDER|INTERNATIONAL_SERVICE.\n\n`currencyCode` is required (ISO 4217, numeric or alphabetic, stored alphabetic) since C.4 \u2014 it defaulted to USD before. Missing \u2192 400 CURRENCY_REQUIRED; not a currency \u2192 400 INVALID_CURRENCY."
               },
               "response": [
                 {
@@ -29558,7 +29558,7 @@
                     ],
                     "body": {
                       "mode": "raw",
-                      "raw": "{\n  \"productId\": \"{{productId}}\",\n  \"customerId\": \"{{customerId}}\",\n  \"linkedEntityId\": \"{{accountId}}\",\n  \"virtual\": false\n}"
+                      "raw": "{\n  \"productId\": \"{{productId}}\",\n  \"customerId\": \"{{customerId}}\",\n  \"linkedEntityId\": \"{{accountId}}\",\n  \"virtual\": false,\n  \"currencyCode\": \"NGN\"\n}"
                     },
                     "url": {
                       "raw": "{{cardServiceHost}}/card-api/v1/cards",
@@ -29571,7 +29571,7 @@
                         "cards"
                       ]
                     },
-                    "description": "Issue a virtual or physical card. PAN/expiry auto-generated from product BIN in dev (bureau-provided in production); no CVV is stored. virtual=true \u2192 ACTIVE immediately. virtual=false \u2192 ISSUED + physical order created. API_KEY or ADMIN/TELLER required.\n\ncURL: curl -X POST {{cardServiceHost}}/card-api/v1/cards -H 'Authorization: ApiKey YOUR_KEY' -H 'Content-Type: application/json' -d '{\"productId\":\"uuid\",\"customerId\":\"uuid\",\"linkedEntityId\":\"uuid\",\"virtual\":false}'\n\nJavaScript: fetch(base+'/card-api/v1/cards',{method:'POST',headers:{'Authorization':'ApiKey '+key,'Content-Type':'application/json'},body:JSON.stringify({productId,customerId,linkedEntityId,virtual:false})})\n\nPython: requests.post(base+'/card-api/v1/cards',headers={'Authorization':'ApiKey '+api_key},json={'productId':product_id,'customerId':customer_id,'linkedEntityId':account_id,'virtual':False})\n\nGo: body,_:=json.Marshal(map[string]interface{}{\"productId\":productId,\"customerId\":customerId,\"linkedEntityId\":accountId,\"virtual\":false}); req,_:=http.NewRequest(\"POST\",base+\"/card-api/v1/cards\",bytes.NewBuffer(body)); req.Header.Set(\"Authorization\",\"ApiKey \"+key)\n\nJava: HttpRequest.newBuilder().uri(URI.create(base+\"/card-api/v1/cards\")).header(\"Authorization\",\"ApiKey \"+key).POST(BodyPublishers.ofString(body)).build();\n\nRuby: Net::HTTP.post(URI(base+'/card-api/v1/cards'),payload.to_json,{'Authorization'=>'ApiKey '+key,'Content-Type'=>'application/json'})\n\nC#: client.DefaultRequestHeaders.Authorization=new AuthenticationHeaderValue(\"ApiKey\",key); await client.PostAsJsonAsync(base+\"/card-api/v1/cards\",new{productId,customerId,linkedEntityId,virtual=false});"
+                    "description": "Issue a virtual or physical card. PAN/expiry auto-generated from product BIN in dev (bureau-provided in production); no CVV is stored. virtual=true \u2192 ACTIVE immediately. virtual=false \u2192 ISSUED + physical order created. API_KEY or ADMIN/TELLER required.\n\ncURL: curl -X POST {{cardServiceHost}}/card-api/v1/cards -H 'Authorization: ApiKey YOUR_KEY' -H 'Content-Type: application/json' -d '{\"productId\":\"uuid\",\"customerId\":\"uuid\",\"linkedEntityId\":\"uuid\",\"virtual\":false}'\n\nJavaScript: fetch(base+'/card-api/v1/cards',{method:'POST',headers:{'Authorization':'ApiKey '+key,'Content-Type':'application/json'},body:JSON.stringify({productId,customerId,linkedEntityId,virtual:false})})\n\nPython: requests.post(base+'/card-api/v1/cards',headers={'Authorization':'ApiKey '+api_key},json={'productId':product_id,'customerId':customer_id,'linkedEntityId':account_id,'virtual':False})\n\nGo: body,_:=json.Marshal(map[string]interface{}{\"productId\":productId,\"customerId\":customerId,\"linkedEntityId\":accountId,\"virtual\":false}); req,_:=http.NewRequest(\"POST\",base+\"/card-api/v1/cards\",bytes.NewBuffer(body)); req.Header.Set(\"Authorization\",\"ApiKey \"+key)\n\nJava: HttpRequest.newBuilder().uri(URI.create(base+\"/card-api/v1/cards\")).header(\"Authorization\",\"ApiKey \"+key).POST(BodyPublishers.ofString(body)).build();\n\nRuby: Net::HTTP.post(URI(base+'/card-api/v1/cards'),payload.to_json,{'Authorization'=>'ApiKey '+key,'Content-Type'=>'application/json'})\n\nC#: client.DefaultRequestHeaders.Authorization=new AuthenticationHeaderValue(\"ApiKey\",key); await client.PostAsJsonAsync(base+\"/card-api/v1/cards\",new{productId,customerId,linkedEntityId,virtual=false});\n\n`currencyCode` is required since C.4 (ISO 4217, numeric or alphabetic) \u2014 every card issued here was USD before. Missing \u2192 400 CURRENCY_REQUIRED; not a currency \u2192 400 INVALID_CURRENCY."
                   },
                   "response": [
                     {

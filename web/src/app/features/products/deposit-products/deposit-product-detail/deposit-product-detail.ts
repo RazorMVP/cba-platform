@@ -50,8 +50,10 @@ export class DepositProductDetailComponent implements OnInit {
   readonly accountTypes          = ['SAVINGS', 'CHECKING', 'FIXED_DEPOSIT', 'RECURRING_DEPOSIT'];
   /** An instalment falls due every N days, weeks or months (a yearly one is a fixed deposit renewed). */
   readonly frequencyTypes        = ['MONTHS', 'WEEKS', 'DAYS'];
-  readonly interestCompoundings  = ['DAILY', 'MONTHLY', 'QUARTERLY', 'ANNUALLY'];
-  readonly interestPostingTypes  = ['MONTHLY', 'QUARTERLY', 'ANNUALLY', 'SEMI_ANNUAL'];
+  // The backend's InterestCompounding and InterestPostingPeriodType (deposit open items W-2): QUARTERLY compounding,
+  // ANNUALLY and SEMI_ANNUAL posting were refused (400 INVALID_FIELD).
+  readonly interestCompoundings  = ['DAILY', 'MONTHLY', 'ANNUALLY'];
+  readonly interestPostingTypes  = ['MONTHLY', 'QUARTERLY', 'BIANNUAL', 'ANNUAL'];
   readonly daysInYearTypes       = ['ACTUAL', 'DAYS_360', 'DAYS_364', 'DAYS_365'];
   readonly daysInMonthTypes      = ['ACTUAL', 'DAYS_30'];
   readonly lockinFreqTypes       = ['MONTHS', 'WEEKS', 'DAYS', 'YEARS'];
@@ -211,7 +213,7 @@ export class DepositProductDetailComponent implements OnInit {
     DAILY: 'Daily', MONTHLY: 'Monthly', QUARTERLY: 'Quarterly', ANNUALLY: 'Annually',
   };
   readonly postingPeriodLabels: Record<string, string> = {
-    MONTHLY: 'Monthly', QUARTERLY: 'Quarterly', ANNUALLY: 'Annually', SEMI_ANNUAL: 'Semi-Annual',
+    MONTHLY: 'Monthly', QUARTERLY: 'Quarterly', BIANNUAL: 'Half-yearly', ANNUAL: 'Annually',
   };
   readonly lockinFreqLabels: Record<string, string> = {
     MONTHS: 'Months', WEEKS: 'Weeks', DAYS: 'Days', YEARS: 'Years',

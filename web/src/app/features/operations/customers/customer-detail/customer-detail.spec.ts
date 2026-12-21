@@ -12,7 +12,7 @@ import { environment } from '../../../../../environments/environment';
 type CustSvc = Record<
   'get' | 'create' | 'executeCommand' | 'delete' | 'updateKycStatus' |
   'getIdentifiers' | 'getAddresses' | 'getBeneficiaries' |
-  'getImageMeta' | 'getImageDataUrl' | 'uploadImage',
+  'getImageMeta' | 'getImageDataUrl' | 'uploadImage' | 'setWithholdingTaxExemption',
   ReturnType<typeof vi.fn>
 >;
 type AccSvc = Record<'list', ReturnType<typeof vi.fn>>;
@@ -46,6 +46,7 @@ describe('CustomerDetailComponent', () => {
       getImageMeta: vi.fn().mockReturnValue(of({ hasImage: false })),
       getImageDataUrl: vi.fn().mockReturnValue(of('blob:url')),
       uploadImage: vi.fn().mockReturnValue(of({ hasImage: true })),
+      setWithholdingTaxExemption: vi.fn().mockReturnValue(of(customer({ withholdingTaxExempt: true }))),
     };
     accSvc = { list: vi.fn().mockReturnValue(page([{ id: 'a1', status: 'ACTIVE' }])) };
     loanSvc = { list: vi.fn().mockReturnValue(page([{ id: 'l1', status: 'ACTIVE' }])) };
@@ -209,6 +210,27 @@ describe('CustomerDetailComponent', () => {
       expect(custSvc.updateKycStatus).toHaveBeenCalledWith('cust-1', 'SUSPENDED');
       expect(c.customer?.kycStatus).toBe('SUSPENDED');
       expect(c.showKycDropdown).toBe(false);
+    });
+  });
+
+  describe('withholding tax exemption (deposit open items W-2)', () => {
+    it('sends the opposite of the current setting and shows the result', () => {
+      const c = make();
+      c.showWithholdingTaxModal = true;
+      c.saveWithholdingTaxExemption();
+      expect(custSvc.setWithholdingTaxExemption).toHaveBeenCalledWith('cust-1', true);
+      expect(c.customer?.withholdingTaxExempt).toBe(true);
+      expect(c.showWithholdingTaxModal).toBe(false);
+    });
+
+    it('explains a 403 in plain words and keeps the dialog open', () => {
+      custSvc.setWithholdingTaxExemption.mockReturnValue(throwError(() => ({ status: 403 })));
+      const c = make();
+      c.showWithholdingTaxModal = true;
+      c.saveWithholdingTaxExemption();
+      expect(c.cmdError).toContain('Only administrators');
+      expect(c.showWithholdingTaxModal).toBe(true);
+      expect(c.cmdWorking).toBe(false);
     });
   });
 

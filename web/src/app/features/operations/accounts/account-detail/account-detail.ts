@@ -13,6 +13,7 @@ import { MoneyPipe } from '../../../../shared/ui/money';
 import {
   AccountService, Account, Transaction, AccountCreateRequest, AccountHold, AccountHoldRequest, DepositProductSummary,
   InstalmentSchedule, InstalmentStatus, InterestCalculation, MaturityInstruction, PreclosureQuote, TermUnit, termError,
+  interestError, POSTING_PERIOD_NAMES,
 } from '../account.service';
 import { ProductService, DepositProduct } from '../../../products/product.service';
 import { TellerService, Teller, TellerSession } from '../../teller/teller.service';
@@ -73,6 +74,8 @@ export class AccountDetailComponent implements OnInit {
   private readonly router     = inject(Router);
   private readonly svc        = inject(AccountService);
   private readonly custSvc    = inject(CustomerService);
+  /** The holder's customer number, shown on the Customer card; null until loaded or when unreadable. */
+  customerNumber: string | null = null;
   private readonly http       = inject(HttpClient);
   private readonly productSvc = inject(ProductService);
   private readonly tellerSvc  = inject(TellerService);
@@ -226,6 +229,7 @@ export class AccountDetailComponent implements OnInit {
       next:  a  => {
         this.account = a;
         this.loading = false;
+        this.loadCustomerNumber(a.customerId);
         if (a.term) this.loadCustomerAccounts(a.customerId);
       },
       error: () => { this.error = 'Account not found.'; this.loading = false; },
@@ -243,6 +247,17 @@ export class AccountDetailComponent implements OnInit {
       }
       this.productSvc.getDepositProduct(product.id).subscribe({ next: p => { this.selectedProduct = p; } });
     }
+  }
+
+  /**
+   * The holder's customer number (e.g. CUST-000101) for the Customer card — the account carries only the customer's
+   * internal id. Until deposit open items W-2 the card showed the holder's name under "Customer ID".
+   */
+  private loadCustomerNumber(customerId: string): void {
+    this.custSvc.get(customerId).subscribe({
+      next: c => { this.customerNumber = c.externalId ?? null; },
+      error: () => { this.customerNumber = null; },
+    });
   }
 
   isTermType(type: string | null | undefined): boolean { return !!type && TERM_TYPES.has(type); }
@@ -539,6 +554,12 @@ export class AccountDetailComponent implements OnInit {
     });
   }
 
+  /** "month", "quarter", … — when savings interest is credited (deposit open items W). */
+  get postingPeriodName(): string {
+    const period = this.account?.savingsInterest?.postingPeriod;
+    return period ? POSTING_PERIOD_NAMES[period] : 'period';
+  }
+
   openPostInterestModal(): void {
     if (!this.account) return;
     this.interestPreview = null;
@@ -561,7 +582,7 @@ export class AccountDetailComponent implements OnInit {
         this.intLoaded = false;
         this.loadIntTxns();
       },
-      error: () => { this.modalError = 'Interest posting failed.'; this.modalWorking = false; },
+      error: err => { this.modalError = interestError(err, 'The interest could not be credited.'); this.modalWorking = false; },
     });
   }
 
@@ -651,7 +672,7 @@ export class AccountDetailComponent implements OnInit {
     this.modalWorking = true;
     this.svc.close(this.account.id).subscribe({
       next: () => { this.router.navigate(['..'], { relativeTo: this.route }); },
-      error: () => { this.modalError = 'Close failed. Ensure balance is zero.'; this.modalWorking = false; },
+      error: err => { this.modalError = interestError(err, 'Close failed. Ensure balance is zero.'); this.modalWorking = false; },
     });
   }
 

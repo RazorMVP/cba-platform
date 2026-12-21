@@ -411,3 +411,62 @@ test.describe('recurring deposit (GL PR 3e-2)', () => {
     expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
   });
 });
+
+/**
+ * Deposit open items W-2 — savings interest accrues nightly and is credited, net of withholding tax, at the end of
+ * the posting period. The savings account (0123456781) owes NGN 8,632.6066 to 14 Dec, credited on 31 Dec.
+ */
+test.describe('savings interest (deposit open items W-2)', () => {
+  test('the Interest tab shows what is owed and when it is credited', async ({ page }, info) => {
+    await openScreen(page, `/operations/accounts/${SAVINGS}`, theme(info));
+    await page.getByRole('button', { name: 'Interest' }).click();
+    await expect(page.locator('.interest-owed')).toContainText('credited at the end of each month');
+    await expect(page).toHaveScreenshot('account-savings-interest.png');
+  });
+
+  test('Post interest shows gross, tax and net, and posts the command alone', async ({ page }, info) => {
+    await openScreen(page, `/operations/accounts/${SAVINGS}`, theme(info));
+    await page.getByRole('button', { name: 'Interest' }).click();
+    await page.getByRole('button', { name: 'Post Interest' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Post interest' });
+    await expect(dialog).toContainText('Customer receives');
+    await expectRequest(
+      page, 'POST', `/api/v1/accounts/${SAVINGS}`,
+      () => dialog.getByRole('button', { name: 'Credit interest' }).click(),
+      {},
+      { exact: true, query: { command: 'postInterest' } },
+    );
+  });
+
+  test('looks right with the Post interest dialog open, and adds no accessibility findings', async ({ page }, info) => {
+    await openScreen(page, `/operations/accounts/${SAVINGS}`, theme(info));
+    await page.getByRole('button', { name: 'Interest' }).click();
+    await page.getByRole('button', { name: 'Post Interest' }).click();
+    await expect(page.getByRole('dialog', { name: 'Post interest' })).toContainText('Customer receives');
+    await expect(page).toHaveScreenshot('account-savings-post-interest-dialog.png');
+    const results = await new AxeBuilder({ page })
+      .include('.cdk-overlay-container')
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
+  });
+
+  test('the customer can be exempted from withholding tax: the request carries the flag alone', async ({ page }, info) => {
+    await openScreen(page, `/operations/customers/${CUSTOMER}`, theme(info));
+    await page.locator('.wht-change').click();
+    const dialog = page.getByRole('dialog', { name: 'Exempt from withholding tax' });
+    await expect(dialog).toContainText('Keep the evidence');
+    await expect(page).toHaveScreenshot('customer-withholding-tax-dialog.png');
+    const results = await new AxeBuilder({ page })
+      .include('.cdk-overlay-container')
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
+    await expectRequest(
+      page, 'PUT', `/api/v1/customers/${CUSTOMER}/withholding-tax-exemption`,
+      () => dialog.getByRole('button', { name: 'Exempt customer' }).click(),
+      { exempt: true },
+      { exact: true },
+    );
+  });
+});

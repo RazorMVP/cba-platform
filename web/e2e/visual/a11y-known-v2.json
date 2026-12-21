@@ -2,6 +2,9 @@
   "account-recurring-deposit": [
     "color-contrast | .btn-warning"
   ],
+  "account-savings": [
+    "color-contrast | .btn-warning"
+  ],
   "account-term-deposit": [
     "color-contrast | .btn-warning"
   ],

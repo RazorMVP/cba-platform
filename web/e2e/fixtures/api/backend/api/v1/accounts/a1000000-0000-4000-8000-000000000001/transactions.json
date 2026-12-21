@@ -1,0 +1,38 @@
+{
+  "data": {
+    "content": [
+      {
+        "id": "7a000000-0000-4000-8000-0000000000c1",
+        "accountId": "a1000000-0000-4000-8000-000000000001",
+        "accountNumber": "0123456781",
+        "transactionType": "INTEREST_CREDIT",
+        "amount": 18456.21,
+        "runningBalance": 1016861.09,
+        "currencyCode": "NGN",
+        "referenceNumber": "INT-0123456781-2026-11-30",
+        "description": "Interest credited",
+        "transactionDate": "2026-11-30T22:55:00Z",
+        "createdAt": "2026-11-30T22:55:00Z"
+      },
+      {
+        "id": "7a000000-0000-4000-8000-0000000000c2",
+        "accountId": "a1000000-0000-4000-8000-000000000001",
+        "accountNumber": "0123456781",
+        "transactionType": "INTEREST_CREDIT",
+        "amount": 17890.44,
+        "runningBalance": 980311.52,
+        "currencyCode": "NGN",
+        "referenceNumber": "INT-0123456781-2026-10-31",
+        "description": "Interest credited",
+        "transactionDate": "2026-10-31T22:55:00Z",
+        "createdAt": "2026-10-31T22:55:00Z"
+      }
+    ],
+    "totalElements": 2,
+    "totalPages": 1,
+    "size": 20,
+    "number": 0
+  },
+  "meta": {},
+  "errors": []
+}

@@ -212,6 +212,52 @@ public class ProductService {
         }
     }
 
+    /**
+     * A FIXED_DEPOSIT product's term rules: the range a deposit's term and amount must fall in, and the rate reduction
+     * on pre-closure. Other products have none — sending them is refused rather than stored and ignored.
+     */
+    private static void applyDepositTerm(DepositProduct p, DepositProductRequest r) {
+        boolean anyTermField = r.minDepositTerm() != null || r.maxDepositTerm() != null
+                || r.minDepositAmount() != null || r.maxDepositAmount() != null || r.preClosureRateReduction() != null;
+        if (r.accountType() != DepositAccountType.FIXED_DEPOSIT) {
+            if (anyTermField) {
+                throw CbaException.badRequest("TERM_ONLY_FOR_FIXED_DEPOSIT",
+                        "Deposit terms, amounts and pre-closure rates apply to FIXED_DEPOSIT products only");
+            }
+            p.setMinDepositTerm(null); p.setMinDepositTermType(null);
+            p.setMaxDepositTerm(null); p.setMaxDepositTermType(null);
+            p.setMinDepositAmount(null); p.setMaxDepositAmount(null);
+            p.setPreClosureRateReduction(null);
+            return;
+        }
+        requireTermType(r.minDepositTerm(), r.minDepositTermType(), "minDepositTerm");
+        requireTermType(r.maxDepositTerm(), r.maxDepositTermType(), "maxDepositTerm");
+        if (r.minDepositTerm() != null && r.maxDepositTerm() != null) {
+            java.time.LocalDate from = com.cba.common.time.BankTime.today();
+            if (com.cba.deposit.AccountApplicationRules.endOf(from, r.minDepositTerm(), r.minDepositTermType())
+                    .isAfter(com.cba.deposit.AccountApplicationRules.endOf(from, r.maxDepositTerm(), r.maxDepositTermType()))) {
+                throw CbaException.badRequest("INVALID_TERM_RANGE", "minDepositTerm is longer than maxDepositTerm");
+            }
+        }
+        if (r.minDepositAmount() != null && r.maxDepositAmount() != null
+                && r.minDepositAmount().compareTo(r.maxDepositAmount()) > 0) {
+            throw CbaException.badRequest("INVALID_AMOUNT_RANGE", "minDepositAmount is above maxDepositAmount");
+        }
+        p.setMinDepositTerm(r.minDepositTerm());
+        p.setMinDepositTermType(r.minDepositTerm() != null ? r.minDepositTermType() : null);
+        p.setMaxDepositTerm(r.maxDepositTerm());
+        p.setMaxDepositTermType(r.maxDepositTerm() != null ? r.maxDepositTermType() : null);
+        p.setMinDepositAmount(r.minDepositAmount());
+        p.setMaxDepositAmount(r.maxDepositAmount());
+        p.setPreClosureRateReduction(r.preClosureRateReduction());
+    }
+
+    private static void requireTermType(Integer term, LockInFrequencyType type, String field) {
+        if (term != null && type == null) {
+            throw CbaException.badRequest("INVALID_TERM_RANGE", field + " needs " + field + "Type (DAYS, WEEKS, MONTHS or YEARS)");
+        }
+    }
+
     private void applyDepositProductFields(DepositProduct p, DepositProductRequest r) {
         p.setName(r.name());
         p.setShortName(r.shortName().toUpperCase(Locale.ROOT));
@@ -236,6 +282,9 @@ public class ProductService {
         // Lock-in
         p.setLockinPeriodFrequency(r.lockinPeriodFrequency());
         p.setLockinPeriodFrequencyType(r.lockinPeriodFrequencyType());
+
+        // Term (FIXED_DEPOSIT products, PR 3a)
+        applyDepositTerm(p, r);
 
         // Withdrawal
         if (r.withdrawalFeeForTransfers() != null) p.setWithdrawalFeeForTransfers(r.withdrawalFeeForTransfers());

@@ -62,6 +62,14 @@ public class Account extends AuditableEntity {
     @Column(name = "last_transaction_date")
     private LocalDate lastTransactionDate;
 
+    /**
+     * Opened with a term ({@code deposit_account_terms}, PR 3a): its balance is a time deposit (GL 2002), it earns
+     * no savings interest, and while the term runs no money moves in or out except through the term itself.
+     * FIXED_DEPOSIT accounts opened before 3a are false and keep behaving as savings accounts.
+     */
+    @Column(name = "term_deposit", nullable = false)
+    private boolean termDeposit;
+
     public void credit(BigDecimal amount) {
         this.balance = this.balance.add(amount);
         this.lastTransactionDate = BankTime.today();

@@ -1,0 +1,207 @@
+package com.cba.account.term;
+
+import com.cba.account.Account;
+import com.cba.account.AccountGlPosting;
+import com.cba.account.AccountRepository;
+import com.cba.account.AccountService;
+import com.cba.account.AccountStatus;
+import com.cba.account.Transaction;
+import com.cba.account.TransactionRepository;
+import com.cba.account.TransactionType;
+import com.cba.account.dto.AccountResponse;
+import com.cba.audit.AuditLogService;
+import com.cba.audit.AuditValues;
+import com.cba.common.exception.CbaException;
+import com.cba.common.reference.ReferenceKind;
+import com.cba.common.reference.ReferenceNumbers;
+import com.cba.common.time.BankTime;
+import com.cba.deposit.AccountApplicationRules;
+import com.cba.notification.AccountEvent;
+import com.cba.product.DaysInYearType;
+import com.cba.teller.TellerService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Term deposits on the deposit-account engine (GL posting PR 3a; plan docs/plans/2026-12-21-gl-pr3-term-deposits.md).
+ *
+ * <p><b>Activation (D5a)</b> funds the deposit once, with exactly its principal, from the customer's own account or
+ * teller cash, and starts the term that day. Until maturity the account takes no money in or out
+ * ({@code TERM_DEPOSIT_LOCKED}, {@link AccountService#requireDebitUnrestricted}).
+ *
+ * <p><b>Accrual</b> runs nightly: interest for every day held at the booked rate is owed, not paid — DR interest
+ * expense / CR Interest Payable (GL 2003); IFRS 9 §4.2.1 and Appendix A (amortised cost). It is computed as the
+ * cumulative interest from the start date to the day accrued through, so a rerun or a missed night posts exactly the
+ * difference and rounding never drifts.
+ */
+@Service
+@RequiredArgsConstructor
+@Slf4j
+public class TermDepositService {
+
+    private final AccountRepository accountRepository;
+    private final DepositAccountTermRepository termRepository;
+    private final AccountService accountService;
+    private final AccountGlPosting accountGlPosting;
+    private final TellerService tellerService;
+    private final TransactionRepository transactionRepository;
+    private final ReferenceNumbers referenceNumbers;
+    private final AuditLogService auditLogService;
+    private final ApplicationEventPublisher eventPublisher;
+
+    /** How a term deposit's principal comes in at activation: one of the two. */
+    public record ActivateRequest(UUID fundingAccountId, UUID tellerSessionId) {}
+
+    /**
+     * {@code ?command=activate}. An account without a term activates as before; a term deposit must be funded.
+     */
+    @Transactional
+    public AccountResponse activate(UUID accountId, ActivateRequest request, String actor) {
+        Account peek = accountRepository.findById(accountId).orElseThrow(() -> CbaException.notFound("Account", accountId));
+        if (!peek.isTermDeposit()) return accountService.activateAccount(accountId);
+
+        UUID fundingId = request == null ? null : request.fundingAccountId();
+        UUID sessionId = request == null ? null : request.tellerSessionId();
+        if ((fundingId == null) == (sessionId == null)) {
+            throw CbaException.badRequest("FUNDING_REQUIRED",
+                    "A term deposit is activated with its principal: send exactly one of fundingAccountId or tellerSessionId");
+        }
+        // Lock both accounts in id order, as transfers do, so two activations can't deadlock.
+        if (fundingId != null && fundingId.compareTo(accountId) < 0) lock(fundingId);
+        Account deposit = lock(accountId);
+        if (fundingId != null && fundingId.compareTo(accountId) > 0) lock(fundingId);
+
+        if (deposit.getStatus() != AccountStatus.APPROVED) {
+            throw CbaException.badRequest("INVALID_TRANSITION",
+                    "Only APPROVED accounts can be activated (current: " + deposit.getStatus() + ")");
+        }
+        DepositAccountTerm term = termRepository.findFirstByAccountIdAndStatusIn(accountId, List.of(DepositAccountTerm.Status.PENDING))
+                .orElseThrow(() -> CbaException.conflict("INVALID_ACCOUNT_STATE",
+                        "Account " + deposit.getAccountNumber() + " has no term waiting to start"));
+
+        LocalDate today = BankTime.today();
+        BigDecimal principal = term.getPrincipal();
+        String reference = referenceNumbers.next(ReferenceKind.TRANSACTION);
+        String description = "Term deposit " + deposit.getAccountNumber() + " funded";
+        String source;
+        BigDecimal depositBefore = deposit.getBalance();
+        if (fundingId != null) {
+            Account funding = accountRepository.findById(fundingId).orElseThrow(() -> CbaException.notFound("Account", fundingId));
+            if (funding.getId().equals(deposit.getId())
+                    || !funding.getCustomer().getId().equals(deposit.getCustomer().getId())) {
+                throw CbaException.badRequest("FUNDING_ACCOUNT_NOT_OWN",
+                        "A term deposit is funded from another account of the same customer");
+            }
+            if (!funding.getCurrencyCode().equals(deposit.getCurrencyCode())) {
+                throw CbaException.badRequest("CURRENCY_MISMATCH",
+                        "The funding account is in " + funding.getCurrencyCode() + "; the deposit is in " + deposit.getCurrencyCode());
+            }
+            // The withdrawal rules apply to the source: status, lock-in, its own term, holds, floor.
+            AccountService.BalanceChange debit = accountService.debitForSubledger(fundingId, principal,
+                    TransactionType.TERM_DEPOSIT_FUNDING, "To term deposit " + deposit.getAccountNumber(), reference, actor);
+            credit(deposit, principal, "From " + funding.getAccountNumber(), reference, actor);
+            accountGlPosting.postTermDepositFunding(debit.account(), debit.before(), deposit, depositBefore, today,
+                    description, reference);
+            source = "ACCOUNT";
+        } else {
+            tellerService.recordTermDepositCash(sessionId, principal, deposit, description);
+            credit(deposit, principal, "Teller cash", reference, actor);
+            accountGlPosting.postCashMovement(deposit, depositBefore, today, description, reference);
+            source = "CASH";
+        }
+
+        deposit.setStatus(AccountStatus.ACTIVE);
+        accountRepository.save(deposit);
+        term.setStatus(DepositAccountTerm.Status.ACTIVE);
+        term.setStartDate(today);
+        term.setMaturityDate(AccountApplicationRules.endOf(today, term.getDepositPeriod(), term.getDepositPeriodType()));
+        term.setInterestAccruedThrough(today);
+        termRepository.save(term);
+
+        auditLogService.log("ACCOUNT", accountId.toString(), "ACTIVATED", AuditValues.text(AccountStatus.APPROVED.name()),
+                AuditValues.of("status", AccountStatus.ACTIVE, "principal", principal, "fundedBy", source,
+                        "fundingAccountId", fundingId, "startDate", today, "maturityDate", term.getMaturityDate()));
+        eventPublisher.publishEvent(new AccountEvent(this, deposit.getId(), AccountEvent.Type.OPENED));
+        log.info("Term deposit {} activated: {} {} until {}", deposit.getAccountNumber(), principal,
+                deposit.getCurrencyCode(), term.getMaturityDate());
+        return accountService.getAccount(accountId);
+    }
+
+    /**
+     * Accrues a running term's interest through {@code businessDate} (never past maturity) and posts the difference
+     * from what was already accrued. A rerun for the same date posts nothing.
+     *
+     * @return the amount posted (zero when nothing was due)
+     */
+    @Transactional
+    public BigDecimal accrueThrough(DepositAccountTerm term, LocalDate businessDate) {
+        if (term.getStatus() != DepositAccountTerm.Status.ACTIVE) return BigDecimal.ZERO;
+        LocalDate through = businessDate.isAfter(term.getMaturityDate()) ? term.getMaturityDate() : businessDate;
+        if (!through.isAfter(term.getInterestAccruedThrough())) return BigDecimal.ZERO;
+
+        BigDecimal target = interestFor(term, through);
+        BigDecimal delta = target.subtract(term.getInterestAccrued());
+        term.setInterestAccrued(target);
+        term.setInterestAccruedThrough(through);
+        termRepository.save(term);
+        if (delta.signum() != 0) {
+            Account account = term.getAccount();
+            accountGlPosting.postTermInterestAccrual(account, delta, businessDate,
+                    "Term deposit interest accrual " + account.getAccountNumber(),
+                    "TDI-" + account.getAccountNumber() + "-" + through);
+        }
+        return delta;
+    }
+
+    /**
+     * Interest from the start date to {@code through}: principal × booked rate × days / days in the year, the year
+     * from the product's basis. ACTUAL counts each night in the calendar year it starts in, at that year's length,
+     * so a leap year's nights earn 1/366.
+     */
+    static BigDecimal interestFor(DepositAccountTerm term, LocalDate through) {
+        BigDecimal perYear = term.getPrincipal().multiply(term.getBookedRate())
+                .divide(BigDecimal.valueOf(100), 12, RoundingMode.HALF_UP);
+        DaysInYearType basis = term.getAccount().getProduct().getDaysInYearType();
+        LocalDate cursor = term.getStartDate();
+        BigDecimal total = BigDecimal.ZERO;
+        if (basis == null || basis == DaysInYearType.ACTUAL) {
+            while (cursor.isBefore(through)) {
+                LocalDate nextYear = LocalDate.of(cursor.getYear() + 1, 1, 1);
+                LocalDate segmentEnd = through.isBefore(nextYear) ? through : nextYear;
+                total = total.add(perYear.multiply(BigDecimal.valueOf(ChronoUnit.DAYS.between(cursor, segmentEnd)))
+                        .divide(BigDecimal.valueOf(cursor.lengthOfYear()), 12, RoundingMode.HALF_UP));
+                cursor = segmentEnd;
+            }
+        } else {
+            int year = switch (basis) {
+                case DAYS_360 -> 360;
+                case DAYS_364 -> 364;
+                default -> 365;
+            };
+            total = perYear.multiply(BigDecimal.valueOf(ChronoUnit.DAYS.between(cursor, through)))
+                    .divide(BigDecimal.valueOf(year), 12, RoundingMode.HALF_UP);
+        }
+        return total.setScale(4, RoundingMode.HALF_UP);
+    }
+
+    private Account lock(UUID id) {
+        return accountRepository.findByIdWithLock(id).orElseThrow(() -> CbaException.notFound("Account", id));
+    }
+
+    private void credit(Account deposit, BigDecimal amount, String description, String reference, String actor) {
+        deposit.credit(amount);
+        accountRepository.save(deposit);
+        transactionRepository.save(Transaction.of(deposit, TransactionType.TERM_DEPOSIT_FUNDING, amount,
+                deposit.getBalance(), description, reference, actor));
+    }
+}

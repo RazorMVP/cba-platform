@@ -7,6 +7,9 @@ import com.cba.account.AccountStatus;
 import com.cba.account.Transaction;
 import com.cba.account.TransactionRepository;
 import com.cba.account.TransactionType;
+import com.cba.account.term.DepositAccountTerm;
+import com.cba.account.term.DepositAccountTermRepository;
+import com.cba.account.term.TermDepositService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.batch.core.Job;
@@ -48,6 +51,10 @@ import java.util.Map;
  *
  * <p>Paging is safe here: the job changes balances, never status, so the ACTIVE
  * result set doesn't shift under the reader.
+ *
+ * <p>Term deposits (PR 3a) earn no savings interest: a second step accrues each running term's interest at its
+ * booked rate to Interest Payable (GL 2003) — owed, not credited, until maturity (IFRS 9 §4.2.1) — through
+ * {@link TermDepositService#accrueThrough}, which posts only what wasn't accrued yet, so a rerun posts nothing.
  */
 @Configuration
 @RequiredArgsConstructor
@@ -57,15 +64,56 @@ public class InterestAccrualJob {
     private final AccountRepository accountRepository;
     private final TransactionRepository transactionRepository;
     private final AccountGlPosting accountGlPosting;
+    private final DepositAccountTermRepository termRepository;
+    private final TermDepositService termDepositService;
 
     record AccrualResult(Account account, BigDecimal interestAmount) {}
 
     @Bean("interestAccrualBatchJob")
     public Job interestAccrualJob(JobRepository jobRepository,
-                                   Step interestAccrualStep) {
+                                   Step interestAccrualStep,
+                                   Step termDepositAccrualStep) {
         return new JobBuilder("interestAccrualJob", jobRepository)
                 .start(interestAccrualStep)
+                .next(termDepositAccrualStep)
                 .build();
+    }
+
+    @Bean
+    public Step termDepositAccrualStep(JobRepository jobRepository,
+                                       PlatformTransactionManager transactionManager) {
+        return new StepBuilder("termDepositAccrualStep", jobRepository)
+                .<DepositAccountTerm, DepositAccountTerm>chunk(100, transactionManager)
+                .reader(activeTermReader())
+                .writer(termAccrualWriter(null))
+                .build();
+    }
+
+    @Bean
+    @StepScope
+    public RepositoryItemReader<DepositAccountTerm> activeTermReader() {
+        return new RepositoryItemReaderBuilder<DepositAccountTerm>()
+                .name("activeTermReader")
+                .repository(termRepository)
+                .methodName("findByStatus")
+                .arguments(DepositAccountTerm.Status.ACTIVE)
+                .sorts(Map.of("id", Sort.Direction.ASC))
+                .pageSize(100)
+                .build();
+    }
+
+    @Bean
+    @StepScope
+    public ItemWriter<DepositAccountTerm> termAccrualWriter(
+            @Value("#{jobParameters['" + CobJobDefinition.BUSINESS_DATE + "']}") String businessDateParam) {
+        LocalDate businessDate = CobJobDefinition.businessDate(businessDateParam);
+        return terms -> {
+            int posted = 0;
+            for (DepositAccountTerm term : terms) {
+                if (termDepositService.accrueThrough(term, businessDate).signum() != 0) posted++;
+            }
+            log.info("Term deposit accrual: {} of {} terms posted for {}", posted, terms.size(), businessDate);
+        };
     }
 
     @Bean
@@ -97,6 +145,9 @@ public class InterestAccrualJob {
         return account -> {
             if (account.getBalance().compareTo(BigDecimal.ZERO) <= 0) return null;
             if (account.getProduct() == null) return null;
+            // A term deposit's interest accrues at its booked rate in termDepositAccrualStep, never as savings
+            // interest at the product's current rate (PR 3a).
+            if (account.isTermDeposit()) return null;
 
             BigDecimal annualRate = account.getProduct().getInterestRate();
             if (annualRate == null || annualRate.compareTo(BigDecimal.ZERO) == 0) return null;

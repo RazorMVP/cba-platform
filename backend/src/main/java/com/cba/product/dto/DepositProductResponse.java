@@ -54,7 +54,16 @@ public record DepositProductResponse(
         // Charges
         List<ChargeRef> charges,
 
-        boolean active
+        boolean active,
+
+        // Term (FIXED_DEPOSIT products, PR 3a)
+        Integer minDepositTerm,
+        LockInFrequencyType minDepositTermType,
+        Integer maxDepositTerm,
+        LockInFrequencyType maxDepositTermType,
+        BigDecimal minDepositAmount,
+        BigDecimal maxDepositAmount,
+        BigDecimal preClosureRateReduction
 ) {
     public record GlAccountRef(UUID id, String glCode, String name) {
         public static GlAccountRef of(GlAccount a) {
@@ -89,7 +98,11 @@ public record DepositProductResponse(
                 GlAccountRef.of(p.getWriteOffAccount()),
                 GlAccountRef.of(p.getOverdraftPortfolioControlAccount()),
                 p.getCharges().stream().map(ChargeRef::of).toList(),
-                p.isActive()
+                p.isActive(),
+                p.getMinDepositTerm(), p.getMinDepositTermType(),
+                p.getMaxDepositTerm(), p.getMaxDepositTermType(),
+                p.getMinDepositAmount(), p.getMaxDepositAmount(),
+                p.getPreClosureRateReduction()
         );
     }
 }

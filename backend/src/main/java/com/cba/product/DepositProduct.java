@@ -83,6 +83,32 @@ public class DepositProduct extends AuditableEntity {
     @Column(name = "lockin_period_frequency_type", length = 20)
     private LockInFrequencyType lockinPeriodFrequencyType;
 
+    // ── Term (FIXED_DEPOSIT products, PR 3a) ─────────────────────────
+
+    @Column(name = "min_deposit_term")
+    private Integer minDepositTerm;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "min_deposit_term_type", length = 10)
+    private LockInFrequencyType minDepositTermType;
+
+    @Column(name = "max_deposit_term")
+    private Integer maxDepositTerm;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "max_deposit_term_type", length = 10)
+    private LockInFrequencyType maxDepositTermType;
+
+    @Column(name = "min_deposit_amount", precision = 19, scale = 4)
+    private BigDecimal minDepositAmount;
+
+    @Column(name = "max_deposit_amount", precision = 19, scale = 4)
+    private BigDecimal maxDepositAmount;
+
+    /** Percentage points off the booked rate when a deposit is closed early (D3a, floored at 0). */
+    @Column(name = "pre_closure_rate_reduction", precision = 8, scale = 4)
+    private BigDecimal preClosureRateReduction;
+
     // ── Withdrawal settings ──────────────────────────────────────────
 
     @Column(name = "withdrawal_fee_for_transfers", nullable = false)

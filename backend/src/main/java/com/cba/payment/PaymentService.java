@@ -342,6 +342,9 @@ public class PaymentService {
             throw CbaException.badRequest("ACCOUNT_NOT_ACTIVE",
                 "Source account " + account.getAccountNumber() + " is not active");
         }
+        // Lock-in and a running term deposit: a transfer skipped both until PR 3a, so money could leave a
+        // locked-in account by transfer though not by withdrawal.
+        accountService.requireDebitUnrestricted(account);
     }
 
     private void validateAccountActive(Account account) {
@@ -349,6 +352,7 @@ public class PaymentService {
             throw CbaException.badRequest("ACCOUNT_NOT_ACTIVE",
                 "Destination account " + account.getAccountNumber() + " is not active");
         }
+        accountService.requireCreditUnrestricted(account);
     }
 
     private UUID min(UUID a, UUID b) { return a.compareTo(b) <= 0 ? a : b; }

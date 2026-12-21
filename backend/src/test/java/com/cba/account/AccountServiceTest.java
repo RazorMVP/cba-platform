@@ -85,6 +85,7 @@ class AccountServiceTest {
         product.setId(productId);
         product.setName("Standard Savings");
         product.setShortName("SAVI");
+        product.setAccountType(com.cba.product.DepositAccountType.SAVINGS);
         product.setCurrencyCode("USD");
         product.setMinimumBalance(BigDecimal.ZERO);
         product.setInterestRate(new BigDecimal("5.00"));

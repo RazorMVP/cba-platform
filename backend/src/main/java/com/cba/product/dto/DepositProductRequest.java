@@ -78,5 +78,15 @@ public record DepositProductRequest(
         UUID overdraftPortfolioControlAccountId,
 
         // ── Charges ──────────────────────────────────────────────────
-        List<UUID> chargeIds
+        List<UUID> chargeIds,
+
+        // ── Term (FIXED_DEPOSIT products only, PR 3a) ────────────────
+        @Min(1) Integer minDepositTerm,
+        LockInFrequencyType minDepositTermType,
+        @Min(1) Integer maxDepositTerm,
+        LockInFrequencyType maxDepositTermType,
+        @DecimalMin("0.00") BigDecimal minDepositAmount,
+        @DecimalMin("0.00") BigDecimal maxDepositAmount,
+        /** Percentage points off the booked rate on pre-closure. */
+        @DecimalMin("0.00") @DecimalMax("100.00") BigDecimal preClosureRateReduction
 ) {}

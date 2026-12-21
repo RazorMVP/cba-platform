@@ -57,5 +57,9 @@ public record AccountResponse(
             java.util.UUID maturityTargetAccountId,
             BigDecimal interestAccrued,
             LocalDate interestAccruedThrough,
-            int renewalCount) {}
+            int renewalCount,
+            /** When the term ended (maturity or pre-closure); null while it runs. */
+            LocalDate closedOn,
+            /** The rate the interest was paid at: booked at maturity, the penal rate on pre-closure. */
+            BigDecimal paidRate) {}
 }

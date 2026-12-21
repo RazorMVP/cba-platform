@@ -1,21 +1,14 @@
 package com.cba.account.term;
 
 import com.cba.account.Account;
-import com.cba.account.AccountGlPosting;
 import com.cba.account.AccountRepository;
 import com.cba.account.AccountService;
 import com.cba.account.AccountStatus;
-import com.cba.account.Transaction;
-import com.cba.account.TransactionRepository;
-import com.cba.account.TransactionType;
 import com.cba.audit.AuditLogService;
 import com.cba.audit.AuditValues;
 import com.cba.common.exception.CbaException;
-import com.cba.common.reference.ReferenceKind;
-import com.cba.common.reference.ReferenceNumbers;
 import com.cba.deposit.AccountApplicationRules;
 import com.cba.product.DepositProduct;
-import com.cba.system.GlobalConfigurationRepository;
 import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -24,9 +17,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDate;
-import java.util.Currency;
 import java.util.UUID;
 
 /**
@@ -52,17 +43,11 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class TermMaturityService {
 
-    static final String WITHHOLDING_TAX_CONFIG = "withholding-tax-on-deposit-interest";
-    private static final String ACTOR = "system";
-
     private final AccountRepository accountRepository;
     private final DepositAccountTermRepository termRepository;
     private final AccountService accountService;
     private final TermDepositService termDepositService;
-    private final AccountGlPosting accountGlPosting;
-    private final TransactionRepository transactionRepository;
-    private final ReferenceNumbers referenceNumbers;
-    private final GlobalConfigurationRepository globalConfigRepository;
+    private final TermPayouts payouts;
     private final AuditLogService auditLogService;
     private final EntityManager entityManager;
 
@@ -88,25 +73,14 @@ public class TermMaturityService {
 
         termDepositService.accrueThrough(term, businessDate);
         term.setStatus(DepositAccountTerm.Status.MATURED);
+        term.setClosedOn(term.getMaturityDate());
+        term.setPaidRate(term.getBookedRate());
         termRepository.saveAndFlush(term);
 
         String number = deposit.getAccountNumber();
         BigDecimal interest = term.getInterestAccrued();
-        if (interest.signum() > 0) {
-            BigDecimal before = deposit.getBalance();
-            String reference = "TDP-" + number + "-" + term.getMaturityDate();
-            change(deposit, interest, TransactionType.TERM_INTEREST_CREDIT, "Term deposit interest", reference);
-            accountGlPosting.postTermInterestPayout(deposit, before, businessDate,
-                    "Term deposit " + number + " interest paid at maturity", reference);
-        }
-        BigDecimal tax = withholdingTax(deposit, interest);
-        if (tax.signum() > 0) {
-            BigDecimal before = deposit.getBalance();
-            String reference = "WHT-" + number + "-" + term.getMaturityDate();
-            change(deposit, tax.negate(), TransactionType.WITHHOLDING_TAX, "Withholding tax on interest", reference);
-            accountGlPosting.postWithholdingTax(deposit, before, businessDate,
-                    "Withholding tax on term deposit " + number + " interest", reference);
-        }
+        BigDecimal tax = payouts.payInterest(deposit, interest, businessDate, String.valueOf(term.getMaturityDate()),
+                "at maturity");
         BigDecimal netInterest = interest.subtract(tax);
 
         DepositAccountTerm.MaturityInstruction instruction = term.getMaturityInstruction();
@@ -117,14 +91,14 @@ public class TermMaturityService {
         switch (applied) {
             case HOLD -> { }
             case TRANSFER_TO_SAVINGS -> {
-                payOut(deposit, term.getMaturityTargetAccountId(), deposit.getBalance(), businessDate);
+                payouts.payOut(deposit, term.getMaturityTargetAccountId(), deposit.getBalance(), businessDate, "at maturity");
                 deposit.setStatus(AccountStatus.CLOSED);
                 deposit.setClosedDate(businessDate);
                 accountRepository.save(deposit);
             }
             case RENEW_PRINCIPAL -> {
                 if (netInterest.signum() > 0) {
-                    payOut(deposit, term.getMaturityTargetAccountId(), netInterest, businessDate);
+                    payouts.payOut(deposit, term.getMaturityTargetAccountId(), netInterest, businessDate, "at maturity");
                 }
                 renewed = renew(term, term.getPrincipal(), businessDate);
             }
@@ -161,7 +135,7 @@ public class TermMaturityService {
         if (paysOut) {
             if (term.getMaturityTargetAccountId() == null) return "MATURITY_TARGET_REQUIRED";
             if (accountService.activeHolds(deposit.getId()).signum() > 0) return "ACCOUNT_HAS_ACTIVE_HOLDS";
-            String target = targetRefusal(deposit, term.getMaturityTargetAccountId());
+            String target = payouts.targetRefusal(deposit, term.getMaturityTargetAccountId());
             if (target != null) return target;
         }
         return switch (instruction) {
@@ -170,18 +144,6 @@ public class TermMaturityService {
                     renewalRefusal(term, deposit.getProduct(), term.getPrincipal().add(netInterest));
             default -> null;
         };
-    }
-
-    private String targetRefusal(Account deposit, UUID targetId) {
-        Account target = accountRepository.findById(targetId).orElse(null);
-        if (target == null
-                || !target.getCustomer().getId().equals(deposit.getCustomer().getId())
-                || !target.getCurrencyCode().equals(deposit.getCurrencyCode())
-                || target.isTermDeposit()) {
-            return "INVALID_MATURITY_TARGET";
-        }
-        if (target.getStatus() != AccountStatus.ACTIVE) return "MATURITY_TARGET_NOT_ACTIVE";
-        return null;
     }
 
     /** A renewal is a new deposit on the product's terms today: the product must still offer it. */
@@ -198,17 +160,6 @@ public class TermMaturityService {
             return e.getErrorCode();
         }
         return null;
-    }
-
-    /** Moves {@code amount} from the matured deposit to its target; one journal, tagged with the deposit. */
-    private void payOut(Account deposit, UUID targetId, BigDecimal amount, LocalDate date) {
-        String reference = referenceNumbers.next(ReferenceKind.TRANSACTION);
-        BigDecimal depositBefore = deposit.getBalance();
-        change(deposit, amount.negate(), TransactionType.MATURITY_TRANSFER, "Matured term deposit paid out", reference);
-        AccountService.BalanceChange credit = accountService.creditForSubledger(targetId, amount,
-                TransactionType.MATURITY_TRANSFER, "Matured term deposit " + deposit.getAccountNumber(), reference, ACTOR);
-        accountGlPosting.postMaturityTransfer(deposit, depositBefore, credit.account(), credit.before(), date,
-                "Term deposit " + deposit.getAccountNumber() + " paid out at maturity", reference);
     }
 
     /** The next term on the same account: same period, the product's rate on the maturity date (D1a). */
@@ -236,31 +187,5 @@ public class TermMaturityService {
             termDepositService.accrueThrough(saved, businessDate);
         }
         return saved;
-    }
-
-    /** Withholding tax on {@code interest}, in the currency's minor units; zero when exempt or switched off. */
-    BigDecimal withholdingTax(Account deposit, BigDecimal interest) {
-        if (interest.signum() <= 0 || deposit.getCustomer().isWithholdingTaxExempt()) return BigDecimal.ZERO;
-        long percent = globalConfigRepository.findByName(WITHHOLDING_TAX_CONFIG)
-                .filter(c -> c.isEnabled() && c.getNumericValue() != null)
-                .map(com.cba.system.GlobalConfiguration::getNumericValue)
-                .orElse(0L);
-        if (percent <= 0) return BigDecimal.ZERO;
-        int digits = Math.max(0, Currency.getInstance(deposit.getCurrencyCode()).getDefaultFractionDigits());
-        return interest.multiply(BigDecimal.valueOf(percent))
-                .divide(BigDecimal.valueOf(100), digits, RoundingMode.HALF_UP);
-    }
-
-    /** A change to the matured deposit's own balance (positive = credit), with its customer transaction. */
-    private void change(Account deposit, BigDecimal signedAmount, TransactionType type, String description,
-                        String reference) {
-        if (signedAmount.signum() >= 0) {
-            deposit.credit(signedAmount);
-        } else {
-            deposit.debit(signedAmount.negate(), deposit.getBalance());
-        }
-        accountRepository.save(deposit);
-        transactionRepository.save(Transaction.of(deposit, type, signedAmount.abs(), deposit.getBalance(),
-                description, reference, ACTOR));
     }
 }

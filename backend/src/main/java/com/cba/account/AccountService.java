@@ -417,6 +417,11 @@ public class AccountService {
         return account.getBalance().subtract(onHold).subtract(account.computeEffectiveFloor());
     }
 
+    /** The product lock-in's end date while it is enforced and still running; otherwise null (term pre-closure, 3c). */
+    public LocalDate lockinEnds(Account account) {
+        return lockinExpiry(account);
+    }
+
     /** The lock-in end date when lock-in is enforced and still running; otherwise null. */
     private LocalDate lockinExpiry(Account account) {
         if (!isConfigEnabled("enforce-lockin-period-withdrawal")) return null;
@@ -1133,7 +1138,7 @@ public class AccountService {
         return new AccountResponse.Term(t.getStatus().name(), t.getPrincipal(), t.getBookedRate(),
                 t.getDepositPeriod(), t.getDepositPeriodType().name(), t.getStartDate(), t.getMaturityDate(),
                 t.getMaturityInstruction().name(), t.getMaturityTargetAccountId(), t.getInterestAccrued(),
-                t.getInterestAccruedThrough(), t.getRenewalCount());
+                t.getInterestAccruedThrough(), t.getRenewalCount(), t.getClosedOn(), t.getPaidRate());
     }
 
     private AccountHoldResponse toHoldResponse(AccountHold h) {

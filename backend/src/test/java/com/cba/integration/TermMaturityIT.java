@@ -68,6 +68,10 @@ class TermMaturityIT extends AbstractIntegrationTest {
 
         assertThat(termStatus(fd)).isEqualTo("MATURED");
         assertThat(accrued(fd)).as("a full year at 5 %").isEqualByComparingTo("250.0000");
+        assertThat(jdbc.queryForObject("SELECT closed_on FROM deposit_account_terms WHERE account_id = ?",
+                LocalDate.class, fd)).isEqualTo(MATURITY);
+        assertThat(jdbc.queryForObject("SELECT paid_rate = booked_rate FROM deposit_account_terms WHERE account_id = ?",
+                Boolean.class, fd)).as("paid at the booked rate").isTrue();
         assertThat(balance(fd)).as("5,000 + 250 − 25").isEqualByComparingTo("5225.00");
         assertThat(txAmount(fd, "TERM_INTEREST_CREDIT")).isEqualByComparingTo("250.00");
         assertThat(txAmount(fd, "WITHHOLDING_TAX")).isEqualByComparingTo("25.00");

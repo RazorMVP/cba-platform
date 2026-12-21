@@ -42,6 +42,14 @@ public class AccountController {
 
     private final AccountService accountService;
     private final com.cba.account.term.TermDepositService termDepositService;
+    private final com.cba.account.term.TermPreclosureService termPreclosureService;
+
+    /**
+     * Body of {@code POST /accounts/{id}?command=}: {@code activate} of a term deposit takes exactly one of
+     * {@code fundingAccountId} / {@code tellerSessionId}; {@code prematureClose} takes {@code reason} and optionally
+     * {@code targetAccountId}. Other commands take no body.
+     */
+    public record AccountCommandRequest(UUID fundingAccountId, UUID tellerSessionId, UUID targetAccountId, String reason) {}
 
     @GetMapping("/template")
     @PreAuthorize("hasAnyRole('ADMIN', 'TELLER')")
@@ -99,19 +107,24 @@ public class AccountController {
 
     @PostMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'TELLER')")
-    @Operation(summary = "Execute account lifecycle command (approve, activate, reject, reactivate)")
+    @Operation(summary = "Execute account lifecycle command (approve, activate, reject, reactivate, postInterest, prematureClose)")
     public ResponseEntity<ApiResponse<AccountResponse>> executeCommand(
             @PathVariable UUID id,
             @RequestParam String command,
             @io.swagger.v3.oas.annotations.parameters.RequestBody(description =
                     "activate a term deposit: exactly one of fundingAccountId (the customer's own account, same currency) "
-                    + "or tellerSessionId (cash at an open till); other commands and accounts take no body")
-            @RequestBody(required = false) com.cba.account.term.TermDepositService.ActivateRequest body,
+                    + "or tellerSessionId (cash at an open till). prematureClose: reason (required) and targetAccountId "
+                    + "(optional — the customer's account the money goes to; without it the money stays in the deposit). "
+                    + "Other commands take no body")
+            @RequestBody(required = false) AccountCommandRequest body,
             org.springframework.security.core.Authentication auth) {
         String actor = auth != null ? auth.getName() : "system";
         AccountResponse response = switch (command.toLowerCase(Locale.ROOT)) {
             case "approve"      -> accountService.approveAccount(id);
-            case "activate"     -> termDepositService.activate(id, body, actor);
+            case "activate"     -> termDepositService.activate(id, body == null ? null
+                    : new com.cba.account.term.TermDepositService.ActivateRequest(body.fundingAccountId(), body.tellerSessionId()), actor);
+            case "prematureclose" -> termPreclosureService.preclose(id, body == null ? null
+                    : new com.cba.account.term.TermPreclosureService.PrecloseRequest(body.targetAccountId(), body.reason()), actor);
             case "reject"       -> accountService.rejectAccount(id);
             case "reactivate"   -> accountService.reactivateAccount(id);
             case "postinterest" -> accountService.postInterest(id);
@@ -119,6 +132,16 @@ public class AccountController {
                                        "UNKNOWN_COMMAND", "Unknown command: " + command);
         };
         return ResponseEntity.ok(ApiResponse.ok(response));
+    }
+
+    @GetMapping("/{id}/term/preclosure-quote")
+    @PreAuthorize("hasAnyRole('ADMIN','TELLER') or (hasRole('CUSTOMER') and @customerAccess.isAccountOwner(#id))")
+    @Operation(summary = "What closing a term deposit early would pay on a date (default today); nothing is posted")
+    public ResponseEntity<ApiResponse<com.cba.account.term.TermPreclosureService.PreclosureQuote>> preclosureQuote(
+            @PathVariable UUID id,
+            @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(
+                    iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate date) {
+        return ResponseEntity.ok(ApiResponse.ok(termPreclosureService.quote(id, date)));
     }
 
     @PutMapping("/{id}/term/maturity-instruction")

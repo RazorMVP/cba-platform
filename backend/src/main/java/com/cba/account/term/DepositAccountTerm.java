@@ -104,4 +104,12 @@ public class DepositAccountTerm extends AuditableEntity {
 
     @Column(name = "renewal_count", nullable = false)
     private int renewalCount;
+
+    /** When the term ended: its maturity date, or the pre-closure date (3c). Null while it runs. */
+    @Column(name = "closed_on")
+    private LocalDate closedOn;
+
+    /** The rate the interest was paid at: the booked rate at maturity, the penal rate on pre-closure (3c). */
+    @Column(name = "paid_rate", precision = 8, scale = 4)
+    private BigDecimal paidRate;
 }

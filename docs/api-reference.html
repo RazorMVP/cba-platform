@@ -997,7 +997,7 @@ Where:
 <details class="endpoint">
   <summary>
     <span class="method post">POST</span>
-    <span class="endpoint-path">/api/v1/accounts/{id}?command=approve|activate|reject|reactivate</span>
+    <span class="endpoint-path">/api/v1/accounts/{id}?command=approve|activate|reject|reactivate|prematureClose</span>
     <span class="endpoint-summary">Execute account lifecycle command</span>
   </summary>
   <div class="endpoint-body">
@@ -1019,8 +1019,9 @@ Where:
 { "data": { "id": "fd-uuid", "status": "ACTIVE", "balance": 5000.0000,
   "term": { "status": "ACTIVE", "principal": 5000.0000, "bookedRate": 10.0000, "depositPeriod": 12, "depositPeriodType": "MONTHS",
             "startDate": "2026-12-21", "maturityDate": "2027-12-21", "maturityInstruction": "HOLD", "maturityTargetAccountId": null,
-            "interestAccrued": 0.0000, "interestAccruedThrough": "2026-12-21", "renewalCount": 0 } } }</pre>
-    <p><strong>While the term runs</strong> no money moves in or out: deposit, withdraw, transfers (either side), teller cash, standing orders and card holds/debits answer <code>TERM_DEPOSIT_LOCKED</code> (card paths decline with that reason). Holds (liens) can still be placed. <code>?command=postInterest</code> and <code>GET /{id}/interest/calculate</code> → <code>400 TERM_DEPOSIT_INTEREST</code>: a term deposit's interest accrues nightly (<code>interestAccrualJob</code>) at the booked rate, DR 5002 Interest Expense / CR <strong>2003 Interest Payable on Deposits</strong>, and is paid at maturity by <code>termDepositMaturityJob</code> (below). A running term deposit never becomes DORMANT.</p>
+            "interestAccrued": 0.0000, "interestAccruedThrough": "2026-12-21", "renewalCount": 0,
+            "closedOn": null, "paidRate": null } } }</pre>
+    <p><strong>While the term runs</strong> no money moves in or out: deposit, withdraw, transfers (either side), teller cash, standing orders and card holds/debits answer <code>TERM_DEPOSIT_LOCKED</code> (card paths decline with that reason). Holds (liens) can still be placed. <code>?command=postInterest</code> and <code>GET /{id}/interest/calculate</code> → <code>400 TERM_DEPOSIT_INTEREST</code>: a term deposit's interest accrues nightly (<code>interestAccrualJob</code>) at the booked rate, DR 5002 Interest Expense / CR <strong>2003 Interest Payable on Deposits</strong>, and is paid at maturity by <code>termDepositMaturityJob</code> (below), or at the penal rate on pre-closure (<code>?command=prematureClose</code>). A running term deposit never becomes DORMANT.</p>
     <p><strong>Also fixed in PR 3a:</strong> transfers did not check a product's lock-in period (withdrawals did); they now apply the same rule (<code>ACCOUNT_IN_LOCKIN_PERIOD</code>).</p>
     <h4>At maturity (PR 3b)</h4>
     <p>The nightly <code>termDepositMaturityJob</code> (after interest accrual) takes every running term whose maturity date has come, one deposit per transaction:</p>
@@ -1054,6 +1055,52 @@ Where:
       <tr><td><code>409 MATURITY_INSTRUCTION_LOCKED</code></td><td>on or after the maturity date</td></tr>
     </table>
     <h4>Required Role</h4><p>ADMIN, TELLER — audited (<code>MATURITY_INSTRUCTION_CHANGED</code>, old and new)</p>
+  </div>
+</details>
+
+<details class="endpoint">
+  <summary class="endpoint-header">
+    <span class="method GET">GET</span>
+    <span class="endpoint-path">/api/v1/accounts/{id}/term/preclosure-quote?date=</span>
+    <span class="endpoint-summary">What closing a term deposit early would pay (PR 3c)</span>
+  </summary>
+  <div class="endpoint-body">
+    <p>Nothing is posted. <code>date</code> (ISO, optional) defaults to today and must be on or after the start and before maturity (<code>400 PRECLOSURE_DATE_INVALID</code>). <strong>Penal rate</strong> = booked rate − the product's <code>preClosureRateReduction</code>, floored at 0. Interest is calculated for the days actually held, on the same day count as the nightly accrual.</p>
+<pre>{ "data": { "date": "2026-12-21", "daysHeld": 183, "principal": 5000.0000, "bookedRate": 5.0000, "penalRate": 3.0000,
+  "interestAtBookedRate": 125.3425, "interestPaid": 75.2055, "reversal": 50.1370,
+  "withholdingTax": 7.52, "payout": 5067.6855 } }</pre>
+    <p><code>payout</code> = balance + <code>interestPaid</code> − <code>withholdingTax</code>: what the account holds (or the target receives) after <code>?command=prematureClose</code> on that date. <code>400 NOT_A_TERM_DEPOSIT</code>; <code>409 TERM_NOT_RUNNING</code>.</p>
+    <h4>Required Role</h4><p>ADMIN, TELLER, or the CUSTOMER who owns the account</p>
+  </div>
+</details>
+
+<details class="endpoint">
+  <summary class="endpoint-header">
+    <span class="method POST">POST</span>
+    <span class="endpoint-path">/api/v1/accounts/{id}?command=prematureClose</span>
+    <span class="endpoint-summary">Close a term deposit before maturity (PR 3c)</span>
+  </summary>
+  <div class="endpoint-body">
+    <pre>{ "reason": "customer needs the funds", "targetAccountId": "savings-uuid" }</pre>
+    <p>Closes the term <strong>today</strong>. <code>reason</code> is required (<code>400 REASON_REQUIRED</code>). It is kept as a decision reason, and the audit entry records only its <code>reasonId</code>. <code>targetAccountId</code> is optional: with it, the whole payout moves there (<code>MATURITY_TRANSFER</code>) and the deposit is <code>CLOSED</code>; without it, the money stays in the deposit, unlocked.</p>
+    <p><strong>Accounting (IFRS 9 B5.4.6 — a revised estimate of cash flows, not a modification):</strong></p>
+    <ol>
+      <li>Interest accrues to today at the booked rate.</li>
+      <li>Interest above the penal rate is reversed: DR 2003 / CR 5002 (profit or loss; foreign currency through the FX position).</li>
+      <li>The penal interest is paid: <code>TERM_INTEREST_CREDIT</code>, DR 2003 / CR deposit.</li>
+      <li>Withholding tax is taken from it: <code>WITHHOLDING_TAX</code>, CR 2600.</li>
+    </ol>
+    <p><strong>The principal is always paid in full.</strong> The term becomes <code>PRE_CLOSED</code>, with <code>closedOn</code> and <code>paidRate</code> (the penal rate).</p>
+    <table>
+      <tr><th>Error</th><th>When</th></tr>
+      <tr><td><code>400 ACCOUNT_IN_LOCKIN_PERIOD</code></td><td>the product's lock-in is enforced and still running</td></tr>
+      <tr><td><code>400 ACCOUNT_HAS_ACTIVE_HOLDS</code></td><td>a hold (lien) is on the deposit</td></tr>
+      <tr><td><code>400 INVALID_MATURITY_TARGET</code> / <code>MATURITY_TARGET_NOT_ACTIVE</code></td><td>the target is another customer's, in another currency, a term deposit, or not active</td></tr>
+      <tr><td><code>409 ACCOUNT_NOT_ACTIVE</code></td><td>the deposit is frozen or dormant</td></tr>
+      <tr><td><code>409 TERM_MATURED</code></td><td>on or after the maturity date (the close of business matures it)</td></tr>
+      <tr><td><code>409 TERM_NOT_RUNNING</code></td><td>already matured or pre-closed</td></tr>
+    </table>
+    <h4>Required Role</h4><p>ADMIN, TELLER — audited (<code>TERM_PRECLOSED</code> with the figures and <code>reasonId</code>)</p>
   </div>
 </details>
 
@@ -3732,6 +3779,8 @@ V59 seeds placeholders: stage 1 0–30 days 2%, stage 2 31–90 20%, stage 3 91+
 <tr><td>POST</td><td>/api/v1/accounts</td><td>Open account</td><td>ADMIN, TELLER</td></tr>
 <tr><td>PUT</td><td>/api/v1/accounts/{id}/status</td><td>Change account status (ACTIVE/FROZEN/DORMANT/CLOSED)</td><td>ADMIN, TELLER</td></tr>
 <tr><td>PUT</td><td>/api/v1/accounts/{id}/term/maturity-instruction</td><td>Change a term deposit's maturity instruction, up to the day before maturity (PR 3b)</td><td>ADMIN, TELLER</td></tr>
+<tr><td>GET</td><td>/api/v1/accounts/{id}/term/preclosure-quote</td><td>What closing a term deposit early would pay (PR 3c)</td><td>ADMIN, TELLER, CUSTOMER (own)</td></tr>
+<tr><td>POST</td><td>/api/v1/accounts/{id}?command=prematureClose</td><td>Close a term deposit early at the penal rate; principal paid in full (PR 3c)</td><td>ADMIN, TELLER</td></tr>
 <tr><td>POST</td><td>/api/v1/accounts/{id}/deposit</td><td>Teller deposit — creates immutable Transaction ledger record</td><td>ADMIN, TELLER</td></tr>
 <tr><td>POST</td><td>/api/v1/accounts/{id}/withdraw</td><td>Teller withdrawal — enforces minimum balance rule</td><td>ADMIN, TELLER</td></tr>
 <tr><td>GET</td><td>/api/v1/accounts/{id}/transactions</td><td>Transaction ledger (paginated)</td><td>ADMIN, TELLER, CUSTOMER</td></tr>

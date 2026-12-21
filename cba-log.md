@@ -57,6 +57,33 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 135) — 2026-12-21
+**GL posting PR 3c — a term deposit can be closed early, at the penal rate, with the principal paid in full.**
+
+Plan `docs/plans/2026-12-21-gl-pr3-term-deposits.md` (D3a). Before 3c a term deposit couldn't be closed before maturity: `?command=prematureClose` was `400 UNKNOWN_COMMAND` and the money stayed locked. Commit A pinned that (`TermPreclosureIT.noWayToCloseEarly`, passing on main); commit B changes it.
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| NEW `account/term/TermPreclosureService` | `quote(accountId, date)`: penal rate = booked − product `preClosureRateReduction`, floored at 0; interest for the days held at booked and penal rates on the nightly accrual's day count (`TermDepositService.interestFor` gains a rate overload); reversal, WHT, payout. `preclose`: refusals first (reason, ACTIVE, before maturity, lock-in, holds, target), then accrue to today, reverse the over-accrual (`postTermInterestAccrual` with a negative amount — DR 2003 / CR 5002, already built for this in 3a), term PRE_CLOSED (flushed before money moves), pay penal interest + WHT, payout to the target (CLOSED) or hold; reason through `DecisionReasonService`, audit `TERM_PRECLOSED` with the figures and `reasonId` |
+| NEW `account/term/TermPayouts` | Interest credit + WHT (`payInterest`), `withholdingTax`, `targetRefusal`, `payOut` — moved out of `TermMaturityService`, which now uses it (no behaviour change: all 3b tests pass) |
+| `V80__term_deposit_preclosure.sql`, `DepositAccountTerm`, `AccountResponse.Term` | `closed_on`, `paid_rate` (the rate the interest was paid at); set at maturity too, backfilled for MATURED/RENEWED terms |
+| `AccountController` | Command body is now `AccountCommandRequest {fundingAccountId, tellerSessionId, targetAccountId, reason}` (it was `ActivateRequest`; same JSON for activate); `prematureclose` case; NEW `GET /{id}/term/preclosure-quote` |
+| `AccountService` | public `lockinEnds(Account)` |
+| Tests | `TermPreclosureIT` (5): quote equals payout (183 days, 125.3425 at 5 %, 75.2055 at 3 %, 50.1370 reversed, 7.52 WHT, balance 5,067.6855; 2003 nets 0, 5002 = 75.2055, 2600, 2002, journals balanced; unlocked; reason kept out of the audit); payout to target (CLOSED, savings + 5,067.6855); penal rate floored at 0 (principal only, every accrued day reversed); refusals (reason, other customer's target, lien, frozen, lock-in, maturity date, quote date, not a term deposit); only once. `TermMaturityIT` + closed_on/paid_rate. `TermMaturityServiceTest` → `TermPayoutsTest` |
+| Docs | api-reference (quote + prematureClose, term example, matrix rows, command path), Postman (+ "Term Deposit Pre-closure Quote", + "Pre-close Term Deposit"), docs-site copies, CLAUDE.md (backend row, Account, GL), backlog item 25, plans README (3b row filled) |
+
+#### Key Patterns / Decisions
+- **IFRS 9 B5.4.6, not §5.4.3:** pre-closure is an option the contract gives the customer, so the expected cash flows are revised and the carrying amount adjusted through P&L — the over-accrued interest comes back to 5002. The principal is never reduced (market practice and Fineract's design; no CBN rule found either way — plan's accounting basis).
+- Pre-closure is today only; the quote can look at any day in the term. The quote and the posting share one calculation, so what's quoted is what's paid.
+- The payout uses the `MATURITY_TRANSFER` transaction type ("paid out on pre-closure"): one type for money leaving a closed term.
+
+#### Build Verification
+- Backend `./mvnw clean verify -Pfull-integration -Dupdate.api.snapshot=true`: **1336/1336**, coverage met, SpotBugs clean. Snapshot: the quote endpoint, `PreclosureQuote`, `AccountCommandRequest` (replaces `ActivateRequest` as the command body), `Term.closedOn` / `paidRate`.
+
+#### Gate
+- Endpoint surface: NEW `GET /api/v1/accounts/{id}/term/preclosure-quote`, NEW command `prematureClose` on `POST /api/v1/accounts/{id}`, `Term.closedOn` / `paidRate`. api-reference, Postman and their docs-site copies are updated.
+
 ### Session 125 (cont. 134) — 2026-12-21
 **GL posting PR 3b — a term deposit matures: interest paid, withholding tax taken, its instruction applied.**
 

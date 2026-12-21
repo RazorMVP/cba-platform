@@ -63,6 +63,17 @@ public class Account extends AuditableEntity {
     private LocalDate lastTransactionDate;
 
     /**
+     * Savings interest earned and owed (GL 2003), not yet credited to the balance (V83, plan deposit-open-items W1a).
+     * Credited, net of withholding tax, at the end of the product's posting period.
+     */
+    @Column(name = "interest_accrued", nullable = false, precision = 19, scale = 4)
+    private BigDecimal interestAccrued = BigDecimal.ZERO;
+
+    /** The last night savings interest was accrued; null = accrue one night (accounts from before V83). */
+    @Column(name = "interest_accrued_through")
+    private LocalDate interestAccruedThrough;
+
+    /**
      * Opened with a term ({@code deposit_account_terms}, PR 3a): its balance is a time deposit (GL 2002), it earns
      * no savings interest, and while the term runs no money moves in or out except through the term itself.
      * FIXED_DEPOSIT accounts opened before 3a are false and keep behaving as savings accounts.

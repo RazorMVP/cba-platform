@@ -59,6 +59,7 @@ public class AccountService {
     private final AccountGlPosting accountGlPosting;
     private final com.cba.account.term.DepositAccountTermRepository termRepository;
     private final com.cba.account.term.RecurringDeposits recurringDeposits;
+    private final com.cba.account.interest.SavingsInterestService savingsInterest;
 
     @Transactional
     public AccountResponse openAccount(OpenAccountRequest request) {
@@ -262,6 +263,14 @@ public class AccountService {
         AccountStatus oldStatus = account.getStatus();
 
         if (newStatus == AccountStatus.CLOSED) {
+            // Accrued savings interest is the customer's (W3a): credit it (?command=postInterest) and pay it out
+            // before closing. Only a remainder below the minor unit, which can never be credited, is released.
+            BigDecimal owed = com.cba.account.interest.SavingsInterestService.creditable(account);
+            if (owed.signum() > 0) {
+                throw CbaException.badRequest("ACCOUNT_INTEREST_NOT_CREDITED",
+                    "Account " + account.getAccountNumber() + " has " + owed.toPlainString() + " " + account.getCurrencyCode()
+                        + " of interest accrued: post the interest and pay it out before closing");
+            }
             if (account.getBalance().compareTo(BigDecimal.ZERO) != 0) {
                 throw CbaException.badRequest("ACCOUNT_NOT_ZERO_BALANCE",
                     "Account balance must be zero before closing");
@@ -272,6 +281,7 @@ public class AccountService {
                     "Release all holds before closing the account");
             }
             account.setClosedDate(BankTime.today());
+            savingsInterest.releaseRemainder(account, BankTime.today());
         }
 
         account.setStatus(newStatus);
@@ -1138,6 +1148,11 @@ public class AccountService {
 
     // ── Interest operations ───────────────────────────────────────────────────
 
+    /**
+     * What {@code ?command=postInterest} would credit now: the interest accrued so far in whole minor units, the
+     * withholding tax on it and the net, plus when the next period-end credit is due (W3a). {@code projectedDailyInterest}
+     * (one night on today's balance) stays for the screen that still reads it.
+     */
     @Transactional(readOnly = true)
     public Map<String, Object> calculateInterest(UUID id) {
         Account account = findById(id);
@@ -1146,16 +1161,28 @@ public class AccountService {
             throw CbaException.badRequest("ACCOUNT_NOT_ACTIVE",
                 "Interest can only be calculated on ACTIVE accounts");
         BigDecimal rate = account.getProduct() != null ? account.getProduct().getInterestRate() : BigDecimal.ZERO;
-        BigDecimal interest = computeDailyInterest(account);
-        return Map.of(
-            "accountId",             id,
-            "accountNumber",         account.getAccountNumber(),
-            "currentBalance",        account.getBalance(),
-            "annualInterestRate",    rate != null ? rate : BigDecimal.ZERO,
-            "projectedDailyInterest", interest
-        );
+        var preview = savingsInterest.preview(account, BankTime.today());
+        Map<String, Object> result = new java.util.LinkedHashMap<>();
+        result.put("accountId", id);
+        result.put("accountNumber", account.getAccountNumber());
+        result.put("currencyCode", account.getCurrencyCode());
+        result.put("currentBalance", account.getBalance());
+        result.put("annualInterestRate", rate != null ? rate : BigDecimal.ZERO);
+        result.put("projectedDailyInterest", computeDailyInterest(account));
+        result.put("interestAccrued", preview.accrued());
+        result.put("interestAccruedThrough", preview.accruedThrough());
+        result.put("creditableInterest", preview.creditable());
+        result.put("withholdingTax", preview.withholdingTax());
+        result.put("netInterest", preview.net());
+        result.put("postingPeriod", preview.postingPeriod());
+        result.put("nextPostingDate", preview.nextPostingDate());
+        return result;
     }
 
+    /**
+     * Credits the interest accrued so far, net of withholding tax (W3a) — at the customer's request or before closing.
+     * Until W it credited one more day's interest on today's balance, gross.
+     */
     @Transactional
     public AccountResponse postInterest(UUID id) {
         Account account = accountRepository.findByIdWithLock(id)
@@ -1164,27 +1191,19 @@ public class AccountService {
         if (account.getStatus() != AccountStatus.ACTIVE)
             throw CbaException.badRequest("ACCOUNT_NOT_ACTIVE",
                 "Interest can only be posted to ACTIVE accounts");
-        BigDecimal interest = computeDailyInterest(account);
-        if (interest.compareTo(BigDecimal.ZERO) <= 0)
+        LocalDate today = BankTime.today();
+        var credited = savingsInterest.credit(account, today, "M" + today + "-" + referenceNumbers.next(
+            com.cba.common.reference.ReferenceKind.TRANSACTION));
+        if (credited.interest().signum() <= 0)
             throw CbaException.badRequest("NO_INTEREST_DUE",
-                "No interest to post — zero balance or zero rate");
-        BigDecimal before = account.getBalance();
-        account.setBalance(before.add(interest));
-        accountRepository.save(account);
-        String reference = "INT-MANUAL-" + System.currentTimeMillis() + "-" + id.toString().substring(0, 8);
-        transactionRepository.save(Transaction.of(
-            account, TransactionType.INTEREST_CREDIT, interest,
-            account.getBalance(), "Manual interest posting", reference, "system"
-        ));
-        // Same ledger entry as the nightly accrual job, in this transaction: a missing
-        // GL mapping throws ACTIVITY_NOT_MAPPED and rolls the whole posting back.
-        accountGlPosting.postInterestCredit(account, before, BankTime.today(),
-            "Manual interest posting " + account.getAccountNumber(), reference);
-        auditLogService.log("ACCOUNT", id.toString(), "POST_INTEREST",
-            "MANUAL", interest.toPlainString());
+                "No interest to credit — nothing has accrued since the last credit");
+        auditLogService.log("ACCOUNT", id.toString(), "POST_INTEREST", null,
+            AuditValues.of("interest", credited.interest(), "withholdingTax", credited.tax(),
+                "source", "MANUAL"));
         return toResponse(account);
     }
 
+    /** One night's interest on today's balance at the product rate — the old manual posting, now a projection only. */
     private BigDecimal computeDailyInterest(Account account) {
         if (account.getProduct() == null) return BigDecimal.ZERO;
         BigDecimal rate = account.getProduct().getInterestRate();
@@ -1216,8 +1235,15 @@ public class AccountService {
             p.isAllowOverdraft(), p.getOverdraftLimit(), p.getMinimumBalance(),
             lockinExpiry,
             a.isTermDeposit() ? termRepository.findFirstByAccountIdOrderByCreatedAtDesc(a.getId())
-                    .map(this::toTermResponse).orElse(null) : null
+                    .map(this::toTermResponse).orElse(null) : null,
+            a.isTermDeposit() ? null : savingsInterestOf(a)
         );
+    }
+
+    private static AccountResponse.SavingsInterest savingsInterestOf(Account a) {
+        var period = com.cba.account.interest.SavingsInterestService.postingPeriod(a.getProduct());
+        return new AccountResponse.SavingsInterest(a.getInterestAccrued(), a.getInterestAccruedThrough(), period.name(),
+            com.cba.account.interest.SavingsInterestService.nextPeriodEnd(period, BankTime.today()));
     }
 
     AccountResponse.Term toTermResponse(DepositAccountTerm t) {

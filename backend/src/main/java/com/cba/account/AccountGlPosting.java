@@ -221,17 +221,6 @@ public class AccountGlPosting {
     }
 
     /**
-     * Interest credited to the customer: an interest expense of the bank, recorded in the
-     * functional currency (see {@link #balanceWith}).
-     */
-    public String postInterestCredit(Account account, BigDecimal balanceBefore, LocalDate date,
-                                     String description, String reference) {
-        List<JournalLine> lines = new ArrayList<>(balanceChangeLines(account, balanceBefore));
-        balanceWith(lines, interestOnSavings(account.getProduct()), account.getCurrencyCode());
-        return gl.postJournal(lines, date, description, JournalEntry.EntityType.ACCOUNT, account.getId(), reference);
-    }
-
-    /**
      * Account-to-account movement (transfer, standing order, reversal). Same currency: the
      * two balance changes offset each other. Cross-currency: each foreign leg is balanced
      * through the FX position account in its own currency, with the functional-currency
@@ -256,11 +245,12 @@ public class AccountGlPosting {
     }
 
     /**
-     * A term deposit's interest for the day(s) accrued (PR 3a): owed to the customer, not yet paid, so it goes to
-     * Interest Payable (GL 2003) in the deposit's currency, and the expense is recorded in the functional currency
-     * (IAS 21 §21, as {@link #postInterestCredit}). IFRS 9 §4.2.1 and Appendix A (amortised cost): interest is an
-     * expense of every day the deposit is held, whenever it is paid. A negative amount reverses accrued interest
-     * (pre-closure, 3c; IFRS 9 B5.4.6).
+     * Interest accrued on a term deposit (PR 3a) or a savings account (deposit open items W1a): owed to the customer,
+     * not yet paid or credited, so it goes to Interest Payable (GL 2003) in the account's currency, and the expense is
+     * recorded in the functional currency (IAS 21 §21, see {@link #balanceWith}). IFRS 9 §4.2.1 and Appendix A
+     * (amortised cost): interest is an expense of every day the deposit is held, whenever it is paid. A negative
+     * amount reverses accrued interest (term pre-closure, 3c, IFRS 9 B5.4.6; a savings remainder below the minor unit
+     * released at closure).
      */
     public String postTermInterestAccrual(Account account, BigDecimal amount, LocalDate date,
                                           String description, String reference) {
@@ -275,8 +265,9 @@ public class AccountGlPosting {
     }
 
     /**
-     * A term deposit's interest paid at maturity (PR 3b, D2a): what was accrued to Interest Payable (2003) becomes the
-     * customer's balance — DR 2003 / CR the deposit. No profit or loss: the expense was recorded day by day.
+     * Accrued interest credited to the customer — a term deposit's at maturity or pre-closure (PR 3b, 3c), a savings
+     * account's at period end (deposit open items W1a): what was accrued to Interest Payable (2003) becomes the
+     * customer's balance — DR 2003 / CR the account. No profit or loss: the expense was recorded day by day.
      */
     public String postTermInterestPayout(Account deposit, BigDecimal balanceBefore, LocalDate date,
                                          String description, String reference) {
@@ -286,8 +277,8 @@ public class AccountGlPosting {
     }
 
     /**
-     * Withholding tax taken from interest when it is paid (PR 3b, D4a): DR the deposit / CR Withholding Tax Payable
-     * (2600), in the deposit's currency, owed to the tax authority until remitted.
+     * Withholding tax taken from interest when it is credited — term deposits (PR 3b, D4a) and savings (W2a): DR the
+     * account / CR Withholding Tax Payable (2600), in the account's currency, owed to the tax authority until remitted.
      */
     public String postWithholdingTax(Account deposit, BigDecimal balanceBefore, LocalDate date,
                                      String description, String reference) {

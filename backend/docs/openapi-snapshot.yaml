@@ -29,6 +29,11 @@ components:
         id:
           format: "uuid"
           type: "string"
+        interestAccrued:
+          type: "number"
+        interestAccruedThrough:
+          format: "date"
+          type: "string"
         lastTransactionDate:
           format: "date"
           type: "string"
@@ -207,6 +212,8 @@ components:
           type: "number"
         productName:
           type: "string"
+        savingsInterest:
+          $ref: "#/components/schemas/SavingsInterest"
         status:
           enum:
           - "SUBMITTED"
@@ -10753,6 +10760,19 @@ components:
         row:
           format: "int32"
           type: "integer"
+      type: "object"
+    SavingsInterest:
+      properties:
+        interestAccrued:
+          type: "number"
+        interestAccruedThrough:
+          format: "date"
+          type: "string"
+        nextPostingDate:
+          format: "date"
+          type: "string"
+        postingPeriod:
+          type: "string"
       type: "object"
     Schedule:
       properties:

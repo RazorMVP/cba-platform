@@ -57,6 +57,44 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 141) — 2026-12-21
+**Deposit open items W — savings interest accrues nightly and is credited at the end of each posting period, net of withholding tax.**
+
+Plan `docs/plans/2026-12-21-deposit-open-items.md` (user: "deal with all the open items recorded along the way", then option 1: "Do the 4 items now, building their screens with the shared building blocks; then resume at 3a-4"; decisions W1a–W5a, P1a–P3a, R1a–R2a, N1a–N2a, S1a as recommended). This is PR W, backend; W-2 (screens), P, P-2, R and N follow.
+
+Found: `InterestAccrualJob` credited each night's interest (4 dp) straight to the balance, gross. Term deposits withheld 10 % since 3b; savings interest — the same income under the same law (Deduction of Tax at Source (Withholding) Regulations 2024; NTAA 2025 s.51) — withheld nothing, and couldn't (10 % of ₦0.0274 rounds to ₦0.00). The product's `interestPostingPeriodType`, `interestCompounding` and `daysInYearType` were read by no money code.
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| NEW `V83__savings_interest_accrual.sql` | `accounts.interest_accrued` NUMERIC(19,4) DEFAULT 0, `interest_accrued_through` DATE (null = accrue one night, W4a); WHT config description covers savings |
+| NEW `account.interest.SavingsInterestService` | `accrueThrough` (nights since `interest_accrued_through` on the closing balance, DR expense / CR 2003, rerun no-op), `credit` (whole minor units rounded down → `INTEREST_CREDIT` DR 2003 / CR account, then `WITHHOLDING_TAX` DR account / CR 2600), `releaseRemainder` (sub-unit at closure), `preview`, calendar `isPeriodEnd` / `nextPeriodEnd` (W5a); balances set directly — never `Account.credit`, so interest doesn't reset dormancy |
+| NEW `account.interest.WithholdingTax` | moved from `TermPayouts.withholdingTax` (W2a: one config, one exemption); `TermPayouts` delegates |
+| NEW `account.interest.DayCount` | moved from `TermDepositService.unrounded` (shared day count) |
+| `InterestAccrualJob` | savings step reads ACTIVE/FROZEN/DORMANT (`AccountRepository.findByStatusIn`), accrues, credits on a period end |
+| `AccountService` | `postInterest` credits what has accrued, net of WHT (was one more day, gross; audit `interest`, `withholdingTax`); `calculateInterest` previews `interestAccrued`, `creditableInterest`, `withholdingTax`, `netInterest`, `postingPeriod`, `nextPostingDate` (`projectedDailyInterest` kept); close refuses `400 ACCOUNT_INTEREST_NOT_CREDITED` and releases the sub-unit remainder; `AccountResponse.savingsInterest` |
+| `Account`, `AccountResponse` | the two fields; `SavingsInterest` record |
+| `AccountGlPosting` | `postInterestCredit` removed (no caller); javadocs: the accrual/payout/WHT methods serve savings too |
+| `OpeningBalanceService` | DEPOSITS 2003 = term + savings `interest_accrued` |
+| Tests | NEW `SavingsInterestIT` (6; commit A pinned main's nightly gross credit), `SavingsInterestServiceTest` (3); `TermPayoutsTest` → `account/interest/WithholdingTaxTest`; `AccountServiceTest` interest + close; `AccountGlPostingTest` interest tests on the accrual posting; `CobJobsIT` interest accrual → 2003 on a fixed mid-month date |
+| `backend/docs/openapi-snapshot.yaml` | `SavingsInterest` schema; `Account` gains the two fields |
+| api-reference + Postman (+ copies) | calculate / postInterest rewritten, close rule, `savingsInterest`, GL table rows |
+| `docs/plans/` | the plan + README row; restyle plans' stale status fixed (3a-3b merged #375; next 3a-4, paused) |
+
+#### Key Patterns / Decisions
+- **Accounting (cited before recommending):** IFRS 9 §4.2.1 + Appendix A — the expense belongs to each day the money is held; unpaid interest is a liability (IAS 32 §11, IAS 1 §54(k)) — so accrue nightly to 2003 and credit when the customer gets it; WHT is due when interest is credited. Same lines term deposits use since 3a/3b.
+- **Rounding:** accrual 4 dp a night (as before); credit rounds **down** to the minor unit and the fraction stays in `interest_accrued` and on 2003 — 2003 always equals Σ accrued. A remainder below a minor unit is released at closure (DR 2003 / CR expense) because it can never be credited.
+- **Close:** the plan said close "posts it, then the zero-balance rule applies" — that would always roll back; built as an explicit refusal naming the amount instead (`ACCOUNT_INTEREST_NOT_CREDITED`).
+- **Catch-up:** a missed night accrues on the current balance (the job has no balance history), as before.
+- **To confirm with the bank's tax adviser:** that the 2024 regulations' exemptions don't cover the bank's retail savings products; a different savings rate would be one more config (W2b).
+
+#### Build Verification
+- Commit A (`e12cf2d`): `SavingsInterestIT.creditsNightlyWithoutTax` passed on unchanged main (36,502.50 after a month-end night, no WHT).
+- `./mvnw clean verify -Pfull-integration`: **1336/1336**, coverage checks met, SpotBugs 0; OpenAPI snapshot: only `SavingsInterest` + the two `Account` fields.
+
+#### Gate
+- Gate grep: no mapping/param change. Response shapes changed (`calculate` keys, `savingsInterest`, close error, postInterest meaning) → api-reference + Postman updated, `node scripts/check-doc-copies.mjs --write` (7 copies match).
+
 ### Session 125 (cont. 140) — 2026-12-21
 **partner-docs: the Postman collection and the card API reference published to partners are copies of `docs/` again, and a required check keeps every published copy in step.**
 

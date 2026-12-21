@@ -8,17 +8,14 @@ import com.cba.account.AccountStatus;
 import com.cba.account.Transaction;
 import com.cba.account.TransactionRepository;
 import com.cba.account.TransactionType;
+import com.cba.account.interest.WithholdingTax;
 import com.cba.common.reference.ReferenceKind;
 import com.cba.common.reference.ReferenceNumbers;
-import com.cba.system.GlobalConfiguration;
-import com.cba.system.GlobalConfigurationRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDate;
-import java.util.Currency;
 import java.util.UUID;
 
 /**
@@ -31,7 +28,6 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class TermPayouts {
 
-    static final String WITHHOLDING_TAX_CONFIG = "withholding-tax-on-deposit-interest";
     private static final String ACTOR = "system";
 
     private final AccountRepository accountRepository;
@@ -39,7 +35,7 @@ public class TermPayouts {
     private final AccountGlPosting accountGlPosting;
     private final TransactionRepository transactionRepository;
     private final ReferenceNumbers referenceNumbers;
-    private final GlobalConfigurationRepository globalConfigRepository;
+    private final WithholdingTax withholdingTax;
 
     /**
      * Credits {@code interest} to the deposit and takes withholding tax from it.
@@ -70,15 +66,7 @@ public class TermPayouts {
 
     /** Withholding tax on {@code interest}, in the currency's minor units; zero when exempt or switched off. */
     public BigDecimal withholdingTax(Account deposit, BigDecimal interest) {
-        if (interest.signum() <= 0 || deposit.getCustomer().isWithholdingTaxExempt()) return BigDecimal.ZERO;
-        long percent = globalConfigRepository.findByName(WITHHOLDING_TAX_CONFIG)
-                .filter(c -> c.isEnabled() && c.getNumericValue() != null)
-                .map(GlobalConfiguration::getNumericValue)
-                .orElse(0L);
-        if (percent <= 0) return BigDecimal.ZERO;
-        int digits = Math.max(0, Currency.getInstance(deposit.getCurrencyCode()).getDefaultFractionDigits());
-        return interest.multiply(BigDecimal.valueOf(percent))
-                .divide(BigDecimal.valueOf(100), digits, RoundingMode.HALF_UP);
+        return withholdingTax.on(deposit, interest);
     }
 
     /** Why money can't go from {@code deposit} to {@code targetId}, or null when it can. */

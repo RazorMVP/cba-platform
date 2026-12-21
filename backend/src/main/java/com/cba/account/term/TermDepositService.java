@@ -17,6 +17,7 @@ import com.cba.common.reference.ReferenceNumbers;
 import com.cba.common.time.BankTime;
 import com.cba.deposit.AccountApplicationRules;
 import com.cba.notification.AccountEvent;
+import com.cba.account.interest.DayCount;
 import com.cba.product.DaysInYearType;
 import com.cba.teller.TellerService;
 import lombok.RequiredArgsConstructor;
@@ -28,7 +29,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
-import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 
@@ -280,42 +280,16 @@ public class TermDepositService {
                                   List<TermDepositContribution> contributions) {
         DaysInYearType basis = term.getAccount().getProduct().getDaysInYearType();
         if (contributions.isEmpty()) {
-            return unrounded(term.getPrincipal(), ratePercent, term.getStartDate(), through, basis)
+            return DayCount.interest(term.getPrincipal(), ratePercent, term.getStartDate(), through, basis)
                     .setScale(4, RoundingMode.HALF_UP);
         }
         BigDecimal total = BigDecimal.ZERO;
         for (TermDepositContribution c : contributions) {
             if (c.getPaidOn().isBefore(through)) {
-                total = total.add(unrounded(c.getAmount(), ratePercent, c.getPaidOn(), through, basis));
+                total = total.add(DayCount.interest(c.getAmount(), ratePercent, c.getPaidOn(), through, basis));
             }
         }
         return total.setScale(4, RoundingMode.HALF_UP);
-    }
-
-    private static BigDecimal unrounded(BigDecimal amount, BigDecimal ratePercent, LocalDate from, LocalDate through,
-                                        DaysInYearType basis) {
-        BigDecimal perYear = amount.multiply(ratePercent)
-                .divide(BigDecimal.valueOf(100), 12, RoundingMode.HALF_UP);
-        LocalDate cursor = from;
-        BigDecimal total = BigDecimal.ZERO;
-        if (basis == null || basis == DaysInYearType.ACTUAL) {
-            while (cursor.isBefore(through)) {
-                LocalDate nextYear = LocalDate.of(cursor.getYear() + 1, 1, 1);
-                LocalDate segmentEnd = through.isBefore(nextYear) ? through : nextYear;
-                total = total.add(perYear.multiply(BigDecimal.valueOf(ChronoUnit.DAYS.between(cursor, segmentEnd)))
-                        .divide(BigDecimal.valueOf(cursor.lengthOfYear()), 12, RoundingMode.HALF_UP));
-                cursor = segmentEnd;
-            }
-        } else {
-            int year = switch (basis) {
-                case DAYS_360 -> 360;
-                case DAYS_364 -> 364;
-                default -> 365;
-            };
-            total = perYear.multiply(BigDecimal.valueOf(ChronoUnit.DAYS.between(cursor, through)))
-                    .divide(BigDecimal.valueOf(year), 12, RoundingMode.HALF_UP);
-        }
-        return total;
     }
 
     private Account lock(UUID id) {

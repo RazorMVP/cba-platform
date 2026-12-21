@@ -128,25 +128,25 @@ class AccountGlPostingTest {
     // ── Interest ────────────────────────────────────────────────────────────
 
     @Test
-    @DisplayName("interest credit: DR interest on savings / CR savings control")
+    @DisplayName("interest accrual (savings and term deposits): DR interest on savings / CR Interest Payable")
     void interest() {
-        Account a = account("USD", "1000.1370");
-        posting.postInterestCredit(a, new BigDecimal("1000.0000"), BankTime.today(), "i", "INT-1");
+        Account a = account("USD", "1000.0000");
+        posting.postTermInterestAccrual(a, new BigDecimal("0.1370"), BankTime.today(), "i", "SIA-1");
 
         assertThat(lines()).containsExactlyInAnyOrder(
-            line(FinancialActivity.LIABILITY_SAVINGS_CONTROL, "CREDIT", "0.1370", "USD"),
+            line(FinancialActivity.LIABILITY_INTEREST_PAYABLE, "CREDIT", "0.1370", "USD"),
             line(FinancialActivity.EXPENSE_INTEREST_ON_SAVINGS, "DEBIT", "0.1370", "USD"));
     }
 
     @Test
-    @DisplayName("interest on a foreign-currency account: expense in the functional currency, exposure via the FX position (IAS 21 §21)")
+    @DisplayName("interest on a foreign-currency account: payable in its currency, expense in the functional currency via the FX position (IAS 21 §21)")
     void foreignInterest() {
         rate("KES", "USD", "0.0074");
-        Account a = account("KES", "10100.00");
-        posting.postInterestCredit(a, new BigDecimal("10000.00"), BankTime.today(), "i", "INT-2");
+        Account a = account("KES", "10000.00");
+        posting.postTermInterestAccrual(a, new BigDecimal("100.00"), BankTime.today(), "i", "SIA-2");
 
         assertThat(lines()).containsExactlyInAnyOrder(
-            line(FinancialActivity.LIABILITY_SAVINGS_CONTROL, "CREDIT", "100.00", "KES"),
+            line(FinancialActivity.LIABILITY_INTEREST_PAYABLE, "CREDIT", "100.00", "KES"),
             // The bank now owes 100 KES more: a short KES position, carried at 0.74 USD.
             line(FinancialActivity.ASSET_FX_POSITION, "DEBIT", "100.00", "KES"),
             line(FinancialActivity.ASSET_FX_POSITION_EQUIVALENT, "CREDIT", "0.7400", "USD").withPosition("KES"),
@@ -157,9 +157,9 @@ class AccountGlPostingTest {
     @DisplayName("interest without a configured functional currency is rejected (its currency can't be classified)")
     void interestWithoutFunctionalCurrency() {
         when(functionalCurrency.get()).thenThrow(CbaException.badRequest("FUNCTIONAL_CURRENCY_NOT_CONFIGURED", "x"));
-        Account a = account("USD", "1000.1370");
+        Account a = account("USD", "1000.0000");
 
-        assertThatThrownBy(() -> posting.postInterestCredit(a, new BigDecimal("1000.0000"), BankTime.today(), "i", "INT-3"))
+        assertThatThrownBy(() -> posting.postTermInterestAccrual(a, new BigDecimal("0.1370"), BankTime.today(), "i", "SIA-3"))
             .isInstanceOf(CbaException.class);
         verify(gl, never()).postJournal(anyList(), any(), any(), any(), any(), any());
     }

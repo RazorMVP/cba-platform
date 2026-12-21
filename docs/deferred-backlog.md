@@ -910,7 +910,7 @@ which is a product → GL mapping (a time-deposit liability account), not a seco
 - **3f (cont. 139):** item 6 — the old module is removed: its 4 controllers, services and entities (paths now 404),
   `ReferenceKind.FIXED_DEPOSIT/RECURRING_DEPOSIT`, the FD/RD ownership checks, the two web product screens; V82 drops its
   5 tables and 2 sequences only when empty (none were seeded; no production rows), so no migration of rows was needed.
-- Raised, not in PR 3: WHT on savings interest, periodic interest payout, rate charts (plan "Raised, not in PR 3");
+- Raised, not in PR 3: WHT on savings interest, periodic interest payout, rate charts (plan "Raised, not in PR 3"); **all four now planned in `docs/plans/2026-12-21-deposit-open-items.md` — WHT on savings interest built in PR W (cont. 141)**;
   instalment reminders (3e plan). The partner-docs Postman copy had drifted since #228 — 3f removed only the FD/RD
   requests there; a full re-sync is its own change.
 

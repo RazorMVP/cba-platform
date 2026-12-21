@@ -939,6 +939,8 @@ Where:
   <div class="endpoint-body">
     <p>Allowed status values: <code>ACTIVE</code>, <code>FROZEN</code>, <code>DORMANT</code>, <code>CLOSED</code>. Roles: ADMIN, TELLER.</p>
     <p>Request: <code>?status=FROZEN</code> (query param). Returns updated account record.</p>
+    <p><strong>Closing</strong> needs a zero balance (<code>400 ACCOUNT_NOT_ZERO_BALANCE</code>), no active holds (<code>400 ACCOUNT_HAS_ACTIVE_HOLDS</code>) and no savings interest left to credit: <code>400 ACCOUNT_INTEREST_NOT_CREDITED</code> names the amount — credit it with <code>?command=postInterest</code>, pay it out, then close (2026-12-21). An accrued remainder below the minor unit, which can never be credited, is released at closure (DR 2003 / CR interest on savings).</p>
+    <p>Every account response carries <code>savingsInterest</code> — <code>{interestAccrued, interestAccruedThrough, postingPeriod, nextPostingDate}</code>: interest owed and not yet credited, and when the period-end credit falls; <code>null</code> on a term deposit, whose interest is in <code>term</code>.</p>
   </div>
 </details>
 
@@ -1316,18 +1318,26 @@ Where:
   <summary>
     <span class="method get">GET</span>
     <span class="endpoint-path">/api/v1/accounts/{id}/interest/calculate</span>
-    <span class="endpoint-summary">Preview daily interest that would be posted (dry-run)</span>
+    <span class="endpoint-summary">Preview the accrued interest that would be credited now (dry-run)</span>
   </summary>
   <div class="endpoint-body">
-    <p>Roles: ADMIN, TELLER. Returns the daily interest amount that would be credited if <code>postInterest</code> were invoked now. No DB writes. Account must be ACTIVE.</p>
-    <p>Formula: <code>balance × annualRate / (100 × 365)</code> — same as the nightly CoB <code>InterestAccrualJob</code>.</p>
+    <p>Roles: ADMIN, TELLER. What <code>?command=postInterest</code> would credit now: the savings interest accrued since the last credit in whole minor units (<code>creditableInterest</code>, rounded down), the withholding tax on it and the net, plus the product's posting period and the next period-end credit date. No DB writes. Account must be ACTIVE.</p>
+    <p><strong>How savings interest works</strong> (deposit open items W, 2026-12-21): the nightly <code>interestAccrualJob</code> accrues <code>balance × annualRate / 100 × nights / days in the year</code> (the product's <code>daysInYearType</code>; ACTUAL counts 365 or 366) on every ACTIVE, FROZEN or DORMANT savings-type account — owed, not credited: DR interest on savings / CR <strong>2003 Interest Payable</strong>. On the last day of the product's <code>interestPostingPeriodType</code> (month end; quarter end Mar/Jun/Sep/Dec; Jun/Dec; Dec) it credits what has accrued in whole minor units (<code>INTEREST_CREDIT</code>, DR 2003 / CR the account) and takes withholding tax at the global configuration <code>withholding-tax-on-deposit-interest</code> (10 %, the same setting and customer exemption as term deposits): <code>WITHHOLDING_TAX</code>, DR the account / CR <strong>2600</strong>. The fraction below a minor unit stays accrued for the next period. Interest compounds when it is credited. Until then the job credited each night's interest to the balance, gross, with no withholding tax. <code>projectedDailyInterest</code> (one night on today's balance) is kept for older clients.</p>
     <pre>GET /api/v1/accounts/acct-uuid/interest/calculate
 { "data": {
     "accountId": "acct-uuid",
     "accountNumber": "001-SAV-0001234",
+    "currencyCode": "USD",
     "currentBalance": 10000.00,
-    "annualInterestRate": 3.50,
-    "projectedDailyInterest": 0.9589
+    "annualInterestRate": 2.50,
+    "projectedDailyInterest": 0.6849,
+    "interestAccrued": 10.2740,
+    "interestAccruedThrough": "2026-12-15",
+    "creditableInterest": 10.27,
+    "withholdingTax": 1.03,
+    "netInterest": 9.24,
+    "postingPeriod": "MONTHLY",
+    "nextPostingDate": "2026-12-31"
 } }</pre>
     <p><strong>Errors:</strong> <code>ACCOUNT_NOT_ACTIVE</code> — account must be in ACTIVE status.</p>
   </div>
@@ -1337,14 +1347,16 @@ Where:
   <summary>
     <span class="method post">POST</span>
     <span class="endpoint-path">/api/v1/accounts/{id}?command=postInterest</span>
-    <span class="endpoint-summary">Manually post daily interest to an account</span>
+    <span class="endpoint-summary">Credit the interest accrued so far, net of withholding tax</span>
   </summary>
   <div class="endpoint-body">
-    <p>Roles: ADMIN, TELLER. Credits the computed daily interest to the account balance and creates an immutable <code>INTEREST_CREDIT</code> transaction record. Account must be ACTIVE. Useful for ad-hoc corrections or after system downtime during a nightly CoB window.</p>
+    <p>Roles: ADMIN, TELLER. Credits the savings interest accrued since the last credit, in whole minor units, as an <code>INTEREST_CREDIT</code> transaction (DR 2003 / CR the account), then takes withholding tax (<code>WITHHOLDING_TAX</code>, DR the account / CR 2600) unless the customer is exempt. Use it before closing an account, or when the customer asks for the interest before the period end. Audited <code>POST_INTEREST</code> with the interest and tax. <strong>Changed 2026-12-21:</strong> it used to credit one more day's interest on today's balance, gross.</p>
     <pre>POST /api/v1/accounts/acct-uuid?command=postInterest
 { "data": { "id": "acct-uuid", "accountNumber": "001-SAV-0001234",
-            "balance": 10000.9589, "status": "ACTIVE", ... } }</pre>
-    <p><strong>Errors:</strong> <code>ACCOUNT_NOT_ACTIVE</code> — account is not ACTIVE. <code>NO_INTEREST_DUE</code> — balance is zero or product has no interest rate.</p>
+            "balance": 10009.24, "status": "ACTIVE",
+            "savingsInterest": { "interestAccrued": 0.0040, "interestAccruedThrough": "2026-12-15",
+                                 "postingPeriod": "MONTHLY", "nextPostingDate": "2026-12-31" }, ... } }</pre>
+    <p><strong>Errors:</strong> <code>ACCOUNT_NOT_ACTIVE</code> — account is not ACTIVE. <code>NO_INTEREST_DUE</code> — nothing (a whole minor unit or more) has accrued since the last credit. <code>TERM_DEPOSIT_INTEREST</code> — a term deposit.</p>
   </div>
 </details>
 </section>
@@ -2601,7 +2613,8 @@ difference = actual_cash - closing_balance</pre>
 <tr><td>Deposit / teller cash in (<code>POST /accounts/{id}/deposit</code>, teller <code>CASH_IN</code>)</td><td>DR Cash at Teller / CR savings control</td><td><code>ACCOUNT</code></td></tr>
 <tr><td>Withdrawal / teller cash out</td><td>DR savings control / CR Cash at Teller</td><td><code>ACCOUNT</code></td></tr>
 <tr><td>Internal transfer, standing order, payment reversal</td><td>DR source control / CR destination control; cross-currency legs balance through <code>ASSET_FX_POSITION</code> (in the foreign currency) and <code>ASSET_FX_POSITION_EQUIVALENT</code> (in the functional currency) at the spot rate, residual to <code>INCOME_FX_GAIN_LOSS</code> (IAS 21 §21, §28)</td><td><code>PAYMENT</code></td></tr>
-<tr><td>Savings interest (nightly accrual, <code>?command=postInterest</code>)</td><td>DR interest on savings / CR savings control. On a foreign-currency account the expense is booked in the functional currency at the spot rate (IAS 21 §21): CR savings control and DR FX position in the foreign currency, DR interest on savings and CR FX position equivalent in the functional currency</td><td><code>ACCOUNT</code></td></tr>
+<tr><td>Savings interest accrual (nightly)</td><td>DR interest on savings / CR 2003 Interest Payable. On a foreign-currency account the expense is booked in the functional currency at the spot rate (IAS 21 §21): CR 2003 and DR FX position in the foreign currency, DR interest on savings and CR FX position equivalent in the functional currency</td><td><code>ACCOUNT</code></td></tr>
+<tr><td>Savings interest credit (period end, <code>?command=postInterest</code>)</td><td>DR 2003 / CR savings control (<code>INTEREST_CREDIT</code>); then withholding tax DR savings control / CR 2600 (<code>WITHHOLDING_TAX</code>), in the account's currency. At closure an accrued remainder below the minor unit is released DR 2003 / CR interest on savings</td><td><code>ACCOUNT</code></td></tr>
 <tr><td>Teller session over / short</td><td>DR/CR Cash at Teller ↔ <code>EXPENSE_CASH_OVER_SHORT</code>; in a foreign currency the gain or loss is booked in the functional currency through the FX position, as for interest</td><td><code>TELLER_CASH</code></td></tr>
 <tr><td>FX revaluation (nightly, last CoB job)</td><td>DR/CR FX position equivalent ↔ <code>INCOME_FX_GAIN_LOSS</code>, per foreign currency</td><td><code>FX_REVALUATION</code></td></tr>
 <tr><td>Opening balances (one-time, <code>POST /journalentries/opening-balances</code>)</td><td>Each control account ↔ <code>EQUITY_MIGRATION_CLEARING</code>, per currency</td><td><code>OPENING_BALANCE</code></td></tr>
@@ -3794,8 +3807,8 @@ V59 seeds placeholders: stage 1 0–30 days 2%, stage 2 31–90 20%, stage 3 91+
 <tr><td>GET</td><td>/api/v1/accounts/{id}/holds</td><td>List funds holds (ACTIVE/RELEASED/EXPIRED)</td><td>ADMIN, TELLER</td></tr>
 <tr><td>POST</td><td>/api/v1/accounts/{id}/holds</td><td>Place a funds hold; reduces availableBalance</td><td>ADMIN, TELLER</td></tr>
 <tr><td>DELETE</td><td>/api/v1/accounts/{id}/holds/{holdId}</td><td>Release hold; restores availableBalance</td><td>ADMIN, TELLER</td></tr>
-<tr><td>GET</td><td>/api/v1/accounts/{id}/interest/calculate</td><td>Preview daily interest (dry-run, no DB write)</td><td>ADMIN, TELLER</td></tr>
-<tr><td>POST</td><td>/api/v1/accounts/{id}?command=postInterest</td><td>Manually credit daily interest; writes INTEREST_CREDIT transaction</td><td>ADMIN, TELLER</td></tr>
+<tr><td>GET</td><td>/api/v1/accounts/{id}/interest/calculate</td><td>Preview accrued interest, withholding tax, net and next credit date (dry-run)</td><td>ADMIN, TELLER</td></tr>
+<tr><td>POST</td><td>/api/v1/accounts/{id}?command=postInterest</td><td>Credit the accrued interest now, net of withholding tax (INTEREST_CREDIT + WITHHOLDING_TAX)</td><td>ADMIN, TELLER</td></tr>
 <tr><td>GET</td><td>/api/v1/transactions</td><td>All transactions paginated — dashboard recent activity</td><td>ADMIN, TELLER</td></tr>
 <!-- Loans -->
 <tr><td>GET</td><td>/api/v1/loans</td><td>List loans (filter by ?customerId, ?status)</td><td>ADMIN, TELLER</td></tr>

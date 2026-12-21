@@ -53,6 +53,7 @@ class AccountServiceTest {
     @Mock ApplicationEventPublisher eventPublisher;
     @Mock GlobalConfigurationRepository globalConfigRepository;
     @Mock AccountGlPosting accountGlPosting;
+    @Mock com.cba.account.interest.SavingsInterestService savingsInterest;
 
     /** Answers kind.format(42), e.g. CUST-000042 (2.1: references come from database sequences). */
     @Mock(strictness = Mock.Strictness.LENIENT) ReferenceNumbers referenceNumbers;
@@ -686,15 +687,21 @@ class AccountServiceTest {
     class Interest {
 
         @Test
-        @DisplayName("calculateInterest returns projected daily interest")
-        void calculateInterest_returnsProjectedInterest() {
+        @DisplayName("calculateInterest previews the accrued interest, its withholding tax and the next credit date")
+        void calculateInterest_previewsAccrued() {
             when(accountRepository.findById(accountId)).thenReturn(Optional.of(activeAccount));
+            when(savingsInterest.preview(eq(activeAccount), any())).thenReturn(new com.cba.account.interest
+                .SavingsInterestService.Preview(new BigDecimal("12.3456"), java.time.LocalDate.of(2026, 12, 20),
+                    new BigDecimal("12.34"), new BigDecimal("1.23"), new BigDecimal("11.11"),
+                    com.cba.product.InterestPostingPeriodType.MONTHLY, java.time.LocalDate.of(2026, 12, 31)));
 
             var result = accountService.calculateInterest(accountId);
 
-            assertThat(result).containsKey("projectedDailyInterest");
-            BigDecimal interest = (BigDecimal) result.get("projectedDailyInterest");
-            assertThat(interest).isGreaterThan(BigDecimal.ZERO);
+            assertThat(result).containsEntry("creditableInterest", new BigDecimal("12.34"))
+                .containsEntry("withholdingTax", new BigDecimal("1.23"))
+                .containsEntry("netInterest", new BigDecimal("11.11"))
+                .containsEntry("nextPostingDate", java.time.LocalDate.of(2026, 12, 31));
+            assertThat((BigDecimal) result.get("projectedDailyInterest")).isGreaterThan(BigDecimal.ZERO);
         }
 
         @Test
@@ -709,24 +716,16 @@ class AccountServiceTest {
         }
 
         @Test
-        @DisplayName("postInterest credits account balance and creates INTEREST_CREDIT transaction")
-        void postInterest_creditsBalance() {
+        @DisplayName("postInterest credits what has accrued, net of withholding tax, and audits both figures")
+        void postInterest_creditsAccrued() {
             when(accountRepository.findByIdWithLock(accountId)).thenReturn(Optional.of(activeAccount));
-            when(accountRepository.save(any())).thenReturn(activeAccount);
-
-            Transaction interestTx = Transaction.of(activeAccount, TransactionType.INTEREST_CREDIT,
-                new BigDecimal("0.1370"), new BigDecimal("1000.1370"), "Manual interest posting",
-                "INT-MANUAL-123", "system");
-            when(transactionRepository.save(any())).thenReturn(interestTx);
-
+            when(savingsInterest.credit(eq(activeAccount), any(), any())).thenReturn(
+                new com.cba.account.interest.SavingsInterestService.Credited(new BigDecimal("12.34"), new BigDecimal("1.23")));
             stubNoHolds(accountId);
 
-            AccountResponse resp = accountService.postInterest(accountId);
-            assertThat(resp).isNotNull();
-            verify(auditLogService).log(eq("ACCOUNT"), any(), eq("POST_INTEREST"), any(), any(String.class));
-            // Interest is an expense of the bank: DR interest expense / CR customer deposits.
-            verify(accountGlPosting).postInterestCredit(eq(activeAccount),
-                argThat(before -> before.compareTo(new BigDecimal("1000.00")) == 0), any(), any(), any());
+            assertThat(accountService.postInterest(accountId)).isNotNull();
+            verify(auditLogService).log(eq("ACCOUNT"), any(), eq("POST_INTEREST"), isNull(),
+                any(com.cba.audit.AuditValues.class));
         }
 
         @Test
@@ -741,25 +740,27 @@ class AccountServiceTest {
         }
 
         @Test
-        @DisplayName("postInterest throws when balance is zero (no interest due)")
-        void postInterest_zeroBalance_throws() {
-            activeAccount.setBalance(BigDecimal.ZERO);
+        @DisplayName("postInterest throws NO_INTEREST_DUE when nothing has accrued since the last credit")
+        void postInterest_nothingAccrued_throws() {
             when(accountRepository.findByIdWithLock(accountId)).thenReturn(Optional.of(activeAccount));
+            when(savingsInterest.credit(eq(activeAccount), any(), any()))
+                .thenReturn(com.cba.account.interest.SavingsInterestService.Credited.NONE);
 
             assertThatThrownBy(() -> accountService.postInterest(accountId))
                 .isInstanceOf(CbaException.class)
-                .hasMessageContaining("zero");
+                .extracting("errorCode").isEqualTo("NO_INTEREST_DUE");
         }
 
         @Test
-        @DisplayName("postInterest throws when interest rate is zero")
-        void postInterest_zeroRate_throws() {
-            product.setInterestRate(BigDecimal.ZERO);
-            when(accountRepository.findByIdWithLock(accountId)).thenReturn(Optional.of(activeAccount));
+        @DisplayName("closing refuses an account with creditable interest accrued (W3a)")
+        void close_withAccruedInterest_throws() {
+            activeAccount.setBalance(BigDecimal.ZERO);
+            activeAccount.setInterestAccrued(new BigDecimal("3.1000"));
+            when(accountRepository.findById(accountId)).thenReturn(Optional.of(activeAccount));
 
-            assertThatThrownBy(() -> accountService.postInterest(accountId))
+            assertThatThrownBy(() -> accountService.updateStatus(accountId, AccountStatus.CLOSED))
                 .isInstanceOf(CbaException.class)
-                .hasMessageContaining("zero");
+                .extracting("errorCode").isEqualTo("ACCOUNT_INTEREST_NOT_CREDITED");
         }
     }
 

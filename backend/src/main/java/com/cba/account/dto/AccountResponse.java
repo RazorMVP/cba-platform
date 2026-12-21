@@ -39,8 +39,21 @@ public record AccountResponse(
          */
         LocalDate lockinExpiryDate,
         /** The term of a term deposit (PR 3a); null for every other account. */
-        Term term
+        Term term,
+        /** Savings interest owed and when it is next credited (deposit open items W1a); null for a term deposit. */
+        SavingsInterest savingsInterest
 ) {
+    /**
+     * Savings interest accrued nightly and not yet credited: credited to the balance, net of withholding tax, at the end
+     * of the product's posting period ({@code nextPostingDate}), or on {@code ?command=postInterest}.
+     */
+    public record SavingsInterest(
+            BigDecimal interestAccrued,
+            LocalDate interestAccruedThrough,
+            String postingPeriod,
+            LocalDate nextPostingDate
+    ) {}
+
     /**
      * A term deposit's current term. {@code interestAccrued} is owed, not yet paid: it is credited to the balance at
      * maturity, net of withholding tax (3b). Dates are null until the deposit is activated (funded).

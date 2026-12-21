@@ -3666,14 +3666,14 @@
                 }
               ]
             },
-            "description": "Dry-run preview of daily interest. No DB writes. Account must be ACTIVE. Returns projectedDailyInterest using formula: balance \u00d7 annualRate / (100 \u00d7 365). Roles: ADMIN, TELLER."
+            "description": "Dry-run: what ?command=postInterest would credit now \u2014 the savings interest accrued since the last credit in whole minor units (creditableInterest, rounded down), the withholding tax on it (global config withholding-tax-on-deposit-interest; none for an exempt customer) and the net, plus the product posting period and the next period-end credit date. Savings interest accrues nightly to 2003 Interest Payable and is credited at the end of each posting period (2026-12-21; it used to be credited nightly, gross). projectedDailyInterest (one night on today's balance) is kept for older clients. No DB writes. Account must be ACTIVE. Roles: ADMIN, TELLER."
           },
           "response": [
             {
               "name": "200 OK",
               "status": "OK",
               "code": 200,
-              "body": "{\n  \"data\": {\n    \"accountId\": \"acct-uuid\",\n    \"accountNumber\": \"001-SAV-0001234\",\n    \"currentBalance\": 10000.00,\n    \"annualInterestRate\": 3.50,\n    \"projectedDailyInterest\": 0.9589\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
+              "body": "{\n  \"data\": {\n    \"accountId\": \"acct-uuid\",\n    \"accountNumber\": \"001-SAV-0001234\",\n    \"currencyCode\": \"USD\",\n    \"currentBalance\": 10000.0,\n    \"annualInterestRate\": 2.5,\n    \"projectedDailyInterest\": 0.6849,\n    \"interestAccrued\": 10.274,\n    \"interestAccruedThrough\": \"2026-12-15\",\n    \"creditableInterest\": 10.27,\n    \"withholdingTax\": 1.03,\n    \"netInterest\": 9.24,\n    \"postingPeriod\": \"MONTHLY\",\n    \"nextPostingDate\": \"2026-12-31\"\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
             },
             {
               "name": "400 \u2014 Account Not Active",
@@ -3721,20 +3721,20 @@
                 }
               ]
             },
-            "description": "Manually credits daily interest to the account balance and creates an INTEREST_CREDIT transaction. Account must be ACTIVE with a non-zero balance and product interest rate. Roles: ADMIN, TELLER."
+            "description": "Credits the savings interest accrued since the last credit, in whole minor units (INTEREST_CREDIT, DR 2003 / CR the account), then takes withholding tax (WITHHOLDING_TAX, DR the account / CR 2600) unless the customer is exempt. Use it before closing an account (closing refuses 400 ACCOUNT_INTEREST_NOT_CREDITED while interest is left to credit) or when the customer asks before the period end. Changed 2026-12-21: it used to credit one more day's interest, gross. Account must be ACTIVE. Roles: ADMIN, TELLER."
           },
           "response": [
             {
-              "name": "200 OK \u2014 Interest Posted",
+              "name": "200 OK \u2014 Interest Credited",
               "status": "OK",
               "code": 200,
-              "body": "{\n  \"data\": {\n    \"id\": \"acct-uuid\",\n    \"accountNumber\": \"001-SAV-0001234\",\n    \"balance\": 10000.9589,\n    \"status\": \"ACTIVE\"\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
+              "body": "{\n  \"data\": {\n    \"id\": \"acct-uuid\",\n    \"accountNumber\": \"001-SAV-0001234\",\n    \"balance\": 10009.24,\n    \"status\": \"ACTIVE\",\n    \"savingsInterest\": {\n      \"interestAccrued\": 0.004,\n      \"interestAccruedThrough\": \"2026-12-15\",\n      \"postingPeriod\": \"MONTHLY\",\n      \"nextPostingDate\": \"2026-12-31\"\n    }\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
             },
             {
               "name": "400 \u2014 No Interest Due",
               "status": "Bad Request",
               "code": 400,
-              "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": [{\"code\": \"NO_INTEREST_DUE\", \"message\": \"No interest to post \u2014 zero balance or zero rate\"}]\n}"
+              "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": [\n    {\n      \"code\": \"NO_INTEREST_DUE\",\n      \"message\": \"No interest to credit \\u2014 nothing has accrued since the last credit\"\n    }\n  ]\n}"
             }
           ]
         }

@@ -57,6 +57,35 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 136) — 2026-12-21
+**GL posting PR 3d — term deposits on screen: product term rules, opening, funding, the term card, change instruction, close early.**
+
+Plan `docs/plans/2026-12-21-gl-pr3-term-deposits.md` (D3a). 3a–3c built term deposits in the backend; the web couldn't open, fund, read or close one. Web only — no backend change.
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `products/product.service.ts`, `deposit-product-detail.{ts,html,scss,spec.ts}` | Term section (edit) and Term card (view) for FIXED_DEPOSIT products: term range with units, deposit amount range (`money` pipe), early-closure reduction. **Bug fixed:** the form never sent the term fields and `ProductService.applyDepositTerm` replaces them on every save, so any web edit of an FD product cleared its term rules. Other product types send none (`requestBody()`) |
+| `operations/accounts/account.service.ts` (+ spec) | `AccountTerm`, `PreclosureQuote` and request types; `activate(id, funding)`, `changeMaturityInstruction`, `preclosureQuote`, `prematureClose`; `termError` — plain words for the 3a–3c refusal codes, else `tillError` |
+| `account-detail.{ts,html,scss,spec.ts}` | New account: amount, term, instruction, pay-to account (product limits shown; Open disabled until filled). Activate → `app-dialog`: fund from the customer's own account or an open till in the deposit's currency. Header maturity line; overview Term card (booked rate, start, maturity, accrued interest, instruction) + **Change instruction** dialog; **Close early** → `alertdialog` with the server's quote (penal rate, forfeited interest, WHT, what the customer receives), pay-to and a reason. Deposit / Withdraw / Close / Post Interest hidden while the term runs. **Bug fixed:** `isCredit` counted only types named `…CREDIT`, so deposits, incoming transfers and returned external payments (`REVERSAL`) showed as debits; funding is a credit on the deposit, the maturity transfer a credit on the receiving account |
+| `e2e/fixtures/api/backend/api/v1/accounts/a1000000-…f1(.json, /term/preclosure-quote.json)`, `deposit-products/f2000000-…f1.json`, `routes.ts`, fixtures README | A running NGN term deposit and an FD product; routes `account-term-deposit`, `deposit-product-term` |
+| `e2e/visual/operations.spec.ts` | Running deposit is locked (no Deposit/Withdraw/Close; Close early shown); **Close early posts `{reason, targetAccountId}` byte for byte** (`?command=prematureClose`); **Change instruction posts `{maturityInstruction: "HOLD"}` byte for byte**; pre-close dialog screenshot + axe on the dialog (zero findings) |
+| Baselines | NEW `account-term-deposit`, `deposit-product-term`, `account-term-preclose-dialog` (v1 + v2), made in amd64 Docker |
+| `a11y-known.json`, `a11y-known-v2.json` | Entries for the two newly covered screens — their existing labels, tabs, badges and Freeze button (v1 30 + 31 including the sidebar labels, v2 1: `.btn-warning`). The new Term cards' labels use `text-secondary` and add none |
+| Docs | CLAUDE.md (web row, component map: account detail, deposit product detail), backlog item 25 progress, plans README (3c row filled) |
+
+#### Key Patterns / Decisions
+- New dialogs use `app-dialog` + Material fields; the new-account term fieldset keeps that form's existing classes so the screen stays one style until its restyle.
+- The pre-close dialog shows only the server's quote — the screen computes no money.
+- `REVERSAL` is a credit: the backend writes it in one place only — a returned or failed external payment credited back to the source account (`ExternalPaymentOutcomeService`); internal payment reversals post `TRANSFER_CREDIT` / `TRANSFER_DEBIT`. It had shown as a debit.
+
+#### Build Verification
+- `ng test` **1396/1396** (127 files); production build; lint 7 errors / 57 warnings (baseline); change-detection, tokens + colour ratchet (1758, none added), script tests pass.
+- Visual suite in amd64 Docker: all screenshot, behaviour and a11y tests pass.
+
+#### Gate
+- API surface unchanged — verified via gate grep; no api-reference/postman edits owed.
+
 ### Session 125 (cont. 135) — 2026-12-21
 **GL posting PR 3c — a term deposit can be closed early, at the penal rate, with the principal paid in full.**
 

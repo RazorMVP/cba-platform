@@ -153,4 +153,45 @@ describe('DepositProductDetailComponent', () => {
       expect(c.glAccountFields[0]).toEqual({ key: 'savingsReferenceAccount', label: 'Savings Reference' });
     });
   });
+  describe('term rules (FIXED_DEPOSIT, GL PR 3d)', () => {
+    const fd = () => product({
+      accountType: 'FIXED_DEPOSIT', minDepositTerm: 3, minDepositTermType: 'MONTHS', maxDepositTerm: 24,
+      maxDepositTermType: 'MONTHS', minDepositAmount: 1000, maxDepositAmount: null, preClosureRateReduction: 2,
+    });
+
+    it('an edit keeps the term rules (the backend replaces them on every save; leaving them out cleared them)', () => {
+      svc.getDepositProduct.mockReturnValue(of(fd()));
+      const c = make('d1');
+      c.enterEditMode();
+      expect(c.isFixedDeposit).toBe(true);
+      c.save();
+      const body = svc.updateDepositProduct.mock.calls[0][1];
+      expect(body).toMatchObject({
+        minDepositTerm: 3, minDepositTermType: 'MONTHS', maxDepositTerm: 24, maxDepositTermType: 'MONTHS',
+        minDepositAmount: 1000, maxDepositAmount: null, preClosureRateReduction: 2,
+      });
+    });
+
+    it('another product type sends no term fields (the backend refuses them)', () => {
+      const c = make('d1');
+      c.enterEditMode();
+      c.form.minDepositTerm = 6;
+      c.save();
+      const body = svc.updateDepositProduct.mock.calls[0][1];
+      for (const field of ['minDepositTerm', 'minDepositTermType', 'maxDepositTerm', 'maxDepositTermType',
+                           'minDepositAmount', 'maxDepositAmount', 'preClosureRateReduction']) {
+        expect(field in body, field).toBe(false);
+      }
+      expect(c.form.minDepositTerm).toBe(6);
+    });
+
+    it('the Term section shows for a fixed-deposit product only', () => {
+      svc.getDepositProduct.mockReturnValue(of(fd()));
+      configure('d1', svc);
+      const fixture = TestBed.createComponent(DepositProductDetailComponent);
+      fixture.detectChanges();
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('.term-card')?.textContent).toContain('2 percentage points off the booked rate');
+    });
+  });
 });

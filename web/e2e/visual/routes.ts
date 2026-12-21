@@ -17,6 +17,7 @@ export const VISUAL_ROUTES: VisualRoute[] = [
   { name: 'customer-detail', path: '/operations/customers/c1000000-0000-4000-8000-000000000001' },
   { name: 'customer-new', path: '/operations/customers/new' }, // restyle 3a-2
   { name: 'loan-detail', path: '/operations/loans/d1000000-0000-4000-8000-000000000002' },
+  { name: 'account-term-deposit', path: '/operations/accounts/a1000000-0000-4000-8000-0000000000f1' }, // GL PR 3d
   // (b) money flows — skin only during the restyle
   { name: 'payments-list', path: '/operations/payments' },
   { name: 'teller-list', path: '/operations/teller' },
@@ -24,6 +25,7 @@ export const VISUAL_ROUTES: VisualRoute[] = [
   // products
   { name: 'loan-products', path: '/products/loan-products' },
   { name: 'charges', path: '/products/charges' },
+  { name: 'deposit-product-term', path: '/products/deposit-products/f2000000-0000-4000-8000-0000000000f1' }, // GL PR 3d
   // (c) accounting, cards, reports
   { name: 'gl-accounts', path: '/accounting/gl-accounts' },
   { name: 'journal-entries', path: '/accounting/journal-entries' },

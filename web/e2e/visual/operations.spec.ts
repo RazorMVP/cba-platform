@@ -296,3 +296,64 @@ test.describe('loans list sheet and New Teller dialog (3a-3b)', () => {
     await expect(page).toHaveScreenshot('teller-list-create-dialog.png');
   });
 });
+
+/**
+ * GL posting PR 3d — a term deposit's own actions. Money screen: each request body is checked byte for byte.
+ * The fixture is a running NGN term deposit (0123456790) paid to 0123456781 at maturity.
+ */
+const TERM_DEPOSIT = 'a1000000-0000-4000-8000-0000000000f1';
+const SAVINGS = 'a1000000-0000-4000-8000-000000000001'; // 0123456781, the customer's NGN savings
+
+test.describe('term deposit (GL PR 3d)', () => {
+  test('a running deposit is locked: no Deposit/Withdraw/Close, but Close early', async ({ page }, info) => {
+    await openScreen(page, `/operations/accounts/${TERM_DEPOSIT}`, theme(info));
+    const actions = page.locator('.acct-header__actions');
+    await expect(actions.getByRole('button', { name: 'Close early' })).toBeVisible();
+    await expect(actions.getByRole('button', { name: /Deposit|Withdraw/ })).toHaveCount(0);
+    await expect(page.locator('.term-card')).toContainText('Pay everything to another account');
+    await expect(page.locator('.term-card')).toContainText('0123456781');
+  });
+
+  test('Close early shows the quote and posts the reason and payout account, nothing else', async ({ page }, info) => {
+    await openScreen(page, `/operations/accounts/${TERM_DEPOSIT}`, theme(info));
+    await page.locator('.acct-header__actions').getByRole('button', { name: 'Close early' }).click();
+    const dialog = page.getByRole('alertdialog', { name: 'Close term deposit early' });
+    await expect(dialog).toContainText('Customer receives');
+    await expect(dialog).toContainText('NGN 5,225,616.44');
+    await dialog.getByRole('combobox', { name: 'Pay to' }).click();
+    await page.getByRole('option', { name: /^0123456781/ }).click();
+    await dialog.getByRole('textbox', { name: 'Reason' }).fill('Customer needs the funds');
+    await expectRequest(
+      page, 'POST', `/api/v1/accounts/${TERM_DEPOSIT}`,
+      () => dialog.getByRole('button', { name: 'Close early' }).click(),
+      { reason: 'Customer needs the funds', targetAccountId: SAVINGS },
+      { exact: true, query: { command: 'prematureClose' } },
+    );
+  });
+
+  test('Change instruction posts the instruction alone when the money stays', async ({ page }, info) => {
+    await openScreen(page, `/operations/accounts/${TERM_DEPOSIT}`, theme(info));
+    await page.getByRole('button', { name: 'Change instruction' }).click();
+    const dialog = page.getByRole('dialog', { name: 'At maturity' });
+    await dialog.getByRole('combobox', { name: 'Instruction' }).click();
+    await page.getByRole('option', { name: 'Keep in the deposit' }).click();
+    await expectRequest(
+      page, 'PUT', `/api/v1/accounts/${TERM_DEPOSIT}/term/maturity-instruction`,
+      () => dialog.getByRole('button', { name: 'Save' }).click(),
+      { maturityInstruction: 'HOLD' },
+      { exact: true },
+    );
+  });
+
+  test('looks right with the Close early dialog open, and adds no accessibility findings', async ({ page }, info) => {
+    await openScreen(page, `/operations/accounts/${TERM_DEPOSIT}`, theme(info));
+    await page.locator('.acct-header__actions').getByRole('button', { name: 'Close early' }).click();
+    await expect(page.getByRole('alertdialog', { name: 'Close term deposit early' })).toContainText('Customer receives');
+    await expect(page).toHaveScreenshot('account-term-preclose-dialog.png');
+    const results = await new AxeBuilder({ page })
+      .include('.cdk-overlay-container')
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
+  });
+});

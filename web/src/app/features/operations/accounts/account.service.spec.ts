@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { ApiService } from '../../../core/api/api.service';
-import { AccountService } from './account.service';
+import { AccountService, termError } from './account.service';
 
 /**
  * Tests AccountService's routing contract against a mocked ApiService. The value
@@ -12,13 +12,14 @@ import { AccountService } from './account.service';
  */
 describe('AccountService', () => {
   let service: AccountService;
-  let api: Record<'get' | 'getPage' | 'post' | 'putParams' | 'postParams' | 'delete', ReturnType<typeof vi.fn>>;
+  let api: Record<'get' | 'getPage' | 'post' | 'put' | 'putParams' | 'postParams' | 'delete', ReturnType<typeof vi.fn>>;
 
   beforeEach(() => {
     api = {
       get: vi.fn().mockReturnValue(of({})),
       getPage: vi.fn().mockReturnValue(of({ content: [] })),
       post: vi.fn().mockReturnValue(of({})),
+      put: vi.fn().mockReturnValue(of({})),
       putParams: vi.fn().mockReturnValue(of({})),
       postParams: vi.fn().mockReturnValue(of({})),
       delete: vi.fn().mockReturnValue(of({})),
@@ -124,5 +125,37 @@ describe('AccountService', () => {
   it('getOpenAccountTemplate() reads the template endpoint', () => {
     service.getOpenAccountTemplate().subscribe();
     expect(api.get).toHaveBeenCalledWith('/accounts/template');
+  });
+  describe('term deposits (GL PR 3a–3c)', () => {
+    it('activate() sends the funding of a term deposit', () => {
+      service.activate('fd1', { fundingAccountId: 'sav1' }).subscribe();
+      expect(api.post).toHaveBeenCalledWith('/accounts/fd1?command=activate', { fundingAccountId: 'sav1' });
+    });
+
+    it('changeMaturityInstruction() PUTs /term/maturity-instruction', () => {
+      service.changeMaturityInstruction('fd1', { maturityInstruction: 'HOLD' }).subscribe();
+      expect(api.put).toHaveBeenCalledWith('/accounts/fd1/term/maturity-instruction', { maturityInstruction: 'HOLD' });
+    });
+
+    it('preclosureQuote() GETs the quote, with the date only when given', () => {
+      service.preclosureQuote('fd1').subscribe();
+      expect(api.get).toHaveBeenCalledWith('/accounts/fd1/term/preclosure-quote', undefined);
+      service.preclosureQuote('fd1', '2027-01-05').subscribe();
+      expect(api.get).toHaveBeenCalledWith('/accounts/fd1/term/preclosure-quote', { date: '2027-01-05' });
+    });
+
+    it('prematureClose() posts the command with the reason and target', () => {
+      service.prematureClose('fd1', { reason: 'r', targetAccountId: 'sav1' }).subscribe();
+      expect(api.post).toHaveBeenCalledWith('/accounts/fd1?command=prematureClose', { reason: 'r', targetAccountId: 'sav1' });
+    });
+
+    it('termError puts the refusals in plain words, falls back to the till wording, the message, the fallback', () => {
+      const e = (code: string, message?: string) => ({ error: { errors: [{ code, message }] } });
+      expect(termError(e('MATURITY_INSTRUCTION_LOCKED'), 'x')).toContain('can no longer be changed');
+      expect(termError(e('INSUFFICIENT_AVAILABLE_BALANCE'), 'x')).toContain("isn't enough money");
+      expect(termError(e('SESSION_NOT_OWNED'), 'x')).toContain('belongs to another cashier');
+      expect(termError(e('SOMETHING_ELSE', 'Server says no'), 'x')).toBe('Server says no');
+      expect(termError(new Error('network'), 'fallback')).toBe('fallback');
+    });
   });
 });

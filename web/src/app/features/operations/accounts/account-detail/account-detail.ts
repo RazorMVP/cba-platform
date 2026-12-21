@@ -3,14 +3,39 @@ import { CommonModule } from '@angular/common';
 import { RouterLink, ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
 import { StatusBadgeComponent } from '../../../../shared/components/status-badge/status-badge';
-import { AccountService, Account, Transaction, AccountCreateRequest, AccountHold, AccountHoldRequest, DepositProductSummary, InterestCalculation } from '../account.service';
+import { DialogComponent } from '../../../../shared/ui/overlay';
+import { provideFormFieldDefaults } from '../../../../shared/ui/form-field';
+import { MoneyPipe } from '../../../../shared/ui/money';
+import {
+  AccountService, Account, Transaction, AccountCreateRequest, AccountHold, AccountHoldRequest, DepositProductSummary,
+  InterestCalculation, MaturityInstruction, PreclosureQuote, TermUnit, termError,
+} from '../account.service';
+import { ProductService, DepositProduct } from '../../../products/product.service';
+import { TellerService, Teller, TellerSession } from '../../teller/teller.service';
 import { CustomerService, ImageMeta } from '../../customers/customer.service';
 import { PageResponse } from '../../../../core/models/api-response.model';
 import { environment } from '../../../../../environments/environment';
 import { toIsoDate } from '../../../../shared/ui/form-field/dmy-date';
 
 type ActiveTab = 'overview' | 'transactions' | 'interest' | 'holds' | 'qr';
+/** The term-deposit dialogs (GL PR 3d), on `app-dialog`. */
+type TermDialog = 'fund' | 'instruction' | 'preclose' | null;
+
+/** Credits to the account. Every other type is a debit, except the two whose side depends on the account. */
+const CREDIT_TYPES = new Set([
+  'DEPOSIT', 'TRANSFER_CREDIT', 'LOAN_DISBURSEMENT', 'INTEREST_CREDIT', 'CARD_REFUND', 'PREPAID_CARD_UNLOAD',
+  'TERM_INTEREST_CREDIT',
+  // Written only by ExternalPaymentOutcomeService: a returned or failed external payment credited back to the
+  // source account. Internal payment reversals post TRANSFER_CREDIT / TRANSFER_DEBIT instead.
+  'REVERSAL',
+]);
+
+const TARGET_REQUIRED: readonly MaturityInstruction[] = ['TRANSFER_TO_SAVINGS', 'RENEW_PRINCIPAL'];
+
 type ModalType = 'approve' | 'activate' | 'reject' | 'freeze' | 'unfreeze' | 'close' | 'deposit' | 'withdraw' | 'statement' | 'placeHold' | 'releaseHold' | 'reactivate' | 'postInterest' | null;
 
 /** Backend QrPaymentService.QrResponse. */
@@ -29,7 +54,11 @@ export interface QrCode {
   changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-account-detail',
   standalone: true,
-  imports: [CommonModule, RouterLink, FormsModule, StatusBadgeComponent],
+  imports: [
+    CommonModule, RouterLink, FormsModule, MatFormFieldModule, MatInputModule, MatSelectModule,
+    StatusBadgeComponent, DialogComponent, MoneyPipe,
+  ],
+  providers: [provideFormFieldDefaults()],
   templateUrl: './account-detail.html',
   styleUrl: './account-detail.scss',
 })
@@ -39,6 +68,8 @@ export class AccountDetailComponent implements OnInit {
   private readonly svc        = inject(AccountService);
   private readonly custSvc    = inject(CustomerService);
   private readonly http       = inject(HttpClient);
+  private readonly productSvc = inject(ProductService);
+  private readonly tellerSvc  = inject(TellerService);
   /** Already ends in /api/v1 (every environment). */
   private readonly apiBase    = environment.apiBaseUrl;
 
@@ -50,7 +81,45 @@ export class AccountDetailComponent implements OnInit {
   isNew = false;
   saving = false;
   saveError = '';
-  newForm: AccountCreateRequest = { customerId: '', productId: '', accountType: 'SAVINGS' };
+  newForm: AccountCreateRequest = {
+    customerId: '', productId: '', accountType: 'SAVINGS',
+    depositPeriodType: 'MONTHS', maturityInstruction: 'HOLD',
+  };
+  /** The chosen FIXED_DEPOSIT product, for its term and amount limits. */
+  selectedProduct: DepositProduct | null = null;
+
+  // ── Term deposits (GL PR 3d) ────────────────────────────────────────────────
+  /** The customer's accounts: payout targets, funding sources, the target's number on the Term card. */
+  customerAccounts: Account[] = [];
+  termDialog: TermDialog = null;
+  termWorking = false;
+  termErrorText = '';
+  // Fund at activation
+  fundingSource: 'ACCOUNT' | 'CASH' = 'ACCOUNT';
+  fundingAccountId = '';
+  tellers: Teller[] = [];
+  tellerId = '';
+  tellerSessions: TellerSession[] = [];
+  tellerSessionId = '';
+  // Change the maturity instruction
+  instructionForm: { maturityInstruction: MaturityInstruction; maturityTargetAccountId: string } =
+    { maturityInstruction: 'HOLD', maturityTargetAccountId: '' };
+  // Close early
+  quote: PreclosureQuote | null = null;
+  quoteLoading = false;
+  precloseReason = '';
+  /** '' keeps the money in the deposit. */
+  precloseTargetId = '';
+
+  readonly termUnits: TermUnit[] = ['DAYS', 'WEEKS', 'MONTHS', 'YEARS'];
+  readonly termUnitLabels: Record<TermUnit, string> = { DAYS: 'days', WEEKS: 'weeks', MONTHS: 'months', YEARS: 'years' };
+  readonly instructions: MaturityInstruction[] = ['HOLD', 'TRANSFER_TO_SAVINGS', 'RENEW_PRINCIPAL', 'RENEW_PRINCIPAL_AND_INTEREST'];
+  readonly instructionLabels: Record<MaturityInstruction, string> = {
+    HOLD: 'Keep in the deposit',
+    TRANSFER_TO_SAVINGS: 'Pay everything to another account',
+    RENEW_PRINCIPAL: 'Renew the principal, pay the interest out',
+    RENEW_PRINCIPAL_AND_INTEREST: 'Renew principal and interest',
+  };
 
   // Open-account template (product dropdown)
   templateProducts: DepositProductSummary[] = [];
@@ -138,7 +207,11 @@ export class AccountDetailComponent implements OnInit {
       return;
     }
     this.svc.get(id).subscribe({
-      next:  a  => { this.account = a; this.loading = false; },
+      next:  a  => {
+        this.account = a;
+        this.loading = false;
+        if (a.term) this.loadCustomerAccounts(a.customerId);
+      },
       error: () => { this.error = 'Account not found.'; this.loading = false; },
     });
   }
@@ -146,6 +219,64 @@ export class AccountDetailComponent implements OnInit {
   onProductSelected(productId: string): void {
     const product = this.templateProducts.find(p => p.id === productId);
     if (product?.currencyCode) this.newForm.currencyCode = product.currencyCode;
+    this.selectedProduct = null;
+    if (product?.accountType === 'FIXED_DEPOSIT') {
+      this.newForm.accountType = 'FIXED_DEPOSIT';
+      this.productSvc.getDepositProduct(product.id).subscribe({ next: p => { this.selectedProduct = p; } });
+    }
+  }
+
+  /** The new account's body: term fields only for a FIXED_DEPOSIT, the payout account only when it is used. */
+  createBody(): AccountCreateRequest {
+    const f = this.newForm;
+    const body: AccountCreateRequest = {
+      customerId: f.customerId.trim(), productId: f.productId, accountType: f.accountType,
+    };
+    if (f.currencyCode) body.currencyCode = f.currencyCode;
+    if (f.accountType === 'FIXED_DEPOSIT') {
+      body.depositAmount = f.depositAmount;
+      body.depositPeriod = f.depositPeriod;
+      body.depositPeriodType = f.depositPeriodType;
+      body.maturityInstruction = f.maturityInstruction;
+      if (f.maturityInstruction !== 'HOLD' && f.maturityTargetAccountId) {
+        body.maturityTargetAccountId = f.maturityTargetAccountId;
+      }
+    }
+    return body;
+  }
+
+  get termFieldsReady(): boolean {
+    const f = this.newForm;
+    if (f.accountType !== 'FIXED_DEPOSIT') return true;
+    if (!f.depositAmount || f.depositAmount <= 0 || !f.depositPeriod || f.depositPeriod <= 0) return false;
+    return !this.needsTarget(f.maturityInstruction) || !!f.maturityTargetAccountId;
+  }
+
+  /** A product's term unit (a plain string there) in words. */
+  unitLabel(unit: string | null | undefined): string {
+    return unit && unit in this.termUnitLabels ? this.termUnitLabels[unit as TermUnit] : '';
+  }
+
+  needsTarget(instruction: MaturityInstruction | undefined): boolean {
+    return !!instruction && TARGET_REQUIRED.includes(instruction);
+  }
+
+  /** The customer's accounts that can receive a deposit's money: active, same currency, not a term deposit. */
+  payoutAccounts(currencyCode: string | undefined, excludeId?: string): Account[] {
+    return this.customerAccounts.filter(a => a.id !== excludeId && a.status === 'ACTIVE'
+      && a.accountType !== 'FIXED_DEPOSIT' && (!currencyCode || a.currencyCode === currencyCode));
+  }
+
+  accountNumberOf(id: string | null | undefined): string {
+    if (!id) return '—';
+    return this.customerAccounts.find(a => a.id === id)?.accountNumber ?? id;
+  }
+
+  private loadCustomerAccounts(customerId: string): void {
+    this.svc.list(0, 100, customerId).subscribe({
+      next: p => { this.customerAccounts = p.content; },
+      error: () => { this.customerAccounts = []; },
+    });
   }
 
   onCustomerIdChange(): void {
@@ -153,7 +284,9 @@ export class AccountDetailComponent implements OnInit {
     this.photoMeta = null;
     this.photoFile = null;
     this.photoPreviewUrl = null;
+    this.customerAccounts = [];
     if (!id) return;
+    this.loadCustomerAccounts(id);
     this.photoChecking = true;
     this.custSvc.getImageMeta(id).subscribe({
       next:  meta => { this.photoMeta = meta; this.photoChecking = false; },
@@ -182,7 +315,7 @@ export class AccountDetailComponent implements OnInit {
   }
 
   submitCreate(): void {
-    if (!this.newForm.customerId || !this.newForm.productId) return;
+    if (!this.newForm.customerId || !this.newForm.productId || !this.termFieldsReady) return;
     if (!this.photoReady) {
       this.saveError = 'A customer photo is required before opening an account.';
       return;
@@ -190,9 +323,9 @@ export class AccountDetailComponent implements OnInit {
     this.saving = true;
     this.saveError = '';
 
-    const doCreate = () => this.svc.create(this.newForm).subscribe({
+    const doCreate = () => this.svc.create(this.createBody()).subscribe({
       next:  a  => this.router.navigate(['..', a.id], { relativeTo: this.route }),
-      error: () => { this.saveError = 'Failed to open account. Please try again.'; this.saving = false; },
+      error: err => { this.saveError = termError(err, 'Failed to open account. Please try again.'); this.saving = false; },
     });
 
     if (this.photoFile && !this.photoMeta?.hasImage) {
@@ -272,7 +405,9 @@ export class AccountDetailComponent implements OnInit {
   loadIntTxns(): void {
     if (!this.account) return;
     this.intLoading = true;
-    this.svc.getTransactions(this.account.id, this.intPage, this.intPageSize, 'INTEREST_CREDIT').subscribe({
+    // A term deposit's interest is paid as TERM_INTEREST_CREDIT (GL PR 3b).
+    const type = this.account.term ? 'TERM_INTEREST_CREDIT' : 'INTEREST_CREDIT';
+    this.svc.getTransactions(this.account.id, this.intPage, this.intPageSize, type).subscribe({
       next: (p: PageResponse<Transaction>) => {
         this.intTxns    = p.content;
         this.intTotal   = p.totalElements;
@@ -511,8 +646,145 @@ export class AccountDetailComponent implements OnInit {
     return toIsoDate(new Date()) <= expiry;
   }
 
+  /**
+   * Money into the account. It used to be "the type contains CREDIT", which showed every DEPOSIT, disbursement and
+   * refund as money out. Funding and maturity payouts are one type on both sides: the term deposit receives the
+   * funding and pays out at maturity (a payout target is never a term deposit).
+   */
   isCredit(t: Transaction): boolean {
-    return t.transactionType.includes('CREDIT');
+    const termDeposit = this.account?.accountType === 'FIXED_DEPOSIT';
+    if (t.transactionType === 'TERM_DEPOSIT_FUNDING') return termDeposit;
+    if (t.transactionType === 'MATURITY_TRANSFER') return !termDeposit;
+    return CREDIT_TYPES.has(t.transactionType);
+  }
+
+  // ── Term deposits (GL PR 3d) ───────────────────────────────────────────────
+
+  /** The term runs: money is locked until maturity or pre-closure. */
+  get termRunning(): boolean { return this.account?.term?.status === 'ACTIVE'; }
+
+  /** Pending or running, and before the maturity date (the backend's rule for changing the instruction). */
+  get canChangeInstruction(): boolean {
+    const a = this.account;
+    const t = a?.term;
+    if (!a || !t || !['SUBMITTED', 'APPROVED', 'ACTIVE'].includes(a.status)) return false;
+    if (t.status === 'PENDING') return true;
+    return t.status === 'ACTIVE' && !!t.maturityDate && toIsoDate(new Date()) < t.maturityDate;
+  }
+
+  get canPreclose(): boolean {
+    const a = this.account;
+    const t = a?.term;
+    return !!a && a.status === 'ACTIVE' && t?.status === 'ACTIVE' && !!t.maturityDate
+      && toIsoDate(new Date()) < t.maturityDate;
+  }
+
+  openActivate(): void {
+    if (this.account?.term) { this.openTermDialog('fund'); return; }
+    this.openModal('activate');
+  }
+
+  openTermDialog(dialog: Exclude<TermDialog, null>): void {
+    if (!this.account) return;
+    this.termDialog = dialog;
+    this.termWorking = false;
+    this.termErrorText = '';
+    if (!this.customerAccounts.length) this.loadCustomerAccounts(this.account.customerId);
+    if (dialog === 'fund') {
+      this.fundingSource = 'ACCOUNT';
+      this.fundingAccountId = '';
+      this.tellerId = '';
+      this.tellerSessionId = '';
+      this.tellerSessions = [];
+    }
+    if (dialog === 'instruction') {
+      const t = this.account.term!;
+      this.instructionForm = { maturityInstruction: t.maturityInstruction, maturityTargetAccountId: t.maturityTargetAccountId ?? '' };
+    }
+    if (dialog === 'preclose') {
+      this.quote = null;
+      this.quoteLoading = true;
+      this.precloseReason = '';
+      this.precloseTargetId = '';
+      this.svc.preclosureQuote(this.account.id).subscribe({
+        next: q => { this.quote = q; this.quoteLoading = false; },
+        error: err => { this.termErrorText = termError(err, 'Could not get the early-closure figures.'); this.quoteLoading = false; },
+      });
+    }
+  }
+
+  dismissTermDialog(): void { if (!this.termWorking) this.termDialog = null; }
+
+  onFundingSourceChange(): void {
+    if (this.fundingSource === 'CASH' && !this.tellers.length) {
+      this.tellerSvc.list().subscribe({ next: t => { this.tellers = t.filter(x => x.status === 'ACTIVE'); } });
+    }
+  }
+
+  onTellerChange(): void {
+    this.tellerSessionId = '';
+    this.tellerSessions = [];
+    if (!this.tellerId) return;
+    const currency = this.account?.currencyCode;
+    this.tellerSvc.getSessions(this.tellerId).subscribe({
+      next: s => { this.tellerSessions = s.filter(x => x.status === 'OPEN' && x.currencyCode === currency); },
+    });
+  }
+
+  get fundReady(): boolean {
+    return this.fundingSource === 'ACCOUNT' ? !!this.fundingAccountId : !!this.tellerSessionId;
+  }
+
+  doFund(): void {
+    if (!this.account || !this.fundReady) return;
+    this.termWorking = true;
+    this.termErrorText = '';
+    const body = this.fundingSource === 'ACCOUNT'
+      ? { fundingAccountId: this.fundingAccountId }
+      : { tellerSessionId: this.tellerSessionId };
+    this.svc.activate(this.account.id, body).subscribe({
+      next: a => { this.account = a; this.termWorking = false; this.termDialog = null; },
+      error: err => { this.termErrorText = termError(err, 'Activation failed.'); this.termWorking = false; },
+    });
+  }
+
+  get instructionReady(): boolean {
+    const f = this.instructionForm;
+    return !this.needsTarget(f.maturityInstruction) || !!f.maturityTargetAccountId;
+  }
+
+  doChangeInstruction(): void {
+    if (!this.account || !this.instructionReady) return;
+    this.termWorking = true;
+    this.termErrorText = '';
+    const f = this.instructionForm;
+    const body = f.maturityInstruction !== 'HOLD' && f.maturityTargetAccountId
+      ? { maturityInstruction: f.maturityInstruction, maturityTargetAccountId: f.maturityTargetAccountId }
+      : { maturityInstruction: f.maturityInstruction };
+    this.svc.changeMaturityInstruction(this.account.id, body).subscribe({
+      next: a => { this.account = a; this.termWorking = false; this.termDialog = null; },
+      error: err => { this.termErrorText = termError(err, 'The instruction could not be changed.'); this.termWorking = false; },
+    });
+  }
+
+  doPreclose(): void {
+    if (!this.account || !this.precloseReason.trim()) return;
+    this.termWorking = true;
+    this.termErrorText = '';
+    const body = this.precloseTargetId
+      ? { reason: this.precloseReason.trim(), targetAccountId: this.precloseTargetId }
+      : { reason: this.precloseReason.trim() };
+    this.svc.prematureClose(this.account.id, body).subscribe({
+      next: a => {
+        this.account = a;
+        this.termWorking = false;
+        this.termDialog = null;
+        this.txnLoaded = false;
+        this.intLoaded = false;
+        this.loadCustomerAccounts(a.customerId);
+      },
+      error: err => { this.termErrorText = termError(err, 'The deposit could not be closed early.'); this.termWorking = false; },
+    });
   }
 
   txnClass(t: Transaction): string {

@@ -673,3 +673,47 @@
 .qr-value { font-weight: var(--cba-font-weight-medium); }
 .qr-hint { font-size: var(--cba-text-xs); color: var(--cba-color-text-muted); text-align: center; line-height: 1.6; max-width: 320px; }
 
+
+// ── Term deposits (GL PR 3d) ────────────────────────────────────────────────
+.term-fieldset {
+  border: 1px solid var(--cba-color-divider);
+  border-radius: var(--cba-radius-control);
+  padding: var(--cba-space-4);
+  margin: 0 0 var(--cba-space-4);
+  min-width: 0;
+
+  legend { padding: 0 var(--cba-space-2); }
+}
+
+.term-limits { display: block; margin: 0 0 var(--cba-space-3); }
+
+.term-input {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--cba-space-2);
+}
+
+.term-card { grid-column: 1 / -1; }
+// The other cards' labels (--color-muted, #888) are under 4.5:1 on white — known a11y findings for phase 3.
+// New labels start in text-secondary.
+.term-card dt { color: var(--cba-color-text-secondary); }
+.term-card__action { margin-left: auto; }
+
+.dialog-stack { display: flex; flex-direction: column; gap: var(--cba-space-4); }
+.dialog-desc  { font-size: var(--cba-text-sm); color: var(--cba-color-text-secondary); margin: 0; line-height: 1.6; }
+.field-full   { display: block; width: 100%; }
+.num          { font-variant-numeric: tabular-nums; }
+
+.quote-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--cba-text-sm);
+
+  th, td { padding: var(--cba-space-2) 0; border-bottom: 1px solid var(--cba-color-divider); }
+  th { text-align: left; font-weight: 400; color: var(--cba-color-text-secondary); }
+  td { text-align: right; }
+}
+
+.quote-table__total {
+  th, td { font-weight: 600; color: var(--cba-color-text-primary); border-bottom: none; }
+}

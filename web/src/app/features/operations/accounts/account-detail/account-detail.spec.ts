@@ -5,16 +5,19 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { of, throwError } from 'rxjs';
 import { AccountDetailComponent } from './account-detail';
 import {
-  AccountService, Account, Transaction, AccountHold, InterestCalculation, OpenAccountTemplate,
+  AccountService, Account, AccountTerm, Transaction, AccountHold, InterestCalculation, OpenAccountTemplate,
+  PreclosureQuote,
 } from '../account.service';
 import { CustomerService } from '../../customers/customer.service';
+import { ProductService } from '../../../products/product.service';
+import { TellerService } from '../../teller/teller.service';
 import { environment } from '../../../../../environments/environment';
 
 type AccSvc = Record<
   'get' | 'getOpenAccountTemplate' | 'create' | 'approve' | 'activate' | 'reject' |
   'freeze' | 'unfreeze' | 'close' | 'getTransactions' | 'deposit' | 'withdraw' |
   'reactivate' | 'postInterest' | 'calculateInterest' | 'getHolds' | 'placeHold' |
-  'releaseHold' | 'getStatement',
+  'releaseHold' | 'getStatement' | 'list' | 'changeMaturityInstruction' | 'preclosureQuote' | 'prematureClose',
   ReturnType<typeof vi.fn>
 >;
 type CustSvc = Record<'getImageMeta' | 'uploadImage', ReturnType<typeof vi.fn>>;
@@ -26,9 +29,24 @@ function account(over: Partial<Account> = {}): Account {
     productId: 'p1', productName: 'Savings', openedDate: '2026-01-01', ...over,
   };
 }
+function term(over: Partial<AccountTerm> = {}): AccountTerm {
+  return {
+    status: 'ACTIVE', principal: 5000, bookedRate: 5, depositPeriod: 12, depositPeriodType: 'MONTHS',
+    startDate: '2026-06-21', maturityDate: '2999-06-21', maturityInstruction: 'HOLD', maturityTargetAccountId: null,
+    interestAccrued: 125.3425, interestAccruedThrough: '2026-12-21', renewalCount: 0, closedOn: null, paidRate: null,
+    ...over,
+  };
+}
+function termDeposit(over: Partial<Account> = {}, termOver: Partial<AccountTerm> = {}): Account {
+  return account({ id: 'fd-1', accountNumber: '001-FXD-0001', accountType: 'FIXED_DEPOSIT', term: term(termOver), ...over });
+}
+const quote: PreclosureQuote = {
+  date: '2026-12-21', daysHeld: 183, principal: 5000, bookedRate: 5, penalRate: 3, interestAtBookedRate: 125.3425,
+  interestPaid: 75.2055, reversal: 50.137, withholdingTax: 7.52, payout: 5067.6855,
+};
 function txn(over: Partial<Transaction> = {}): Transaction {
   return {
-    id: 'tx-1', accountId: 'acc-1', transactionType: 'DEPOSIT_CREDIT', amount: 100,
+    id: 'tx-1', accountId: 'acc-1', transactionType: 'DEPOSIT', amount: 100,
     runningBalance: 5100, transactionDate: '2026-06-01', ...over,
   };
 }
@@ -54,6 +72,8 @@ function page<T>(content: T[], total = content.length) {
 describe('AccountDetailComponent', () => {
   let svc: AccSvc;
   let custSvc: CustSvc;
+  let productSvc: Record<'getDepositProduct', ReturnType<typeof vi.fn>>;
+  let tellerSvc: Record<'list' | 'getSessions', ReturnType<typeof vi.fn>>;
 
   beforeEach(() => {
     svc = {
@@ -68,7 +88,7 @@ describe('AccountDetailComponent', () => {
       close: vi.fn().mockReturnValue(of(account({ status: 'CLOSED' }))),
       getTransactions: vi.fn().mockReturnValue(page([txn()])),
       deposit: vi.fn().mockReturnValue(of(txn())),
-      withdraw: vi.fn().mockReturnValue(of(txn({ transactionType: 'WITHDRAWAL_DEBIT' }))),
+      withdraw: vi.fn().mockReturnValue(of(txn({ transactionType: 'WITHDRAWAL' }))),
       reactivate: vi.fn().mockReturnValue(of(account({ status: 'ACTIVE' }))),
       postInterest: vi.fn().mockReturnValue(of(account({ balance: 5100 }))),
       calculateInterest: vi.fn().mockReturnValue(of(interestCalc)),
@@ -76,6 +96,24 @@ describe('AccountDetailComponent', () => {
       placeHold: vi.fn().mockReturnValue(of(hold({ id: 'h2' }))),
       releaseHold: vi.fn().mockReturnValue(of(hold({ status: 'RELEASED' }))),
       getStatement: vi.fn().mockReturnValue(of({ openingBalance: 0 })),
+      list: vi.fn().mockReturnValue(page([
+        account({ id: 'sav-1', accountNumber: '001-SAV-0001' }),
+        account({ id: 'sav-ngn', accountNumber: '001-SAV-0002', currencyCode: 'NGN' }),
+        account({ id: 'sav-frozen', accountNumber: '001-SAV-0003', status: 'FROZEN' }),
+        termDeposit({ id: 'fd-other' }),
+      ])),
+      changeMaturityInstruction: vi.fn().mockReturnValue(of(termDeposit())),
+      preclosureQuote: vi.fn().mockReturnValue(of(quote)),
+      prematureClose: vi.fn().mockReturnValue(of(termDeposit({ balance: 5067.6855 }, { status: 'PRE_CLOSED' }))),
+    };
+    productSvc = { getDepositProduct: vi.fn().mockReturnValue(of({ id: 'fd-p', accountType: 'FIXED_DEPOSIT', minDepositTerm: 12 })) };
+    tellerSvc = {
+      list: vi.fn().mockReturnValue(of([{ id: 't1', name: 'Main till', status: 'ACTIVE' }, { id: 't2', name: 'Old', status: 'CLOSED' }])),
+      getSessions: vi.fn().mockReturnValue(of([
+        { id: 's-open', status: 'OPEN', currencyCode: 'USD', sessionDate: '2026-12-21' },
+        { id: 's-ngn', status: 'OPEN', currencyCode: 'NGN', sessionDate: '2026-12-21' },
+        { id: 's-closed', status: 'CLOSED', currencyCode: 'USD', sessionDate: '2026-12-20' },
+      ])),
     };
     custSvc = {
       getImageMeta: vi.fn().mockReturnValue(of({ hasImage: true })),
@@ -93,6 +131,8 @@ describe('AccountDetailComponent', () => {
         provideHttpClientTesting(),
         { provide: AccountService, useValue: svc },
         { provide: CustomerService, useValue: custSvc },
+        { provide: ProductService, useValue: productSvc },
+        { provide: TellerService, useValue: tellerSvc },
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => routeId } } } },
       ],
     });
@@ -291,8 +331,8 @@ describe('AccountDetailComponent', () => {
     });
 
     it('isCredit / txnSign / txnClass reflect the transaction direction', () => {
-      const credit = txn({ transactionType: 'DEPOSIT_CREDIT' });
-      const debit = txn({ transactionType: 'WITHDRAWAL_DEBIT' });
+      const credit = txn({ transactionType: 'DEPOSIT' });
+      const debit = txn({ transactionType: 'WITHDRAWAL' });
       expect(c.isCredit(credit)).toBe(true);
       expect(c.isCredit(debit)).toBe(false);
       expect(c.txnSign(credit)).toBe('+');
@@ -318,6 +358,218 @@ describe('AccountDetailComponent', () => {
       expect(c.txnTotalPages).toBe(3);
       c.txnTotal = 0;
       expect(c.txnStartRow).toBe(0);
+    });
+  });
+  describe('money direction (it was "the type contains CREDIT": every DEPOSIT showed as money out)', () => {
+    it('credits and debits by type', () => {
+      const c = make();
+      for (const t of ['DEPOSIT', 'TRANSFER_CREDIT', 'LOAN_DISBURSEMENT', 'INTEREST_CREDIT', 'CARD_REFUND',
+                       'PREPAID_CARD_UNLOAD', 'TERM_INTEREST_CREDIT', 'REVERSAL']) {
+        expect(c.isCredit(txn({ transactionType: t })), t).toBe(true);
+      }
+      for (const t of ['WITHDRAWAL', 'TRANSFER_DEBIT', 'LOAN_REPAYMENT', 'FEE_CHARGE', 'CARD_PURCHASE',
+                       'CARD_CASH_WITHDRAWAL', 'PREPAID_CARD_LOAD', 'WITHHOLDING_TAX']) {
+        expect(c.isCredit(txn({ transactionType: t })), t).toBe(false);
+      }
+    });
+
+    it('funding and maturity payouts depend on the side: the term deposit receives funding and pays out', () => {
+      const c = make();
+      c.account = termDeposit();
+      expect(c.isCredit(txn({ transactionType: 'TERM_DEPOSIT_FUNDING' }))).toBe(true);
+      expect(c.isCredit(txn({ transactionType: 'MATURITY_TRANSFER' }))).toBe(false);
+      c.account = account();
+      expect(c.isCredit(txn({ transactionType: 'TERM_DEPOSIT_FUNDING' }))).toBe(false);
+      expect(c.isCredit(txn({ transactionType: 'MATURITY_TRANSFER' }))).toBe(true);
+    });
+  });
+
+  describe('opening a term deposit', () => {
+    beforeEach(() => { TestBed.resetTestingModule(); configure('new'); });
+
+    it('a FIXED_DEPOSIT product sets the type and fetches its limits', () => {
+      const c = make();
+      c.templateProducts = [{ id: 'fd-p', name: 'FD', accountType: 'FIXED_DEPOSIT', interestRate: 5, minimumBalance: 0, currencyCode: 'USD' }];
+      c.onProductSelected('fd-p');
+      expect(c.newForm.accountType).toBe('FIXED_DEPOSIT');
+      expect(productSvc.getDepositProduct).toHaveBeenCalledWith('fd-p');
+      expect(c.selectedProduct?.minDepositTerm).toBe(12);
+    });
+
+    it('sends the term fields for a term deposit, the payout account only when it is used', () => {
+      const c = make();
+      Object.assign(c.newForm, {
+        customerId: ' cust-1 ', productId: 'fd-p', accountType: 'FIXED_DEPOSIT', currencyCode: 'USD',
+        depositAmount: 5000, depositPeriod: 12, depositPeriodType: 'MONTHS',
+        maturityInstruction: 'TRANSFER_TO_SAVINGS', maturityTargetAccountId: 'sav-1',
+      });
+      expect(JSON.stringify(c.createBody())).toBe(JSON.stringify({
+        customerId: 'cust-1', productId: 'fd-p', accountType: 'FIXED_DEPOSIT', currencyCode: 'USD',
+        depositAmount: 5000, depositPeriod: 12, depositPeriodType: 'MONTHS',
+        maturityInstruction: 'TRANSFER_TO_SAVINGS', maturityTargetAccountId: 'sav-1',
+      }));
+      c.newForm.maturityInstruction = 'HOLD';
+      expect(c.createBody().maturityTargetAccountId).toBeUndefined();
+    });
+
+    it('a savings account sends no term fields even if some were typed', () => {
+      const c = make();
+      Object.assign(c.newForm, { customerId: 'cust-1', productId: 'p1', accountType: 'SAVINGS', depositAmount: 5000 });
+      expect(JSON.stringify(c.createBody())).toBe(JSON.stringify({ customerId: 'cust-1', productId: 'p1', accountType: 'SAVINGS' }));
+    });
+
+    it('term fields are required, and a target for TRANSFER_TO_SAVINGS / RENEW_PRINCIPAL', () => {
+      const c = make();
+      Object.assign(c.newForm, { accountType: 'FIXED_DEPOSIT', depositAmount: 5000, depositPeriod: 12, maturityInstruction: 'HOLD' });
+      expect(c.termFieldsReady).toBe(true);
+      c.newForm.maturityInstruction = 'RENEW_PRINCIPAL';
+      expect(c.termFieldsReady).toBe(false);
+      c.newForm.maturityTargetAccountId = 'sav-1';
+      expect(c.termFieldsReady).toBe(true);
+      c.newForm.depositPeriod = 0;
+      expect(c.termFieldsReady).toBe(false);
+    });
+
+    it("the customer's accounts load with the customer id; payout accounts are active, same currency, not term deposits", () => {
+      const c = make();
+      c.newForm.customerId = 'cust-1';
+      c.onCustomerIdChange();
+      expect(svc.list).toHaveBeenCalledWith(0, 100, 'cust-1');
+      expect(c.payoutAccounts('USD').map(a => a.id)).toEqual(['sav-1']);
+    });
+  });
+
+  describe('a running term deposit', () => {
+    beforeEach(() => { svc.get.mockReturnValue(of(termDeposit())); });
+
+    it('is locked: no deposit/withdraw/close, but it can be closed early and its instruction changed', () => {
+      const fixture = TestBed.createComponent(AccountDetailComponent);
+      fixture.detectChanges();
+      const c = fixture.componentInstance;
+      expect(c.termRunning).toBe(true);
+      expect(c.canPreclose).toBe(true);
+      expect(c.canChangeInstruction).toBe(true);
+      expect(svc.list).toHaveBeenCalledWith(0, 100, 'cust-1');
+      const actions = (fixture.nativeElement as HTMLElement).querySelector('.acct-header__actions')!.textContent!;
+      expect(actions).not.toContain('Deposit');
+      expect(actions).not.toContain('Withdraw');
+      expect(actions).toContain('Close early');
+      expect((fixture.nativeElement as HTMLElement).querySelector('.term-card')!.textContent).toContain('Change instruction');
+    });
+
+    it('on or after the maturity date nothing can be changed or closed early', () => {
+      svc.get.mockReturnValue(of(termDeposit({}, { maturityDate: '2000-01-01' })));
+      const c = make();
+      expect(c.canPreclose).toBe(false);
+      expect(c.canChangeInstruction).toBe(false);
+    });
+
+    it('a frozen deposit can neither be closed early nor have its instruction changed', () => {
+      svc.get.mockReturnValue(of(termDeposit({ status: 'FROZEN' })));
+      const c = make();
+      expect(c.canPreclose).toBe(false);
+      expect(c.canChangeInstruction).toBe(false);
+    });
+
+    it('the interest tab lists TERM_INTEREST_CREDIT', () => {
+      const c = make();
+      c.setTab('interest');
+      expect(svc.getTransactions).toHaveBeenCalledWith('fd-1', 0, 20, 'TERM_INTEREST_CREDIT');
+    });
+
+    it('changes the instruction; HOLD drops the payout account', () => {
+      const c = make();
+      c.openTermDialog('instruction');
+      expect(c.instructionForm).toEqual({ maturityInstruction: 'HOLD', maturityTargetAccountId: '' });
+      c.instructionForm = { maturityInstruction: 'RENEW_PRINCIPAL', maturityTargetAccountId: '' };
+      expect(c.instructionReady).toBe(false);
+      c.instructionForm.maturityTargetAccountId = 'sav-1';
+      c.doChangeInstruction();
+      expect(JSON.stringify(svc.changeMaturityInstruction.mock.calls[0][1]))
+        .toBe(JSON.stringify({ maturityInstruction: 'RENEW_PRINCIPAL', maturityTargetAccountId: 'sav-1' }));
+      expect(c.termDialog).toBeNull();
+      c.openTermDialog('instruction');
+      c.instructionForm = { maturityInstruction: 'HOLD', maturityTargetAccountId: 'sav-1' };
+      c.doChangeInstruction();
+      expect(JSON.stringify(svc.changeMaturityInstruction.mock.calls[1][1])).toBe(JSON.stringify({ maturityInstruction: 'HOLD' }));
+    });
+
+    it('closing early shows the quote, sends the trimmed reason and the payout account', () => {
+      const c = make();
+      c.openTermDialog('preclose');
+      expect(svc.preclosureQuote).toHaveBeenCalledWith('fd-1');
+      expect(c.quote?.payout).toBe(5067.6855);
+      c.precloseReason = '  customer needs the funds ';
+      c.precloseTargetId = 'sav-1';
+      c.doPreclose();
+      expect(JSON.stringify(svc.prematureClose.mock.calls[0][1]))
+        .toBe(JSON.stringify({ reason: 'customer needs the funds', targetAccountId: 'sav-1' }));
+      expect(c.account?.term?.status).toBe('PRE_CLOSED');
+      expect(c.termDialog).toBeNull();
+    });
+
+    it('a refusal is shown in plain words and the dialog stays open', () => {
+      svc.prematureClose.mockReturnValue(throwError(() => ({ error: { errors: [{ code: 'ACCOUNT_HAS_ACTIVE_HOLDS' }] } })));
+      const c = make();
+      c.openTermDialog('preclose');
+      c.precloseReason = 'x';
+      c.doPreclose();
+      expect(c.termErrorText).toBe('A hold (lien) is on the deposit. Release it first.');
+      expect(c.termDialog).toBe('preclose');
+      expect(JSON.stringify(svc.prematureClose.mock.calls[0][1])).toBe(JSON.stringify({ reason: 'x' }));
+    });
+  });
+
+  describe('activating a term deposit funds it', () => {
+    beforeEach(() => { svc.get.mockReturnValue(of(termDeposit({ status: 'APPROVED' }, { status: 'PENDING', startDate: null, maturityDate: null }))); });
+
+    it('opens the funding dialog instead of the plain activate', () => {
+      const c = make();
+      c.openActivate();
+      expect(c.termDialog).toBe('fund');
+      expect(c.activeModal).toBeNull();
+    });
+
+    it("from the customer's account: { fundingAccountId }", () => {
+      const c = make();
+      c.openActivate();
+      expect(c.fundReady).toBe(false);
+      c.fundingAccountId = 'sav-1';
+      c.doFund();
+      expect(JSON.stringify(svc.activate.mock.calls[0][1])).toBe(JSON.stringify({ fundingAccountId: 'sav-1' }));
+    });
+
+    it('cash at a till: active tellers, open sessions in the deposit currency, { tellerSessionId }', () => {
+      const c = make();
+      c.openActivate();
+      c.fundingSource = 'CASH';
+      c.onFundingSourceChange();
+      expect(c.tellers.map(t => t.id)).toEqual(['t1']);
+      c.tellerId = 't1';
+      c.onTellerChange();
+      expect(c.tellerSessions.map(s => s.id)).toEqual(['s-open']);
+      c.tellerSessionId = 's-open';
+      c.doFund();
+      expect(JSON.stringify(svc.activate.mock.calls[0][1])).toBe(JSON.stringify({ tellerSessionId: 's-open' }));
+    });
+
+    it("a till that isn't the user's is explained", () => {
+      svc.activate.mockReturnValue(throwError(() => ({ error: { errors: [{ code: 'SESSION_NOT_OWNED' }] } })));
+      const c = make();
+      c.openActivate();
+      c.fundingSource = 'CASH';
+      c.tellerSessionId = 's-open';
+      c.doFund();
+      expect(c.termErrorText).toContain('belongs to another cashier');
+    });
+
+    it('a savings account still activates with the plain command', () => {
+      svc.get.mockReturnValue(of(account({ status: 'APPROVED' })));
+      const c = make();
+      c.openActivate();
+      expect(c.activeModal).toBe('activate');
+      c.doActivate();
+      expect(svc.activate).toHaveBeenCalledWith('acc-1');
     });
   });
 });

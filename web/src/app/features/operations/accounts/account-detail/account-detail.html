@@ -55,6 +55,66 @@
                  placeholder="From the product" />
         </div>
       </div>
+      @if (newForm.accountType === 'FIXED_DEPOSIT') {
+        <fieldset class="term-fieldset">
+          <legend class="form-label">Term deposit</legend>
+          @if (selectedProduct) {
+            <p class="form-hint term-limits">
+              @if (selectedProduct.minDepositTerm || selectedProduct.maxDepositTerm) {
+                Term {{ selectedProduct.minDepositTerm ?? '—' }} {{ unitLabel(selectedProduct.minDepositTermType) }}
+                to {{ selectedProduct.maxDepositTerm ?? 'no limit' }} {{ unitLabel(selectedProduct.maxDepositTermType) }}.
+              }
+              @if ((selectedProduct.minDepositAmount ?? null) !== null) {
+                Amount from {{ selectedProduct.minDepositAmount | money:selectedProduct.currencyCode }}@if ((selectedProduct.maxDepositAmount ?? null) !== null) { to {{ selectedProduct.maxDepositAmount | money:selectedProduct.currencyCode }}}.
+              }
+              Booked at {{ selectedProduct.interestRate }}% p.a.
+              @if (selectedProduct.preClosureRateReduction) {
+                Closing early pays {{ selectedProduct.preClosureRateReduction }} points less.
+              }
+            </p>
+          }
+          <div class="form-row">
+            <div class="form-field">
+              <label class="form-label" for="td-amount">Deposit amount <span class="required">*</span></label>
+              <input id="td-amount" class="form-input" type="number" min="0.01" step="0.01" [(ngModel)]="newForm.depositAmount" />
+            </div>
+            <div class="form-field">
+              <label class="form-label" for="td-period">Term <span class="required">*</span></label>
+              <div class="term-input">
+                <input id="td-period" class="form-input" type="number" min="1" step="1" [(ngModel)]="newForm.depositPeriod" />
+                <select class="form-input" aria-label="Term unit" [(ngModel)]="newForm.depositPeriodType">
+                  @for (u of termUnits; track u) { <option [value]="u">{{ termUnitLabels[u] }}</option> }
+                </select>
+              </div>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-field">
+              <label class="form-label" for="td-instruction">At maturity <span class="required">*</span></label>
+              <select id="td-instruction" class="form-input" [(ngModel)]="newForm.maturityInstruction">
+                @for (i of instructions; track i) { <option [value]="i">{{ instructionLabels[i] }}</option> }
+              </select>
+            </div>
+            @if (newForm.maturityInstruction !== 'HOLD') {
+              <div class="form-field">
+                <label class="form-label" for="td-target">
+                  Pay to @if (needsTarget(newForm.maturityInstruction)) { <span class="required">*</span> } @else { (optional) }
+                </label>
+                <select id="td-target" class="form-input" [(ngModel)]="newForm.maturityTargetAccountId">
+                  <option value="">— Choose an account —</option>
+                  @for (a of payoutAccounts(newForm.currencyCode); track a.id) {
+                    <option [value]="a.id">{{ a.accountNumber }} · {{ typeLabels[a.accountType] }}</option>
+                  }
+                </select>
+                @if (newForm.customerId && payoutAccounts(newForm.currencyCode).length === 0) {
+                  <span class="form-hint">The customer has no other active {{ newForm.currencyCode }} account.</span>
+                }
+              </div>
+            }
+          </div>
+          <p class="form-hint">The deposit is funded with exactly this amount when it is activated, and then can't be touched until maturity except by closing early.</p>
+        </fieldset>
+      }
       <!-- Photo section (mandatory) — appears once a customerId is entered -->
       @if (newForm.customerId) {
         <div class="form-field">
@@ -92,7 +152,7 @@
       }
       <div class="create-actions">
         <button class="btn-primary"
-                [disabled]="saving || !newForm.customerId || !newForm.productId || !photoReady"
+                [disabled]="saving || !newForm.customerId || !newForm.productId || !photoReady || !termFieldsReady"
                 (click)="submitCreate()">
           @if (saving) { <span class="spinner"></span> Saving… } @else { Open Account }
         </button>
@@ -143,6 +203,18 @@
             Lock-in until {{ account.lockinExpiryDate | date:'mediumDate' }}
           </div>
         }
+        @if (account.term; as term) {
+          <div class="balance-min term-line">
+            <span class="material-icons">event</span>
+            @switch (term.status) {
+              @case ('PENDING') { Not funded yet · {{ term.depositPeriod }} {{ termUnitLabels[term.depositPeriodType] }} at {{ term.bookedRate }}% }
+              @case ('ACTIVE') { Matures {{ term.maturityDate | date:'mediumDate' }} · {{ term.bookedRate }}% p.a. }
+              @case ('MATURED') { Matured {{ term.closedOn | date:'mediumDate' }} }
+              @case ('PRE_CLOSED') { Closed early {{ term.closedOn | date:'mediumDate' }} }
+              @default { {{ term.status }} }
+            }
+          </div>
+        }
       </div>
 
       <div class="acct-header__status">
@@ -162,23 +234,32 @@
           </button>
         }
         @if (account.status === 'APPROVED') {
-          <button class="btn-success" (click)="openModal('activate')">
+          <button class="btn-success" (click)="openActivate()">
             <span class="material-icons">play_circle</span> Activate
           </button>
         }
         @if (account.status === 'ACTIVE') {
-          <button class="btn-outline" (click)="openModal('deposit')">
-            <span class="material-icons">add</span> Deposit
-          </button>
-          <button class="btn-outline" (click)="openModal('withdraw')">
-            <span class="material-icons">remove</span> Withdraw
-          </button>
+          <!-- A running term deposit is locked: only closing early or maturity moves its money (GL PR 3a). -->
+          @if (!termRunning) {
+            <button class="btn-outline" (click)="openModal('deposit')">
+              <span class="material-icons">add</span> Deposit
+            </button>
+            <button class="btn-outline" (click)="openModal('withdraw')">
+              <span class="material-icons">remove</span> Withdraw
+            </button>
+          }
           <button class="btn-warning" (click)="openModal('freeze')">
             <span class="material-icons">lock</span> Freeze
           </button>
-          <button class="btn-danger" (click)="openModal('close')">
-            <span class="material-icons">close</span> Close
-          </button>
+          @if (canPreclose) {
+            <button class="btn-danger" (click)="openTermDialog('preclose')">
+              <span class="material-icons">event_busy</span> Close early
+            </button>
+          } @else if (!termRunning) {
+            <button class="btn-danger" (click)="openModal('close')">
+              <span class="material-icons">close</span> Close
+            </button>
+          }
         }
         @if (account.status === 'FROZEN') {
           <button class="btn-success" (click)="openModal('unfreeze')">
@@ -250,6 +331,45 @@
             <dt>Account Holder</dt><dd>{{ account.customerName ?? '—' }}</dd>
           </dl>
         </div>
+
+        @if (account.term; as term) {
+          <div class="card term-card">
+            <div class="card__header">
+              Term
+              @if (canChangeInstruction) {
+                <button type="button" class="btn-outline btn--sm term-card__action" (click)="openTermDialog('instruction')">
+                  <span class="material-icons">edit</span> Change instruction
+                </button>
+              }
+            </div>
+            <dl class="detail-list">
+              <dt>Status</dt><dd>{{ term.status }}</dd>
+              <dt>Principal</dt><dd class="num">{{ term.principal | money:account.currencyCode }}</dd>
+              <dt>Booked rate</dt><dd class="num">{{ term.bookedRate }}% p.a.</dd>
+              <dt>Term</dt><dd>{{ term.depositPeriod }} {{ termUnitLabels[term.depositPeriodType] }}</dd>
+              <dt>Start</dt><dd>{{ term.startDate ? (term.startDate | date:'mediumDate') : 'When funded' }}</dd>
+              <dt>Maturity</dt><dd>{{ term.maturityDate ? (term.maturityDate | date:'mediumDate') : '—' }}</dd>
+              @if (term.status === 'ACTIVE') {
+                <dt>Interest owed</dt>
+                <dd class="num">
+                  {{ term.interestAccrued | money:account.currencyCode }}
+                  @if (term.interestAccruedThrough) { <span class="muted">&nbsp;to {{ term.interestAccruedThrough | date:'mediumDate' }}</span> }
+                </dd>
+              }
+              <dt>At maturity</dt><dd>{{ instructionLabels[term.maturityInstruction] }}</dd>
+              @if (term.maturityTargetAccountId) {
+                <dt>Pay to</dt><dd>{{ accountNumberOf(term.maturityTargetAccountId) }}</dd>
+              }
+              @if (term.closedOn) {
+                <dt>Closed</dt><dd>{{ term.closedOn | date:'mediumDate' }}</dd>
+                <dt>Paid at</dt><dd class="num">{{ term.paidRate }}% p.a.</dd>
+              }
+              @if (term.renewalCount > 0) {
+                <dt>Renewals</dt><dd class="num">{{ term.renewalCount }}</dd>
+              }
+            </dl>
+          </div>
+        }
 
       </div>
     }
@@ -346,7 +466,7 @@
           <div class="card__header">
             Interest Accruals
             <span class="card__count">{{ intTotal }} total</span>
-            @if (account?.status === 'ACTIVE') {
+            @if (account?.status === 'ACTIVE' && !account?.term) {
               <button class="btn-primary btn-primary--sm" style="margin-left:auto"
                       (click)="openPostInterestModal()">
                 <span class="material-icons">add_circle_outline</span> Post Interest
@@ -977,4 +1097,143 @@
       </div>
     </div>
   </div>
+}
+
+<!-- ── Term deposit dialogs (GL PR 3d) ── -->
+@if (termDialog === 'fund' && account?.term; as term) {
+  <app-dialog heading="Activate term deposit" icon="play_circle" (dismiss)="dismissTermDialog()">
+    <div class="dialog-stack">
+      <p class="dialog-desc">
+        The deposit is funded once with its principal,
+        <strong>{{ term.principal | money:account!.currencyCode }}</strong>, and the
+        {{ term.depositPeriod }}-{{ termUnitLabels[term.depositPeriodType] }} term starts today.
+      </p>
+      <mat-form-field class="field-full">
+        <mat-label>Funded from</mat-label>
+        <mat-select [(ngModel)]="fundingSource" (selectionChange)="onFundingSourceChange()">
+          <mat-option value="ACCOUNT">The customer's account</mat-option>
+          <mat-option value="CASH">Cash at my till</mat-option>
+        </mat-select>
+      </mat-form-field>
+      @if (fundingSource === 'ACCOUNT') {
+        <mat-form-field class="field-full">
+          <mat-label>Account</mat-label>
+          <mat-select [(ngModel)]="fundingAccountId" required>
+            @for (a of payoutAccounts(account!.currencyCode, account!.id); track a.id) {
+              <mat-option [value]="a.id">{{ a.accountNumber }} · available {{ (a.availableBalance ?? a.balance) | money:a.currencyCode }}</mat-option>
+            }
+          </mat-select>
+          @if (payoutAccounts(account!.currencyCode, account!.id).length === 0) {
+            <mat-hint>The customer has no other active {{ account!.currencyCode }} account.</mat-hint>
+          }
+        </mat-form-field>
+      } @else {
+        <mat-form-field class="field-full">
+          <mat-label>Teller</mat-label>
+          <mat-select [(ngModel)]="tellerId" (selectionChange)="onTellerChange()">
+            @for (t of tellers; track t.id) { <mat-option [value]="t.id">{{ t.name }}</mat-option> }
+          </mat-select>
+        </mat-form-field>
+        <mat-form-field class="field-full">
+          <mat-label>Open till session</mat-label>
+          <mat-select [(ngModel)]="tellerSessionId" [disabled]="!tellerId" required>
+            @for (s of tellerSessions; track s.id) {
+              <mat-option [value]="s.id">{{ s.sessionDate | date:'mediumDate' }} · {{ s.currencyCode }}</mat-option>
+            }
+          </mat-select>
+          <mat-hint>Only the till's own cashier can take cash into it.</mat-hint>
+        </mat-form-field>
+      }
+      @if (termErrorText) { <div class="modal__error" role="alert">{{ termErrorText }}</div> }
+    </div>
+    <ng-container dialogFooter>
+      <button type="button" class="btn-secondary" [disabled]="termWorking" (click)="dismissTermDialog()">Cancel</button>
+      <button type="button" class="btn-success" [disabled]="termWorking || !fundReady" (click)="doFund()">
+        {{ termWorking ? 'Activating…' : 'Fund and activate' }}
+      </button>
+    </ng-container>
+  </app-dialog>
+}
+
+@if (termDialog === 'instruction' && account?.term; as term) {
+  <app-dialog heading="At maturity" icon="event" (dismiss)="dismissTermDialog()">
+    <div class="dialog-stack">
+      <p class="dialog-desc">
+        What happens on {{ term.maturityDate ? (term.maturityDate | date:'mediumDate') : 'the maturity date' }}.
+        Interest is paid net of withholding tax. This can be changed up to the day before.
+      </p>
+      <mat-form-field class="field-full">
+        <mat-label>Instruction</mat-label>
+        <mat-select [(ngModel)]="instructionForm.maturityInstruction">
+          @for (i of instructions; track i) { <mat-option [value]="i">{{ instructionLabels[i] }}</mat-option> }
+        </mat-select>
+      </mat-form-field>
+      @if (instructionForm.maturityInstruction !== 'HOLD') {
+        <mat-form-field class="field-full">
+          <mat-label>Pay to</mat-label>
+          <mat-select [(ngModel)]="instructionForm.maturityTargetAccountId" [required]="needsTarget(instructionForm.maturityInstruction)">
+            @if (!needsTarget(instructionForm.maturityInstruction)) { <mat-option value="">None</mat-option> }
+            @for (a of payoutAccounts(account!.currencyCode, account!.id); track a.id) {
+              <mat-option [value]="a.id">{{ a.accountNumber }} · {{ typeLabels[a.accountType] }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      }
+      @if (termErrorText) { <div class="modal__error" role="alert">{{ termErrorText }}</div> }
+    </div>
+    <ng-container dialogFooter>
+      <button type="button" class="btn-secondary" [disabled]="termWorking" (click)="dismissTermDialog()">Cancel</button>
+      <button type="button" class="btn-primary" [disabled]="termWorking || !instructionReady" (click)="doChangeInstruction()">
+        {{ termWorking ? 'Saving…' : 'Save' }}
+      </button>
+    </ng-container>
+  </app-dialog>
+}
+
+@if (termDialog === 'preclose' && account?.term) {
+  <app-dialog heading="Close term deposit early" icon="event_busy" tone="danger" role="alertdialog" size="wide"
+              (dismiss)="dismissTermDialog()">
+    <div class="dialog-stack">
+      @if (quoteLoading) {
+        <p class="dialog-desc">Working out the figures…</p>
+      } @else if (quote) {
+        <p class="dialog-desc">
+          Held {{ quote.daysHeld }} days. Interest is paid at <strong>{{ quote.penalRate }}%</strong> instead of the booked
+          {{ quote.bookedRate }}%. The principal is always paid in full.
+        </p>
+        <table class="quote-table">
+          <tbody>
+            <tr><th scope="row">Principal</th><td class="num">{{ quote.principal | money:account!.currencyCode }}</td></tr>
+            <tr><th scope="row">Interest at {{ quote.bookedRate }}%</th><td class="num">{{ quote.interestAtBookedRate | money:account!.currencyCode }}</td></tr>
+            <tr><th scope="row">Forfeited</th><td class="num">− {{ quote.reversal | money:account!.currencyCode }}</td></tr>
+            <tr><th scope="row">Interest paid at {{ quote.penalRate }}%</th><td class="num">{{ quote.interestPaid | money:account!.currencyCode }}</td></tr>
+            <tr><th scope="row">Withholding tax</th><td class="num">− {{ quote.withholdingTax | money:account!.currencyCode }}</td></tr>
+            <tr class="quote-table__total"><th scope="row">Customer receives</th><td class="num">{{ quote.payout | money:account!.currencyCode }}</td></tr>
+          </tbody>
+        </table>
+        <mat-form-field class="field-full">
+          <mat-label>Pay to</mat-label>
+          <mat-select [(ngModel)]="precloseTargetId">
+            <mat-option value="">Keep in this account</mat-option>
+            @for (a of payoutAccounts(account!.currencyCode, account!.id); track a.id) {
+              <mat-option [value]="a.id">{{ a.accountNumber }} · {{ typeLabels[a.accountType] }}</mat-option>
+            }
+          </mat-select>
+          <mat-hint>Paying out closes this account.</mat-hint>
+        </mat-form-field>
+        <mat-form-field class="field-full">
+          <mat-label>Reason</mat-label>
+          <textarea matInput rows="2" required [(ngModel)]="precloseReason"
+                    placeholder="e.g. Customer needs the funds"></textarea>
+        </mat-form-field>
+      }
+      @if (termErrorText) { <div class="modal__error" role="alert">{{ termErrorText }}</div> }
+    </div>
+    <ng-container dialogFooter>
+      <button type="button" class="btn-secondary" [disabled]="termWorking" (click)="dismissTermDialog()">Cancel</button>
+      <button type="button" class="btn-danger" [disabled]="termWorking || !quote || !precloseReason.trim()" (click)="doPreclose()">
+        {{ termWorking ? 'Closing…' : 'Close early' }}
+      </button>
+    </ng-container>
+  </app-dialog>
 }

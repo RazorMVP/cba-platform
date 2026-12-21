@@ -39,6 +39,11 @@ Detail routes with fixtures:
   customer + `clients/<id>/images` (`hasImage: false`).
 - `/operations/loans/d1000000-0000-4000-8000-000000000002` (LN-000102, IN_ARREARS) — loan +
   `repayment-schedule` (loaded on open for a loan in arrears; three instalments overdue).
+- `/operations/accounts/a1000000-0000-4000-8000-0000000000f1` (0123456790, a running NGN term deposit of Adaeze
+  Okonkwo: 5,000,000 at 12 % from 2026-06-15 to 2027-06-15, paid to 0123456781 at maturity) — account with its
+  `term` + `term/preclosure-quote` (183 days held, penal rate 10 %).
+- `/products/deposit-products/f2000000-0000-4000-8000-0000000000f1` (Nubeero Fixed 12: term 3–24 months, from
+  100,000 NGN, early-closure reduction 2 points).
 
 ## Adding fixtures
 

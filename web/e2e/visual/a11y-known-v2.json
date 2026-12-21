@@ -1,4 +1,7 @@
 {
+  "account-term-deposit": [
+    "color-contrast | .btn-warning"
+  ],
   "accounting-rules": [],
   "accounts-list": [],
   "admin-audit-log": [],
@@ -47,6 +50,7 @@
   "customer-new": [],
   "customers-list": [],
   "dashboard": [],
+  "deposit-product-term": [],
   "gl-accounts": [],
   "groups": [],
   "journal-entries": [

@@ -157,6 +157,45 @@
         </div>
       </div>
 
+      <!-- Term (fixed deposits) -->
+      @if (product.accountType === 'FIXED_DEPOSIT') {
+        <div class="card term-card">
+          <div class="card__header"><span class="card__title">Term</span></div>
+          <div class="card__body">
+            <div class="detail-row">
+              <span class="detail-key">Term</span>
+              <span class="detail-val">
+                @if (product.minDepositTerm || product.maxDepositTerm) {
+                  {{ product.minDepositTerm ?? '—' }} {{ label(lockinFreqLabels, product.minDepositTermType ?? '') | lowercase }}
+                  to
+                  @if (product.maxDepositTerm) {
+                    {{ product.maxDepositTerm }} {{ label(lockinFreqLabels, product.maxDepositTermType ?? '') | lowercase }}
+                  } @else { no limit }
+                } @else { Any }
+              </span>
+            </div>
+            <div class="detail-row">
+              <span class="detail-key">Deposit Amount</span>
+              <span class="detail-val">
+                @if ((product.minDepositAmount ?? null) !== null || (product.maxDepositAmount ?? null) !== null) {
+                  {{ (product.minDepositAmount ?? 0) | money:product.currencyCode }}
+                  to
+                  @if ((product.maxDepositAmount ?? null) !== null) { {{ product.maxDepositAmount | money:product.currencyCode }} } @else { no limit }
+                } @else { Any }
+              </span>
+            </div>
+            <div class="detail-row">
+              <span class="detail-key">Early Closure</span>
+              <span class="detail-val">
+                @if (product.preClosureRateReduction) {
+                  {{ product.preClosureRateReduction }} percentage points off the booked rate
+                } @else { Booked rate (no reduction) }
+              </span>
+            </div>
+          </div>
+        </div>
+      }
+
       <!-- Overdraft -->
       <div class="card">
         <div class="card__header"><span class="card__title">Overdraft</span></div>
@@ -265,6 +304,12 @@
               (click)="setSection('lockin')">
         <span class="material-icons">lock_clock</span> Lock-in
       </button>
+      @if (isFixedDeposit) {
+        <button class="section-tab" [class.section-tab--active]="activeSection === 'term'"
+                (click)="setSection('term')">
+          <span class="material-icons">event</span> Term
+        </button>
+      }
       <button class="section-tab" [class.section-tab--active]="activeSection === 'overdraft'"
               (click)="setSection('overdraft')">
         <span class="material-icons">trending_down</span> Overdraft
@@ -416,6 +461,63 @@
               </select>
             </div>
           </div>
+        </div>
+      </div>
+    }
+
+    <!-- ── Term section (fixed deposits) ──────────────────────────────── -->
+    @if (activeSection === 'term' && isFixedDeposit) {
+      <div class="card edit-card">
+        <div class="form-section">
+          <p class="section-title">Term</p>
+          <p style="font-size: 13px; color: var(--cba-color-text-secondary); margin: 0 0 16px;">
+            A deposit opened on this product must fall within these limits. Leave a field blank for no limit.
+          </p>
+          <div class="form-row">
+            <div class="form-group form-group--sm">
+              <label class="form-label" for="dp-min-term">Shortest term</label>
+              <input id="dp-min-term" class="form-input" type="number" min="1" [(ngModel)]="form.minDepositTerm" placeholder="e.g. 3" />
+            </div>
+            <div class="form-group form-group--sm">
+              <label class="form-label" for="dp-min-term-type">Unit</label>
+              <select id="dp-min-term-type" class="form-input" [(ngModel)]="form.minDepositTermType">
+                @for (t of lockinFreqTypes; track t) {
+                  <option [value]="t">{{ label(lockinFreqLabels, t) }}</option>
+                }
+              </select>
+            </div>
+            <div class="form-group form-group--sm">
+              <label class="form-label" for="dp-max-term">Longest term</label>
+              <input id="dp-max-term" class="form-input" type="number" min="1" [(ngModel)]="form.maxDepositTerm" placeholder="e.g. 24" />
+            </div>
+            <div class="form-group form-group--sm">
+              <label class="form-label" for="dp-max-term-type">Unit</label>
+              <select id="dp-max-term-type" class="form-input" [(ngModel)]="form.maxDepositTermType">
+                @for (t of lockinFreqTypes; track t) {
+                  <option [value]="t">{{ label(lockinFreqLabels, t) }}</option>
+                }
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="dp-min-amount">Smallest deposit ({{ form.currencyCode }})</label>
+              <input id="dp-min-amount" class="form-input" type="number" min="0" step="0.01" [(ngModel)]="form.minDepositAmount" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="dp-max-amount">Largest deposit ({{ form.currencyCode }})</label>
+              <input id="dp-max-amount" class="form-input" type="number" min="0" step="0.01" [(ngModel)]="form.maxDepositAmount" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="dp-preclosure">Early-closure reduction (percentage points)</label>
+              <input id="dp-preclosure" class="form-input" type="number" min="0" max="100" step="0.01"
+                     [(ngModel)]="form.preClosureRateReduction" placeholder="e.g. 2" />
+            </div>
+          </div>
+          <p class="form-hint">
+            Closing early pays interest for the days held at the booked rate less this reduction (never below 0%).
+            The principal is always paid in full.
+          </p>
         </div>
       </div>
     }

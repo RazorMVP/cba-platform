@@ -1,6 +1,6 @@
 {
   "$description": "Hard-coded colours per file under src/app (restyle phase 3 ratchet). Written by `node scripts/colour-ratchet.mjs --update`; a count may only fall. Phase 4 needs it empty.",
-  "total": 1743,
+  "total": 1739,
   "files": {
     "src/app/features/accounting/accounting-rules.scss": 23,
     "src/app/features/accounting/financial-activity-accounts.scss": 1,
@@ -53,7 +53,7 @@
     "src/app/features/open-banking/consent-detail/consent-detail.scss": 31,
     "src/app/features/open-banking/open-banking-list.scss": 22,
     "src/app/features/operations/accounts/account-detail/account-detail.html": 3,
-    "src/app/features/operations/accounts/account-detail/account-detail.scss": 56,
+    "src/app/features/operations/accounts/account-detail/account-detail.scss": 52,
     "src/app/features/operations/loans/loan-detail/loan-detail.scss": 38,
     "src/app/features/operations/payments/payment-detail/payment-detail.html": 1,
     "src/app/features/operations/payments/payment-detail/payment-detail.scss": 35,

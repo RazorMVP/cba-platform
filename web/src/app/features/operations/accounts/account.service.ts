@@ -27,6 +27,22 @@ export interface Account {
   lockinExpiryDate?: string;
   /** A term deposit's current term (GL PR 3a); null for every other account. */
   term?: AccountTerm | null;
+  /** Savings interest owed and not yet credited (deposit open items W); null on a term deposit. */
+  savingsInterest?: SavingsInterest | null;
+}
+
+export type InterestPostingPeriod = 'MONTHLY' | 'QUARTERLY' | 'BIANNUAL' | 'ANNUAL';
+
+/**
+ * Savings interest accrues every night and is owed (GL 2003); it is credited to the balance, net of withholding tax,
+ * at the end of the product's posting period ({@link nextPostingDate}) or on Post Interest.
+ */
+export interface SavingsInterest {
+  /** 4 decimals: the part below a minor unit waits for the next credit. */
+  interestAccrued: number;
+  interestAccruedThrough?: string | null;
+  postingPeriod: InterestPostingPeriod;
+  nextPostingDate: string;
 }
 
 export interface AccountHold {
@@ -361,10 +377,48 @@ export interface OpenAccountTemplate {
   accountTypes: Account['accountType'][];
 }
 
+/** What Post Interest would credit now (deposit open items W). */
 export interface InterestCalculation {
   accountId: string;
   accountNumber: string;
+  currencyCode?: string;
   currentBalance: number;
   annualInterestRate: number;
+  /** One night on today's balance — kept by the backend for older clients. */
   projectedDailyInterest: number;
+  interestAccrued: number;
+  interestAccruedThrough?: string | null;
+  /** Whole minor units, rounded down: what Post Interest credits. */
+  creditableInterest: number;
+  withholdingTax: number;
+  netInterest: number;
+  postingPeriod: InterestPostingPeriod;
+  nextPostingDate: string;
+}
+
+/** The plain-words name of a posting period, e.g. "month". */
+export const POSTING_PERIOD_NAMES: Record<InterestPostingPeriod, string> = {
+  MONTHLY: 'month',
+  QUARTERLY: 'quarter',
+  BIANNUAL: 'half-year',
+  ANNUAL: 'year',
+};
+
+/** A refusal to credit interest or close an account, in plain words (deposit open items W). */
+export function interestError(err: unknown, fallback: string): string {
+  const e = (err as { error?: { errors?: { code?: string; message?: string }[] } })?.error?.errors?.[0];
+  switch (e?.code) {
+    case 'NO_INTEREST_DUE':
+      return 'Nothing to credit yet: less than one minor unit of interest has accrued since the last credit.';
+    case 'ACCOUNT_INTEREST_NOT_CREDITED':
+      return 'Interest is still owed on this account. Post the interest and pay it out, then close the account.';
+    case 'ACCOUNT_NOT_ZERO_BALANCE':
+      return 'The balance must be zero before the account can be closed.';
+    case 'ACCOUNT_HAS_ACTIVE_HOLDS':
+      return 'A hold is on the account. Release it first.';
+    case 'ACCOUNT_NOT_ACTIVE':
+      return 'The account is not active.';
+    default:
+      return fallback;
+  }
 }

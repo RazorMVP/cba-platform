@@ -12,7 +12,8 @@
     "createdAt": "2025-02-14T09:12:00Z",
     "updatedAt": "2026-12-10T10:00:00Z",
     "activationDate": "2025-02-14",
-    "staffId": "5f000000-0000-4000-8000-000000000001"
+    "staffId": "5f000000-0000-4000-8000-000000000001",
+    "withholdingTaxExempt": false
   },
   "meta": {},
   "errors": []

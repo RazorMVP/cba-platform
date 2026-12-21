@@ -33,6 +33,8 @@ export interface Customer {
   // Timestamps
   createdAt: string;
   updatedAt?: string;
+  /** Exempt from withholding tax on deposit interest (GL PR 3b); set by an ADMIN with evidence on file. */
+  withholdingTaxExempt?: boolean;
 }
 
 export type KycStatus =
@@ -162,6 +164,11 @@ export class CustomerService {
 
   delete(id: string): Observable<void> {
     return this.api.delete<void>(`/customers/${id}`);
+  }
+
+  /** Exempts the customer from withholding tax on deposit interest, or ends the exemption (ADMIN only). */
+  setWithholdingTaxExemption(id: string, exempt: boolean): Observable<Customer> {
+    return this.api.put<Customer>(`/customers/${id}/withholding-tax-exemption`, { exempt });
   }
 
   /** Legacy — kept for backward compat; prefer executeCommand('activate') */

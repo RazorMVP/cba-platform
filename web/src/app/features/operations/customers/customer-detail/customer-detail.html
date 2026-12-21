@@ -226,6 +226,13 @@
                 <span class="detail-val mono">{{ customer.externalId ?? '—' }}</span>
               </div>
               <div class="detail-row">
+                <span class="detail-key">Withholding tax</span>
+                <span class="detail-val">
+                  {{ customer.withholdingTaxExempt ? 'Exempt' : 'Deducted from deposit interest' }}
+                  <button type="button" class="btn-ghost btn-sm wht-change" (click)="showWithholdingTaxModal = true">Change</button>
+                </span>
+              </div>
+              <div class="detail-row">
                 <span class="detail-key">KYC Status</span>
                 <span class="detail-val">
                   <app-status-badge [variant]="kycVariant(customer.kycStatus)" [label]="kycLabel(customer.kycStatus)" />
@@ -690,6 +697,32 @@
       <button type="button" class="btn-secondary" (click)="dismissPocketModal()">Cancel</button>
       <button type="button" class="btn-primary" [disabled]="pocketSaving || !pocketForm.name.trim()" (click)="savePocket()">
         {{ pocketSaving ? 'Creating…' : 'Create Pocket' }}
+      </button>
+    </ng-container>
+  </app-dialog>
+}
+
+@if (showWithholdingTaxModal) {
+  <app-dialog [heading]="customer?.withholdingTaxExempt ? 'End withholding tax exemption' : 'Exempt from withholding tax'"
+              icon="receipt_long" (dismiss)="dismissModal()">
+    <div class="dialog-stack">
+      @if (customer?.withholdingTaxExempt) {
+        <p class="dialog-desc">
+          Withholding tax will be deducted again from this customer's deposit interest — savings and term deposits —
+          from the next credit. Interest already credited is not changed.
+        </p>
+      } @else {
+        <p class="dialog-desc">
+          Deposit interest — savings and term deposits — will be credited to this customer without withholding tax,
+          from the next credit. Keep the evidence of the exemption on file. Interest already credited is not changed.
+        </p>
+      }
+      @if (cmdError) { <div class="modal__error" role="alert">{{ cmdError }}</div> }
+    </div>
+    <ng-container dialogFooter>
+      <button type="button" class="btn-secondary" (click)="dismissModal()">Cancel</button>
+      <button type="button" class="btn-primary" [disabled]="cmdWorking" (click)="saveWithholdingTaxExemption()">
+        {{ cmdWorking ? 'Saving…' : (customer?.withholdingTaxExempt ? 'End exemption' : 'Exempt customer') }}
       </button>
     </ng-container>
   </app-dialog>

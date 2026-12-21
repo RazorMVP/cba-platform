@@ -57,6 +57,33 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 142) — 2026-12-21
+**Deposit open items W-2 — savings interest on screen: what is owed and when it is credited, a Post interest dialog with the tax, the customer's withholding tax exemption; product posting periods the backend accepts.**
+
+Plan `docs/plans/2026-12-21-deposit-open-items.md` (S1a: W-2 is W's screens, built only with the shared building blocks). Stacked on W (#400).
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `account.service.ts` | `Account.savingsInterest`, `SavingsInterest`; `InterestCalculation` gains `interestAccrued`, `creditableInterest`, `withholdingTax`, `netInterest`, `postingPeriod`, `nextPostingDate`; `POSTING_PERIOD_NAMES`; NEW `interestError` (NO_INTEREST_DUE, ACCOUNT_INTEREST_NOT_CREDITED, ACCOUNT_NOT_ZERO_BALANCE, ACCOUNT_HAS_ACTIVE_HOLDS, ACCOUNT_NOT_ACTIVE) |
+| `account-detail` | Interest tab: "Interest owed, not yet credited" card (accrued, to which night, next credit date, how it works) above "Interest Credits" (amounts 2–4 dp); **Post interest** is an `app-dialog` (was a hand-written modal that previewed one more day, gross): interest accrued / credited now / withholding tax / customer receives (`quote-table`), "Credit interest" disabled below one minor unit; close and post-interest refusals in plain words; the `.interest-preview` styles removed |
+| `customer.service.ts`, `customer-detail` | `Customer.withholdingTaxExempt`, `setWithholdingTaxExemption` (`PUT /customers/{id}/withholding-tax-exemption`, `{exempt}`); Overview **Withholding tax** row + `app-dialog` to exempt or end it (a 403 reads "Only administrators…") — a confirm dialog with one action, not the slide toggle the plan named (one clear choice, no new Material module) |
+| `deposit-product-detail` | "Posting Period" → **Interest Credited** + hint, hidden on term products (they pay at maturity); **fixed:** posting "Annually"/"Semi-Annual" sent `ANNUALLY`/`SEMI_ANNUAL` and compounding "Quarterly" `QUARTERLY` — not the backend's enum values, so saving was `400 INVALID_FIELD`; now `BIANNUAL` ("Half-yearly") / `ANNUAL`, no quarterly compounding |
+| Visual suite | Commit A (`fa0573b`, unchanged code): route `account-savings`, v1 + v2 baselines, its known findings (same 30 v1 / 1 v2 as the term route). Commit B: fixtures (interest owed, `interest/calculate`, two credits, `withholdingTaxExempt`), NEW `account-savings-interest`, `account-savings-post-interest-dialog`, `customer-withholding-tax-dialog` (v1 + v2, axe-clean on the overlay), the postInterest command and the exemption PUT checked byte for byte; changed: customer-detail (+ withdraw dialog behind it) for the new row, deposit-product-term/-recurring for the hidden row; v1 known list +1 (customer-detail `.detail-row:nth-child(11)` — the existing detail-key finding on one more row) |
+| Specs | account-detail (+3), customer-detail (+2) |
+
+#### Key Patterns / Decisions
+- Amounts below a minor unit (accrued interest) are shown code first with up to 4 decimals (`NGN 8,632.6066`), next to `money` figures (`NGN 8,632.60`) — the same order, so the dialog reads as one list.
+- A v1-only contrast finding introduced by a `.muted` span inside a `th` was fixed in the markup, not added to the known list.
+- Seen, not changed: account detail's Customer card shows the customer's name under "Customer ID" (pre-existing).
+
+#### Build Verification
+- `ng test` **1386/1386**; lint unchanged (7 errors, 57 warnings); production build; change-detection check; script tests; colour ratchet **1,743 → 1,739**.
+- Visual suite (Docker amd64): full run 244 passed + the 2 findings fixed; affected routes and the savings / deposit-product / customer / term / recurring tests re-run green; every new and changed PNG reviewed.
+
+#### Gate
+- Web only; backend API unchanged in this commit — verified via gate grep (W's surface is documented in #400).
+
 ### Session 125 (cont. 141) — 2026-12-21
 **Deposit open items W — savings interest accrues nightly and is credited at the end of each posting period, net of withholding tax.**
 

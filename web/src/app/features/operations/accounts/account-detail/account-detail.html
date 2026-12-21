@@ -509,9 +509,30 @@
         </div>
       } @else {
 
+        @if (account?.savingsInterest; as si) {
+          <div class="card interest-owed">
+            <div class="card__header">Interest owed, not yet credited</div>
+            <dl class="schedule-summary">
+              <div>
+                <dt>Accrued</dt>
+                <dd class="num">{{ account?.currencyCode }} {{ si.interestAccrued | number:'1.2-4' }}
+                  @if (si.interestAccruedThrough) { <span class="muted">to {{ si.interestAccruedThrough | date:'mediumDate' }}</span> }
+                </dd>
+              </div>
+              <div>
+                <dt>Next credit</dt>
+                <dd>{{ si.nextPostingDate | date:'mediumDate' }}</dd>
+              </div>
+            </dl>
+            <p class="schedule-note">
+              Interest accrues every night and is credited at the end of each {{ postingPeriodName }}, after withholding tax.
+            </p>
+          </div>
+        }
+
         <div class="card">
           <div class="card__header">
-            Interest Accruals
+            Interest Credits
             <span class="card__count">{{ intTotal }} total</span>
             @if (account?.status === 'ACTIVE' && !account?.term) {
               <button class="btn-primary btn-primary--sm" style="margin-left:auto"
@@ -524,7 +545,7 @@
           @if (intTxns.length === 0) {
             <div class="empty-state">
               <span class="material-icons">savings</span>
-              <p>No interest credits yet. Interest is accrued nightly by the CoB scheduler.</p>
+              <p>No interest credited yet.</p>
             </div>
           } @else {
             <table class="data-table">
@@ -542,7 +563,7 @@
                   <tr>
                     <td>{{ t.transactionDate | date:'mediumDate' }}</td>
                     <td class="col-amount">
-                      <span class="amount--credit">+{{ t.amount | number:'1.4-4' }}</span>
+                      <span class="amount--credit">+{{ t.amount | number:'1.2-4' }}</span>
                     </td>
                     <td class="col-amount muted">{{ t.runningBalance | number:'1.2-2' }}</td>
                     <td class="muted">{{ t.referenceNumber ?? '—' }}</td>
@@ -1157,50 +1178,48 @@
 }
 
 @if (activeModal === 'postInterest') {
-  <div class="modal-backdrop" (click)="closeModal()">
-    <div class="modal modal--sm" (click)="$event.stopPropagation()">
-      <div class="modal__header">
-        <h2 class="modal__title">Post Interest</h2>
-        <button class="modal__close" (click)="closeModal()">✕</button>
-      </div>
-      <div class="modal__body">
-        @if (interestPreviewLoading) {
-          <div class="txn-loading">
-            <div class="skeleton skeleton--table-row"></div>
-            <div class="skeleton skeleton--table-row"></div>
-          </div>
-        } @else if (interestPreview) {
-          <div class="interest-preview">
-            <div class="interest-preview__row">
-              <span class="muted">Current balance</span>
-              <span>{{ interestPreview.currentBalance | number:'1.2-2' }} {{ account?.currencyCode }}</span>
-            </div>
-            <div class="interest-preview__row">
-              <span class="muted">Annual interest rate</span>
-              <span>{{ interestPreview.annualInterestRate | number:'1.2-4' }}%</span>
-            </div>
-            <div class="interest-preview__row interest-preview__row--highlight">
-              <span class="muted">Daily interest to post</span>
-              <span class="amount--credit">+{{ interestPreview.projectedDailyInterest | number:'1.4-4' }} {{ account?.currencyCode }}</span>
-            </div>
-          </div>
-          <p class="confirm-text" style="margin-top:1rem">
-            This will credit <strong>{{ interestPreview.projectedDailyInterest | number:'1.4-4' }} {{ account?.currencyCode }}</strong>
-            to account <strong>{{ account?.accountNumber }}</strong> immediately.
+  <app-dialog heading="Post interest" icon="savings" (dismiss)="closeModal()">
+    <div class="dialog-stack">
+      @if (interestPreviewLoading) {
+        <div class="txn-loading">
+          <div class="skeleton skeleton--table-row"></div>
+          <div class="skeleton skeleton--table-row"></div>
+        </div>
+      } @else if (interestPreview; as p) {
+        <table class="quote-table">
+          <tbody>
+            <tr>
+              <th scope="row">Interest accrued@if (p.interestAccruedThrough) { to {{ p.interestAccruedThrough | date:'mediumDate' }}}</th>
+              <td class="num">{{ account?.currencyCode }} {{ p.interestAccrued | number:'1.2-4' }}</td>
+            </tr>
+            <tr><th scope="row">Credited now</th><td class="num">{{ p.creditableInterest | money:account!.currencyCode }}</td></tr>
+            <tr><th scope="row">Withholding tax</th><td class="num">− {{ p.withholdingTax | money:account!.currencyCode }}</td></tr>
+            <tr class="quote-table__total">
+              <th scope="row">Customer receives</th><td class="num">{{ p.netInterest | money:account!.currencyCode }}</td>
+            </tr>
+          </tbody>
+        </table>
+        @if (p.creditableInterest > 0) {
+          <p class="dialog-desc">
+            The interest is credited to {{ account?.accountNumber }} now, instead of at the end of the
+            {{ postingPeriodName }} ({{ p.nextPostingDate | date:'mediumDate' }}).
           </p>
+        } @else {
+          <p class="dialog-desc">Nothing to credit yet: less than one minor unit of interest has accrued since the last credit.</p>
         }
-        @if (modalError) { <p class="modal__error">{{ modalError }}</p> }
-      </div>
-      <div class="modal__footer">
-        <button class="btn-ghost" [disabled]="modalWorking" (click)="closeModal()">Cancel</button>
-        <button class="btn-primary" [disabled]="modalWorking || interestPreviewLoading || !interestPreview"
-                (click)="doPostInterest()">
-          @if (modalWorking) { <span class="spinner"></span> }
-          Post Interest
-        </button>
-      </div>
+      }
+      @if (modalError) { <p class="modal__error" role="alert">{{ modalError }}</p> }
     </div>
-  </div>
+    <ng-container dialogFooter>
+      <button type="button" class="btn-secondary" [disabled]="modalWorking" (click)="closeModal()">Cancel</button>
+      <button type="button" class="btn-primary"
+              [disabled]="modalWorking || interestPreviewLoading || !interestPreview || interestPreview.creditableInterest <= 0"
+              (click)="doPostInterest()">
+        @if (modalWorking) { <span class="spinner"></span> }
+        Credit interest
+      </button>
+    </ng-container>
+  </app-dialog>
 }
 
 <!-- ── Term deposit dialogs (GL PR 3d) ── -->

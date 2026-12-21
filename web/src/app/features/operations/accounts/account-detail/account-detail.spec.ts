@@ -81,6 +81,8 @@ function hold(over: Partial<AccountHold> = {}): AccountHold {
 const interestCalc: InterestCalculation = {
   accountId: 'acc-1', accountNumber: '001-SAV-0001', currentBalance: 5000,
   annualInterestRate: 4, projectedDailyInterest: 0.55,
+  interestAccrued: 12.3456, interestAccruedThrough: '2026-12-20', creditableInterest: 12.34,
+  withholdingTax: 1.23, netInterest: 11.11, postingPeriod: 'MONTHLY', nextPostingDate: '2026-12-31',
 };
 const template: OpenAccountTemplate = {
   depositProducts: [{ id: 'p1', name: 'Savings', interestRate: 4, minimumBalance: 100, currencyCode: 'USD' }],
@@ -281,6 +283,15 @@ describe('AccountDetailComponent', () => {
       expect(navSpy).toHaveBeenCalled();
     });
 
+    it('doClose says interest is still owed when the backend refuses for it (deposit open items W)', () => {
+      svc.close.mockReturnValue(throwError(() => ({
+        error: { errors: [{ code: 'ACCOUNT_INTEREST_NOT_CREDITED', message: 'x' }] },
+      })));
+      const c = make();
+      c.doClose();
+      expect(c.modalError).toContain('Post the interest and pay it out');
+    });
+
     it('doClose surfaces an error on failure', () => {
       svc.close.mockReturnValue(throwError(() => new Error('balance')));
       const c = make();
@@ -322,7 +333,23 @@ describe('AccountDetailComponent', () => {
       c.openPostInterestModal();
       expect(svc.calculateInterest).toHaveBeenCalledWith('acc-1');
       expect(c.activeModal).toBe('postInterest');
-      expect(c.interestPreview?.projectedDailyInterest).toBe(0.55);
+      expect(c.interestPreview?.creditableInterest).toBe(12.34);
+    });
+
+    it('names the posting period in plain words', () => {
+      const c = make();
+      c.account = account({
+        savingsInterest: { interestAccrued: 1, postingPeriod: 'QUARTERLY', nextPostingDate: '2026-12-31' },
+      });
+      expect(c.postingPeriodName).toBe('quarter');
+    });
+
+    it('doPostInterest explains NO_INTEREST_DUE in plain words', () => {
+      svc.postInterest.mockReturnValue(throwError(() => ({ error: { errors: [{ code: 'NO_INTEREST_DUE' }] } })));
+      const c = make();
+      c.doPostInterest();
+      expect(c.modalError).toContain('Nothing to credit yet');
+      expect(c.modalWorking).toBe(false);
     });
 
     it('doPostInterest posts interest and invalidates the interest cache', () => {

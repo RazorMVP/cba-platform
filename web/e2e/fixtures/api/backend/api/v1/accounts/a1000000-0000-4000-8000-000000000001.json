@@ -18,7 +18,13 @@
     "allowOverdraft": false,
     "overdraftLimit": 0,
     "minimumBalance": 1000,
-    "term": null
+    "term": null,
+    "savingsInterest": {
+      "interestAccrued": 8632.6066,
+      "interestAccruedThrough": "2026-12-14",
+      "postingPeriod": "MONTHLY",
+      "nextPostingDate": "2026-12-31"
+    }
   },
   "meta": {},
   "errors": []

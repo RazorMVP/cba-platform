@@ -1,0 +1,19 @@
+{
+  "data": {
+    "accountId": "a1000000-0000-4000-8000-000000000001",
+    "accountNumber": "0123456781",
+    "currencyCode": "NGN",
+    "currentBalance": 1250400.5,
+    "annualInterestRate": 18,
+    "projectedDailyInterest": 616.6359,
+    "interestAccrued": 8632.6066,
+    "interestAccruedThrough": "2026-12-14",
+    "creditableInterest": 8632.6,
+    "withholdingTax": 863.26,
+    "netInterest": 7769.34,
+    "postingPeriod": "MONTHLY",
+    "nextPostingDate": "2026-12-31"
+  },
+  "meta": {},
+  "errors": []
+}

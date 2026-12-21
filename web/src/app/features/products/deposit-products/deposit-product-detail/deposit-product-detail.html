@@ -124,10 +124,12 @@
             <span class="detail-key">Compounding</span>
             <span class="detail-val">{{ label(compoundingLabels, product.interestCompounding) }}</span>
           </div>
-          <div class="detail-row">
-            <span class="detail-key">Posting Period</span>
-            <span class="detail-val">{{ label(postingPeriodLabels, product.interestPostingPeriodType) }}</span>
-          </div>
+          @if (!isTermProduct) {
+            <div class="detail-row">
+              <span class="detail-key">Interest Credited</span>
+              <span class="detail-val">{{ label(postingPeriodLabels, product.interestPostingPeriodType) }}</span>
+            </div>
+          }
           <div class="detail-row">
             <span class="detail-key">Days in Year</span>
             <span class="detail-val">{{ product.daysInYearType }}</span>
@@ -414,14 +416,17 @@
                 }
               </select>
             </div>
-            <div class="form-group">
-              <label class="form-label">Posting Period</label>
-              <select class="form-input" [(ngModel)]="form.interestPostingPeriodType">
-                @for (t of interestPostingTypes; track t) {
-                  <option [value]="t">{{ label(postingPeriodLabels, t) }}</option>
-                }
-              </select>
-            </div>
+            @if (!isTermProduct) {
+              <div class="form-group">
+                <label class="form-label">Interest Credited</label>
+                <select class="form-input" [(ngModel)]="form.interestPostingPeriodType">
+                  @for (t of interestPostingTypes; track t) {
+                    <option [value]="t">{{ label(postingPeriodLabels, t) }}</option>
+                  }
+                </select>
+                <span class="form-hint">Interest accrues every night and is credited, after withholding tax, at the end of each period. It compounds when it is credited.</span>
+              </div>
+            }
           </div>
           <div class="form-row">
             <div class="form-group">

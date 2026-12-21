@@ -138,6 +138,7 @@ export class CustomerDetailComponent implements OnInit {
 
   // Withdraw modal
   showWithdrawModal = false;
+  showWithholdingTaxModal = false;
   withdrawReason = '';
 
   // Close modal
@@ -410,6 +411,28 @@ export class CustomerDetailComponent implements OnInit {
     });
   }
 
+  // ── Withholding tax exemption ─────────────────────────────────────────────
+
+  /** Exempts the customer from withholding tax on deposit interest, or ends it. The backend allows ADMIN only. */
+  saveWithholdingTaxExemption(): void {
+    if (!this.customer) return;
+    this.cmdWorking = true;
+    this.cmdError = '';
+    this.custSvc.setWithholdingTaxExemption(this.customer.id, !this.customer.withholdingTaxExempt).subscribe({
+      next: updated => {
+        this.customer = updated;
+        this.cmdWorking = false;
+        this.showWithholdingTaxModal = false;
+      },
+      error: err => {
+        this.cmdError = err?.status === 403
+          ? "Only administrators can change a customer's withholding tax exemption."
+          : err?.error?.errors?.[0]?.message ?? 'The exemption could not be changed. Please try again.';
+        this.cmdWorking = false;
+      },
+    });
+  }
+
   // ── Utilities ─────────────────────────────────────────────────────────────
 
   /** Esc, a backdrop click or the close button: refused while a command or delete is in flight. */
@@ -424,6 +447,7 @@ export class CustomerDetailComponent implements OnInit {
   }
 
   closeAllModals(): void {
+    this.showWithholdingTaxModal = false;
     this.showRejectModal = false;
     this.showWithdrawModal = false;
     this.showCloseModal = false;

@@ -379,6 +379,7 @@
     "color-contrast | .back-link",
     "color-contrast | .detail-row:nth-child(1) > .detail-key",
     "color-contrast | .detail-row:nth-child(10) > .detail-key",
+    "color-contrast | .detail-row:nth-child(11) > .detail-key",
     "color-contrast | .detail-row:nth-child(2) > .detail-key",
     "color-contrast | .detail-row:nth-child(3) > .detail-key",
     "color-contrast | .detail-row:nth-child(4) > .detail-key",

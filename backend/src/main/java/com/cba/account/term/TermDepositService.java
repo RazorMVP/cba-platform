@@ -214,7 +214,12 @@ public class TermDepositService {
      * so a leap year's nights earn 1/366.
      */
     static BigDecimal interestFor(DepositAccountTerm term, LocalDate through) {
-        BigDecimal perYear = term.getPrincipal().multiply(term.getBookedRate())
+        return interestFor(term, term.getBookedRate(), through);
+    }
+
+    /** As {@link #interestFor(DepositAccountTerm, LocalDate)} at {@code ratePercent} — the penal rate on pre-closure. */
+    static BigDecimal interestFor(DepositAccountTerm term, BigDecimal ratePercent, LocalDate through) {
+        BigDecimal perYear = term.getPrincipal().multiply(ratePercent)
                 .divide(BigDecimal.valueOf(100), 12, RoundingMode.HALF_UP);
         DaysInYearType basis = term.getAccount().getProduct().getDaysInYearType();
         LocalDate cursor = term.getStartDate();

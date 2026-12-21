@@ -60,6 +60,20 @@ components:
           format: "int64"
           type: "integer"
       type: "object"
+    AccountCommandRequest:
+      properties:
+        fundingAccountId:
+          format: "uuid"
+          type: "string"
+        reason:
+          type: "string"
+        targetAccountId:
+          format: "uuid"
+          type: "string"
+        tellerSessionId:
+          format: "uuid"
+          type: "string"
+      type: "object"
     AccountHoldRequest:
       properties:
         amount:
@@ -232,15 +246,6 @@ components:
         version:
           format: "int64"
           type: "integer"
-      type: "object"
-    ActivateRequest:
-      properties:
-        fundingAccountId:
-          format: "uuid"
-          type: "string"
-        tellerSessionId:
-          format: "uuid"
-          type: "string"
       type: "object"
     AddBlacklistRequest:
       properties:
@@ -2518,6 +2523,17 @@ components:
       properties:
         data:
           $ref: "#/components/schemas/PocketResponse"
+        errors:
+          items:
+            $ref: "#/components/schemas/ApiError"
+          type: "array"
+        meta:
+          $ref: "#/components/schemas/PageMeta"
+      type: "object"
+    ApiResponsePreclosureQuote:
+      properties:
+        data:
+          $ref: "#/components/schemas/PreclosureQuote"
         errors:
           items:
             $ref: "#/components/schemas/ApiError"
@@ -10431,6 +10447,31 @@ components:
         totalBalance:
           type: "number"
       type: "object"
+    PreclosureQuote:
+      properties:
+        bookedRate:
+          type: "number"
+        date:
+          format: "date"
+          type: "string"
+        daysHeld:
+          format: "int64"
+          type: "integer"
+        interestAtBookedRate:
+          type: "number"
+        interestPaid:
+          type: "number"
+        payout:
+          type: "number"
+        penalRate:
+          type: "number"
+        principal:
+          type: "number"
+        reversal:
+          type: "number"
+        withholdingTax:
+          type: "number"
+      type: "object"
     PrepaidClearingRequest:
       properties:
         amount:
@@ -12335,6 +12376,9 @@ components:
       properties:
         bookedRate:
           type: "number"
+        closedOn:
+          format: "date"
+          type: "string"
         depositPeriod:
           format: "int32"
           type: "integer"
@@ -12353,6 +12397,8 @@ components:
         maturityTargetAccountId:
           format: "uuid"
           type: "string"
+        paidRate:
+          type: "number"
         principal:
           type: "number"
         renewalCount:
@@ -13330,10 +13376,12 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/ActivateRequest"
+              $ref: "#/components/schemas/AccountCommandRequest"
         description: "activate a term deposit: exactly one of fundingAccountId (the\
           \ customer's own account, same currency) or tellerSessionId (cash at an\
-          \ open till); other commands and accounts take no body"
+          \ open till). prematureClose: reason (required) and targetAccountId (optional\
+          \ — the customer's account the money goes to; without it the money stays\
+          \ in the deposit). Other commands take no body"
       responses:
         "200":
           content:
@@ -13343,7 +13391,8 @@ paths:
           description: "OK"
       security:
       - oauth2: []
-      summary: "Execute account lifecycle command (approve, activate, reject, reactivate)"
+      summary: "Execute account lifecycle command (approve, activate, reject, reactivate,\
+        \ postInterest, prematureClose)"
       tags:
       - "Accounts"
   /api/v1/accounts/{id}/balance:
@@ -13777,6 +13826,35 @@ paths:
       - oauth2: []
       summary: "Change a term deposit's maturity instruction (up to the day before\
         \ maturity)"
+      tags:
+      - "Accounts"
+  /api/v1/accounts/{id}/term/preclosure-quote:
+    get:
+      operationId: "preclosureQuote"
+      parameters:
+      - in: "path"
+        name: "id"
+        required: true
+        schema:
+          format: "uuid"
+          type: "string"
+      - in: "query"
+        name: "date"
+        required: false
+        schema:
+          format: "date"
+          type: "string"
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponsePreclosureQuote"
+          description: "OK"
+      security:
+      - oauth2: []
+      summary: "What closing a term deposit early would pay on a date (default today);\
+        \ nothing is posted"
       tags:
       - "Accounts"
   /api/v1/accounts/{id}/transactions:

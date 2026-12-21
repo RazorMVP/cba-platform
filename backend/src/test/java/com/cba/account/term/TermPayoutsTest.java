@@ -15,12 +15,11 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /** Withholding tax on term deposit interest (PR 3b, D4a): rate from configuration, the currency's minor units. */
-@DisplayName("TermMaturityService — withholding tax")
-class TermMaturityServiceTest {
+@DisplayName("TermPayouts — withholding tax")
+class TermPayoutsTest {
 
     final GlobalConfigurationRepository config = mock(GlobalConfigurationRepository.class);
-    final TermMaturityService service = new TermMaturityService(null, null, null, null, null, null, null, config,
-            null, null);
+    final TermPayouts service = new TermPayouts(null, null, null, null, null, config);
 
     @Test
     @DisplayName("10 % of the interest, rounded half-up to the currency's minor unit")
@@ -42,7 +41,7 @@ class TermMaturityServiceTest {
         assertThat(service.withholdingTax(deposit("USD", false), BigDecimal.ZERO)).isZero();
         rate(10L, false);
         assertThat(service.withholdingTax(deposit("USD", false), new BigDecimal("250"))).isZero();
-        when(config.findByName(TermMaturityService.WITHHOLDING_TAX_CONFIG)).thenReturn(Optional.empty());
+        when(config.findByName(TermPayouts.WITHHOLDING_TAX_CONFIG)).thenReturn(Optional.empty());
         assertThat(service.withholdingTax(deposit("USD", false), new BigDecimal("250"))).isZero();
     }
 
@@ -50,7 +49,7 @@ class TermMaturityServiceTest {
         GlobalConfiguration c = new GlobalConfiguration();
         c.setNumericValue(percent);
         c.setEnabled(enabled);
-        when(config.findByName(TermMaturityService.WITHHOLDING_TAX_CONFIG)).thenReturn(Optional.of(c));
+        when(config.findByName(TermPayouts.WITHHOLDING_TAX_CONFIG)).thenReturn(Optional.of(c));
     }
 
     static Account deposit(String currency, boolean exempt) {

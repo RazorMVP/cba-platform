@@ -2963,6 +2963,270 @@
           ]
         },
         {
+          "name": "Term Deposit Pre-closure Quote",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/accounts/:id/term/preclosure-quote?date=2026-12-21",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts",
+                ":id",
+                "term",
+                "preclosure-quote"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{termDepositId}}"
+                }
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "2026-12-21",
+                  "description": "ISO date, optional (default today); on or after the start, before maturity"
+                }
+              ]
+            },
+            "description": "PR 3c. What closing the term deposit on `date` (default today) would pay; nothing is posted. Penal rate = booked rate \u2212 the product's preClosureRateReduction, floored at 0, for the days actually held. payout = balance + interestPaid \u2212 withholdingTax. 400 PRECLOSURE_DATE_INVALID (before the start, or on/after maturity), 400 NOT_A_TERM_DEPOSIT, 409 TERM_NOT_RUNNING. Roles: ADMIN, TELLER, or the owning CUSTOMER."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/accounts/:id/term/preclosure-quote?date=2026-12-21",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "accounts",
+                    ":id",
+                    "term",
+                    "preclosure-quote"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "{{termDepositId}}"
+                    }
+                  ],
+                  "query": [
+                    {
+                      "key": "date",
+                      "value": "2026-12-21",
+                      "description": "ISO date, optional (default today); on or after the start, before maturity"
+                    }
+                  ]
+                },
+                "description": "PR 3c. What closing the term deposit on `date` (default today) would pay; nothing is posted. Penal rate = booked rate \u2212 the product's preClosureRateReduction, floored at 0, for the days actually held. payout = balance + interestPaid \u2212 withholdingTax. 400 PRECLOSURE_DATE_INVALID (before the start, or on/after maturity), 400 NOT_A_TERM_DEPOSIT, 409 TERM_NOT_RUNNING. Roles: ADMIN, TELLER, or the owning CUSTOMER."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"date\": \"2026-12-21\",\n    \"daysHeld\": 183,\n    \"principal\": 5000.0,\n    \"bookedRate\": 5.0,\n    \"penalRate\": 3.0,\n    \"interestAtBookedRate\": 125.3425,\n    \"interestPaid\": 75.2055,\n    \"reversal\": 50.137,\n    \"withholdingTax\": 7.52,\n    \"payout\": 5067.6855\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
+            }
+          ]
+        },
+        {
+          "name": "Pre-close Term Deposit",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/accounts/:id?command=prematureClose",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{termDepositId}}"
+                }
+              ],
+              "query": [
+                {
+                  "key": "command",
+                  "value": "prematureClose"
+                }
+              ]
+            },
+            "description": "PR 3c. Closes the term today at the penal rate (IFRS 9 B5.4.6): interest accrues to today, the part above the penal rate is reversed DR 2003 / CR 5002, the penal interest is paid DR 2003 / CR deposit (TERM_INTEREST_CREDIT), withholding tax CR 2600 (WITHHOLDING_TAX); the principal is always paid in full. reason required (400 REASON_REQUIRED; stored as a decision reason, the audit records reasonId). targetAccountId optional: the whole payout moves there (MATURITY_TRANSFER) and the deposit closes; otherwise the money stays in the deposit, unlocked. Refused: 400 ACCOUNT_IN_LOCKIN_PERIOD, 400 ACCOUNT_HAS_ACTIVE_HOLDS, 400 INVALID_MATURITY_TARGET / MATURITY_TARGET_NOT_ACTIVE, 409 ACCOUNT_NOT_ACTIVE (frozen/dormant), 409 TERM_MATURED (on or after maturity), 409 TERM_NOT_RUNNING. Roles: ADMIN, TELLER.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"customer needs the funds\",\n  \"targetAccountId\": \"{{accountId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK \u2014 closed, paid to savings",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/accounts/:id?command=prematureClose",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "accounts",
+                    ":id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "{{termDepositId}}"
+                    }
+                  ],
+                  "query": [
+                    {
+                      "key": "command",
+                      "value": "prematureClose"
+                    }
+                  ]
+                },
+                "description": "PR 3c. Closes the term today at the penal rate (IFRS 9 B5.4.6): interest accrues to today, the part above the penal rate is reversed DR 2003 / CR 5002, the penal interest is paid DR 2003 / CR deposit (TERM_INTEREST_CREDIT), withholding tax CR 2600 (WITHHOLDING_TAX); the principal is always paid in full. reason required (400 REASON_REQUIRED; stored as a decision reason, the audit records reasonId). targetAccountId optional: the whole payout moves there (MATURITY_TRANSFER) and the deposit closes; otherwise the money stays in the deposit, unlocked. Refused: 400 ACCOUNT_IN_LOCKIN_PERIOD, 400 ACCOUNT_HAS_ACTIVE_HOLDS, 400 INVALID_MATURITY_TARGET / MATURITY_TARGET_NOT_ACTIVE, 409 ACCOUNT_NOT_ACTIVE (frozen/dormant), 409 TERM_MATURED (on or after maturity), 409 TERM_NOT_RUNNING. Roles: ADMIN, TELLER.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reason\": \"customer needs the funds\",\n  \"targetAccountId\": \"{{accountId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": \"fd-uuid\",\n    \"status\": \"CLOSED\",\n    \"balance\": 0.0,\n    \"term\": {\n      \"status\": \"PRE_CLOSED\",\n      \"closedOn\": \"2026-12-21\",\n      \"paidRate\": 3.0\n    }\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
+            },
+            {
+              "name": "409 \u2014 maturity date reached",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/accounts/:id?command=prematureClose",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "accounts",
+                    ":id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "{{termDepositId}}"
+                    }
+                  ],
+                  "query": [
+                    {
+                      "key": "command",
+                      "value": "prematureClose"
+                    }
+                  ]
+                },
+                "description": "PR 3c. Closes the term today at the penal rate (IFRS 9 B5.4.6): interest accrues to today, the part above the penal rate is reversed DR 2003 / CR 5002, the penal interest is paid DR 2003 / CR deposit (TERM_INTEREST_CREDIT), withholding tax CR 2600 (WITHHOLDING_TAX); the principal is always paid in full. reason required (400 REASON_REQUIRED; stored as a decision reason, the audit records reasonId). targetAccountId optional: the whole payout moves there (MATURITY_TRANSFER) and the deposit closes; otherwise the money stays in the deposit, unlocked. Refused: 400 ACCOUNT_IN_LOCKIN_PERIOD, 400 ACCOUNT_HAS_ACTIVE_HOLDS, 400 INVALID_MATURITY_TARGET / MATURITY_TARGET_NOT_ACTIVE, 409 ACCOUNT_NOT_ACTIVE (frozen/dormant), 409 TERM_MATURED (on or after maturity), 409 TERM_NOT_RUNNING. Roles: ADMIN, TELLER.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reason\": \"customer needs the funds\",\n  \"targetAccountId\": \"{{accountId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": [\n    {\n      \"code\": \"TERM_MATURED\",\n      \"message\": \"The term reached its maturity date (2026-12-21); it matures in the close of business\",\n      \"field\": null\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
           "name": "Reject Account",
           "request": {
             "method": "POST",

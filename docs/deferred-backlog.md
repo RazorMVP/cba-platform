@@ -895,5 +895,7 @@ which is a product → GL mapping (a time-deposit liability account), not a seco
   `withholding-tax-on-deposit-interest` (10 %, CR 2600; per-customer exemption), the four instructions, renewal at
   the product's rate; an instruction that can't be carried out falls back to HOLD; instruction changeable up to the
   day before maturity.
-- Next: 3c pre-closure, 3d screens, 3e recurring deposits, 3f drop the old module.
+- **3c (cont. 135):** item 3 — pre-closure at the penal rate (booked − product reduction, floored at 0), over-accrual
+  reversed to 5002 (IFRS 9 B5.4.6), principal in full, quote endpoint; `closed_on` / `paid_rate` on the term.
+- Next: 3d screens, 3e recurring deposits, 3f drop the old module.
 

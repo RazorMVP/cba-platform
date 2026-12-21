@@ -2108,8 +2108,6 @@ components:
         id:
           type: string
           format: uuid
-        panHash:
-          type: string
         panPrefix:
           type: string
         panSuffix:

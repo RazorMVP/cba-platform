@@ -57,6 +57,29 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 131) — 2026-12-21
+**The card-number hash leaves no card response.**
+
+`Card.panHash` is the HMAC-SHA256 of the card number under `CARD_PAN_HMAC_KEY`: card-service's lookup key, and the link to `token_vault.pan_hash`. It was serialised in every card read on `/api/v1/cards` and `/card-api/v1/cards`, API-key partners included. It isn't reversible without the key, but it is a stable identifier of the card number that would let any holder link one card across systems and exports. No client reads it: not the backend's `CardServiceClient`, not the web app, not the partner portal. Found while building C.4.
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `card/Card.java` | `@JsonIgnore` on `panHash`, with the reason in its javadoc |
+| `CardPanExposureIntegrationTest` | the read check also asserts that neither `panHash` nor the stored hash value appears on the four card read paths. **It fails without the fix** (run with `Card.java` from main: `[/api/v1/cards/{id} carries no PAN hash]`) |
+| `card-service/docs/openapi-snapshot.yaml` | the `Card` schema loses `panHash` |
+| `CLAUDE.md` | card-service version row; the PCI rule now reads "a PAN, CVV or DPAN, or a hash of one" |
+
+#### Key Patterns / Decisions
+- **A keyed hash of a PAN is still a card identifier.** PCI DSS 4.0 §3.5.1 treats keyed hashes as a way to render a stored PAN unreadable. That is about storage; it is no reason to hand the value out. The only `panHash`-like field left in the contract is the bureau CDP preview's `hash`, a SHA-256 of the personalisation record, not of the card number.
+- `TokenVault`'s `panHash` / `dpanHash` aren't in any response: no endpoint returns the entity, and the snapshot shows no such field.
+
+#### Build Verification
+- `./mvnw clean verify -Pfull-integration -Dupdate.api.snapshot=true`: **435/435**, BUILD SUCCESS.
+
+#### Gate
+- API surface unchanged — verified via gate grep; no api-reference/postman edits owed. (The response loses one field that no consumer reads. Neither card-api-reference nor Postman listed it; the OpenAPI snapshot is updated.)
+
 ### Session 125 (cont. 130) — 2026-12-21
 **C.4 — card-service: no silent USD. A currency left out is refused, never assumed.**
 

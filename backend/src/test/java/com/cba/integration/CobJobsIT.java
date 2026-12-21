@@ -139,23 +139,25 @@ class CobJobsIT extends AbstractIntegrationTest {
     // ── Interest accrual → GL ─────────────────────────────────────────────────
 
     @Test
-    @DisplayName("interest accrual: every credit posts a balanced DR interest expense / CR customer deposits pair")
+    @DisplayName("interest accrual: a night's savings interest posts a balanced DR interest expense / CR Interest Payable pair")
     void interestAccrual_postsBalancedJournalPair() throws Exception {
-        // 36,500.00 at the seeded 2.50% → exactly 2.5000 a day.
+        // 36,500.00 at the seeded 2.50% → exactly 2.5000 a night; mid-month, so it is owed, not credited (W1a).
         UUID account = account("TST-INT", new BigDecimal("36500.00"), LocalDate.of(2025, 1, 1));
-        LocalDate businessDate = BankTime.today();
+        LocalDate businessDate = LocalDate.of(2026, 11, 16);
 
         JobExecution execution = run(interestJob, businessDate);
 
         assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
-        assertThat(balance(account)).isEqualByComparingTo("36502.50");
+        assertThat(balance(account)).isEqualByComparingTo("36500.00");
+        assertThat(jdbc.queryForObject("SELECT interest_accrued FROM accounts WHERE id = ?", BigDecimal.class, account))
+                .isEqualByComparingTo("2.5000");
         List<java.util.Map<String, Object>> lines = jdbc.queryForList("""
                 SELECT je.entry_type, je.amount, je.transaction_id, je.transaction_date, ga.gl_code
                 FROM journal_entries je JOIN gl_accounts ga ON ga.id = je.gl_account_id
                 WHERE je.entity_id = ? ORDER BY je.entry_type""", account);
         assertThat(lines).hasSize(2);
         assertThat(lines).extracting(l -> l.get("entry_type") + ":" + l.get("gl_code"))
-                .containsExactly("CREDIT:2001", "DEBIT:5002");
+                .containsExactly("CREDIT:2003", "DEBIT:5002");
         assertThat(lines).allSatisfy(l -> {
             assertThat((BigDecimal) l.get("amount")).isEqualByComparingTo("2.5000");
             assertThat(l.get("transaction_date").toString()).isEqualTo(businessDate.toString());
@@ -182,7 +184,7 @@ class CobJobsIT extends AbstractIntegrationTest {
                 UUID.class);
         jdbc.update("DELETE FROM financial_activity_accounts WHERE financial_activity = 'EXPENSE_INTEREST_ON_SAVINGS'");
         try {
-            JobExecution execution = run(interestJob, BankTime.today());
+            JobExecution execution = run(interestJob, LocalDate.of(2026, 11, 17));
 
             assertThat(execution.getStatus()).isEqualTo(BatchStatus.FAILED);
             assertThat(balance(account)).isEqualByComparingTo("36500.00");

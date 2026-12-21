@@ -1,12 +1,9 @@
 package com.cba.cob;
 
 import com.cba.account.Account;
-import com.cba.account.AccountGlPosting;
 import com.cba.account.AccountRepository;
 import com.cba.account.AccountStatus;
-import com.cba.account.Transaction;
-import com.cba.account.TransactionRepository;
-import com.cba.account.TransactionType;
+import com.cba.account.interest.SavingsInterestService;
 import com.cba.account.term.DepositAccountTerm;
 import com.cba.account.term.DepositAccountTermRepository;
 import com.cba.account.term.TermDepositService;
@@ -28,29 +25,19 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.data.domain.Sort;
 import org.springframework.transaction.PlatformTransactionManager;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
 /**
- * Spring Batch job that accrues daily interest on all ACTIVE savings accounts.
- * Formula: dailyInterest = balance × (annualRate / 365)
+ * Spring Batch job for deposit interest, nightly in the CoB.
  *
- * <p>For every account credited it writes, in the same chunk transaction:
- * <ul>
- *   <li>the balance change and an INTEREST_CREDIT {@link Transaction}, and</li>
- *   <li>the GL double entry: DR interest on savings / CR savings control, dated by the
- *       business date — each resolved from the deposit product's GL links, else from
- *       {@code EXPENSE_INTEREST_ON_SAVINGS} / {@code LIABILITY_SAVINGS_CONTROL}.</li>
- * </ul>
- * If an account has no GL mapping the chunk rolls back and the job fails — interest is
- * never credited to a customer without its ledger entry.
- *
- * <p>Paging is safe here: the job changes balances, never status, so the ACTIVE
- * result set doesn't shift under the reader.
+ * <p>Savings (plan {@code docs/plans/2026-12-21-deposit-open-items.md}, W1a): every ACTIVE, FROZEN or DORMANT account
+ * accrues the night's interest on its closing balance to Interest Payable (GL 2003) through
+ * {@link SavingsInterestService#accrueThrough}; on the last day of the product's posting period (W5a) what has accrued
+ * is credited to the balance and withholding tax is taken. Until W the job credited each night's interest to the
+ * balance, gross. If an account has no GL mapping the chunk rolls back and the job fails — interest is never owed or
+ * credited without its ledger entry. Paging is safe: the job changes balances, never status.
  *
  * <p>Term deposits (PR 3a) earn no savings interest: a second step accrues each running term's interest at its
  * booked rate to Interest Payable (GL 2003) — owed, not credited, until maturity (IFRS 9 §4.2.1) — through
@@ -62,12 +49,9 @@ import java.util.Map;
 public class InterestAccrualJob {
 
     private final AccountRepository accountRepository;
-    private final TransactionRepository transactionRepository;
-    private final AccountGlPosting accountGlPosting;
+    private final SavingsInterestService savingsInterestService;
     private final DepositAccountTermRepository termRepository;
     private final TermDepositService termDepositService;
-
-    record AccrualResult(Account account, BigDecimal interestAmount) {}
 
     @Bean("interestAccrualBatchJob")
     public Job interestAccrualJob(JobRepository jobRepository,
@@ -120,7 +104,7 @@ public class InterestAccrualJob {
     public Step interestAccrualStep(JobRepository jobRepository,
                                     PlatformTransactionManager transactionManager) {
         return new StepBuilder("interestAccrualStep", jobRepository)
-                .<Account, AccrualResult>chunk(100, transactionManager)
+                .<Account, Account>chunk(100, transactionManager)
                 .reader(activeAccountReader())
                 .processor(accrualProcessor())
                 .writer(accrualWriter(null))
@@ -133,67 +117,36 @@ public class InterestAccrualJob {
         return new RepositoryItemReaderBuilder<Account>()
                 .name("activeAccountReader")
                 .repository(accountRepository)
-                .methodName("findByStatus")
-                .arguments(AccountStatus.ACTIVE)
+                .methodName("findByStatusIn")
+                .arguments(List.of(List.of(AccountStatus.ACTIVE, AccountStatus.FROZEN, AccountStatus.DORMANT)))
                 .sorts(Map.of("id", Sort.Direction.ASC))
                 .pageSize(100)
                 .build();
     }
 
+    /** Savings-type accounts only: a term deposit's interest accrues at its booked rate in the next step (PR 3a). */
     @Bean
-    public ItemProcessor<Account, AccrualResult> accrualProcessor() {
-        return account -> {
-            if (account.getBalance().compareTo(BigDecimal.ZERO) <= 0) return null;
-            if (account.getProduct() == null) return null;
-            // A term deposit's interest accrues at its booked rate in termDepositAccrualStep, never as savings
-            // interest at the product's current rate (PR 3a).
-            if (account.isTermDeposit()) return null;
-
-            BigDecimal annualRate = account.getProduct().getInterestRate();
-            if (annualRate == null || annualRate.compareTo(BigDecimal.ZERO) == 0) return null;
-
-            BigDecimal dailyInterest = account.getBalance()
-                    .multiply(annualRate)
-                    .divide(BigDecimal.valueOf(100L * 365), 4, RoundingMode.HALF_UP);
-
-            if (dailyInterest.compareTo(BigDecimal.ZERO) <= 0) return null;
-
-            account.setBalance(account.getBalance().add(dailyInterest));
-            log.debug("Accrued {} interest on account {}", dailyInterest, account.getAccountNumber());
-            return new AccrualResult(account, dailyInterest);
-        };
+    public ItemProcessor<Account, Account> accrualProcessor() {
+        return account -> SavingsInterestService.earnsSavingsInterest(account) ? account : null;
     }
 
     @Bean
     @StepScope
-    public ItemWriter<AccrualResult> accrualWriter(
+    public ItemWriter<Account> accrualWriter(
             @Value("#{jobParameters['" + CobJobDefinition.BUSINESS_DATE + "']}") String businessDateParam) {
         LocalDate businessDate = CobJobDefinition.businessDate(businessDateParam);
-        return results -> {
-            List<Account> accounts = new ArrayList<>(results.size());
-            List<Transaction> transactions = new ArrayList<>(results.size());
-
-            for (AccrualResult result : results) {
-                Account account = result.account();
-                accounts.add(account);
-                String reference = "INT-" + System.currentTimeMillis() + "-" + account.getId().toString().substring(0, 8);
-                transactions.add(Transaction.of(
-                        account,
-                        TransactionType.INTEREST_CREDIT,
-                        result.interestAmount(),
-                        account.getBalance(),
-                        "Daily interest accrual",
-                        reference,
-                        "system"
-                ));
-                accountGlPosting.postInterestCredit(account,
-                        account.getBalance().subtract(result.interestAmount()), businessDate,
-                        "Daily interest accrual " + account.getAccountNumber(), reference);
+        return accounts -> {
+            int accrued = 0;
+            int credited = 0;
+            for (Account account : accounts) {
+                if (savingsInterestService.accrueThrough(account, businessDate).signum() > 0) accrued++;
+                if (SavingsInterestService.isPeriodEnd(SavingsInterestService.postingPeriod(account.getProduct()), businessDate)
+                        && savingsInterestService.credit(account, businessDate, businessDate.toString()).interest().signum() > 0) {
+                    credited++;
+                }
             }
-
-            accountRepository.saveAll(accounts);
-            transactionRepository.saveAll(transactions);
-            log.info("Interest accrual: credited and posted {} accounts for {}", accounts.size(), businessDate);
+            log.info("Savings interest: {} accrued, {} credited of {} accounts for {}",
+                    accrued, credited, accounts.size(), businessDate);
         };
     }
 }

@@ -73,10 +73,15 @@ public class OpeningBalanceService {
                 WHERE a.balance > 0
                 GROUP BY 1, 2
                 UNION ALL
-                -- Term-deposit interest accrued and not yet paid (PR 3a): owed to customers, on 2003.
-                SELECT CAST(? AS uuid), a.currency_code, -SUM(t.interest_accrued)
-                FROM deposit_account_terms t JOIN accounts a ON a.id = t.account_id
-                WHERE t.status = 'ACTIVE' AND t.interest_accrued <> 0
+                -- Interest accrued and not yet paid or credited, owed to customers on 2003: running term
+                -- deposits' (PR 3a) and savings accounts' (deposit open items W1a).
+                SELECT CAST(? AS uuid), owed.ccy, -SUM(owed.amount)
+                FROM (SELECT a.currency_code AS ccy, t.interest_accrued AS amount
+                      FROM deposit_account_terms t JOIN accounts a ON a.id = t.account_id
+                      WHERE t.status = 'ACTIVE' AND t.interest_accrued <> 0
+                      UNION ALL
+                      SELECT a.currency_code, a.interest_accrued FROM accounts a
+                      WHERE a.interest_accrued <> 0) owed
                 GROUP BY 1, 2
                 UNION ALL
                 SELECT COALESCE(dp.overdraft_portfolio_control_account_id, CAST(? AS uuid)),

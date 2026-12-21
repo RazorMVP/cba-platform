@@ -24,6 +24,9 @@ public interface AccountRepository extends JpaRepository<Account, UUID> {
 
     Page<Account> findByStatus(AccountStatus status, Pageable pageable);
 
+    /** Accounts in any of {@code statuses} — the savings interest step reads ACTIVE, FROZEN and DORMANT ones (W3a). */
+    Page<Account> findByStatusIn(java.util.Collection<AccountStatus> statuses, Pageable pageable);
+
     Page<Account> findByCustomerIdAndStatus(UUID customerId, AccountStatus status, Pageable pageable);
 
     Page<Account> findByAccountType(AccountType accountType, Pageable pageable);

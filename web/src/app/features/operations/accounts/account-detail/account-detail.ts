@@ -29,6 +29,9 @@ type TermDialog = 'fund' | 'instruction' | 'preclose' | null;
 const CREDIT_TYPES = new Set([
   'DEPOSIT', 'TRANSFER_CREDIT', 'LOAN_DISBURSEMENT', 'INTEREST_CREDIT', 'CARD_REFUND', 'PREPAID_CARD_UNLOAD',
   'TERM_INTEREST_CREDIT',
+  // Written only by ExternalPaymentOutcomeService: a returned or failed external payment credited back to the
+  // source account. Internal payment reversals post TRANSFER_CREDIT / TRANSFER_DEBIT instead.
+  'REVERSAL',
 ]);
 
 const TARGET_REQUIRED: readonly MaturityInstruction[] = ['TRANSFER_TO_SAVINGS', 'RENEW_PRINCIPAL'];

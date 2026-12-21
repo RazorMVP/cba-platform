@@ -364,11 +364,11 @@ describe('AccountDetailComponent', () => {
     it('credits and debits by type', () => {
       const c = make();
       for (const t of ['DEPOSIT', 'TRANSFER_CREDIT', 'LOAN_DISBURSEMENT', 'INTEREST_CREDIT', 'CARD_REFUND',
-                       'PREPAID_CARD_UNLOAD', 'TERM_INTEREST_CREDIT']) {
+                       'PREPAID_CARD_UNLOAD', 'TERM_INTEREST_CREDIT', 'REVERSAL']) {
         expect(c.isCredit(txn({ transactionType: t })), t).toBe(true);
       }
       for (const t of ['WITHDRAWAL', 'TRANSFER_DEBIT', 'LOAN_REPAYMENT', 'FEE_CHARGE', 'CARD_PURCHASE',
-                       'PREPAID_CARD_LOAD', 'WITHHOLDING_TAX']) {
+                       'CARD_CASH_WITHDRAWAL', 'PREPAID_CARD_LOAD', 'WITHHOLDING_TAX']) {
         expect(c.isCredit(txn({ transactionType: t })), t).toBe(false);
       }
     });

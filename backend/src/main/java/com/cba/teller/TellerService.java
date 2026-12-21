@@ -292,6 +292,39 @@ public class TellerService {
         return saved.getReferenceNumber();
     }
 
+    /**
+     * Records cash taken in at the till to fund a term deposit when it is activated (PR 3a, D5a), so the session's
+     * expected closing balance includes it. Like {@link #recordLoanCash}, the caller moves the money and posts the
+     * journal (DR Cash at Teller / CR Time Deposits) in the same transaction — the deposit account is still
+     * APPROVED at this point, so the counter-deposit path (ACTIVE accounts only) can't be used.
+     *
+     * @return the till record's reference number
+     */
+    public String recordTermDepositCash(UUID sessionId, BigDecimal amount, Account account, String description) {
+        TellerSession session = findSessionById(sessionId);
+        if (session.getStatus() != SessionStatus.OPEN) {
+            throw CbaException.badRequest("SESSION_NOT_OPEN",
+                    "Session " + sessionId + " is closed — cannot record transactions");
+        }
+        if (!account.getCurrencyCode().equalsIgnoreCase(session.getCurrencyCode())) {
+            throw CbaException.badRequest("CURRENCY_MISMATCH",
+                    "Cash in " + session.getCurrencyCode() + " cannot fund a " + account.getCurrencyCode() + " deposit");
+        }
+        CashTransaction tx = new CashTransaction();
+        tx.setSession(session);
+        tx.setTeller(session.getTeller());
+        tx.setCashier(session.getCashier());
+        tx.setAccount(account);
+        tx.setTransactionType(CashTransactionType.CASH_IN);
+        tx.setAmount(amount);
+        tx.setCurrencyCode(session.getCurrencyCode());
+        tx.setDescription(description);
+        tx.setReferenceNumber(referenceNumbers.next(ReferenceKind.TELLER_CASH));
+        CashTransaction saved = cashTransactionRepository.save(tx);
+        auditLogService.log("CashTransaction", saved.getId().toString(), "RECORD", null, auditOf(saved));
+        return saved.getReferenceNumber();
+    }
+
     @Transactional(readOnly = true)
     public List<CashTransactionResponse> getSessionTransactions(UUID sessionId) {
         findSessionById(sessionId);

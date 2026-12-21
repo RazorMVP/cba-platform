@@ -65,7 +65,7 @@ public final class AccountApplicationRules {
         }
     }
 
-    static LocalDate endOf(LocalDate start, int n, Enum<?> type) {
+    public static LocalDate endOf(LocalDate start, int n, Enum<?> type) {
         return start.plus(n, ChronoUnit.valueOf(type.name()));
     }
 

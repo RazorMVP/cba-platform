@@ -49,6 +49,8 @@ components:
         tenantId:
           format: "uuid"
           type: "string"
+        termDeposit:
+          type: "boolean"
         updatedAt:
           format: "date-time"
           type: "string"
@@ -197,6 +199,8 @@ components:
           - "REJECTED"
           - "CLOSED"
           type: "string"
+        term:
+          $ref: "#/components/schemas/Term"
       type: "object"
     AccountingRule:
       properties:
@@ -228,6 +232,15 @@ components:
         version:
           format: "int64"
           type: "integer"
+      type: "object"
+    ActivateRequest:
+      properties:
+        fundingAccountId:
+          format: "uuid"
+          type: "string"
+        tellerSessionId:
+          format: "uuid"
+          type: "string"
       type: "object"
     AddBlacklistRequest:
       properties:
@@ -5293,6 +5306,30 @@ components:
           - "MONTHS"
           - "YEARS"
           type: "string"
+        maxDepositAmount:
+          type: "number"
+        maxDepositTerm:
+          format: "int32"
+          type: "integer"
+        maxDepositTermType:
+          enum:
+          - "DAYS"
+          - "WEEKS"
+          - "MONTHS"
+          - "YEARS"
+          type: "string"
+        minDepositAmount:
+          type: "number"
+        minDepositTerm:
+          format: "int32"
+          type: "integer"
+        minDepositTermType:
+          enum:
+          - "DAYS"
+          - "WEEKS"
+          - "MONTHS"
+          - "YEARS"
+          type: "string"
         minOverdraftForInterestCalculation:
           type: "number"
         minRequiredOpeningBalance:
@@ -5307,6 +5344,8 @@ components:
           type: "number"
         overdraftPortfolioControlAccount:
           $ref: "#/components/schemas/GlAccount"
+        preClosureRateReduction:
+          type: "number"
         savingsControlAccount:
           $ref: "#/components/schemas/GlAccount"
         savingsReferenceAccount:
@@ -5406,6 +5445,34 @@ components:
           - "MONTHS"
           - "YEARS"
           type: "string"
+        maxDepositAmount:
+          minimum: 0.0
+          type: "number"
+        maxDepositTerm:
+          format: "int32"
+          minimum: 1
+          type: "integer"
+        maxDepositTermType:
+          enum:
+          - "DAYS"
+          - "WEEKS"
+          - "MONTHS"
+          - "YEARS"
+          type: "string"
+        minDepositAmount:
+          minimum: 0.0
+          type: "number"
+        minDepositTerm:
+          format: "int32"
+          minimum: 1
+          type: "integer"
+        minDepositTermType:
+          enum:
+          - "DAYS"
+          - "WEEKS"
+          - "MONTHS"
+          - "YEARS"
+          type: "string"
         minOverdraftForInterestCalculation:
           minimum: 0.0
           type: "number"
@@ -5429,6 +5496,10 @@ components:
         overdraftPortfolioControlAccountId:
           format: "uuid"
           type: "string"
+        preClosureRateReduction:
+          maximum: 100.0
+          minimum: 0.0
+          type: "number"
         savingsControlAccountId:
           format: "uuid"
           type: "string"
@@ -5523,6 +5594,30 @@ components:
           - "MONTHS"
           - "YEARS"
           type: "string"
+        maxDepositAmount:
+          type: "number"
+        maxDepositTerm:
+          format: "int32"
+          type: "integer"
+        maxDepositTermType:
+          enum:
+          - "DAYS"
+          - "WEEKS"
+          - "MONTHS"
+          - "YEARS"
+          type: "string"
+        minDepositAmount:
+          type: "number"
+        minDepositTerm:
+          format: "int32"
+          type: "integer"
+        minDepositTermType:
+          enum:
+          - "DAYS"
+          - "WEEKS"
+          - "MONTHS"
+          - "YEARS"
+          type: "string"
         minOverdraftForInterestCalculation:
           type: "number"
         minRequiredOpeningBalance:
@@ -5537,6 +5632,8 @@ components:
           type: "number"
         overdraftPortfolioControlAccount:
           $ref: "#/components/schemas/GlAccountRef"
+        preClosureRateReduction:
+          type: "number"
         savingsControlAccount:
           $ref: "#/components/schemas/GlAccountRef"
         savingsReferenceAccount:
@@ -5788,6 +5885,9 @@ components:
           - "ASSET_EXTERNAL_PAYMENT_NOSTRO"
           - "LIABILITY_CARD_SETTLEMENT"
           - "LIABILITY_PREPAID_CARD"
+          - "LIABILITY_TIME_DEPOSITS"
+          - "LIABILITY_INTEREST_PAYABLE"
+          - "LIABILITY_WITHHOLDING_TAX"
           - "ASSET_CARD_SCHEME_SETTLEMENT"
           - "ASSET_CARD_SETTLEMENT_DIFFERENCES"
           - "INCOME_CARD_INTERCHANGE"
@@ -5834,6 +5934,9 @@ components:
           - "ASSET_EXTERNAL_PAYMENT_NOSTRO"
           - "LIABILITY_CARD_SETTLEMENT"
           - "LIABILITY_PREPAID_CARD"
+          - "LIABILITY_TIME_DEPOSITS"
+          - "LIABILITY_INTEREST_PAYABLE"
+          - "LIABILITY_WITHHOLDING_TAX"
           - "ASSET_CARD_SCHEME_SETTLEMENT"
           - "ASSET_CARD_SETTLEMENT_DIFFERENCES"
           - "INCOME_CARD_INTERCHANGE"
@@ -8185,6 +8288,28 @@ components:
         currencyCode:
           type: "string"
         customerId:
+          format: "uuid"
+          type: "string"
+        depositAmount:
+          type: "number"
+        depositPeriod:
+          format: "int32"
+          type: "integer"
+        depositPeriodType:
+          enum:
+          - "DAYS"
+          - "WEEKS"
+          - "MONTHS"
+          - "YEARS"
+          type: "string"
+        maturityInstruction:
+          enum:
+          - "HOLD"
+          - "TRANSFER_TO_SAVINGS"
+          - "RENEW_PRINCIPAL"
+          - "RENEW_PRINCIPAL_AND_INTEREST"
+          type: "string"
+        maturityTargetAccountId:
           format: "uuid"
           type: "string"
         productId:
@@ -12175,6 +12300,39 @@ components:
           - "PARANOID"
           type: "string"
       type: "object"
+    Term:
+      properties:
+        bookedRate:
+          type: "number"
+        depositPeriod:
+          format: "int32"
+          type: "integer"
+        depositPeriodType:
+          type: "string"
+        interestAccrued:
+          type: "number"
+        interestAccruedThrough:
+          format: "date"
+          type: "string"
+        maturityDate:
+          format: "date"
+          type: "string"
+        maturityInstruction:
+          type: "string"
+        maturityTargetAccountId:
+          format: "uuid"
+          type: "string"
+        principal:
+          type: "number"
+        renewalCount:
+          format: "int32"
+          type: "integer"
+        startDate:
+          format: "date"
+          type: "string"
+        status:
+          type: "string"
+      type: "object"
     TestRequest:
       properties:
         recipientRef:
@@ -12217,6 +12375,7 @@ components:
           - "CARD_REFUND"
           - "PREPAID_CARD_LOAD"
           - "PREPAID_CARD_UNLOAD"
+          - "TERM_DEPOSIT_FUNDING"
           type: "string"
         valueDate:
           format: "date"
@@ -13121,6 +13280,14 @@ paths:
         required: true
         schema:
           type: "string"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ActivateRequest"
+        description: "activate a term deposit: exactly one of fundingAccountId (the\
+          \ customer's own account, same currency) or tellerSessionId (cash at an\
+          \ open till); other commands and accounts take no body"
       responses:
         "200":
           content:
@@ -13566,6 +13733,7 @@ paths:
           - "CARD_REFUND"
           - "PREPAID_CARD_LOAD"
           - "PREPAID_CARD_UNLOAD"
+          - "TERM_DEPOSIT_FUNDING"
           type: "string"
       - in: "query"
         name: "pageable"

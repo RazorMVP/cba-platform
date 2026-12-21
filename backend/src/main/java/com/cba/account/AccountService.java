@@ -9,6 +9,7 @@ import com.cba.account.dto.CardFunds;
 import com.cba.account.dto.CardHoldRequest;
 import com.cba.account.dto.CardHoldResult;
 import com.cba.account.dto.*;
+import com.cba.account.term.DepositAccountTerm;
 import com.cba.audit.AuditLogService;
 import com.cba.audit.AuditValues;
 import com.cba.common.exception.CbaException;
@@ -56,6 +57,7 @@ public class AccountService {
     private final ApplicationEventPublisher eventPublisher;
     private final GlobalConfigurationRepository globalConfigRepository;
     private final AccountGlPosting accountGlPosting;
+    private final com.cba.account.term.DepositAccountTermRepository termRepository;
 
     @Transactional
     public AccountResponse openAccount(OpenAccountRequest request) {
@@ -88,15 +90,78 @@ public class AccountService {
         }
         account.setCurrencyCode(productCurrency);
 
+        // The product decides what the account is: the request's type must agree with it (it used to be taken
+        // from the request, so a FIXED_DEPOSIT product could open a "SAVINGS" account and the reverse).
+        if (!request.accountType().name().equals(product.getAccountType().name())) {
+            throw CbaException.badRequest("ACCOUNT_TYPE_MISMATCH",
+                    "Product " + product.getName() + " opens " + product.getAccountType() + " accounts, not " + request.accountType());
+        }
+        DepositAccountTerm term = request.accountType() == AccountType.FIXED_DEPOSIT
+                ? newTerm(request, product, customer) : null;
+        account.setTermDeposit(term != null);
+
         Account saved = accountRepository.save(account);
+        if (term != null) {
+            term.setAccount(saved);
+            termRepository.save(term);
+        }
 
         auditLogService.log("ACCOUNT", saved.getId().toString(), "OPENED", null,
-                AuditValues.of("customerId", request.customerId(), "productId", request.productId(),
-                        "accountType", request.accountType(), "currencyCode", productCurrency));
+                term == null
+                        ? AuditValues.of("customerId", request.customerId(), "productId", request.productId(),
+                                "accountType", request.accountType(), "currencyCode", productCurrency)
+                        : AuditValues.of("customerId", request.customerId(), "productId", request.productId(),
+                                "accountType", request.accountType(), "currencyCode", productCurrency,
+                                "depositAmount", term.getPrincipal(), "bookedRate", term.getBookedRate(),
+                                "depositPeriod", term.getDepositPeriod(), "depositPeriodType", term.getDepositPeriodType(),
+                                "maturityInstruction", term.getMaturityInstruction()));
         eventPublisher.publishEvent(new AccountEvent(this, saved.getId(), AccountEvent.Type.OPENED));
 
         log.info("Account opened: {} for customer {}", saved.getAccountNumber(), customer.getExternalId());
         return toResponse(saved);
+    }
+
+    /**
+     * The term of a new term deposit (PR 3a), checked against the product's ranges before anything is stored: the
+     * amount and term within them (terms compared by the date they end), a maturity instruction, and for
+     * TRANSFER_TO_SAVINGS / RENEW_PRINCIPAL a target that is another account of the same customer and currency.
+     * The rate is booked now — a later product rate change never reprices the deposit.
+     */
+    private DepositAccountTerm newTerm(OpenAccountRequest request, DepositProduct product, Customer customer) {
+        com.cba.deposit.AccountApplicationRules.requireAmountWithin(request.depositAmount(),
+                product.getMinDepositAmount(), product.getMaxDepositAmount(), "depositAmount");
+        com.cba.deposit.AccountApplicationRules.requireTermWithin(BankTime.today(),
+                request.depositPeriod() == null ? 0 : request.depositPeriod(), request.depositPeriodType(),
+                product.getMinDepositTerm() == null ? 0 : product.getMinDepositTerm(), product.getMinDepositTermType(),
+                product.getMaxDepositTerm(), product.getMaxDepositTermType());
+        if (request.maturityInstruction() == null) {
+            throw CbaException.badRequest("MATURITY_INSTRUCTION_REQUIRED",
+                    "A term deposit needs a maturityInstruction: HOLD, TRANSFER_TO_SAVINGS, RENEW_PRINCIPAL or RENEW_PRINCIPAL_AND_INTEREST");
+        }
+        UUID target = request.maturityTargetAccountId();
+        if (request.maturityInstruction() == DepositAccountTerm.MaturityInstruction.TRANSFER_TO_SAVINGS && target == null) {
+            throw CbaException.badRequest("MATURITY_TARGET_REQUIRED",
+                    "TRANSFER_TO_SAVINGS needs maturityTargetAccountId: the account the money goes to at maturity");
+        }
+        if (target != null) {
+            Account t = accountRepository.findById(target)
+                    .orElseThrow(() -> CbaException.badRequest("INVALID_MATURITY_TARGET", "maturityTargetAccountId " + target + " not found"));
+            if (!t.getCustomer().getId().equals(customer.getId()) || !t.getCurrencyCode().equals(product.getCurrencyCode())
+                    || t.isTermDeposit()) {
+                throw CbaException.badRequest("INVALID_MATURITY_TARGET",
+                        "The maturity target must be another account of the same customer, in " + product.getCurrencyCode()
+                                + ", that is not a term deposit");
+            }
+        }
+        DepositAccountTerm term = new DepositAccountTerm();
+        term.setPrincipal(request.depositAmount());
+        term.setBookedRate(product.getInterestRate() == null ? BigDecimal.ZERO : product.getInterestRate());
+        term.setDepositPeriod(request.depositPeriod());
+        term.setDepositPeriodType(request.depositPeriodType());
+        term.setMaturityInstruction(request.maturityInstruction());
+        term.setMaturityTargetAccountId(target);
+        term.setStatus(DepositAccountTerm.Status.PENDING);
+        return term;
     }
 
     @Transactional(readOnly = true)
@@ -172,6 +237,10 @@ public class AccountService {
             throw CbaException.badRequest("INVALID_TRANSITION",
                 "Only APPROVED accounts can be activated (current: " + account.getStatus() + ")");
         }
+        if (account.isTermDeposit()) {
+            throw CbaException.badRequest("FUNDING_REQUIRED",
+                "A term deposit is activated with its principal: send fundingAccountId or tellerSessionId");
+        }
 
         if (isConfigEnabled("enforce-min-required-opening-balance")) {
             DepositProduct p = account.getProduct();
@@ -233,6 +302,7 @@ public class AccountService {
             throw CbaException.badRequest("ACCOUNT_NOT_ACTIVE",
                 "Account " + account.getAccountNumber() + " is " + account.getStatus());
         }
+        requireCreditUnrestricted(account);
 
         BigDecimal before = account.getBalance();
         account.credit(amount);
@@ -301,6 +371,7 @@ public class AccountService {
         Account account = accountRepository.findByIdWithLock(accountId)
             .orElseThrow(() -> CbaException.notFound("Account", accountId));
         validateAccountActive(account);
+        requireCreditUnrestricted(account);
         BigDecimal before = account.getBalance();
         account.credit(amount);
         accountRepository.save(account);
@@ -318,6 +389,7 @@ public class AccountService {
         Account account = findById(accountId);
         String reason = account.getStatus() != AccountStatus.ACTIVE ? "ACCOUNT_NOT_ACTIVE"
                 : lockinExpiry(account) != null ? "ACCOUNT_IN_LOCKIN_PERIOD"
+                : termLocked(account) ? "TERM_DEPOSIT_LOCKED"
                 : null;
         BigDecimal available = reason == null ? spendable(account).max(BigDecimal.ZERO) : BigDecimal.ZERO;
         return new CardFunds(account.getId(), account.getCurrencyCode(), available, reason == null, reason);
@@ -339,12 +411,7 @@ public class AccountService {
     /** Withdrawal rules; returns the effective available balance the debit may use. */
     private BigDecimal checkDebitAllowed(Account account, BigDecimal amount) {
         validateAccountActive(account);
-
-        LocalDate lockin = lockinExpiry(account);
-        if (lockin != null) {
-            throw CbaException.badRequest("ACCOUNT_IN_LOCKIN_PERIOD",
-                "Withdrawals are not permitted until the lock-in period ends on " + lockin);
-        }
+        requireDebitUnrestricted(account);
 
         BigDecimal floor = account.computeEffectiveFloor();
         BigDecimal effectiveAvailable = spendable(account);
@@ -355,6 +422,36 @@ public class AccountService {
             throw CbaException.badRequest("BELOW_MINIMUM_BALANCE", msg);
         }
         return effectiveAvailable;
+    }
+
+    /**
+     * The rules that stop money leaving an account whatever its balance: the product's lock-in (when enforced) and a
+     * running term (PR 3a). Every debit path applies them — transfers did not until PR 3a, so money could leave a
+     * locked-in account by transfer though not by withdrawal.
+     */
+    public void requireDebitUnrestricted(Account account) {
+        LocalDate lockin = lockinExpiry(account);
+        if (lockin != null) {
+            throw CbaException.badRequest("ACCOUNT_IN_LOCKIN_PERIOD",
+                "Withdrawals are not permitted until the lock-in period ends on " + lockin);
+        }
+        if (termLocked(account)) {
+            throw CbaException.badRequest("TERM_DEPOSIT_LOCKED",
+                "Account " + account.getAccountNumber() + " is a term deposit: money leaves it only at maturity or by pre-closure");
+        }
+    }
+
+    /** A running term deposit takes no money in either: it was funded once, at activation (PR 3a, D5a). */
+    public void requireCreditUnrestricted(Account account) {
+        if (termLocked(account)) {
+            throw CbaException.badRequest("TERM_DEPOSIT_LOCKED",
+                "Account " + account.getAccountNumber() + " is a term deposit: it takes no further deposits");
+        }
+    }
+
+    private boolean termLocked(Account account) {
+        return account.isTermDeposit()
+                && termRepository.existsByAccountIdAndStatus(account.getId(), DepositAccountTerm.Status.ACTIVE);
     }
 
     // ── Card holds (card-service) ─────────────────────────────────────────────
@@ -388,6 +485,7 @@ public class AccountService {
 
         String reason = account.getStatus() != AccountStatus.ACTIVE ? "ACCOUNT_NOT_ACTIVE"
                 : lockinExpiry(account) != null ? "ACCOUNT_IN_LOCKIN_PERIOD"
+                : termLocked(account) ? "TERM_DEPOSIT_LOCKED"
                 : !account.getCurrencyCode().equalsIgnoreCase(request.currencyCode()) ? "CURRENCY_MISMATCH"
                 : spendable(account).compareTo(request.amount()) < 0 ? "INSUFFICIENT_FUNDS"
                 : null;
@@ -445,6 +543,7 @@ public class AccountService {
                 // Late presentment: nothing is reserved any more, so the withdrawal rules apply in full.
                 : account.getStatus() != AccountStatus.ACTIVE ? "ACCOUNT_NOT_ACTIVE"
                 : lockinExpiry(account) != null ? "ACCOUNT_IN_LOCKIN_PERIOD"
+                : termLocked(account) ? "TERM_DEPOSIT_LOCKED"
                 : spendable(account).compareTo(request.amount()) < 0 ? "INSUFFICIENT_FUNDS"
                 : null;
         if (reason == null) {
@@ -496,6 +595,7 @@ public class AccountService {
 
         String reason = account.getStatus() != AccountStatus.ACTIVE ? "ACCOUNT_NOT_ACTIVE"
                 : lockinExpiry(account) != null ? "ACCOUNT_IN_LOCKIN_PERIOD"
+                : termLocked(account) ? "TERM_DEPOSIT_LOCKED"
                 : !account.getCurrencyCode().equalsIgnoreCase(request.currencyCode()) ? "CURRENCY_MISMATCH"
                 : spendable(account).compareTo(request.amount()) < 0 ? "INSUFFICIENT_FUNDS"
                 : invalidCharges(account, request.amount(), request.charges());
@@ -914,6 +1014,14 @@ public class AccountService {
         };
     }
 
+    /** A term deposit's interest accrues nightly at its booked rate and is paid at maturity — never savings interest. */
+    private static void requireSavingsInterest(Account account) {
+        if (account.isTermDeposit()) {
+            throw CbaException.badRequest("TERM_DEPOSIT_INTEREST",
+                "Account " + account.getAccountNumber() + " is a term deposit: its interest accrues nightly and is paid at maturity");
+        }
+    }
+
     private void validateAccountActive(Account account) {
         if (account.getStatus() != AccountStatus.ACTIVE) {
             throw CbaException.badRequest("ACCOUNT_NOT_ACTIVE",
@@ -926,6 +1034,7 @@ public class AccountService {
     @Transactional(readOnly = true)
     public Map<String, Object> calculateInterest(UUID id) {
         Account account = findById(id);
+        requireSavingsInterest(account);
         if (account.getStatus() != AccountStatus.ACTIVE)
             throw CbaException.badRequest("ACCOUNT_NOT_ACTIVE",
                 "Interest can only be calculated on ACTIVE accounts");
@@ -944,6 +1053,7 @@ public class AccountService {
     public AccountResponse postInterest(UUID id) {
         Account account = accountRepository.findByIdWithLock(id)
             .orElseThrow(() -> CbaException.notFound("Account", id));
+        requireSavingsInterest(account);
         if (account.getStatus() != AccountStatus.ACTIVE)
             throw CbaException.badRequest("ACCOUNT_NOT_ACTIVE",
                 "Interest can only be posted to ACTIVE accounts");
@@ -997,8 +1107,17 @@ public class AccountService {
             a.getCurrencyCode(), a.getOpenedDate(), a.getClosedDate(),
             a.getLastTransactionDate(), a.getCreatedAt(),
             p.isAllowOverdraft(), p.getOverdraftLimit(), p.getMinimumBalance(),
-            lockinExpiry
+            lockinExpiry,
+            a.isTermDeposit() ? termRepository.findFirstByAccountIdOrderByCreatedAtDesc(a.getId())
+                    .map(AccountService::toTermResponse).orElse(null) : null
         );
+    }
+
+    static AccountResponse.Term toTermResponse(DepositAccountTerm t) {
+        return new AccountResponse.Term(t.getStatus().name(), t.getPrincipal(), t.getBookedRate(),
+                t.getDepositPeriod(), t.getDepositPeriodType().name(), t.getStartDate(), t.getMaturityDate(),
+                t.getMaturityInstruction().name(), t.getMaturityTargetAccountId(), t.getInterestAccrued(),
+                t.getInterestAccruedThrough(), t.getRenewalCount());
     }
 
     private AccountHoldResponse toHoldResponse(AccountHold h) {

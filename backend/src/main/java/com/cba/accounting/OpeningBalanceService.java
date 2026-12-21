@@ -62,12 +62,21 @@ public class OpeningBalanceService {
                 WHERE overdraft_portfolio_control_account_id IS NOT NULL
                 UNION SELECT CAST(? AS uuid)
                 UNION SELECT CAST(? AS uuid)
+                UNION SELECT CAST(? AS uuid)
+                UNION SELECT CAST(? AS uuid)
             ),
             customer AS (
-                SELECT COALESCE(dp.savings_control_account_id, CAST(? AS uuid)) AS gl_id,
+                SELECT COALESCE(dp.savings_control_account_id,
+                                CASE WHEN a.term_deposit THEN CAST(? AS uuid) ELSE CAST(? AS uuid) END) AS gl_id,
                        a.currency_code AS ccy, -SUM(a.balance) AS net
                 FROM accounts a LEFT JOIN deposit_products dp ON dp.id = a.product_id
                 WHERE a.balance > 0
+                GROUP BY 1, 2
+                UNION ALL
+                -- Term-deposit interest accrued and not yet paid (PR 3a): owed to customers, on 2003.
+                SELECT CAST(? AS uuid), a.currency_code, -SUM(t.interest_accrued)
+                FROM deposit_account_terms t JOIN accounts a ON a.id = t.account_id
+                WHERE t.status = 'ACTIVE' AND t.interest_accrued <> 0
                 GROUP BY 1, 2
                 UNION ALL
                 SELECT COALESCE(dp.overdraft_portfolio_control_account_id, CAST(? AS uuid)),
@@ -256,6 +265,8 @@ public class OpeningBalanceService {
     private List<OpeningLine> computeDeposits() {
         UUID savingsDefault = mapped(FinancialActivity.LIABILITY_SAVINGS_CONTROL);
         UUID overdraftDefault = mapped(FinancialActivity.ASSET_OVERDRAFT_PORTFOLIO);
+        UUID timeDepositDefault = mapped(FinancialActivity.LIABILITY_TIME_DEPOSITS);
+        UUID interestPayable = mapped(FinancialActivity.LIABILITY_INTEREST_PAYABLE);
         List<OpeningLine> lines = new ArrayList<>();
         jdbcTemplate.query(DEPOSITS_SQL, rs -> {
             String glId = rs.getString("gl_id");
@@ -271,7 +282,8 @@ public class OpeningBalanceService {
             GlAccount account = glAccountRepository.findById(UUID.fromString(glId)).orElseThrow();
             lines.add(new OpeningLine(account.getId(), account.getGlCode(), account.getName(), ccy,
                     customer, ledger, customer.subtract(ledger)));
-        }, savingsDefault, overdraftDefault, savingsDefault, overdraftDefault);
+        }, savingsDefault, overdraftDefault, timeDepositDefault, interestPayable,
+                timeDepositDefault, savingsDefault, interestPayable, overdraftDefault);
         return lines;
     }
 

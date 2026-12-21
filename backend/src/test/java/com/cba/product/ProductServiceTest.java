@@ -376,7 +376,8 @@ class ProductServiceTest {
             false, null, null, null,
             null,
             null, null, null, null, null, null, null, null,
-            null
+            null,
+            null, null, null, null, null, null, null
         );
     }
 }

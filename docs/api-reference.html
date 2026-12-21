@@ -886,6 +886,21 @@ Where:
   </summary>
   <div class="endpoint-body">
     <pre>{ "customerId": "...", "productId": "...", "accountType": "SAVINGS", "currencyCode": "USD", "openingBalance": "1000.00" }</pre>
+    <p><code>accountType</code> must equal the product's account type, else <code>400 ACCOUNT_TYPE_MISMATCH</code> (PR 3a — the request's type was taken as given before).</p>
+    <h4>Term deposits (FIXED_DEPOSIT products — PR 3a)</h4>
+    <p>A FIXED_DEPOSIT account is a term deposit: principal and term are fixed when it opens, and the rate is booked from the product then (a later product rate change doesn't reprice it). Extra fields:</p>
+    <table class="field-table">
+      <thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Description</th></tr></thead>
+      <tbody>
+        <tr><td><code>depositAmount</code></td><td>decimal</td><td>✓</td><td>Principal, within the product's <code>min/maxDepositAmount</code> (<code>400 AMOUNT_OUT_OF_RANGE</code>)</td></tr>
+        <tr><td><code>depositPeriod</code> + <code>depositPeriodType</code></td><td>int + enum</td><td>✓</td><td>Term, within the product's range (<code>400 TERM_OUT_OF_RANGE</code>)</td></tr>
+        <tr><td><code>maturityInstruction</code></td><td>enum</td><td>✓</td><td><code>HOLD</code> | <code>TRANSFER_TO_SAVINGS</code> | <code>RENEW_PRINCIPAL</code> | <code>RENEW_PRINCIPAL_AND_INTEREST</code> (<code>400 MATURITY_INSTRUCTION_REQUIRED</code>). Applied at maturity from PR 3b</td></tr>
+        <tr><td><code>maturityTargetAccountId</code></td><td>UUID</td><td>for TRANSFER_TO_SAVINGS</td><td>Where the money goes at maturity (<code>400 MATURITY_TARGET_REQUIRED</code>); must be the same customer's, in the same currency, and not a term deposit (<code>400 INVALID_MATURITY_TARGET</code>)</td></tr>
+      </tbody>
+    </table>
+    <pre>{ "customerId": "...", "productId": "&lt;FIXED_DEPOSIT product&gt;", "accountType": "FIXED_DEPOSIT",
+  "depositAmount": 5000.00, "depositPeriod": 12, "depositPeriodType": "MONTHS", "maturityInstruction": "HOLD" }</pre>
+    <p>The account opens <code>SUBMITTED</code> with balance 0 and a <code>term</code> block (<code>status: PENDING</code>, no start date). It is funded at activation (below).</p>
   </div>
 </details>
 
@@ -977,12 +992,23 @@ Where:
     <table>
     <tr><th>Command</th><th>From</th><th>To</th><th>Notes</th></tr>
     <tr><td><code>approve</code></td><td>SUBMITTED</td><td>APPROVED</td><td>Credit/compliance check passed</td></tr>
-    <tr><td><code>activate</code></td><td>APPROVED</td><td>ACTIVE</td><td>Account ready for transactions</td></tr>
+    <tr><td><code>activate</code></td><td>APPROVED</td><td>ACTIVE</td><td>Account ready for transactions. A term deposit needs a body naming exactly one funding source (see below)</td></tr>
     <tr><td><code>reject</code></td><td>SUBMITTED</td><td>REJECTED</td><td>Terminal — account cannot be reopened</td></tr>
     <tr><td><code>reactivate</code></td><td>DORMANT</td><td>ACTIVE</td><td>Reactivates a dormancy-classified account; also expires any active holds</td></tr>
     </table>
     <pre>POST /api/v1/accounts/acct-uuid?command=approve
 { "data": { "id": "acct-uuid", "status": "APPROVED", ... } }</pre>
+    <h4>Activating a term deposit (PR 3a)</h4>
+    <p>The deposit is funded once, at activation, with exactly its principal — from the customer's own account or as cash at a teller — and the term starts that day (maturity = start + term). Body: <code>{"fundingAccountId": "…"}</code> or <code>{"tellerSessionId": "…"}</code>, never both (<code>400 FUNDING_REQUIRED</code>; a term deposit activated with no body is refused the same way). The funding account must belong to the same customer (<code>400 FUNDING_ACCOUNT_NOT_OWN</code>), be in the same currency (<code>400 CURRENCY_MISMATCH</code>) and pass the normal withdrawal rules. The money posts DR the funding account's control (or Cash at Teller) / CR <strong>2002 Time Deposits</strong>.</p>
+    <pre>POST /api/v1/accounts/fd-uuid?command=activate
+{ "fundingAccountId": "savings-uuid" }
+
+{ "data": { "id": "fd-uuid", "status": "ACTIVE", "balance": 5000.0000,
+  "term": { "status": "ACTIVE", "principal": 5000.0000, "bookedRate": 10.0000, "depositPeriod": 12, "depositPeriodType": "MONTHS",
+            "startDate": "2026-12-21", "maturityDate": "2027-12-21", "maturityInstruction": "HOLD", "maturityTargetAccountId": null,
+            "interestAccrued": 0.0000, "interestAccruedThrough": "2026-12-21", "renewalCount": 0 } } }</pre>
+    <p><strong>While the term runs</strong> no money moves in or out: deposit, withdraw, transfers (either side), teller cash, standing orders and card holds/debits answer <code>TERM_DEPOSIT_LOCKED</code> (card paths decline with that reason). Holds (liens) can still be placed. <code>?command=postInterest</code> and <code>GET /{id}/interest/calculate</code> → <code>400 TERM_DEPOSIT_INTEREST</code>: a term deposit's interest accrues nightly (<code>interestAccrualJob</code>) at the booked rate, DR 5002 Interest Expense / CR <strong>2003 Interest Payable on Deposits</strong>, and is paid at maturity (PR 3b). A running term deposit never becomes DORMANT.</p>
+    <p><strong>Also fixed in PR 3a:</strong> transfers did not check a product's lock-in period (withdrawals did); they now apply the same rule (<code>ACCOUNT_IN_LOCKIN_PERIOD</code>).</p>
   </div>
 </details>
 
@@ -1878,6 +1904,11 @@ X-Gateway-Signature: sha256=&lt;hex(HMAC-SHA256(secret, timestamp + "." + rawBod
         <tr><td><code>overdraftPortfolioControlAccountId</code></td><td>UUID</td><td></td><td>Asset account — overdraft balances outstanding</td></tr>
         <tr><td colspan="4" style="background:#f8f9fa;font-weight:600">Charges</td></tr>
         <tr><td><code>chargeIds</code></td><td>UUID[]</td><td></td><td>Default charges applied when account is opened</td></tr>
+        <tr><td colspan="4" style="background:#f8f9fa;font-weight:600">Term (FIXED_DEPOSIT products only — PR 3a)</td></tr>
+        <tr><td><code>minDepositTerm</code> / <code>maxDepositTerm</code></td><td>int ≥ 1</td><td></td><td>Shortest / longest term a deposit may run; each with its <code>…Type</code> (<code>DAYS</code> | <code>WEEKS</code> | <code>MONTHS</code> | <code>YEARS</code>). Terms are compared by the date they end, so 30 DAYS vs 1 MONTH depends on the month. Minimum after maximum → <code>400 INVALID_TERM_RANGE</code></td></tr>
+        <tr><td><code>minDepositAmount</code> / <code>maxDepositAmount</code></td><td>decimal ≥ 0</td><td></td><td>Smallest / largest principal, in the product's currency. Minimum above maximum → <code>400 INVALID_AMOUNT_RANGE</code></td></tr>
+        <tr><td><code>preClosureRateReduction</code></td><td>decimal 0–100</td><td></td><td>Percentage points taken off the booked rate if the customer closes the deposit early (floored at 0; principal is never reduced)</td></tr>
+        <tr><td colspan="4">Any term field on a SAVINGS or CHECKING product → <code>400 TERM_ONLY_FOR_FIXED_DEPOSIT</code>.</td></tr>
       </tbody>
     </table>
     <pre>{

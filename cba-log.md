@@ -57,6 +57,44 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 132) — 2026-12-21
+**GL posting PR 3a — a term deposit has a term, is funded once, earns its booked rate and stays locked.**
+
+Plan `docs/plans/2026-12-21-gl-pr3-term-deposits.md` (approved D1a–D6a; research `docs/research/2026-12-21-term-deposits.md`). Before 3a a FIXED_DEPOSIT account was a savings account with another label: no term, no maturity, interest at the product's live rate credited to the balance every night, money free to leave (transfers didn't even check lock-in), and an untouched deposit went DORMANT. Commit A pinned that behaviour in `TermDepositIT` (2 tests, green on main); commit B flips it.
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `V77__term_deposits.sql` | deposit-product term columns (`min/max_deposit_term(+_type)`, `min/max_deposit_amount`, `pre_closure_rate_reduction`); `accounts.term_deposit`; NEW `deposit_account_terms` (principal, booked rate, term, start/maturity, instruction + target, interest accrued + through, status PENDING/ACTIVE/MATURED/PRE_CLOSED/RENEWED, renewal count; one live term per account); GL 2002 Time Deposits, 2003 Interest Payable on Deposits, 2600 Withholding Tax Payable + their activities; demo FD products get terms (minimum balance → minimum deposit amount: as a floor it would block paying out a matured deposit) |
+| NEW `account/term/DepositAccountTerm`, `DepositAccountTermRepository`, `TermDepositService` | the term; activation with funding (D5a); `accrueThrough` (cumulative target, posts the delta, reference `TDI-<account>-<date>`) |
+| `AccountService` | FIXED_DEPOSIT opening validates amount, term, instruction and target and stores a PENDING term; `ACCOUNT_TYPE_MISMATCH`; plain `activate` refuses a term deposit (`FUNDING_REQUIRED`); public `requireDebitUnrestricted` / `requireCreditUnrestricted` (lock-in + term lock) used by deposit, withdraw, sub-ledger credits/debits and the four card reason chains; `postInterest` / interest preview → `TERM_DEPOSIT_INTEREST`; `AccountResponse.term` |
+| `PaymentService` | debit and credit sides call the two checks — **transfers skipped lock-in before** |
+| `AccountGlPosting` | `postTermDepositFunding`, `postTermInterestAccrual` (CR/DR 2003, expense through the FX position); `savingsControl` = product link, else 2002 for a termed account, else 2001 |
+| `InterestAccrualJob` | savings step skips term deposits; NEW `termDepositAccrualStep` (ACTIVE terms, `@StepScope` business date) |
+| `AccountRepository.findDormancyCandidateIds` | skips accounts with an ACTIVE term |
+| `OpeningBalanceService` | DEPOSITS: termed accounts on 2002, 2003 from Σ accrued of ACTIVE terms |
+| `TellerService.recordTermDepositCash`, `AccountController` (activate body), product request/response/entity, `ProductService` (`TERM_ONLY_FOR_FIXED_DEPOSIT`, `INVALID_TERM_RANGE`, `INVALID_AMOUNT_RANGE`), `AccountApplicationRules.endOf` public, `TransactionType.TERM_DEPOSIT_FUNDING`, `FinancialActivityAccount` (+3) | supporting changes |
+| `TermDepositIT` | 6 tests over HTTP + Postgres: opening rules, funded activation (5000 from 2001 to 2002), locked by every path, nightly accrual at the **booked** rate (product rate raised to 9 meanwhile: 10 days = 6.8493, rerun posts nothing, 11 days = 7.5342) + 2002/2003 reconcile in the DEPOSITS opening-balance view, never dormant, transfers respect lock-in |
+| `docs/api-reference.html`, Postman (+ docs-site copies) | open-account term fields, `ACCOUNT_TYPE_MISMATCH`, activation body, the `term` block, lock rules, deposit-product term fields; Postman: NEW "Open Term Deposit", "Activate Term Deposit (funded)" |
+| `backend/docs/openapi-snapshot.yaml` | additive: `ActivateRequest`, `Term`, product and open-account term fields, three activities |
+| `docs/plans/2026-12-21-gl-pr3-term-deposits.md`, `docs/research/2026-12-21-term-deposits.md`, plans README, `deferred-backlog.md` item 25, `CLAUDE.md` | plan, research, progress |
+
+#### Key Patterns / Decisions
+- **Accrue, don't credit** (IFRS 9 §4.2.1, Appendix A): interest is an expense of every day held, owed until maturity → DR 5002 / CR 2003; the customer's balance stays the principal. Paid at maturity (D2a, PR 3b) net of WHT (D4a).
+- **Cumulative, not incremental:** each night computes interest from the start date to the business date and posts only the difference from `interest_accrued` — a rerun, a missed night or a catch-up all land on the same figure.
+- **One lock for every path:** money movement checks live in `AccountService.requireDebitUnrestricted` / `requireCreditUnrestricted`; PaymentService had its own check and that's how lock-in was skipped on transfers.
+- Accounts opened on 2001 before 3a stay there (no term, no `term_deposit` flag), so GL and sub-ledger keep agreeing without a migration journal.
+
+#### Raised, not fixed
+- `POST /api/v1/payments/transfer` and `POST /api/v1/accounts/{id}/deposit` answer 500 under the dev auth bypass (`@AuthenticationPrincipal Jwt` is null); the tests call the services. Real tokens are unaffected.
+- Savings interest is credited nightly with no withholding tax — same law as term deposits; its own item after 3b (plan, "Raised").
+
+#### Build Verification
+- `./mvnw clean verify -Pfull-integration -Dupdate.api.snapshot=true`: **1314/1314**, JaCoCo coverage checks met, SpotBugs 0 — BUILD SUCCESS. (The one `interestAccrualJob` FAILED line in the log is `CobJobsIT` deleting a mapping on purpose.)
+
+#### Gate
+- Endpoint surface: no new paths; request/response bodies changed on `POST /api/v1/accounts`, `POST /api/v1/accounts/{id}?command=activate`, `GET /api/v1/accounts/{id}` and the deposit-product endpoints — api-reference, Postman and their docs-site copies updated.
+
 ### Session 125 (cont. 131) — 2026-12-21
 **The card-number hash leaves no card response.**
 

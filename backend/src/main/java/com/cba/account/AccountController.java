@@ -41,6 +41,7 @@ import java.util.UUID;
 public class AccountController {
 
     private final AccountService accountService;
+    private final com.cba.account.term.TermDepositService termDepositService;
 
     @GetMapping("/template")
     @PreAuthorize("hasAnyRole('ADMIN', 'TELLER')")
@@ -101,10 +102,16 @@ public class AccountController {
     @Operation(summary = "Execute account lifecycle command (approve, activate, reject, reactivate)")
     public ResponseEntity<ApiResponse<AccountResponse>> executeCommand(
             @PathVariable UUID id,
-            @RequestParam String command) {
+            @RequestParam String command,
+            @io.swagger.v3.oas.annotations.parameters.RequestBody(description =
+                    "activate a term deposit: exactly one of fundingAccountId (the customer's own account, same currency) "
+                    + "or tellerSessionId (cash at an open till); other commands and accounts take no body")
+            @RequestBody(required = false) com.cba.account.term.TermDepositService.ActivateRequest body,
+            org.springframework.security.core.Authentication auth) {
+        String actor = auth != null ? auth.getName() : "system";
         AccountResponse response = switch (command.toLowerCase(Locale.ROOT)) {
             case "approve"      -> accountService.approveAccount(id);
-            case "activate"     -> accountService.activateAccount(id);
+            case "activate"     -> termDepositService.activate(id, body, actor);
             case "reject"       -> accountService.rejectAccount(id);
             case "reactivate"   -> accountService.reactivateAccount(id);
             case "postinterest" -> accountService.postInterest(id);

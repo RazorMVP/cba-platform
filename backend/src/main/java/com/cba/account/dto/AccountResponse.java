@@ -37,5 +37,25 @@ public record AccountResponse(
          * Withdrawals are blocked before this date when the enforce-lockin-period-withdrawal
          * global config flag is enabled.
          */
-        LocalDate lockinExpiryDate
-) {}
+        LocalDate lockinExpiryDate,
+        /** The term of a term deposit (PR 3a); null for every other account. */
+        Term term
+) {
+    /**
+     * A term deposit's current term. {@code interestAccrued} is owed, not yet paid: it is credited to the balance at
+     * maturity, net of withholding tax (3b). Dates are null until the deposit is activated (funded).
+     */
+    public record Term(
+            String status,
+            BigDecimal principal,
+            BigDecimal bookedRate,
+            int depositPeriod,
+            String depositPeriodType,
+            LocalDate startDate,
+            LocalDate maturityDate,
+            String maturityInstruction,
+            java.util.UUID maturityTargetAccountId,
+            BigDecimal interestAccrued,
+            LocalDate interestAccruedThrough,
+            int renewalCount) {}
+}

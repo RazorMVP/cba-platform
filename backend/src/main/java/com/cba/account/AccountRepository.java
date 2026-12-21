@@ -46,7 +46,11 @@ public interface AccountRepository extends JpaRepository<Account, UUID> {
      */
     @Query("SELECT a.id FROM Account a WHERE a.status = com.cba.account.AccountStatus.ACTIVE " +
            "AND (a.lastTransactionDate IS NULL OR a.lastTransactionDate < :cutoffDate) " +
-           "AND a.openedDate < :cutoffDate ORDER BY a.id")
+           "AND a.openedDate < :cutoffDate " +
+           // A running term deposit is untouched by design: it isn't dormant (PR 3a).
+           "AND NOT EXISTS (SELECT 1 FROM com.cba.account.term.DepositAccountTerm t " +
+           "                WHERE t.account = a AND t.status = com.cba.account.term.DepositAccountTerm.Status.ACTIVE) " +
+           "ORDER BY a.id")
     java.util.List<UUID> findDormancyCandidateIds(LocalDate cutoffDate);
 
     // ── Deposit analytics ─────────────────────────────────────────────

@@ -1945,7 +1945,7 @@
                 "accounts"
               ]
             },
-            "description": "Open a new account for a customer. The account type and interest configuration is inherited from the linked deposit product.\n\n**Currency (C.1):** the account is in its deposit product's currency. `currencyCode` is optional; when sent it must equal the product's \u2192 else 400 CURRENCY_MISMATCH (not ISO 4217 \u2192 400 INVALID_CURRENCY).",
+            "description": "Open a new account for a customer. The account type and interest configuration is inherited from the linked deposit product.\n\n**Currency (C.1):** the account is in its deposit product's currency. `currencyCode` is optional; when sent it must equal the product's \u2192 else 400 CURRENCY_MISMATCH (not ISO 4217 \u2192 400 INVALID_CURRENCY).\n\n`accountType` must equal the product's account type \u2192 else 400 ACCOUNT_TYPE_MISMATCH (PR 3a). For a FIXED_DEPOSIT product use **Open Term Deposit**.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"customerId\": \"{{customerId}}\",\n  \"productId\": \"{{productId}}\",\n  \"accountType\": \"SAVINGS\",\n  \"currencyCode\": \"USD\",\n  \"openingBalance\": \"1000.00\"\n}",
@@ -2431,7 +2431,7 @@
                 }
               ]
             },
-            "description": "Lifecycle command: APPROVED \u2192 ACTIVE. Account is now ready for deposits, withdrawals, and transfers. Roles: ADMIN, TELLER."
+            "description": "Lifecycle command: APPROVED \u2192 ACTIVE. Account is now ready for deposits, withdrawals, and transfers. Roles: ADMIN, TELLER.\n\nA term deposit (FIXED_DEPOSIT account) needs a funding body \u2014 see **Activate Term Deposit (funded)**; without one \u2192 400 FUNDING_REQUIRED."
           },
           "response": [
             {
@@ -2439,6 +2439,264 @@
               "status": "OK",
               "code": 200,
               "body": "{\n  \"data\": {\n    \"id\": \"account-uuid\",\n    \"accountNumber\": \"001-SAV-0001234\",\n    \"status\": \"ACTIVE\",\n    \"balance\": 0.0000,\n    \"availableBalance\": 0.0000,\n    \"onHoldAmount\": 0.0000,\n    \"lastTransactionDate\": null\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
+            }
+          ]
+        },
+        {
+          "name": "Open Term Deposit",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerId\": \"{{customerId}}\",\n  \"productId\": \"{{fixedDepositProductId}}\",\n  \"accountType\": \"FIXED_DEPOSIT\",\n  \"depositAmount\": 5000.0,\n  \"depositPeriod\": 12,\n  \"depositPeriodType\": \"MONTHS\",\n  \"maturityInstruction\": \"TRANSFER_TO_SAVINGS\",\n  \"maturityTargetAccountId\": \"{{accountId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/accounts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts"
+              ]
+            },
+            "description": "PR 3a. Opens a term deposit on a FIXED_DEPOSIT deposit product. Principal (`depositAmount`) and term (`depositPeriod` + `depositPeriodType` DAYS|WEEKS|MONTHS|YEARS) must fall within the product's ranges (400 AMOUNT_OUT_OF_RANGE / TERM_OUT_OF_RANGE; terms compared by the date they end). `maturityInstruction` HOLD | TRANSFER_TO_SAVINGS | RENEW_PRINCIPAL | RENEW_PRINCIPAL_AND_INTEREST is required (400 MATURITY_INSTRUCTION_REQUIRED); TRANSFER_TO_SAVINGS needs `maturityTargetAccountId` (400 MATURITY_TARGET_REQUIRED) \u2014 the same customer's account, same currency, not a term deposit (400 INVALID_MATURITY_TARGET). The rate is booked from the product now. The account opens SUBMITTED with balance 0 and a `term` block in status PENDING. Roles: ADMIN, TELLER."
+          },
+          "response": [
+            {
+              "name": "201 Created \u2014 term pending",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"customerId\": \"{{customerId}}\",\n  \"productId\": \"{{fixedDepositProductId}}\",\n  \"accountType\": \"FIXED_DEPOSIT\",\n  \"depositAmount\": 5000.0,\n  \"depositPeriod\": 12,\n  \"depositPeriodType\": \"MONTHS\",\n  \"maturityInstruction\": \"TRANSFER_TO_SAVINGS\",\n  \"maturityTargetAccountId\": \"{{accountId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/accounts",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "accounts"
+                  ]
+                },
+                "description": "PR 3a. Opens a term deposit on a FIXED_DEPOSIT deposit product. Principal (`depositAmount`) and term (`depositPeriod` + `depositPeriodType` DAYS|WEEKS|MONTHS|YEARS) must fall within the product's ranges (400 AMOUNT_OUT_OF_RANGE / TERM_OUT_OF_RANGE; terms compared by the date they end). `maturityInstruction` HOLD | TRANSFER_TO_SAVINGS | RENEW_PRINCIPAL | RENEW_PRINCIPAL_AND_INTEREST is required (400 MATURITY_INSTRUCTION_REQUIRED); TRANSFER_TO_SAVINGS needs `maturityTargetAccountId` (400 MATURITY_TARGET_REQUIRED) \u2014 the same customer's account, same currency, not a term deposit (400 INVALID_MATURITY_TARGET). The rate is booked from the product now. The account opens SUBMITTED with balance 0 and a `term` block in status PENDING. Roles: ADMIN, TELLER."
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": \"fd-uuid\",\n    \"accountNumber\": \"001-FXD-0000001\",\n    \"accountType\": \"FIXED_DEPOSIT\",\n    \"status\": \"SUBMITTED\",\n    \"balance\": 0,\n    \"currencyCode\": \"NGN\",\n    \"term\": {\n      \"status\": \"PENDING\",\n      \"principal\": 5000.0,\n      \"bookedRate\": 10.0,\n      \"depositPeriod\": 12,\n      \"depositPeriodType\": \"MONTHS\",\n      \"startDate\": null,\n      \"maturityDate\": null,\n      \"maturityInstruction\": \"TRANSFER_TO_SAVINGS\",\n      \"maturityTargetAccountId\": \"savings-uuid\",\n      \"interestAccrued\": 0.0,\n      \"interestAccruedThrough\": null,\n      \"renewalCount\": 0\n    }\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
+            }
+          ]
+        },
+        {
+          "name": "Activate Term Deposit (funded)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fundingAccountId\": \"{{accountId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/accounts/:id?command=activate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts",
+                ":id"
+              ],
+              "query": [
+                {
+                  "key": "command",
+                  "value": "activate"
+                }
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{termDepositId}}"
+                }
+              ]
+            },
+            "description": "PR 3a. Funds an APPROVED term deposit with exactly its principal and starts the term today (maturity = start + term). Body names exactly one source: `fundingAccountId` (the customer's own account, same currency, normal withdrawal rules) or `tellerSessionId` (cash at a teller) \u2014 none or both \u2192 400 FUNDING_REQUIRED; another customer's account \u2192 400 FUNDING_ACCOUNT_NOT_OWN; another currency \u2192 400 CURRENCY_MISMATCH. Posts DR the source's control account (or Cash at Teller) / CR 2002 Time Deposits. While the term runs every money movement answers TERM_DEPOSIT_LOCKED; interest accrues nightly DR 5002 / CR 2003 Interest Payable on Deposits at the booked rate; postInterest \u2192 400 TERM_DEPOSIT_INTEREST. Roles: ADMIN, TELLER."
+          },
+          "response": [
+            {
+              "name": "200 OK \u2014 funded and running",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"fundingAccountId\": \"{{accountId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/accounts/:id?command=activate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "accounts",
+                    ":id"
+                  ],
+                  "query": [
+                    {
+                      "key": "command",
+                      "value": "activate"
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "{{termDepositId}}"
+                    }
+                  ]
+                },
+                "description": "PR 3a. Funds an APPROVED term deposit with exactly its principal and starts the term today (maturity = start + term). Body names exactly one source: `fundingAccountId` (the customer's own account, same currency, normal withdrawal rules) or `tellerSessionId` (cash at a teller) \u2014 none or both \u2192 400 FUNDING_REQUIRED; another customer's account \u2192 400 FUNDING_ACCOUNT_NOT_OWN; another currency \u2192 400 CURRENCY_MISMATCH. Posts DR the source's control account (or Cash at Teller) / CR 2002 Time Deposits. While the term runs every money movement answers TERM_DEPOSIT_LOCKED; interest accrues nightly DR 5002 / CR 2003 Interest Payable on Deposits at the booked rate; postInterest \u2192 400 TERM_DEPOSIT_INTEREST. Roles: ADMIN, TELLER."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": \"fd-uuid\",\n    \"status\": \"ACTIVE\",\n    \"balance\": 5000.0,\n    \"term\": {\n      \"status\": \"ACTIVE\",\n      \"principal\": 5000.0,\n      \"bookedRate\": 10.0,\n      \"depositPeriod\": 12,\n      \"depositPeriodType\": \"MONTHS\",\n      \"startDate\": \"2026-12-21\",\n      \"maturityDate\": \"2027-12-21\",\n      \"maturityInstruction\": \"TRANSFER_TO_SAVINGS\",\n      \"maturityTargetAccountId\": \"savings-uuid\",\n      \"interestAccrued\": 0.0,\n      \"interestAccruedThrough\": \"2026-12-21\",\n      \"renewalCount\": 0\n    }\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
+            },
+            {
+              "name": "400 FUNDING_REQUIRED",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"fundingAccountId\": \"{{accountId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/accounts/:id?command=activate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "accounts",
+                    ":id"
+                  ],
+                  "query": [
+                    {
+                      "key": "command",
+                      "value": "activate"
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "{{termDepositId}}"
+                    }
+                  ]
+                },
+                "description": "PR 3a. Funds an APPROVED term deposit with exactly its principal and starts the term today (maturity = start + term). Body names exactly one source: `fundingAccountId` (the customer's own account, same currency, normal withdrawal rules) or `tellerSessionId` (cash at a teller) \u2014 none or both \u2192 400 FUNDING_REQUIRED; another customer's account \u2192 400 FUNDING_ACCOUNT_NOT_OWN; another currency \u2192 400 CURRENCY_MISMATCH. Posts DR the source's control account (or Cash at Teller) / CR 2002 Time Deposits. While the term runs every money movement answers TERM_DEPOSIT_LOCKED; interest accrues nightly DR 5002 / CR 2003 Interest Payable on Deposits at the booked rate; postInterest \u2192 400 TERM_DEPOSIT_INTEREST. Roles: ADMIN, TELLER."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": [\n    {\n      \"code\": \"FUNDING_REQUIRED\",\n      \"message\": \"A term deposit is activated with its principal: send exactly one of fundingAccountId or tellerSessionId\",\n      \"field\": null\n    }\n  ]\n}"
             }
           ]
         },
@@ -5096,7 +5354,7 @@
                 "deposit-products"
               ]
             },
-            "description": "Create a new deposit product template. All savings accounts opened using this product inherit these parameters.",
+            "description": "Create a new deposit product template. All savings accounts opened using this product inherit these parameters.\n\n**Term (FIXED_DEPOSIT products only, PR 3a):** `minDepositTerm`/`maxDepositTerm` with `minDepositTermType`/`maxDepositTermType` (DAYS|WEEKS|MONTHS|YEARS; 400 INVALID_TERM_RANGE), `minDepositAmount`/`maxDepositAmount` (400 INVALID_AMOUNT_RANGE), `preClosureRateReduction` (percentage points off the booked rate on early closure, 0\u2013100). Any of them on a SAVINGS/CHECKING product \u2192 400 TERM_ONLY_FOR_FIXED_DEPOSIT.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Standard Savings Product\",\n  \"shortName\": \"SAVS\",\n  \"description\": \"Basic savings account product with monthly interest posting\",\n  \"accountType\": \"SAVINGS\",\n  \"currencyCode\": \"USD\",\n  \"minimumBalance\": \"100.00\",\n  \"minRequiredOpeningBalance\": \"50.00\",\n  \"interestRate\": \"3.50\",\n  \"interestCompounding\": \"MONTHLY\",\n  \"interestPostingPeriodType\": \"MONTHLY\",\n  \"daysInYearType\": \"ACTUAL\",\n  \"daysInMonthType\": \"ACTUAL\",\n  \"lockinPeriodFrequency\": null,\n  \"lockinPeriodFrequencyType\": null,\n  \"withdrawalFeeForTransfers\": false,\n  \"allowOverdraft\": false,\n  \"overdraftLimit\": null,\n  \"nominalAnnualInterestRateOverdraft\": null,\n  \"minOverdraftForInterestCalculation\": null,\n  \"accountingType\": \"CASH\",\n  \"savingsReferenceAccountId\": null,\n  \"savingsControlAccountId\": null,\n  \"transfersInSuspenseAccountId\": null,\n  \"interestOnSavingsAccountId\": null,\n  \"incomeFromFeesAccountId\": null,\n  \"incomeFromPenaltiesAccountId\": null,\n  \"writeOffAccountId\": null,\n  \"overdraftPortfolioControlAccountId\": null,\n  \"chargeIds\": []\n}",

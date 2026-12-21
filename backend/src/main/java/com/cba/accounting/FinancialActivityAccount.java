@@ -36,6 +36,12 @@ public class FinancialActivityAccount {
         LIABILITY_CARD_SETTLEMENT,
         /** Prepaid card wallet balances owed to cardholders (GL 2500, V68; CBN stored-value guidelines). */
         LIABILITY_PREPAID_CARD,
+        /** Term (fixed) deposits, apart from savings for CBN returns (GL 2002, V77; IFRS 9 §4.2.1). */
+        LIABILITY_TIME_DEPOSITS,
+        /** Term-deposit interest accrued daily and owed until paid at maturity or pre-closure (GL 2003, V77). */
+        LIABILITY_INTEREST_PAYABLE,
+        /** Withholding tax deducted from deposit interest, owed to the tax authority (GL 2600, V77). */
+        LIABILITY_WITHHOLDING_TAX,
         /** The bank's account at its card settlement bank: scheme net settlements go through it (GL 1003, V64). */
         ASSET_CARD_SCHEME_SETTLEMENT,
         /**

@@ -241,6 +241,43 @@ public class AccountGlPosting {
     public String postTransfer(Account source, BigDecimal sourceBefore,
                                Account destination, BigDecimal destinationBefore,
                                LocalDate date, String description, String reference, UUID paymentId) {
+        return postAccountToAccount(source, sourceBefore, destination, destinationBefore, date, description,
+                reference, JournalEntry.EntityType.PAYMENT, paymentId);
+    }
+
+    /**
+     * A term deposit funded from the customer's own account at activation (PR 3a, D5a): the same lines as a
+     * transfer, recorded against the deposit account. Same currency only (the caller checks it).
+     */
+    public String postTermDepositFunding(Account source, BigDecimal sourceBefore, Account deposit, BigDecimal depositBefore,
+                                         LocalDate date, String description, String reference) {
+        return postAccountToAccount(source, sourceBefore, deposit, depositBefore, date, description,
+                reference, JournalEntry.EntityType.ACCOUNT, deposit.getId());
+    }
+
+    /**
+     * A term deposit's interest for the day(s) accrued (PR 3a): owed to the customer, not yet paid, so it goes to
+     * Interest Payable (GL 2003) in the deposit's currency, and the expense is recorded in the functional currency
+     * (IAS 21 §21, as {@link #postInterestCredit}). IFRS 9 §4.2.1 and Appendix A (amortised cost): interest is an
+     * expense of every day the deposit is held, whenever it is paid. A negative amount reverses accrued interest
+     * (pre-closure, 3c; IFRS 9 B5.4.6).
+     */
+    public String postTermInterestAccrual(Account account, BigDecimal amount, LocalDate date,
+                                          String description, String reference) {
+        String ccy = account.getCurrencyCode();
+        GlAccount payable = gl.activityAccount(FinancialActivity.LIABILITY_INTEREST_PAYABLE);
+        List<JournalLine> lines = new ArrayList<>(4);
+        lines.add(amount.signum() >= 0
+                ? JournalLine.credit(payable, amount, ccy)
+                : JournalLine.debit(payable, amount.negate(), ccy));
+        balanceWith(lines, interestOnSavings(account.getProduct()), ccy);
+        return gl.postJournal(lines, date, description, JournalEntry.EntityType.ACCOUNT, account.getId(), reference);
+    }
+
+    private String postAccountToAccount(Account source, BigDecimal sourceBefore,
+                                        Account destination, BigDecimal destinationBefore,
+                                        LocalDate date, String description, String reference,
+                                        JournalEntry.EntityType entityType, UUID entityId) {
         List<JournalLine> lines = new ArrayList<>();
         lines.addAll(balanceChangeLines(source, sourceBefore));
         lines.addAll(balanceChangeLines(destination, destinationBefore));
@@ -254,7 +291,7 @@ public class AccountGlPosting {
             addFxLeg(lines, dstCcy, destination.getBalance().subtract(destinationBefore), functional);
             balanceResidual(lines, functional, gl.activityAccount(FinancialActivity.INCOME_FX_GAIN_LOSS));
         }
-        return gl.postJournal(lines, date, description, JournalEntry.EntityType.PAYMENT, paymentId, reference);
+        return gl.postJournal(lines, date, description, entityType, entityId, reference);
     }
 
     /**
@@ -301,9 +338,9 @@ public class AccountGlPosting {
 
         BigDecimal depositDelta = positivePart(after).subtract(positivePart(before));
         if (depositDelta.signum() > 0) {
-            lines.add(JournalLine.credit(savingsControl(account.getProduct()), depositDelta, ccy));
+            lines.add(JournalLine.credit(savingsControl(account), depositDelta, ccy));
         } else if (depositDelta.signum() < 0) {
-            lines.add(JournalLine.debit(savingsControl(account.getProduct()), depositDelta.negate(), ccy));
+            lines.add(JournalLine.debit(savingsControl(account), depositDelta.negate(), ccy));
         }
 
         BigDecimal overdraftDelta = positivePart(after.negate()).subtract(positivePart(before.negate()));
@@ -378,9 +415,16 @@ public class AccountGlPosting {
 
     // ── Account resolution: product link first, then activity mapping ────────
 
-    private GlAccount savingsControl(DepositProduct p) {
-        return p != null && p.getSavingsControlAccount() != null
-                ? p.getSavingsControlAccount() : gl.activityAccount(FinancialActivity.LIABILITY_SAVINGS_CONTROL);
+    /**
+     * The liability a credit balance sits in: the product's own link, else Time Deposits (2002) for an account opened
+     * with a term — reported apart from savings in CBN returns — else Savings Control (2001). FIXED_DEPOSIT accounts
+     * opened before PR 3a have no term and stay on 2001, where their earlier postings are.
+     */
+    private GlAccount savingsControl(Account account) {
+        DepositProduct p = account.getProduct();
+        if (p != null && p.getSavingsControlAccount() != null) return p.getSavingsControlAccount();
+        return gl.activityAccount(account.isTermDeposit()
+                ? FinancialActivity.LIABILITY_TIME_DEPOSITS : FinancialActivity.LIABILITY_SAVINGS_CONTROL);
     }
 
     private GlAccount overdraftPortfolio(DepositProduct p) {

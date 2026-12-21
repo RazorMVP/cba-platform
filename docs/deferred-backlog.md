@@ -888,3 +888,9 @@ which is a product → GL mapping (a time-deposit liability account), not a seco
 6. Migrate any `fixed_deposit_accounts` / `recurring_deposit_accounts` rows (none in production), then drop the module,
    its endpoints and the two product screens.
 
+### Progress (plan `docs/plans/2026-12-21-gl-pr3-term-deposits.md`, six PRs)
+- **3a (cont. 132):** items 1 and 5 — term side table, product terms, funded activation, lock, nightly accrual to
+  GL 2003, time deposits on GL 2002, GL 2600 for WHT; transfers now respect lock-in.
+- Next: 3b maturity (CoB job, WHT, the four instructions), 3c pre-closure, 3d screens, 3e recurring deposits,
+  3f drop the old module.
+

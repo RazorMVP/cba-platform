@@ -9,7 +9,7 @@ import { provideBankCurrency } from '../../../../core/currency/bank-currency.tes
 
 type Svc = Record<
   'get' | 'getCashiers' | 'assignCashier' | 'getSessions' | 'openSession' |
-  'closeSession' | 'getSessionTransactions' | 'recordTransaction' | 'activate' | 'close',
+  'closeSession' | 'getSessionTransactions' | 'recordTransaction' | 'activate' | 'close' | 'listStaff',
   ReturnType<typeof vi.fn>
 >;
 
@@ -17,7 +17,8 @@ function teller(over: Partial<Teller> = {}): Teller {
   return { id: 't1', name: 'Main', branchCode: '001', status: 'ACTIVE', startDate: '2026-01-01', ...over };
 }
 function cashier(over: Partial<Cashier> = {}): Cashier {
-  return { id: 'c1', tellerId: 't1', staffId: 's1', startDate: '2026-01-01', fullDay: true, active: true, ...over };
+  return { id: 'c1', tellerId: 't1', staffId: 's1', staffName: 'Ada Cashier', startDate: '2026-01-01',
+           fullDay: true, active: true, ...over };
 }
 function session(over: Partial<TellerSession> = {}): TellerSession {
   return {
@@ -48,6 +49,10 @@ describe('TellerDetailComponent', () => {
       recordTransaction: vi.fn().mockReturnValue(of(txn({ id: 'tx-2' }))),
       activate: vi.fn().mockReturnValue(of(teller({ status: 'ACTIVE' }))),
       close: vi.fn().mockReturnValue(of(teller({ status: 'CLOSED' }))),
+      listStaff: vi.fn().mockReturnValue(of([
+        { id: 's1', displayName: 'Ada Cashier', active: true },
+        { id: 's9', displayName: 'Gone Staff', active: false },
+      ])),
     };
     TestBed.configureTestingModule({
       imports: [TellerDetailComponent],
@@ -260,5 +265,28 @@ describe('TellerDetailComponent', () => {
     const c = make();
     c.openOpenSessionModal();
     expect(c.openSessionCurrency).toBe('NGN');
+  });
+  describe('a cashier is a staff record (T.2)', () => {
+    it('the assign dialog offers active staff and sends the chosen staff id', () => {
+      const fixture = TestBed.createComponent(TellerDetailComponent);
+      fixture.detectChanges();
+      const c = fixture.componentInstance;
+      c.openAssignCashierModal();
+      expect(c.staffOptions.map(s => s.id)).toEqual(['s1']);
+      c.assignStaffId = 's1';
+      c.submitAssignCashier();
+      expect(svc.assignCashier).toHaveBeenCalledWith('t1', expect.objectContaining({ staffId: 's1' }));
+    });
+
+    it('explains till refusals in plain words', () => {
+      const fixture = TestBed.createComponent(TellerDetailComponent);
+      fixture.detectChanges();
+      const c = fixture.componentInstance;
+      svc.assignCashier.mockReturnValue(throwError(() => ({ error: { errors: [{ code: 'STAFF_NOT_FOUND', message: 'x' }] } })));
+      c.openAssignCashierModal();
+      c.assignStaffId = 's1';
+      c.submitAssignCashier();
+      expect(c.modalError).toContain('a cashier must be a staff record');
+    });
   });
 });

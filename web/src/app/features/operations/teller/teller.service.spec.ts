@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { ApiService } from '../../../core/api/api.service';
-import { TellerService } from './teller.service';
+import { TellerService, tillError } from './teller.service';
 
 describe('TellerService', () => {
   let service: TellerService;
@@ -67,5 +67,13 @@ describe('TellerService', () => {
     const txn = { transactionType: 'CASH_IN' as const, amount: 100 };
     service.recordTransaction('t1', 's9', txn).subscribe();
     expect(api.post).toHaveBeenCalledWith('/tellers/t1/sessions/s9/transactions', txn);
+  });
+  it('tillError puts the T.2 refusals in plain words and falls back to the server message', () => {
+    const e = (code: string, message = 'server says') => ({ error: { errors: [{ code, message }] } });
+    expect(tillError(e('SESSION_NOT_OWNED'), 'x')).toContain('belongs to another cashier');
+    expect(tillError(e('CASHIER_NOT_LINKED'), 'x')).toContain("isn't a staff record");
+    expect(tillError(e('USER_NOT_LINKED'), 'x')).toContain('Admin → Users');
+    expect(tillError(e('OTHER'), 'x')).toBe('server says');
+    expect(tillError(new Error('net'), 'fallback')).toBe('fallback');
   });
 });

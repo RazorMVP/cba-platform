@@ -5988,10 +5988,10 @@
                 "cashiers"
               ]
             },
-            "description": "Assign a staff member as a cashier on this teller desk. Use `fullDay: true` for cashiers without shift restrictions.",
+            "description": "Assign a staff member as a cashier on this teller desk. Use `fullDay: true` for cashiers without shift restrictions.\n\n**T.2 \u2014 a till belongs to its cashier.** `staffId` must be the id of an active staff record (400 STAFF_NOT_FOUND / STAFF_INACTIVE; it was free text). The response adds `staffName`.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"staffId\": \"STAFF-001\",\n  \"description\": \"Senior Cashier \\u2014 Morning Shift\",\n  \"startDate\": \"2026-04-07\",\n  \"fullDay\": false,\n  \"startTime\": \"08:00\",\n  \"endTime\": \"13:00\"\n}",
+              "raw": "{\n  \"staffId\": \"{{staffId}}\",\n  \"description\": \"Senior Cashier \\u2014 Morning Shift\",\n  \"startDate\": \"2026-04-07\",\n  \"fullDay\": false,\n  \"startTime\": \"08:00\",\n  \"endTime\": \"13:00\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -6192,7 +6192,7 @@
                 "sessions"
               ]
             },
-            "description": "Open a new cash session for a cashier. The `openingBalance` is the physical cash float handed to the cashier at the start of the day. One session per cashier per day only.",
+            "description": "Open a new cash session for a cashier. The `openingBalance` is the physical cash float handed to the cashier at the start of the day. One session per cashier per day only.\n\n**T.2 \u2014 a till belongs to its cashier.** The cashier or an ADMIN only; anyone else 403 SESSION_NOT_OWNED (also USER_NOT_LINKED / CASHIER_NOT_LINKED). The response records `openedBy`.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"openingBalance\": \"5000.00\",\n  \"currencyCode\": \"USD\"\n}",
@@ -6267,7 +6267,7 @@
                 "settle"
               ]
             },
-            "description": "Close the session with physical cash reconciliation. The system calculates `closing_balance` from transaction totals. `difference = actualCash - closing_balance`. A shortage or surplus is recorded for audit.\n\nA non-zero `difference` (actual \u2212 expected) is posted so Cash at Teller matches the count: over \u2192 DR Cash at Teller / CR Cash Over and Short (`EXPENSE_CASH_OVER_SHORT`); short \u2192 the reverse.",
+            "description": "Close the session with physical cash reconciliation. The system calculates `closing_balance` from transaction totals. `difference = actualCash - closing_balance`. A shortage or surplus is recorded for audit.\n\nA non-zero `difference` (actual \u2212 expected) is posted so Cash at Teller matches the count: over \u2192 DR Cash at Teller / CR Cash Over and Short (`EXPENSE_CASH_OVER_SHORT`); short \u2192 the reverse.\n\n**T.2 \u2014 a till belongs to its cashier.** The cashier or an ADMIN (closing an abandoned till); anyone else 403 SESSION_NOT_OWNED. The response records `closedBy`; a close by someone else is audited `byCashier: false`.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"actualCash\": \"4750.00\",\n  \"settlementNote\": \"Cash counted and verified by supervisor. $10 shortage \\u2014 under investigation.\"\n}",
@@ -6408,7 +6408,7 @@
                 "transactions"
               ]
             },
-            "description": "Record a CASH_IN (deposit) or CASH_OUT (withdrawal) transaction. When `accountId` is provided, the linked customer account balance is updated atomically and an immutable ledger entry is created. Use `transactionType: CASH_OUT` for withdrawals.\n\n**accountId is required** (Session 125 cont. 15). Every till movement is posted to the GL against a customer account (Cash at Teller \u2194 the account's savings control), so a transaction with no account is rejected with `400 ACCOUNT_REQUIRED`. The currency (default: the session's) must match both the till and the account (`400 CURRENCY_MISMATCH`). The balance change goes through the account deposit/withdraw path: the account is locked, holds / minimum balance / lock-in apply, and the journal is written in the same transaction (`400 ACTIVITY_NOT_MAPPED` if a GL mapping is missing).",
+            "description": "Record a CASH_IN (deposit) or CASH_OUT (withdrawal) transaction. When `accountId` is provided, the linked customer account balance is updated atomically and an immutable ledger entry is created. Use `transactionType: CASH_OUT` for withdrawals.\n\n**accountId is required** (Session 125 cont. 15). Every till movement is posted to the GL against a customer account (Cash at Teller \u2194 the account's savings control), so a transaction with no account is rejected with `400 ACCOUNT_REQUIRED`. The currency (default: the session's) must match both the till and the account (`400 CURRENCY_MISMATCH`). The balance change goes through the account deposit/withdraw path: the account is locked, holds / minimum balance / lock-in apply, and the journal is written in the same transaction (`400 ACTIVITY_NOT_MAPPED` if a GL mapping is missing).\n\n**T.2 \u2014 a till belongs to its cashier.** Only the session's cashier \u2014 an ADMIN is refused too (403 SESSION_NOT_OWNED); a user with no staff record 403 USER_NOT_LINKED; a cashier that isn't a staff record 403 CASHIER_NOT_LINKED. The row records `createdBy`. The same rule applies to loan cash (`paymentMethod: CASH`) and term-deposit funding through a session.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"transactionType\": \"CASH_IN\",\n  \"amount\": \"250.00\",\n  \"currencyCode\": \"USD\",\n  \"accountId\": \"{{accountId}}\",\n  \"description\": \"Customer deposit \\u2014 savings account\"\n}",
@@ -6495,6 +6495,57 @@
                 }
               ],
               "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": [\n    {\n      \"code\": \"ACTIVITY_NOT_MAPPED\",\n      \"message\": \"Financial activity ASSET_CASH_AT_TELLER has no GL account mapping\",\n      \"field\": null\n    }\n  ]\n}"
+            },
+            {
+              "name": "403 SESSION_NOT_OWNED \u2014 another cashier's till",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Tenant-ID",
+                    "value": "{{tenant_id}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/tellers/{{tellerId}}/sessions/{{sessionId}}/transactions",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "tellers",
+                    "{{tellerId}}",
+                    "sessions",
+                    "{{sessionId}}",
+                    "transactions"
+                  ]
+                },
+                "description": "Record a CASH_IN (deposit) or CASH_OUT (withdrawal) transaction. When `accountId` is provided, the linked customer account balance is updated atomically and an immutable ledger entry is created. Use `transactionType: CASH_OUT` for withdrawals.\n\n**accountId is required** (Session 125 cont. 15). Every till movement is posted to the GL against a customer account (Cash at Teller \u2194 the account's savings control), so a transaction with no account is rejected with `400 ACCOUNT_REQUIRED`. The currency (default: the session's) must match both the till and the account (`400 CURRENCY_MISMATCH`). The balance change goes through the account deposit/withdraw path: the account is locked, holds / minimum balance / lock-in apply, and the journal is written in the same transaction (`400 ACTIVITY_NOT_MAPPED` if a GL mapping is missing).\n\n**T.2 \u2014 a till belongs to its cashier.** Only the session's cashier \u2014 an ADMIN is refused too (403 SESSION_NOT_OWNED); a user with no staff record 403 USER_NOT_LINKED; a cashier that isn't a staff record 403 CASHIER_NOT_LINKED. The row records `createdBy`. The same rule applies to loan cash (`paymentMethod: CASH`) and term-deposit funding through a session.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"transactionType\": \"CASH_IN\",\n  \"amount\": \"250.00\",\n  \"currencyCode\": \"USD\",\n  \"accountId\": \"{{accountId}}\",\n  \"description\": \"Customer deposit \\u2014 savings account\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": [\n    {\n      \"code\": \"SESSION_NOT_OWNED\",\n      \"message\": \"This till session belongs to another cashier; only that cashier can put cash through it\",\n      \"field\": null\n    }\n  ]\n}"
             }
           ]
         }
@@ -13456,7 +13507,7 @@
                 "users"
               ]
             },
-            "description": "",
+            "description": "Body: `username`, `email`, `firstName`, `lastName`, `password`, `roles` (Keycloak realm role names), optional `officeId`, optional `staffId` (the staff record this user is \u2014 a staff record has one user, 409 STAFF_ALREADY_LINKED; T.2).",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -13624,6 +13675,145 @@
             }
           },
           "response": []
+        },
+        {
+          "name": "Link user to staff record",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"staffId\": \"{{staffId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{userId}}/staff",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "{{userId}}",
+                "staff"
+              ]
+            },
+            "description": "T.2. Links a user to the staff record they are; `{\"staffId\": null}` unlinks. A till's cashier is a staff record and only the user linked to it can put cash through that till. A staff record has at most one user \u2192 409 STAFF_ALREADY_LINKED; unknown staff 404. Audited with ids only. Roles: ADMIN."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"staffId\": \"{{staffId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/users/{{userId}}/staff",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "users",
+                    "{{userId}}",
+                    "staff"
+                  ]
+                },
+                "description": "T.2. Links a user to the staff record they are; `{\"staffId\": null}` unlinks. A till's cashier is a staff record and only the user linked to it can put cash through that till. A staff record has at most one user \u2192 409 STAFF_ALREADY_LINKED; unknown staff 404. Audited with ids only. Roles: ADMIN."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": \"user-uuid\",\n    \"keycloakId\": \"kc-uuid\",\n    \"username\": \"aokafor\",\n    \"email\": \"aokafor@example.com\",\n    \"firstName\": \"Amaka\",\n    \"lastName\": \"Okafor\",\n    \"roles\": [\n      \"TELLER\"\n    ],\n    \"officeId\": \"office-uuid\",\n    \"officeName\": \"Lagos Island\",\n    \"enabled\": true,\n    \"lastLoginAt\": null,\n    \"staffId\": \"staff-uuid\",\n    \"staffName\": \"Amaka Okafor\"\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
+            },
+            {
+              "name": "409 STAFF_ALREADY_LINKED",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"staffId\": \"{{staffId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/users/{{userId}}/staff",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "users",
+                    "{{userId}}",
+                    "staff"
+                  ]
+                },
+                "description": "T.2. Links a user to the staff record they are; `{\"staffId\": null}` unlinks. A till's cashier is a staff record and only the user linked to it can put cash through that till. A staff record has at most one user \u2192 409 STAFF_ALREADY_LINKED; unknown staff 404. Audited with ids only. Roles: ADMIN."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": [\n    {\n      \"code\": \"STAFF_ALREADY_LINKED\",\n      \"message\": \"Staff member staff-uuid is already linked to another user\",\n      \"field\": null\n    }\n  ]\n}"
+            }
+          ]
         },
         {
           "name": "List roles",

@@ -5,7 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { StatusBadgeComponent } from '../../../../shared/components/status-badge/status-badge';
 import {
   TellerService, Teller, Cashier, TellerSession, CashTransaction,
-  OpenSessionRequest, CloseSessionRequest, CashTransactionRequest
+  OpenSessionRequest, CloseSessionRequest, CashTransactionRequest, StaffOption, tillError,
 } from '../teller.service';
 import { toIsoDate } from '../../../../shared/ui/form-field/dmy-date';
 import { BankCurrencyService } from '../../../../core/currency/bank-currency.service';
@@ -64,6 +64,8 @@ export class TellerDetailComponent implements OnInit {
 
   // Assign cashier form
   assignStaffId    = '';
+  /** Active staff to choose the cashier from (T.2: a cashier is a staff record). */
+  staffOptions: StaffOption[] = [];
   assignStartDate  = '';
   assignFullDay    = true;
   assignDescription = '';
@@ -103,6 +105,7 @@ export class TellerDetailComponent implements OnInit {
     this.assignDescription = '';
     this.modalWorking = false;
     this.modalError   = '';
+    this.svc.listStaff().subscribe({ next: s => this.staffOptions = s.filter(x => x.active) });
   }
 
   submitAssignCashier(): void {
@@ -119,7 +122,7 @@ export class TellerDetailComponent implements OnInit {
         this.modalWorking = false;
         this.activeModal  = null;
       },
-      error: () => { this.modalError = 'Failed to assign cashier.'; this.modalWorking = false; },
+      error: err => { this.modalError = tillError(err, 'Failed to assign cashier.'); this.modalWorking = false; },
     });
   }
 
@@ -183,7 +186,7 @@ export class TellerDetailComponent implements OnInit {
         this.selectSession(s);
         if (this.activeTab !== 'sessions') this.activeTab = 'sessions';
       },
-      error: () => { this.modalError = 'Could not open session. A session may already be open today for this cashier.'; this.modalWorking = false; },
+      error: err => { this.modalError = tillError(err, 'Could not open session. A session may already be open today for this cashier.'); this.modalWorking = false; },
     });
   }
 
@@ -218,7 +221,7 @@ export class TellerDetailComponent implements OnInit {
         this.modalWorking = false;
         this.activeModal  = null;
       },
-      error: () => { this.modalError = 'Transaction failed. Check account balance and session status.'; this.modalWorking = false; },
+      error: err => { this.modalError = tillError(err, 'Transaction failed. Check account balance and session status.'); this.modalWorking = false; },
     });
   }
 
@@ -246,7 +249,7 @@ export class TellerDetailComponent implements OnInit {
         this.modalWorking    = false;
         this.activeModal     = null;
       },
-      error: () => { this.modalError = 'Settlement failed.'; this.modalWorking = false; },
+      error: err => { this.modalError = tillError(err, 'Settlement failed.'); this.modalWorking = false; },
     });
   }
 

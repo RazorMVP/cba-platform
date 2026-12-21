@@ -43,6 +43,19 @@ public class UserController {
         return ResponseEntity.ok(ApiResponse.ok(userService.getUser(id)));
     }
 
+    @PutMapping("/{id}/staff")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Link a user to the staff record they are, or unlink them (staffId null)",
+            description = "A till's cashier is a staff record; only the user linked to it can put cash through that "
+                    + "till. A staff record has at most one user: 409 STAFF_ALREADY_LINKED.")
+    public ResponseEntity<ApiResponse<UserResponse>> linkStaff(@PathVariable UUID id,
+                                                               @RequestBody LinkStaffRequest body) {
+        return ResponseEntity.ok(ApiResponse.ok(userService.linkStaff(id, body == null ? null : body.staffId())));
+    }
+
+    /** {@code staffId} null unlinks. */
+    public record LinkStaffRequest(UUID staffId) {}
+
     @PostMapping("/{id}/enable")
     @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Enable a user account")

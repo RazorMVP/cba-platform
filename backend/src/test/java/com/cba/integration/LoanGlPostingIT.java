@@ -154,16 +154,16 @@ class LoanGlPostingIT extends AbstractIntegrationTest {
         return id;
     }
 
-    /** An open USD till: teller → cashier → today's session. */
+    /** An open USD till, and its cashier signed in — only the cashier puts cash through it (T.2). */
     private UUID openTellerSession() {
-        UUID teller = UUID.randomUUID(), cashier = UUID.randomUUID(), session = UUID.randomUUID();
-        jdbc.update("INSERT INTO tellers (id, name, branch_code, status) VALUES (?, ?, '001', 'ACTIVE')",
-                teller, "IT till " + teller.toString().substring(0, 6));
-        jdbc.update("INSERT INTO cashiers (id, teller_id, staff_id) VALUES (?, ?, 'it-cashier')", cashier, teller);
-        jdbc.update("""
-                INSERT INTO teller_sessions (id, teller_id, cashier_id, opening_balance, currency_code, status)
-                VALUES (?, ?, ?, 1000.00, 'USD', 'OPEN')""", session, teller, cashier);
-        return session;
+        TillFixture.Cashier cashier = TillFixture.cashier(jdbc, "loan-gl");
+        cashier.signIn();
+        return TillFixture.openTill(jdbc, cashier.staffId().toString(), "USD");
+    }
+
+    @org.junit.jupiter.api.AfterEach
+    void signOut() {
+        org.springframework.security.core.context.SecurityContextHolder.clearContext();
     }
 
     private BigDecimal balance(UUID account) {

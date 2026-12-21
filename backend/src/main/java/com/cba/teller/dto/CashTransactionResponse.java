@@ -20,7 +20,9 @@ public record CashTransactionResponse(
         String currencyCode,
         String description,
         String referenceNumber,
-        Instant transactionDate
+        Instant transactionDate,
+        /** The signed-in user who posted it (T.2); null for rows before T.2. */
+        String createdBy
 ) {
     public static CashTransactionResponse from(CashTransaction t) {
         return new CashTransactionResponse(
@@ -35,7 +37,8 @@ public record CashTransactionResponse(
                 t.getCurrencyCode(),
                 t.getDescription(),
                 t.getReferenceNumber(),
-                t.getTransactionDate()
+                t.getTransactionDate(),
+                t.getCreatedBy()
         );
     }
 }

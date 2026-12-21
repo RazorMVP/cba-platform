@@ -21,7 +21,10 @@ public record SessionResponse(
         SessionStatus status,
         String settlementNote,
         Instant openedAt,
-        Instant closedAt
+        Instant closedAt,
+        /** Who opened and who closed the till — the cashier, or an ADMIN (T.2). Null for sessions before T.2. */
+        String openedBy,
+        String closedBy
 ) {
     public static SessionResponse from(TellerSession s) {
         return new SessionResponse(
@@ -37,7 +40,9 @@ public record SessionResponse(
                 s.getStatus(),
                 s.getSettlementNote(),
                 s.getOpenedAt(),
-                s.getClosedAt()
+                s.getClosedAt(),
+                s.getOpenedBy(),
+                s.getClosedBy()
         );
     }
 }

@@ -2,109 +2,106 @@
   "data": [
     {
       "id": "e1000000-0000-4000-8000-000000000001",
+      "keycloakId": "kc-0001",
       "username": "oadebayo",
-      "firstname": "Olusegun",
-      "lastname": "Adebayo",
       "email": "oadebayo@example.com",
+      "firstName": "Olusegun",
+      "lastName": "Adebayo",
+      "roles": [
+        "ADMIN"
+      ],
       "officeId": "0f000000-0000-4000-8000-000000000001",
       "officeName": "Head Office",
-      "roles": [
-        {
-          "id": "e2000000-0000-4000-8000-000000000001",
-          "name": "ADMIN"
-        }
-      ],
       "enabled": true,
-      "createdAt": "2024-01-05T09:00:00Z"
+      "lastLoginAt": "2026-12-14T16:20:00Z",
+      "staffId": null,
+      "staffName": null
     },
     {
       "id": "e1000000-0000-4000-8000-000000000002",
+      "keycloakId": "kc-0002",
       "username": "aokafor",
-      "firstname": "Amaka",
-      "lastname": "Okafor",
       "email": "aokafor@example.com",
+      "firstName": "Amaka",
+      "lastName": "Okafor",
+      "roles": [
+        "TELLER"
+      ],
       "officeId": "0f000000-0000-4000-8000-000000000002",
       "officeName": "Lagos Island",
-      "roles": [
-        {
-          "id": "e2000000-0000-4000-8000-000000000002",
-          "name": "TELLER"
-        }
-      ],
       "enabled": true,
-      "createdAt": "2024-03-18T09:00:00Z"
+      "lastLoginAt": "2026-12-14T16:20:00Z",
+      "staffId": "5a000000-0000-4000-8000-000000000002",
+      "staffName": "Amaka Okafor"
     },
     {
       "id": "e1000000-0000-4000-8000-000000000003",
+      "keycloakId": "kc-0003",
       "username": "yabdullahi",
-      "firstname": "Yusuf",
-      "lastname": "Abdullahi",
       "email": "yabdullahi@example.com",
+      "firstName": "Yusuf",
+      "lastName": "Abdullahi",
+      "roles": [
+        "LOAN_OFFICER"
+      ],
       "officeId": "0f000000-0000-4000-8000-000000000004",
       "officeName": "Abuja",
-      "roles": [
-        {
-          "id": "e2000000-0000-4000-8000-000000000003",
-          "name": "LOAN_OFFICER"
-        }
-      ],
       "enabled": true,
-      "createdAt": "2024-07-01T09:00:00Z"
+      "lastLoginAt": "2026-12-14T16:20:00Z",
+      "staffId": null,
+      "staffName": null
     },
     {
       "id": "e1000000-0000-4000-8000-000000000004",
+      "keycloakId": "kc-0004",
       "username": "kemi.ojo",
-      "firstname": "Kemi",
-      "lastname": "Ojo",
       "email": "kemiojo@example.com",
+      "firstName": "Kemi",
+      "lastName": "Ojo",
+      "roles": [
+        "ACCOUNTANT"
+      ],
       "officeId": "0f000000-0000-4000-8000-000000000001",
       "officeName": "Head Office",
-      "roles": [
-        {
-          "id": "e2000000-0000-4000-8000-000000000004",
-          "name": "ACCOUNTANT"
-        }
-      ],
       "enabled": true,
-      "createdAt": "2025-01-13T09:00:00Z"
+      "lastLoginAt": "2026-12-14T16:20:00Z",
+      "staffId": null,
+      "staffName": null
     },
     {
       "id": "e1000000-0000-4000-8000-000000000005",
+      "keycloakId": "kc-0005",
       "username": "cudeh",
-      "firstname": "Chinedu",
-      "lastname": "Udeh",
       "email": "cudeh@example.com",
+      "firstName": "Chinedu",
+      "lastName": "Udeh",
+      "roles": [
+        "TELLER",
+        "LOAN_OFFICER"
+      ],
       "officeId": "0f000000-0000-4000-8000-000000000005",
       "officeName": "Port Harcourt",
-      "roles": [
-        {
-          "id": "e2000000-0000-4000-8000-000000000002",
-          "name": "TELLER"
-        },
-        {
-          "id": "e2000000-0000-4000-8000-000000000003",
-          "name": "LOAN_OFFICER"
-        }
-      ],
       "enabled": true,
-      "createdAt": "2025-06-02T09:00:00Z"
+      "lastLoginAt": "2026-12-14T16:20:00Z",
+      "staffId": "5a000000-0000-4000-8000-000000000005",
+      "staffName": "Chinedu Udeh"
     },
     {
       "id": "e1000000-0000-4000-8000-000000000006",
+      "keycloakId": "kc-0006",
       "username": "bsanni",
-      "firstname": "Bola",
-      "lastname": "Sanni",
       "email": "bsanni@example.com",
+      "firstName": "Bola",
+      "lastName": "Sanni",
+      "roles": [
+        "TELLER"
+      ],
       "officeId": "0f000000-0000-4000-8000-000000000003",
       "officeName": "Ikeja",
-      "roles": [
-        {
-          "id": "e2000000-0000-4000-8000-000000000002",
-          "name": "TELLER"
-        }
-      ],
       "enabled": false,
-      "createdAt": "2023-09-11T09:00:00Z"
+      "lastLoginAt": null,
+      "staffId": null,
+      "staffName": null
     }
   ],
   "meta": {},

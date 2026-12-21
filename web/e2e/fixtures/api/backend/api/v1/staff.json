@@ -1,0 +1,58 @@
+{
+  "data": [
+    {
+      "id": "5a000000-0000-4000-8000-000000000002",
+      "firstName": "Amaka",
+      "lastName": "Okafor",
+      "displayName": "Amaka Okafor",
+      "email": "aokafor@example.com",
+      "mobileNo": null,
+      "joiningDate": "2024-01-08",
+      "loanOfficer": false,
+      "active": true,
+      "officeId": "0f000000-0000-4000-8000-000000000002",
+      "officeName": "Lagos Island"
+    },
+    {
+      "id": "5a000000-0000-4000-8000-000000000005",
+      "firstName": "Chinedu",
+      "lastName": "Udeh",
+      "displayName": "Chinedu Udeh",
+      "email": "cudeh@example.com",
+      "mobileNo": null,
+      "joiningDate": "2024-01-08",
+      "loanOfficer": false,
+      "active": true,
+      "officeId": "0f000000-0000-4000-8000-000000000005",
+      "officeName": "Port Harcourt"
+    },
+    {
+      "id": "5a000000-0000-4000-8000-000000000003",
+      "firstName": "Ngozi",
+      "lastName": "Eze",
+      "displayName": "Ngozi Eze",
+      "email": "neze@example.com",
+      "mobileNo": null,
+      "joiningDate": "2024-01-08",
+      "loanOfficer": false,
+      "active": true,
+      "officeId": "0f000000-0000-4000-8000-000000000003",
+      "officeName": "Ikeja"
+    },
+    {
+      "id": "5a000000-0000-4000-8000-000000000004",
+      "firstName": "Tunde",
+      "lastName": "Bakare",
+      "displayName": "Tunde Bakare",
+      "email": "tbakare@example.com",
+      "mobileNo": null,
+      "joiningDate": "2024-01-08",
+      "loanOfficer": false,
+      "active": false,
+      "officeId": "0f000000-0000-4000-8000-000000000001",
+      "officeName": "Head Office"
+    }
+  ],
+  "meta": {},
+  "errors": []
+}

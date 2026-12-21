@@ -108,7 +108,7 @@
           <table class="data-table">
             <thead>
               <tr>
-                <th>Staff ID</th>
+                <th>Staff</th>
                 <th>Description</th>
                 <th>Start Date</th>
                 <th>Schedule</th>
@@ -118,7 +118,7 @@
             <tbody>
               @for (c of cashiers; track c.id) {
                 <tr>
-                  <td class="mono">{{ c.staffId }}</td>
+                  <td [class.mono]="!c.staffName">{{ c.staffName ?? c.staffId }}</td>
                   <td class="muted">{{ c.description ?? '—' }}</td>
                   <td class="muted">{{ c.startDate | date:'mediumDate' }}</td>
                   <td class="muted">
@@ -327,8 +327,14 @@
       <div class="modal__header"><span class="material-icons modal__icon">badge</span> Assign Cashier</div>
       <div class="modal__body">
         <div class="form-field">
-          <label class="form-label">Staff ID <span class="required">*</span></label>
-          <input class="form-input" type="text" [(ngModel)]="assignStaffId" placeholder="e.g. STF-0042" />
+          <label class="form-label" for="assign-cashier-staff">Staff member <span class="required">*</span></label>
+          <select id="assign-cashier-staff" class="form-input" [(ngModel)]="assignStaffId">
+            <option value="">Choose a staff member…</option>
+            @for (s of staffOptions; track s.id) {
+              <option [value]="s.id">{{ s.displayName }}</option>
+            }
+          </select>
+          <p class="form-hint">Only this staff member's user can put cash through the till.</p>
         </div>
         <div class="form-field">
           <label class="form-label">Start Date <span class="required">*</span></label>
@@ -364,7 +370,7 @@
               <option value="">No cashiers assigned</option>
             }
             @for (c of cashiers; track c.id) {
-              <option [value]="c.id">{{ c.staffId }}{{ c.description ? ' — ' + c.description : '' }}</option>
+              <option [value]="c.id">{{ c.staffName ?? c.staffId }}{{ c.description ? ' — ' + c.description : '' }}</option>
             }
           </select>
         </div>

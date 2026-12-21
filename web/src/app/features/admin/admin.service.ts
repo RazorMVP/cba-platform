@@ -46,32 +46,35 @@ export interface AuditFilter {
 }
 
 // ── Users ─────────────────────────────────────────────────────────────────────
+/** `GET /users` — the backend's `UserResponse` (until T.2 this type used field names the backend never sent). */
 export interface PlatformUser {
   id: string;
+  keycloakId: string | null;
   username: string;
-  firstname: string;
-  lastname: string;
   email: string;
-  officeId: string;
-  officeName: string;
-  roles: UserRole[];
+  firstName: string;
+  lastName: string;
+  /** Keycloak realm role names, e.g. `ADMIN`, `TELLER`. */
+  roles: string[];
+  officeId: string | null;
+  officeName: string | null;
   enabled: boolean;
-  createdAt: string;
+  lastLoginAt: string | null;
+  /** The staff record this user is: a till's cashier is matched to the signed-in user through it (T.2). */
+  staffId: string | null;
+  staffName: string | null;
 }
 
-export interface UserRole {
-  id: string;
-  name: string;
-}
-
+/** `POST /users` — the backend's `CreateUserRequest`. */
 export interface CreateUserRequest {
   username: string;
-  firstname: string;
-  lastname: string;
   email: string;
+  firstName: string;
+  lastName: string;
   password: string;
-  officeId: string;
-  roleIds: string[];
+  roles: string[];
+  officeId: string | null;
+  staffId: string | null;
 }
 
 // ── Roles ─────────────────────────────────────────────────────────────────────
@@ -495,12 +498,18 @@ export class AdminService {
     return this.api.post<PlatformUser>('/users', req);
   }
 
-  enableUser(id: string): Observable<PlatformUser> {
-    return this.api.command<PlatformUser>(`/users/${id}`, 'enable');
+  /** `POST /users/{id}/enable` — answers no body (it was `?command=enable`, a path that doesn't exist). */
+  enableUser(id: string): Observable<void> {
+    return this.api.post<void>(`/users/${id}/enable`, {});
   }
 
-  disableUser(id: string): Observable<PlatformUser> {
-    return this.api.command<PlatformUser>(`/users/${id}`, 'disable');
+  disableUser(id: string): Observable<void> {
+    return this.api.post<void>(`/users/${id}/disable`, {});
+  }
+
+  /** Links a user to the staff record they are, or unlinks them (`null`). A staff record has one user (T.2). */
+  linkUserStaff(id: string, staffId: string | null): Observable<PlatformUser> {
+    return this.api.put<PlatformUser>(`/users/${id}/staff`, { staffId });
   }
 
   deleteUser(id: string): Observable<void> {

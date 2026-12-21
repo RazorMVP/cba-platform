@@ -29,7 +29,9 @@ export interface TellerRequest {
 export interface Cashier {
   id: string;
   tellerId: string;
+  /** A staff record's id (T.2); older cashiers may hold free text, and then `staffName` is null. */
   staffId: string;
+  staffName: string | null;
   description?: string;
   startDate: string;
   endDate?: string;
@@ -98,11 +100,45 @@ export interface CashTransactionRequest {
   description?: string;
 }
 
+/** A staff member a cashier can be (`GET /staff`). */
+export interface StaffOption {
+  id: string;
+  displayName: string;
+  active: boolean;
+}
+
+/**
+ * Plain words for the till refusals (T.2: a till belongs to its cashier), else the server's message, else the
+ * fallback.
+ */
+export function tillError(err: unknown, fallback: string): string {
+  const e = (err as { error?: { errors?: { code?: string; message?: string }[] } })?.error?.errors?.[0];
+  switch (e?.code) {
+    case 'SESSION_NOT_OWNED':
+      return 'This till belongs to another cashier. Only that cashier can put cash through it or settle it.';
+    case 'CASHIER_NOT_LINKED':
+      return "This till's cashier isn't a staff record. Assign the cashier again, choosing the staff member.";
+    case 'USER_NOT_LINKED':
+      return "Your user isn't linked to a staff record. Ask an administrator to link it in Admin → Users.";
+    case 'STAFF_NOT_FOUND':
+      return 'Choose a staff member: a cashier must be a staff record.';
+    case 'STAFF_INACTIVE':
+      return 'That staff member is not active.';
+    default:
+      return e?.message ?? fallback;
+  }
+}
+
 @Injectable({ providedIn: 'root' })
 export class TellerService {
   private readonly api = inject(ApiService);
 
   // ── Tellers ────────────────────────────────────────────────────────────────
+
+  /** Staff who can be assigned as cashiers. */
+  listStaff(): Observable<StaffOption[]> {
+    return this.api.get<StaffOption[]>('/staff');
+  }
 
   list(): Observable<Teller[]> {
     return this.api.get<Teller[]>('/tellers');

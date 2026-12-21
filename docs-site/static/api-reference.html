@@ -1987,6 +1987,27 @@ X-Gateway-Signature: sha256=&lt;hex(HMAC-SHA256(secret, timestamp + "." + rawBod
 difference = actual_cash - closing_balance</pre>
 <p>Positive difference = cash surplus. Negative = shortage. Both are recorded for audit.</p>
 
+<h3>A till belongs to its cashier (T.2)</h3>
+<p>A cashier is a <strong>staff record</strong>, and the signed-in user is matched to it through the user's staff link (<code>PUT /api/v1/users/{id}/staff</code>; Keycloak <code>sub</code> first, else the username). Who may do what with a session:</p>
+<table>
+<tr><th>Action</th><th>Who</th></tr>
+<tr><td>Cash in or out — counter (<code>…/transactions</code>), loan cash (repayment, foreclosure, charge payment with <code>paymentMethod: CASH</code>), term-deposit funding at activation</td><td>Only the cashier's own user — not an ADMIN</td></tr>
+<tr><td>Open (<code>…/sessions</code>) and close (<code>…/settle</code>)</td><td>The cashier, or an ADMIN (head teller issuing a float, closing an abandoned till)</td></tr>
+</table>
+<p>Refusals, all <code>403</code>: <code>SESSION_NOT_OWNED</code> (the till is another cashier's), <code>USER_NOT_LINKED</code> (your user has no staff record), <code>CASHIER_NOT_LINKED</code> (the cashier's <code>staffId</code> isn't a staff record — cashiers assigned before T.2 with free text: assign the cashier again). Sessions return <code>openedBy</code> and <code>closedBy</code>, cash transactions <code>createdBy</code> (the signed-in user; null on rows from before T.2). A close by someone other than the cashier is audited with <code>byCashier: false</code>.</p>
+
+<details class="endpoint">
+  <summary class="endpoint-header">
+    <span class="method POST">POST</span>
+    <span class="endpoint-path">/api/v1/tellers/{tellerId}/cashiers</span>
+    <span class="endpoint-summary">Assign a cashier (a staff member) to a teller desk</span>
+  </summary>
+  <div class="endpoint-body">
+    <pre>{ "staffId": "&lt;staff id&gt;", "startDate": "2026-12-21", "fullDay": true, "description": "Morning shift" }</pre>
+    <p>Roles: ADMIN. <code>staffId</code> must be the id of an active staff record (<code>400 STAFF_NOT_FOUND</code>, <code>400 STAFF_INACTIVE</code>) — until T.2 it was free text. The response adds <code>staffName</code>.</p>
+  </div>
+</details>
+
 <details class="endpoint">
   <summary class="endpoint-header">
     <span class="method POST">POST</span>
@@ -1995,7 +2016,7 @@ difference = actual_cash - closing_balance</pre>
   </summary>
   <div class="endpoint-body">
     <pre>{ "openingBalance": "5000.00", "currencyCode": "USD" }</pre>
-    <p>One session per cashier per calendar day — enforced by DB UNIQUE constraint.</p>
+    <p>One session per cashier per calendar day — enforced by DB UNIQUE constraint. The cashier or an ADMIN only (T.2); the response's <code>openedBy</code> records who.</p>
   </div>
 </details>
 
@@ -2008,6 +2029,7 @@ difference = actual_cash - closing_balance</pre>
   <div class="endpoint-body">
     <pre>{ "transactionType": "CASH_IN", "amount": "250.00", "accountId": "...", "description": "Customer deposit" }</pre>
     <p><code>accountId</code> is <strong>required</strong>: every till movement is posted to the GL against a customer account (DR/CR Cash at Teller ↔ the account's savings control), so a cash transaction with no account is rejected (<code>400 ACCOUNT_REQUIRED</code>). The currency (default: the session's) must match both the till and the account (<code>400 CURRENCY_MISMATCH</code>). The balance change goes through the same path as <code>POST /accounts/{id}/deposit|withdraw</code>: the account is locked, holds, minimum balance and lock-in apply, and the GL journal is written in the same transaction.</p>
+    <p>Only the session's cashier (T.2): anyone else, an ADMIN included, gets <code>403 SESSION_NOT_OWNED</code>. The row records <code>createdBy</code>.</p>
     <p><strong>Loan cash:</strong> a loan repayment, foreclosure or charge paid with <code>paymentMethod: CASH</code> records its <code>CASH_IN</code> in the session itself, with <code>loanId</code> set and <code>accountId</code> null (the journal is DR Cash at Teller / CR the loan's assets). Listed session transactions include <code>loanId</code>, so the expected closing balance counts that cash.</p>
   </div>
 </details>
@@ -3812,6 +3834,7 @@ V59 seeds placeholders: stage 1 0–30 days 2%, stage 2 31–90 20%, stage 3 91+
 <tr><td>DELETE</td><td>/api/v1/users/{id}</td><td>Delete user</td><td>ADMIN</td></tr>
 <tr><td>POST</td><td>/api/v1/users/{id}/enable</td><td>Enable user</td><td>ADMIN</td></tr>
 <tr><td>POST</td><td>/api/v1/users/{id}/disable</td><td>Disable user</td><td>ADMIN</td></tr>
+<tr><td>PUT</td><td>/api/v1/users/{id}/staff</td><td>Link a user to the staff record they are (<code>{"staffId": …}</code>, <code>null</code> unlinks); a staff record has one user (<code>409 STAFF_ALREADY_LINKED</code>). A till's cashier is matched to the signed-in user through it (T.2). Users carry <code>staffId</code>, <code>staffName</code></td><td>ADMIN</td></tr>
 <tr><td>GET</td><td>/api/v1/roles</td><td>List roles</td><td>ADMIN</td></tr>
 <tr><td>POST</td><td>/api/v1/roles</td><td>Create role</td><td>ADMIN</td></tr>
 <tr><td>PUT</td><td>/api/v1/roles/{id}</td><td>Update role</td><td>ADMIN</td></tr>

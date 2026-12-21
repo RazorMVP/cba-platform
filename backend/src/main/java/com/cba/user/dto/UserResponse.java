@@ -17,7 +17,10 @@ public record UserResponse(
         UUID officeId,
         String officeName,
         boolean enabled,
-        Instant lastLoginAt
+        Instant lastLoginAt,
+        /** The staff record this user is (T.2): a till's cashier is matched to the signed-in user through it. */
+        UUID staffId,
+        String staffName
 ) {
     public static UserResponse from(PlatformUser u) {
         return new UserResponse(
@@ -25,7 +28,9 @@ public record UserResponse(
                 u.getFirstName(), u.getLastName(), u.getRoles(),
                 u.getOffice() != null ? u.getOffice().getId() : null,
                 u.getOffice() != null ? u.getOffice().getName() : null,
-                u.isEnabled(), u.getLastLoginAt()
+                u.isEnabled(), u.getLastLoginAt(),
+                u.getStaff() != null ? u.getStaff().getId() : null,
+                u.getStaff() != null ? u.getStaff().getDisplayName() : null
         );
     }
 }

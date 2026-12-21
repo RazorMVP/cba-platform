@@ -57,6 +57,29 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 140) — 2026-12-21
+**partner-docs: the Postman collection and the card API reference published to partners are copies of `docs/` again.**
+
+Found in GL posting PR 3f (#398): `partner-docs/static/postman/cba-postman-collection-v2.json` had been an exact copy of `docs/cba-postman-collection-v2.json` from Session 117 to #228, then nobody copied it. Checking every published copy turned up a second one: `partner-docs/static/card-api-reference.html` was copied once in Session 117 and never again.
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `partner-docs/static/postman/cba-postman-collection-v2.json` | = `docs/cba-postman-collection-v2.json` (was #228's; +4,233 / −309 lines: everything documented from #229 to #398) |
+| `partner-docs/static/card-api-reference.html` | = `docs/card-api-reference.html` (was Session 117's: missed #330 reversal matching by DE90 + terminal, #379 card amounts in the card's currency, #389 `currencyCode` required on `POST /card-api/v1/cards` — breaking for partners) |
+| `docs/plans/README.md` | GL PR 3 row: 3f #398 `fdd3e66` |
+| CLAUDE.md | partner-docs version row |
+
+#### Key Patterns / Decisions
+- Every published copy checked: docs-site `api-reference`, `card-api-reference`, `partner-api-reference`, Postman — in sync; partner-docs `partner-api-reference` — in sync; the two above — re-copied. No page links to an anchor inside them, and the file names are unchanged.
+- Root cause: copying to `partner-docs/static/` is a manual step that nothing checks; the backend `api-doc-check` only runs when `backend/` changes. A guard is a separate decision (it touches CI).
+
+#### Build Verification
+- Byte comparison: all five published copies equal their `docs/` source.
+
+#### Gate
+- API surface unchanged — verified via gate grep; no api-reference/postman edits owed (the partner copies now carry what `docs/` already documented).
+
 ### Session 125 (cont. 139) — 2026-12-21
 **GL posting PR 3f — the old fixed / recurring deposit module is removed; term deposits live only on the deposit-account engine.**
 

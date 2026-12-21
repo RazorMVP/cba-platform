@@ -183,17 +183,19 @@ It works alongside the <strong>fep-service</strong> (ISO 8583 TCP server on port
 <table>
   <tr><th>Endpoint Group</th><th>Auth Method</th><th>Header</th></tr>
   <tr><td><code>/3ds/acs/**</code></td><td>None (Directory Server mTLS in prod)</td><td>—</td></tr>
-  <tr><td><code>/api/v1/internal/**</code></td><td>None (network isolation)</td><td>—</td></tr>
+  <tr><td><code>/api/v1/internal/**</code></td><td>JWT with realm role <code>FEP_SERVICE</code> — fep-service only (Keycloak client <code>cba-fep-service</code>, client_credentials). Any other token → <code>403</code>, none → <code>401</code>. Also never routed by the public ingress (cont. 34)</td><td><code>Authorization: Bearer {jwt}</code></td></tr>
   <tr><td><code>/api/v1/**</code></td><td>JWT (Keycloak realm <code>cba</code>)</td><td><code>Authorization: Bearer {jwt}</code></td></tr>
   <tr><td><code>/card-api/v1/**</code></td><td>JWT <em>or</em> API Key (dual-mode)</td><td><code>Authorization: Bearer {jwt}</code> or <code>Authorization: ApiKey cba_{key}</code></td></tr>
 </table>
+<p><strong>DPoP is not supported.</strong> A request whose <code>Authorization</code> header uses the <code>DPoP</code> scheme is rejected on every path with <code>401</code> and error code <code>DPOP_NOT_SUPPORTED</code>, before any security chain runs — a compensating control for CVE-2026-41707 (Spring Security 6.5 DPoP replay cache; fixed only in Spring Security 7).</p>
 
 <h3>RBAC Roles</h3>
+<p>Roles come from the Keycloak token's <code>realm_access.roles</code> claim; each role <code>R</code> becomes the authority <code>ROLE_R</code> (the principal name stays <code>sub</code>). A token without the required role gets <code>403</code> with error code <code>ACCESS_DENIED</code>. <code>API_KEY</code> is not a Keycloak role: it is granted to requests that authenticate with <code>Authorization: ApiKey cba_{key}</code>.</p>
 <table>
   <tr><th>Role</th><th>Access Level</th></tr>
   <tr><td><code>ADMIN</code></td><td>Full card-service access including fraud rule management, settlement, bureau</td></tr>
   <tr><td><code>TELLER</code></td><td>Card operations: block/unblock, dispute raising, settlement view</td></tr>
-  <tr><td><code>CUSTOMER</code></td><td>Own card controls via self-service (via consent)</td></tr>
+  <tr><td><code>CUSTOMER</code></td><td>No card-service access yet: card endpoints accept CUSTOMER only once card ownership checks exist</td></tr>
   <tr><td><code>API_KEY</code></td><td>M2M BaaS integrator — card issuance, analytics, webhooks</td></tr>
 </table>
 </section>
@@ -204,11 +206,18 @@ It works alongside the <strong>fep-service</strong> (ISO 8583 TCP server on port
 <table>
   <tr><th>Method</th><th>Path</th><th>Auth</th><th>Description</th></tr>
   <!-- Cards -->
-  <tr><td><span class="badge badge-get">GET</span></td><td><code>/api/v1/cards</code></td><td>ADMIN/TELLER</td><td>List cards</td></tr>
-  <tr><td><span class="badge badge-post">POST</span></td><td><code>/api/v1/cards</code></td><td>ADMIN/TELLER</td><td>Issue card</td></tr>
-  <tr><td><span class="badge badge-get">GET</span></td><td><code>/api/v1/cards/{id}</code></td><td>ADMIN/TELLER</td><td>Card details</td></tr>
+  <tr><td><span class="badge badge-get">GET</span></td><td><code>/api/v1/cards</code></td><td>ADMIN/TELLER/CARD_READER</td><td>List cards (<code>?customerId=</code>)</td></tr>
+  <tr><td><span class="badge badge-post">POST</span></td><td><code>/api/v1/cards</code></td><td>ADMIN/TELLER</td><td>Issue card (bureau PAN: <code>pan</code>, <code>expiryDate</code>, <code>currencyCode</code> — required, ISO 4217 numeric or alphabetic, stored alphabetic: <code>400 CURRENCY_REQUIRED</code> / <code>INVALID_CURRENCY</code>; no <code>cvv</code>)</td></tr>
+  <tr><td><span class="badge badge-get">GET</span></td><td><code>/api/v1/cards/{id}</code></td><td>ADMIN/TELLER/CARD_READER</td><td>Card details</td></tr>
   <tr><td><span class="badge badge-post">POST</span></td><td><code>/api/v1/cards/{id}?command=</code></td><td>ADMIN/TELLER</td><td>Lifecycle command (block/unblock/cancel/activate/replace)</td></tr>
-  <tr><td><span class="badge badge-get">GET</span></td><td><code>/api/v1/cards/{id}/balance</code></td><td>ADMIN/TELLER</td><td>Available balance (debit/prepaid/credit)</td></tr>
+  <tr><td><span class="badge badge-get">GET</span></td><td><code>/api/v1/cards/{id}/balance</code></td><td>ADMIN/TELLER/CARD_READER</td><td>Available balance and its currency (ISO alphabetic, major units; debit/prepaid/credit)</td></tr>
+  <tr><td><span class="badge badge-get">GET</span></td><td><code>/api/v1/cards/{id}/wallet</code></td><td>ADMIN/TELLER</td><td>Prepaid wallet balance, load limits (<code>limits</code>) + last 50 loads/unloads</td></tr>
+  <tr><td><span class="badge badge-post">POST</span></td><td><code>/api/v1/cards/{id}/wallet/loads</code></td><td>ADMIN/TELLER</td><td>Load the wallet from the customer's account (201 / 202 PENDING / 400 reason, <code>WALLET_BALANCE_LIMIT</code>, <code>DAILY_LOAD_LIMIT</code>)</td></tr>
+  <tr><td><span class="badge badge-post">POST</span></td><td><code>/api/v1/cards/{id}/wallet/unloads</code></td><td>ADMIN/TELLER</td><td>Redeem the wallet to the customer's account</td></tr>
+  <tr><td><span class="badge badge-get">GET</span></td><td><code>/api/v1/cards/wallets/totals</code></td><td>ADMIN/CARD_READER</td><td>Wallet balances per currency (backend GL 2500 reconciliation)</td></tr>
+  <tr><td><span class="badge badge-post">POST</span></td><td><code>/api/v1/cards/products</code></td><td>ADMIN</td><td>Create card product; prepaid products take optional <code>maxWalletBalance</code> / <code>dailyWalletLoad</code> (major units, wallet currency; null = currency default; <code>400 INVALID_WALLET_LIMIT</code> if ≤ 0 or not PREPAID)</td></tr>
+  <tr><td><span class="badge badge-put">PUT</span></td><td><code>/api/v1/cards/products/{id}</code></td><td>ADMIN</td><td>Update name, daily limit, features, active and the wallet limits (sent values replace; omitted = currency default)</td></tr>
+  <tr><td><span class="badge badge-get">GET</span></td><td><code>/api/v1/cards/{id}/authorizations</code></td><td>ADMIN/TELLER/CARD_READER</td><td>Authorization history, newest first (backend Open Banking card transactions)</td></tr>
   <tr><td><span class="badge badge-put">PUT</span></td><td><code>/api/v1/cards/{id}/limits</code></td><td>ADMIN/TELLER</td><td>Update spending limits</td></tr>
   <!-- Fraud -->
   <tr><td><span class="badge badge-get">GET</span></td><td><code>/api/v1/cards/fraud/rules</code></td><td>ADMIN</td><td>List fraud rules</td></tr>
@@ -217,30 +226,36 @@ It works alongside the <strong>fep-service</strong> (ISO 8583 TCP server on port
   <tr><td><span class="badge badge-post">POST</span></td><td><code>/api/v1/cards/authorize</code></td><td>Internal</td><td>Process authorization (called by FEP)</td></tr>
   <!-- Tokens -->
   <tr><td><span class="badge badge-post">POST</span></td><td><code>/api/v1/tokens</code></td><td>ADMIN</td><td>Generate DPAN token</td></tr>
-  <tr><td><span class="badge badge-post">POST</span></td><td><code>/api/v1/tokens/detokenize</code></td><td>Internal</td><td>Resolve DPAN → PAN (called by FEP)</td></tr>
+  <tr><td><span class="badge badge-post">POST</span></td><td><code>/api/v1/internal/detokenize</code></td><td>FEP_SERVICE</td><td>Resolve DPAN → PAN (fep-service only; no endpoint returns a full PAN to a person)</td></tr>
   <!-- BINs -->
   <tr><td><span class="badge badge-get">GET</span></td><td><code>/api/v1/bins</code></td><td>ADMIN</td><td>List BIN ranges</td></tr>
   <tr><td><span class="badge badge-post">POST</span></td><td><code>/api/v1/bins</code></td><td>ADMIN</td><td>Create BIN range</td></tr>
   <tr><td><span class="badge badge-put">PUT</span></td><td><code>/api/v1/bins/{id}</code></td><td>ADMIN</td><td>Update BIN range</td></tr>
   <tr><td><span class="badge badge-delete">DELETE</span></td><td><code>/api/v1/bins/{id}</code></td><td>ADMIN</td><td>Soft-delete BIN range</td></tr>
-  <tr><td><span class="badge badge-get">GET</span></td><td><code>/api/v1/bins/lookup?pan=</code></td><td>None</td><td>Test BIN lookup (dev/ops)</td></tr>
-  <tr><td><span class="badge badge-get">GET</span></td><td><code>/api/v1/bins/{bin}/scheme</code></td><td>None</td><td>Scheme by BIN (FEP M2M)</td></tr>
+  <tr><td><span class="badge badge-get">GET</span></td><td><code>/api/v1/bins/lookup?pan=</code></td><td>Any JWT</td><td>Test BIN lookup (dev/ops)</td></tr>
+  <tr><td><span class="badge badge-get">GET</span></td><td><code>/api/v1/bins/{bin}/scheme</code></td><td>Any JWT (fep-service: its FEP_SERVICE token)</td><td>Scheme by BIN (FEP M2M)</td></tr>
+  <tr><td><span class="badge badge-get">GET</span></td><td><code>/api/v1/bins/all</code></td><td>Any JWT (fep-service: its FEP_SERVICE token)</td><td>BIN → scheme map for fep-service's cache (raw map, no envelope)</td></tr>
   <!-- Interchange -->
   <tr><td><span class="badge badge-get">GET</span></td><td><code>/api/v1/interchange/rates</code></td><td>ADMIN</td><td>List interchange rates</td></tr>
-  <tr><td><span class="badge badge-post">POST</span></td><td><code>/api/v1/interchange/rates</code></td><td>ADMIN</td><td>Create interchange rate</td></tr>
+  <tr><td><span class="badge badge-post">POST</span></td><td><code>/api/v1/interchange/rates</code></td><td>ADMIN</td><td>Create interchange rate (<code>currencyCode</code> required, ISO 4217 — C.4)</td></tr>
   <tr><td><span class="badge badge-put">PUT</span></td><td><code>/api/v1/interchange/rates/{id}</code></td><td>ADMIN</td><td>Update rate</td></tr>
   <tr><td><span class="badge badge-delete">DELETE</span></td><td><code>/api/v1/interchange/rates/{id}</code></td><td>ADMIN</td><td>Delete rate</td></tr>
   <tr><td><span class="badge badge-get">GET</span></td><td><code>/api/v1/interchange/fees</code></td><td>ADMIN</td><td>List scheme fees</td></tr>
-  <tr><td><span class="badge badge-post">POST</span></td><td><code>/api/v1/interchange/fees</code></td><td>ADMIN</td><td>Create scheme fee</td></tr>
-  <tr><td><span class="badge badge-get">GET</span></td><td><code>/api/v1/interchange/calculate?authId=</code></td><td>ADMIN</td><td>Calculate interchange for an auth</td></tr>
+  <tr><td><span class="badge badge-post">POST</span></td><td><code>/api/v1/interchange/fees</code></td><td>ADMIN</td><td>Create scheme fee (<code>currencyCode</code> required — it defaulted to USD before C.4)</td></tr>
+  <tr><td><span class="badge badge-get">GET</span></td><td><code>/api/v1/interchange/calculate?authId=</code></td><td>ADMIN</td><td>Calculate interchange for an auth (issuer's view)</td></tr>
   <!-- Settlement -->
   <tr><td><span class="badge badge-get">GET</span></td><td><code>/api/v1/cards/settlement/batches</code></td><td>ADMIN/TELLER</td><td>List settlement batches</td></tr>
   <tr><td><span class="badge badge-post">POST</span></td><td><code>/api/v1/cards/settlement/batches/{id}/close</code></td><td>ADMIN</td><td>Close settlement batch</td></tr>
   <tr><td><span class="badge badge-post">POST</span></td><td><code>/api/v1/cards/settlement/export/{batchId}</code></td><td>ADMIN</td><td>Manual scheme file export</td></tr>
   <tr><td><span class="badge badge-get">GET</span></td><td><code>/api/v1/cards/settlement/transmissions</code></td><td>ADMIN/TELLER</td><td>List transmission records</td></tr>
+  <tr><td><span class="badge badge-post">POST</span></td><td><code>/api/v1/cards/settlement/scheme-reports</code></td><td>ADMIN</td><td>Record a scheme settlement report (the backend posts the cash leg; a difference within tolerance to GL 1004)</td></tr>
+  <tr><td><span class="badge badge-get">GET</span></td><td><code>/api/v1/cards/settlement/scheme-reports?date=</code></td><td>ADMIN</td><td>List recorded scheme reports</td></tr>
+  <tr><td><span class="badge badge-get">GET</span></td><td><code>/api/v1/cards/settlement/scheme-reports/expected?scheme=&amp;date=&amp;currency=</code></td><td>ADMIN</td><td>Expected net a scheme report must show</td></tr>
+  <tr><td><span class="badge badge-get">GET</span></td><td><code>/api/v1/cards/settlement/reconciliation?from=&amp;to=</code></td><td>ADMIN</td><td>Reconciliation lists: unresolved holds, items stuck in clearing, items without the acquirer's country</td></tr>
+  <tr><td><span class="badge badge-post">POST</span></td><td><code>/api/v1/cards/settlement/reconciliation/holds/{authorizationId}/release</code></td><td>ADMIN</td><td>Retry the backend release of an unresolved hold; stamps it resolved when the backend answers</td></tr>
   <!-- Disputes -->
   <tr><td><span class="badge badge-get">GET</span></td><td><code>/api/v1/cards/disputes</code></td><td>ADMIN/TELLER</td><td>List disputes</td></tr>
-  <tr><td><span class="badge badge-post">POST</span></td><td><code>/api/v1/cards/disputes</code></td><td>ADMIN/TELLER/CUSTOMER</td><td>Raise dispute</td></tr>
+  <tr><td><span class="badge badge-post">POST</span></td><td><code>/api/v1/cards/disputes</code></td><td>ADMIN/TELLER</td><td>Raise dispute</td></tr>
   <tr><td><span class="badge badge-get">GET</span></td><td><code>/api/v1/cards/disputes/{id}</code></td><td>ADMIN/TELLER</td><td>Dispute detail</td></tr>
   <tr><td><span class="badge badge-post">POST</span></td><td><code>/api/v1/cards/disputes/{id}/chargeback</code></td><td>ADMIN/TELLER</td><td>Initiate chargeback</td></tr>
   <tr><td><span class="badge badge-post">POST</span></td><td><code>/api/v1/cards/disputes/{id}/resolve</code></td><td>ADMIN/TELLER</td><td>Resolve dispute</td></tr>
@@ -261,11 +276,11 @@ It works alongside the <strong>fep-service</strong> (ISO 8583 TCP server on port
   <tr><td><span class="badge badge-post">POST</span></td><td><code>/card-api/v1/api-keys</code></td><td>ADMIN</td><td>Issue API key</td></tr>
   <tr><td><span class="badge badge-get">GET</span></td><td><code>/card-api/v1/api-keys</code></td><td>ADMIN</td><td>List API keys</td></tr>
   <tr><td><span class="badge badge-delete">DELETE</span></td><td><code>/card-api/v1/api-keys/{id}</code></td><td>ADMIN</td><td>Revoke API key</td></tr>
-  <tr><td><span class="badge badge-post">POST</span></td><td><code>/card-api/v1/cards</code></td><td>API_KEY/ADMIN/TELLER</td><td>Issue card (BaaS)</td></tr>
+  <tr><td><span class="badge badge-post">POST</span></td><td><code>/card-api/v1/cards</code></td><td>API_KEY/ADMIN/TELLER</td><td>Issue card (BaaS): <code>productId</code>, <code>customerId</code>, <code>linkedEntityId</code>, <code>virtual</code>, <code>currencyCode</code> — <strong>required since C.4</strong> (every BaaS card was USD before); <code>400 CURRENCY_REQUIRED</code> / <code>INVALID_CURRENCY</code></td></tr>
   <tr><td><span class="badge badge-get">GET</span></td><td><code>/card-api/v1/cards</code></td><td>API_KEY/ADMIN/TELLER</td><td>List cards (BaaS)</td></tr>
-  <tr><td><span class="badge badge-put">PUT</span></td><td><code>/card-api/v1/cards/{id}/controls</code></td><td>API_KEY/CUSTOMER</td><td>Freeze/unfreeze, toggle contactless/CNP</td></tr>
-  <tr><td><span class="badge badge-put">PUT</span></td><td><code>/card-api/v1/cards/{id}/limits</code></td><td>API_KEY/CUSTOMER</td><td>Update card limits</td></tr>
-  <tr><td><span class="badge badge-post">POST</span></td><td><code>/card-api/v1/cards/{id}/pin/change</code></td><td>API_KEY/CUSTOMER</td><td>PIN change via HSM</td></tr>
+  <tr><td><span class="badge badge-put">PUT</span></td><td><code>/card-api/v1/cards/{id}/controls</code></td><td>API_KEY/ADMIN/TELLER</td><td>Freeze/unfreeze; contactless, card-not-present and international switches (enforced, RC 57)</td></tr>
+  <tr><td><span class="badge badge-put">PUT</span></td><td><code>/card-api/v1/cards/{id}/limits</code></td><td>API_KEY/ADMIN/TELLER</td><td>Update card limits</td></tr>
+  <tr><td><span class="badge badge-post">POST</span></td><td><code>/card-api/v1/cards/{id}/pin/change</code></td><td>API_KEY/ADMIN/TELLER</td><td>PIN change via HSM</td></tr>
   <tr><td><span class="badge badge-get">GET</span></td><td><code>/card-api/v1/cards/{id}/analytics/by-category</code></td><td>API_KEY/ADMIN</td><td>Spend by MCC category</td></tr>
   <tr><td><span class="badge badge-get">GET</span></td><td><code>/card-api/v1/analytics/summary</code></td><td>API_KEY/ADMIN</td><td>Monthly spend summary</td></tr>
   <tr><td><span class="badge badge-post">POST</span></td><td><code>/card-api/v1/webhooks</code></td><td>API_KEY/ADMIN</td><td>Register webhook</td></tr>
@@ -322,7 +337,7 @@ It works alongside the <strong>fep-service</strong> (ISO 8583 TCP server on port
     <h4>Response (201)</h4>
     <pre><code>{ "data": { "id": "...", "panPrefix": "4111", "panSuffix": "1111",
   "status": "ISSUED", "expiryDate": "2028-12-31" }, "errors": [] }</code></pre>
-    <div class="callout info">PAN, CVV, and expiry are generated by the service. PAN is stored encrypted; only prefix (first 4) and suffix (last 4) are returned in responses.</div>
+    <div class="callout info">PAN and expiry are generated by the service: the PAN is the product's BIN, random account digits (SecureRandom — never sequential, so one card number doesn't reveal its neighbours) and a Luhn check digit, 16 digits; a number already issued is drawn again (cont. 104 — it had no check digit, which terminals refuse, and a repeat was a 500); <code>400 INVALID_PRODUCT_BIN</code> when the product's BIN isn't digits, <code>409 CARD_NUMBER_RANGE_EXHAUSTED</code> when no free number is found in 100 draws. Responses carry only <code>panPrefix</code> (the BIN, first 8 digits) and <code>panSuffix</code> (last 4) — never the full PAN. The PAN is stored as <code>ENC1:</code> ciphertext (Jasypt AES-256, random IV) and no CVV is stored: the HSM derives and checks it (backlog 2 PR B).</div>
   </div>
 </details>
 
@@ -333,11 +348,73 @@ It works alongside the <strong>fep-service</strong> (ISO 8583 TCP server on port
     <span class="endpoint-summary">Available balance for a card</span>
   </summary>
   <div class="endpoint-body">
-    <p>Returns available balance in minor units. Debit/prepaid reads wallet balance; credit reads <code>creditLimit − outstandingBalance</code>.</p>
+    <p>ADMIN, TELLER, CARD_READER (the backend's Open Banking layer). <code>availableBalance</code> is in <strong>major units</strong> of <code>currencyCode</code>, an ISO 4217 <strong>alphabetic</strong> code (C.3):</p>
+    <ul>
+      <li><strong>DEBIT</strong> — what the linked backend account may spend (balance − holds − floor) in that account's currency. Both <code>null</code> when the backend can't be reached — never a made-up zero.</li>
+      <li><strong>PREPAID</strong> — the wallet's balance and currency; <code>0</code> in the card's issue currency (<code>card_limits</code>) before the first load.</li>
+      <li><strong>CREDIT</strong> — <code>null</code> (no revolving credit line in the backend yet), the card's issue currency.</li>
+    </ul>
+    <p>Until C.3 the response had no currency, so the backend's Open Banking layer reported every card balance as <code>"840"</code> (this page also wrongly said minor units).</p>
     <h4>Response (200)</h4>
-    <pre><code>{ "data": { "availableBalance": 250000, "cardType": "DEBIT", "currency": "840" }, "errors": [] }</code></pre>
+    <pre><code>{ "data": { "availableBalance": 2500.00, "cardType": "DEBIT", "currencyCode": "NGN" }, "errors": [] }</code></pre>
   </div>
 </details>
+
+<details class="endpoint">
+  <summary class="endpoint-header">
+    <span class="method POST">POST</span>
+    <span class="endpoint-path">/api/v1/cards/{id}/wallet/loads</span>
+    <span class="endpoint-summary">Load a prepaid wallet (backlog 15c)</span>
+  </summary>
+  <div class="endpoint-body">
+    <p>ADMIN, TELLER. Moves money from the cardholder's backend account into the wallet; the backend debits the account and posts <code>DR deposit / CR 2500 Prepaid Card Liabilities</code>. The movement is claimed first (PENDING), the backend is called, then the answer is written: <strong>201</strong> COMPLETED (wallet credited), <strong>202</strong> PENDING (no answer — retried every minute with the same reference until answered; never failed automatically), <strong>400</strong> with the backend's reason (<code>INSUFFICIENT_FUNDS</code>, <code>ACCOUNT_NOT_FOUND</code>, <code>CURRENCY_MISMATCH</code>, <code>ACCOUNT_NOT_ACTIVE</code>, …; the movement is kept FAILED). A card's first load opens its wallet in <code>currencyCode</code> (required then: <code>400 CURRENCY_REQUIRED</code>); later loads must be in the wallet's currency. Also <code>400 NOT_A_PREPAID_CARD</code>, <code>CARD_NOT_LOADABLE</code> (cancelled/expired), <code>INVALID_AMOUNT</code>.</p>
+    <p><strong>Load limits (backlog 15c, D4a — cont. 66).</strong> Checked before anything is claimed, under a per-card advisory lock (so concurrent loads, including two first loads, see each other): <code>400 WALLET_BALANCE_LIMIT</code> when balance + loads still PENDING + this load exceeds the maximum balance; <code>400 DAILY_LOAD_LIMIT</code> when today's loads (PENDING or COMPLETED — a FAILED load doesn't count; calendar day in <code>card.prepaid.limit-zone</code>, default <code>Africa/Lagos</code>) + this load exceed the daily limit. Limits come from the card product (<code>maxWalletBalance</code>, <code>dailyWalletLoad</code>), else <code>card.prepaid.limits.&lt;CCY&gt;</code> for the wallet's currency (ISO alpha, major units). Default: <strong>NGN 250,000 maximum balance, 50,000 a day</strong> — the CBN stored-value limits (<em>Revised Guidelines on Stored Value/Prepaid Card Issuance and Operations</em>, 2012, §4.2/§4.3), which bind prepaid cards until full KYC (§5.2); other currencies are not limited unless configured (§5.1). Only loads are limited: reversals, prepaid refunds, expired items and refused unloads always credit the wallet, even above the maximum (§3.7). <strong>No load or unload fee</strong> (CBN Guide to Charges 2020 §10.6.4: "Prepaid Card Loading/Unloading — No charge").</p>
+    <pre><code>{ "sourceAccountId": "…", "amount": 100.00, "currencyCode": "USD" }</code></pre>
+    <h4>Response (201 / 202)</h4>
+    <pre><code>{ "data": { "id": "…", "cardId": "…", "movementType": "LOAD", "reference": "WLD-…", "accountId": "…",
+  "amount": 100.00, "currencyCode": "USD", "status": "COMPLETED", "failureReason": null, "attempts": 0 }, "errors": [] }</code></pre>
+  </div>
+</details>
+
+<details class="endpoint">
+  <summary class="endpoint-header">
+    <span class="method POST">POST</span>
+    <span class="endpoint-path">/api/v1/cards/{id}/wallet/unloads</span>
+    <span class="endpoint-summary">Redeem a prepaid wallet to the customer's account</span>
+  </summary>
+  <div class="endpoint-body">
+    <p>ADMIN, TELLER. Body <code>{ "destinationAccountId", "amount" }</code>. The amount leaves the wallet <strong>first</strong> (so card spend can't use it in flight); the backend credits the account and posts <code>DR 2500 / CR deposit</code>. A refusal gives the amount back to the wallet. <code>400 INSUFFICIENT_WALLET_BALANCE</code>, <code>NO_WALLET</code>. Same 201/202/400 answers as a load.</p>
+  </div>
+</details>
+
+<details class="endpoint">
+  <summary class="endpoint-header">
+    <span class="method GET">GET</span>
+    <span class="endpoint-path">/api/v1/cards/{id}/wallet</span>
+    <span class="endpoint-summary">Prepaid wallet and its movements</span>
+  </summary>
+  <div class="endpoint-body">
+    <p>ADMIN, TELLER. <code>{ cardId, walletId, balance, currencyCode, status, limits { maxBalance, dailyLoad, loadedToday }, movements[] }</code> — <code>limits</code> in the wallet's currency, major units; <code>maxBalance</code>/<code>dailyLoad</code> null when not limited (before the first load only the product's own limits are known); <code>loadedToday</code> = loads claimed today, pending or completed. <code>movements</code> — the last 50 loads/unloads, newest first; <code>walletId</code> null until the first load. <code>GET /api/v1/cards/wallets/totals</code> (ADMIN, CARD_READER) returns balances per currency, which the backend's <code>opening-balances?scope=PREPAID</code> reconciles against GL 2500.</p>
+    <p><strong>Prepaid spend (backlog 15c, D5a):</strong> approval decrements the wallet (the hold) and adds a PENDING settlement item under a <code>PPD-</code> reference; batch close clears it on the backend (<code>POST /api/v1/card-prepaid/clearings</code>: DR 2500 / CR 2300, with interchange — prepaid now earns like debit — and scheme fees), so it enters the scheme report's expected net. A reversal before clearing gives the wallet back; after clearing the backend refunds first (pro rata; any number of partial refunds up to the cleared amount since cont. 63), then the wallet is credited — unreachable → RC 96. An item still uncleared after 7 days is FAILED and its wallet decrement given back. A card never loaded declines <strong>RC 51</strong> (was 91).</p>
+  </div>
+</details>
+
+<details class="endpoint">
+  <summary class="endpoint-header">
+    <span class="method GET">GET</span>
+    <span class="endpoint-path">/api/v1/cards/{id}/authorizations</span>
+    <span class="endpoint-summary">Authorization history for a card</span>
+  </summary>
+  <div class="endpoint-body">
+    <p>Approved and declined authorizations, newest first. The backend's Open Banking layer maps these to OB transactions (<code>GET /open-banking/v3.1/aisp/accounts/{cardId}/transactions</code>). The backend had always called this path; until it existed, card transactions were empty.</p>
+    <h4>Response (200)</h4>
+    <pre><code>{ "data": [ { "id": "...", "cardId": "...", "stan": "000123", "rrn": "612345678901", "mti": "0200",
+  "amount": 45.00, "currencyCode": "840", "responseCode": "00", "merchantName": "Shop", "merchantId": "M1",
+  "mcc": "5411", "financial": true, "createdAt": "2026-10-14T10:00:00+01:00" } ], "errors": [] }</code></pre>
+  </div>
+</details>
+
+<div class="callout info"><strong>CARD_READER — the backend's service role.</strong> The four read endpoints above (list, get, balance, authorizations) also admit the Keycloak realm role <code>CARD_READER</code>, held only by the backend's service account (client <code>cba-backend-service</code>, <code>client_credentials</code>). It is refused everywhere else (card commands, BINs, API keys, …) with <code>403 ACCESS_DENIED</code>. Never assign it to a person.</div>
 </section>
 
 <!-- ═══════════════════════════════════════════════════════════════════════ -->
@@ -392,11 +469,33 @@ It works alongside the <strong>fep-service</strong> (ISO 8583 TCP server on port
 <section id="authorization">
 <h2>Authorization (Internal)</h2>
 <p>Called by <strong>fep-service</strong> for every 0100/0200 ISO 8583 message. Not intended for external integrators.</p>
+<div class="callout info"><strong>Auth (cont. 34):</strong> every <code>/api/v1/internal/**</code> endpoint (<code>/authorize</code>, <code>/advise</code>, <code>/reverse</code>, <code>/detokenize</code>) requires a JWT with realm role <code>FEP_SERVICE</code>, held only by Keycloak client <code>cba-fep-service</code>'s service account. No token → <code>401</code>; ADMIN/TELLER/CUSTOMER/CARD_READER → <code>403</code>. They had been open on the assumption of network isolation the k8s ingress never gave. The unused <code>GET /api/v1/internal/cards/{cardId}/authorizations</code> was removed (history: <code>GET /api/v1/cards/{id}/authorizations</code>). An unknown card now declines with RC <code>14</code> (it was a 500, and its log row was rolled back).</div>
+<div class="callout info"><strong>Funds check (cont. 35):</strong> <code>amount</code> is <strong>DE4, minor units</strong> of the DE49 currency (2500 = 25.00 USD; 0 decimals for JPY, 3 for KWD). It is converted to major units before it's compared with the balance. Until cont. 35 it was compared raw, so 25.00 against a 500.00 balance declined.
+<ul>
+<li><strong>DEBIT:</strong> the backend's <code>GET /api/v1/accounts/{id}/balance</code> (service token, client <code>cba-card-service</code>, role <code>CARD_SERVICE</code>).
+  <ul>
+  <li><code>51</code> insufficient funds.</li>
+  <li><code>57</code> when the account can't be debited (frozen, dormant, lock-in) or the transaction currency differs from the account's (no FX on the authorization path).</li>
+  <li><code>91</code> when the backend can't be reached.</li>
+  </ul></li>
+<li><strong>PREPAID:</strong> the same units and currency rules against the wallet.</li>
+<li><strong>CREDIT:</strong> <code>57</code>. The backend has no revolving credit line yet, so there's nothing to authorize against.</li>
+<li><strong>Balance inquiry</strong> (processing code <code>310000</code>) returns the available balance in major units and reserves nothing.</li>
+<li><strong>Approvals reserve funds.</strong>
+  <ul>
+  <li>Debit: an atomic backend hold (<code>POST /api/v1/accounts/{id}/card-holds</code>, keyed by a SHA-256 of card, STAN, RRN, terminal, amount and currency, so a retried 0100 doesn't hold twice and a different authorization can't reuse another's hold; a reused key with another amount declines <code>94</code>). It expires after 7 days. If card-service's transaction rolls back after the hold was placed, the hold is released.</li>
+  <li>Prepaid: the wallet is decremented under a row lock.</li>
+  <li>A reversal (<code>/reverse</code>, 0400/0420) of an approved authorization releases the hold or restores the wallet. If the backend can't be reached to release the hold, the reversal answers <code>96</code> and is <strong>not</strong> recorded, so the network's retry releases it.</li>
+  <li><strong>More than one partial reversal of a purchase (backlog 15d, D1a, cont. 63).</strong> The original is found by the STAN in <code>originalDataElements</code> (DE90: original MTI ‖ STAN ‖ …), else by the reversal's own STAN; the 0400 guard is the reversal's own STAN, so a second partial reversal with its own STAN is processed and a retry of either is a no-op. Each refund of a cleared or completed purchase goes to the backend under its own key (<code>REV-</code> + SHA-256 of hold, STAN, amount) and is recorded as its own <code>settlement_refunds</code> row from the backend's <code>refund</code> block — only when the block names that key (a backend from before 15d: status <code>REFUNDED</code>). <strong>The bound:</strong> each original keeps <code>reversedAmount</code> (card-side minor units, also on <code>GET …/cards/{id}/authorizations</code>); a reversal locks the original row first, re-checks the 0400 guard under the lock, refuses more than is left with RC 13 (nothing changed), treats a reversal without DE4 as "what is left", never gives the wallet more than the decrement minus what earlier reversals gave back, and is counted only once every step succeeded. Together refunds also can't pass the captured / cleared amount on the backend: it refuses (<code>AMOUNT_EXCEEDS_CAPTURED</code> / <code>AMOUNT_EXCEEDS_CLEARED</code> → RC 13). Before clearing, a partial reversal lowers the pending item; one for more than is left is RC 13; the one that takes the rest marks the item REVERSED and releases the hold (it used to keep the hold until expiry). A prepaid item already reversed in full gives nothing more (RC 13).</li>
+  <li>A reversal (full or partial) of a purchase that batch close is clearing at that moment answers <code>96</code> and is not recorded; the network's retry, once the capture has landed, refunds the reversal amount through the backend. A full reversal the backend refuses (<code>13</code>) or can't be reached for (<code>96</code>) leaves the purchase to clear as before.</li>
+  </ul>
+  Until cont. 35, approvals reserved nothing, so any number could pass against the same balance. Authorization-history responses carry the reservation as <code>holdReference</code> / <code>walletDebit</code>. Clearing (taking the money) and the GL for card spend are still to come.</li>
+</ul></div>
 
 <details class="endpoint">
   <summary class="endpoint-header">
     <span class="method POST">POST</span>
-    <span class="endpoint-path">/api/v1/internal/cards/authorize</span>
+    <span class="endpoint-path">/api/v1/internal/authorize</span>
     <span class="endpoint-summary">Process card authorization request (FEP internal)</span>
   </summary>
   <div class="endpoint-body">
@@ -409,13 +508,18 @@ It works alongside the <strong>fep-service</strong> (ISO 8583 TCP server on port
   "currencyCode": "840",
   "stan": "123456",
   "rrn": "123456789012",
+  "transmissionDateTime": "1217101500", // DE7 MMDDhhmmss — kept so a reversal's DE90 can name this authorization
   "terminalId": "TERM0001",
   "merchantId": "MERCH000000001",
   "mcc": "5411",
   "entryMode": "CHIP",
   "pinBlock": "...",              // optional, ISO-0 encrypted
-  "scheme": "VISA"
+  "scheme": "VISA",
+  "billingAmount": 1150,          // optional DE6 — cardholder billing amount, minor units of billingCurrencyCode
+  "billingCurrencyCode": "840",   // optional DE51 — sent with DE6
+  "billingConversionRate": "61150000" // DE10 — required with DE6 (8 digits: decimal places, then the rate)
 }</code></pre>
+    <p><strong>Foreign-currency transactions (backlog 17).</strong> When the scheme sends the cardholder billing amount (DE6) and its currency (DE51), the card's money moves in them: the backend hold or 0200 debit, the prepaid wallet, interchange quotes and the settlement item are all in DE6/DE51, so a EUR purchase on a USD account approves for its USD amount. DE4/DE49 stay on the authorization log as the merchant's transaction (and drive the fraud rules). <strong>RC 30</strong> (checked before fraud scoring) for: DE6 without DE51 or the reverse; DE6 not a positive whole number; DE6 without DE10; DE6 more than 1% from DE4 × DE10 (between the two currencies' minor units); DE51 equal to DE49 with DE6 ≠ DE4. The fraud single-amount limit checks both DE4/DE49 and DE6/DE51 — either over its limit triggers. Without DE6, a transaction in another currency than the account still declines RC 57. The scheme is taken to settle in the billing currency. <code>POST /api/v1/internal/reverse</code> also takes optional <code>billingAmount</code>/<code>billingCurrencyCode</code>: a reversal gives back that DE6 (never more than the original moved), or DE4 pro-rated onto the original's DE6 (HALF_UP); a DE51 that isn't the original's card currency → RC 13.</p>
     <h4>Response</h4>
     <pre><code>{
   "responseCode": "00",
@@ -426,12 +530,38 @@ It works alongside the <strong>fep-service</strong> (ISO 8583 TCP server on port
 }</code></pre>
   </div>
 </details>
+
+<details class="endpoint">
+  <summary class="endpoint-header">
+    <span class="method POST">POST</span>
+    <span class="endpoint-path">/api/v1/internal/reverse</span>
+    <span class="endpoint-summary">Reverse an authorization (FEP internal — MTI 0400/0420)</span>
+  </summary>
+  <div class="endpoint-body">
+    <p>Called by <strong>fep-service</strong> for reversal requests/advices (0400/0420). Gives back what an approved original took (backend hold released or refunded, prepaid wallet restored, settlement item reversed), records a 0400 entry and fires <code>AUTHORIZATION.REVERSED</code>.</p>
+    <p><strong>Which original (2.1 PR B, cont. 105).</strong> When DE90 carries the original's STAN (positions 5–10) and DE7 transmission date/time (positions 11–20), the authorization with that STAN and DE7 is reversed — exactly, whatever other row shares the STAN. Otherwise: the card's newest authorization with that STAN at the reversal's <code>terminalId</code> (DE41) within the authorization lifetime (<code>card.settlement.auth-expiry-days</code>, 7 days); when DE90 names a DE7 no authorization has, only authorizations recorded before DE7 was kept qualify, else <strong>25</strong>. Until cont. 105 the original was the card's newest row with that STAN from any terminal and any date — a STAN is six digits, kept per terminal and wrapping, so a second terminal or a later day reversed the wrong transaction or was refused as already reversed.</p>
+    <p><strong>Idempotent per original</strong>: a repeat (same reversal STAN, same original — a 0401 carries a new DE7) answers 00 and records nothing. The same STAN reversing another original (another terminal, another day) is a new reversal. Authorization-history entries (<code>GET /api/v1/cards/{id}/authorizations</code>) now carry <code>transmissionDateTime</code> (DE7) and, on a 0400, <code>reversalOf</code> — the id of the authorization it reversed.</p>
+    <h4>Request Body</h4>
+    <pre><code>{
+  "pan": "4111111111111111",
+  "amount": 5000,                    // DE4, minor units
+  "stan": "123456",                  // DE11 of the reversal
+  "originalDataElements": "020012345612171015000000000000000000000000",  // DE90: MTI, STAN, DE7, acquirer, forwarding
+  "terminalId": "TERM0001",          // optional DE41 — narrows the lookup when DE90 lacks a DE7
+  "billingAmount": 1150,             // optional DE6 (backlog 17)
+  "billingCurrencyCode": "840"       // optional DE51
+}</code></pre>
+    <h4>Response</h4>
+    <pre><code>{ "responseCode": "00" }   // 00=accepted, 25=original/card not located, 96=error</code></pre>
+  </div>
+</details>
 </section>
 
 <!-- ═══════════════════════════════════════════════════════════════════════ -->
 <section id="tokens">
 <h2>Token Vault</h2>
-<p>Simulated EMVCo TSP — maps real PANs to Device PANs (DPANs). DPAN BIN prefix is <code>9999xx</code>. FEP detects token BIN and calls <code>/tokens/detokenize</code> before authorization lookup.</p>
+<p>Simulated EMVCo TSP — maps real PANs to Device PANs (DPANs). DPAN BIN prefix is <code>9999xx</code>. FEP detects token BIN and calls <code>POST /api/v1/internal/detokenize</code> (FEP_SERVICE token) before authorization lookup. A DPAN is 16 digits: the token BIN prefix, random digits, one digit chosen so the DPAN passes the Luhn check, and the card's last four (cont. 104 — it failed the Luhn check, and a repeat was a 500; a DPAN already in the vault is now drawn again). <code>409 TOKEN_NUMBER_RANGE_EXHAUSTED</code> when no free DPAN is found in 100 draws.</p>
+<p><strong>Card responses never carry the full PAN or the CVV</strong> (PCI DSS 4.0 §3.4.1, §3.3): every card endpoint returns <code>panPrefix</code> (BIN) and <code>panSuffix</code> (last four) only. Until backlog 2 PR A the <code>Card</code> JSON also carried <code>panEncrypted</code> and <code>cvvEncrypted</code>, which held the clear values.</p>
 
 <details class="endpoint">
   <summary class="endpoint-header">
@@ -485,9 +615,15 @@ It works alongside the <strong>fep-service</strong> (ISO 8583 TCP server on port
 <p>Dual-message settlement batches. Authorizations are held pending until end-of-day batch close (nightly at 23:58). Single-message (real-time) transactions bypass batching.</p>
 
 <h3>Dual-Message Flow</h3>
-<pre><code>0100 Auth Request → 0110 Auth Response (hold funds)
-     ↓ (end of day)
-0320 Batch Upload → 0322 Batch Advice → 0324 Batch Close → GL posting</code></pre>
+<pre><code>0100 Auth Request → 0110 Auth Response (backend hold; settlement item PENDING)
+     ↓ (batch close, nightly 23:57 or manual)
+backend POST /api/v1/accounts/{id}/card-holds/{ref}/capture → debit + DR deposit / CR 2300
+     + interchange earned DR 2300 / CR 4005, scheme fees DR 5006 / CR 2300 → item SETTLED (glNet)
+0200 Financial Request (ATM cash) → backend POST …/card-debits at once (interchange paid DR 5007 / CR 2300) → item SETTLED
+0400 Reversal → backend …/release (hold released, or completed debit refunded with fees reversed pro rata) → item REVERSED
+next day: operations record each scheme's settlement report → backend POST /api/v1/card-settlements
+     DR 2300 / CR 1003 → batch SETTLED</code></pre>
+<p>There is no scheme clearing-file intake yet: batch close presents each purchase at its authorized amount. <strong>Interchange and scheme fees (backlog 15b)</strong> are quoted when an item is claimed for clearing — the issuer <em>earns</em> interchange on a purchase and <em>pays</em> it on ATM cash at another bank's machine; scheme fees are assessment + network only (cross-border needs the merchant's country, backlog 15d); prepaid gets none until it has a GL (15c). They are sent with the capture and post in its journal; each item keeps the figures the backend posted and <code>glNet</code> — what the bank owes the scheme for it (minor units: amount − interchange earned + interchange paid + fees). Each refund is its own <code>settlement_refunds</code> row (cont. 63, V19) with its <code>refundGlNet</code> on the day it happens; the item keeps <code>refundedAmount</code> as the running total. <strong>Item JSON change (cont. 63):</strong> <code>interchangeReversed</code>, <code>schemeFeeReversed</code>, <code>refundGlNet</code>, <code>refundSettlementDate</code> and <code>refundReportId</code> are no longer on settlement items (they moved to the refund rows).</p>
 
 <details class="endpoint">
   <summary class="endpoint-header">
@@ -496,10 +632,97 @@ It works alongside the <strong>fep-service</strong> (ISO 8583 TCP server on port
     <span class="endpoint-summary">Close an open settlement batch</span>
   </summary>
   <div class="endpoint-body">
-    <p>Closing a batch triggers scheme file export (if configured) and final GL debit/credit entries via the monolith backend.</p>
+    <p>Clears each PENDING debit-card item on the backend (<code>…/card-holds/{ref}/capture</code>: the hold becomes a debit and <code>DR deposit / CR 2300 Card Scheme Settlement Payable</code> posts, with the item's interchange and scheme fees). The figures are quoted once, when the item is claimed; a retried close reuses them. Refused items (e.g. a late presentment without funds) become <code>FAILED</code> with <code>failureReason</code> — never force-posted. Prepaid and 0200 items are already completed. The batch ends <code>CLOSED</code>, which the nightly scheme file export (23:58) picks up; if the backend can't be reached the batch stays <code>OPEN</code> and the next close retries (clearing is idempotent). Items now carry <code>cardId</code>, <code>accountId</code>, <code>cardType</code>, <code>holdReference</code>, <code>failureReason</code>, <code>clearedAt</code>.</p>
     <pre><code>// Response (200)
 { "data": { "id": "...", "status": "CLOSED", "totalAmount": 1250000,
   "itemCount": 47, "closedAt": "2026-01-15T23:58:00Z" } }</code></pre>
+  </div>
+</details>
+
+<details class="endpoint">
+  <summary class="endpoint-header">
+    <span class="method POST">POST</span>
+    <span class="endpoint-path">/api/v1/cards/settlement/scheme-reports</span>
+    <span class="endpoint-summary">Record a scheme settlement report (the cash leg)</span>
+  </summary>
+  <div class="endpoint-body">
+    <p>Operations enter the net a card scheme reports for one settlement date and currency (ADMIN). The expected net is the <code>glNet</code> of that date's cleared items plus the <code>refundGlNet</code> of that date's refunds (every refund row of the date — an item refunded in parts counts on each refund's day; recording a report stamps those rows), for the scheme and currency. card-service sends the reported and the expected net to the backend (<code>POST /api/v1/card-settlements</code> with <code>amount</code> and <code>expectedAmount</code>); <strong>the backend, which owns the GL, decides on any difference</strong> (backlog 15d). Equal figures post <code>DR 2300 / CR 1003 Card Scheme Settlement Account</code> (negative net: the reverse). A difference within the currency's tolerance (backend <code>app.cards.settlement.difference-tolerance</code>, default 0) is recorded: 2300 at the expected net, 1003 at the reported net, the rest to <code>GL 1004 Card Settlement Differences</code>; the report keeps its <code>difference</code>. Either way the date's batches become <code>SETTLED</code> once all their GL items are in recorded reports. Above the tolerance the backend refuses: <code>recorded=false</code>, <code>reason=DIFFERENCE_OVER_TOLERANCE</code> with <code>expectedNet</code>, <code>reportedNet</code> and <code>difference</code> — the report row is deleted and its items un-stamped, so <strong>nothing is kept</strong> and operations can record a corrected figure. (Until cont. 61 card-service refused any mismatch itself with <code>AMOUNT_MISMATCH</code>.) Any other backend refusal is returned the same way. Other refusals: <code>DATE_NOT_CLOSED</code> (the date must be before today), <code>BATCH_NOT_CLOSED</code> (a batch of the date still OPEN, or items PENDING/CLEARING), <code>ALREADY_RECORDED</code> (another amount after recording), <code>REPORT_IN_PROGRESS</code>, <code>UNKNOWN_CURRENCY</code>, <code>INVALID_AMOUNT</code>. The same report again: <code>recorded=true, repeat=true</code>, nothing posted. Backend unreachable → <code>BACKEND_UNAVAILABLE</code>; the report stays <code>POSTING</code> and recording it again finishes it with the same backend reference. Expected net 0 and reported 0 → recorded with no journal (expected 0 with a reported figure goes to the backend).</p>
+    <pre><code>// Request — netAmount major units, signed (+ = the bank pays the scheme); currency alphabetic or numeric
+{ "scheme": "VISA", "settlementDate": "2026-10-23", "currency": "USD", "netAmount": 149.20 }
+
+// Response (200) — recorded with a difference within tolerance (1004 DR 0.01)
+{ "data": { "recorded": true, "repeat": false, "reason": null, "scheme": "VISA",
+  "settlementDate": "2026-10-23", "currency": "USD", "expectedNet": 149.20, "reportedNet": 149.21,
+  "difference": 0.01, "itemCount": 2, "refundCount": 0,
+  "backendReference": "CSR-VISA-20261023-USD", "journalTransactionId": "GL-…" } }
+
+// Response (200) — refused by the backend over tolerance: nothing kept
+{ "data": { "recorded": false, "reason": "DIFFERENCE_OVER_TOLERANCE", "expectedNet": 149.20,
+  "reportedNet": 149.30, "difference": 0.10, ... } }</code></pre>
+  </div>
+</details>
+
+<details class="endpoint">
+  <summary class="endpoint-header">
+    <span class="method GET">GET</span>
+    <span class="endpoint-path">/api/v1/cards/settlement/scheme-reports/expected?scheme=&amp;date=&amp;currency=</span>
+    <span class="endpoint-summary">Expected net for a scheme, date and currency</span>
+  </summary>
+  <div class="endpoint-body">
+    <p>The amount a scheme report is reconciled against — same shape as the report result, with <code>recorded=false</code> and no reported figure. Nothing is written. <code>GET /api/v1/cards/settlement/scheme-reports?date=</code> lists recorded (and POSTING) reports, each with <code>expectedNet</code>, <code>reportedNet</code> and <code>difference</code>. The web Settlement screen's <em>Scheme Reports</em> tab uses all three endpoints.</p>
+  </div>
+</details>
+
+<details class="endpoint">
+  <summary class="endpoint-header">
+    <span class="method GET">GET</span>
+    <span class="endpoint-path">/api/v1/cards/settlement/reconciliation?from=&amp;to=</span>
+    <span class="endpoint-summary">Settlement reconciliation lists (backlog 15d)</span>
+  </summary>
+  <div class="endpoint-body">
+    <p>What the automatic paths left for a person (ADMIN). Optional <code>from</code>/<code>to</code> (ISO dates, inclusive) bound the authorization date for holds and the batch settlement date for items; <code>from</code> after <code>to</code> → <code>400 INVALID_DATE_RANGE</code>. At most 500 rows per list, oldest first. Amounts are major units with the alphabetic currency (the card side — DE6/DE51 when the scheme sent them). No PAN or customer data: the card's last four only.</p>
+    <ul>
+      <li><code>unresolvedHolds</code> — RC 91 declines whose backend hold / 0200 debit call failed and whose compensating release couldn't reach the backend either (<code>authorization_log.response_code='91'</code>, <code>hold_reference</code> kept, not yet resolved). The customer's money may still be held — or, for a 0200, taken.</li>
+      <li><code>stuckClearing</code> — items in <code>CLEARING</code> whose batch settlement date is before today: batch close claimed them and the backend capture never answered. <code>claimedSince</code> is the first claim (V21 <code>claimed_at</code>; the item's creation time for items claimed before V21). Closing the batch again retries the capture (idempotent).</li>
+      <li><code>countryUnknown</code> — items cleared without DE19 (<code>country_unknown</code>), so no cross-border fee was quoted (15d fees, cont. 64).</li>
+    </ul>
+    <pre><code>// Response (200)
+{ "data": { "from": "2026-11-01", "to": "2026-11-12", "maxRows": 500,
+  "unresolvedHolds": [ { "authorizationId": "…", "cardId": "…", "panLast4": "4242", "mti": "0100",
+      "stan": "910001", "rrn": "712391000100", "amount": 25.00, "currency": "USD",
+      "holdReference": "CARD-4e0694e3…", "createdAt": "2026-11-10T10:00:00Z" } ],
+  "stuckClearing": [ { "itemId": "…", "batchId": "…", "batchRef": "BATCH-20261110", "settlementDate": "2026-11-10",
+      "batchStatus": "OPEN", "cardId": "…", "panLast4": "4242", "scheme": "VISA", "amount": 12.50,
+      "currency": "USD", "holdReference": "CARD-…", "authorizationId": "…",
+      "claimedSince": "2026-11-10T23:57:01Z" } ],
+  "countryUnknown": [ { "itemId": "…", "batchId": "…", "settlementDate": "2026-11-10", "scheme": "MASTERCARD",
+      "status": "SETTLED", "amount": 40.00, "currency": "NGN", "authorizationId": "…", "cardId": "…",
+      "panLast4": "1111" } ] } }</code></pre>
+  </div>
+</details>
+
+<details class="endpoint">
+  <summary class="endpoint-header">
+    <span class="method POST">POST</span>
+    <span class="endpoint-path">/api/v1/cards/settlement/reconciliation/holds/{authorizationId}/release</span>
+    <span class="endpoint-summary">Retry the release of an unresolved hold</span>
+  </summary>
+  <div class="endpoint-body">
+    <p>ADMIN, no body. Calls the backend's <code>POST /api/v1/accounts/{account}/card-holds/{holdReference}/release</code> with the decline's original card-side amount and currency — the same call the decline made. The backend release is idempotent: an active hold is released, a 0200 debit that committed after all is refunded, and a reference it never saw is recorded as released (a tombstone, so a hold or debit committing late is refused). When the backend answers with one of those, the authorization is stamped (V21 <code>hold_resolved_at</code>, <code>hold_resolved_by</code> = the admin's <code>preferred_username</code>, <code>hold_resolution</code>) and leaves the unresolved list:</p>
+    <ul>
+      <li><code>RELEASED</code> — the hold was given back; <code>REFUNDED</code> — the debit was credited back;</li>
+      <li><code>NOT_FOUND_TOMBSTONED</code> — backend <code>HOLD_NOT_FOUND</code>; <code>ALREADY_INACTIVE</code> — backend <code>HOLD_NOT_ACTIVE</code> (released or expired before).</li>
+    </ul>
+    <p>Errors (nothing stamped): <code>404 UNRESOLVED_HOLD_NOT_FOUND</code> (unknown id, or not an RC 91 with a reference); <code>409 HOLD_ALREADY_RESOLVED</code> (already stamped — also the answer to the second of two admins retrying at once: the stamp is a conditional update, the backend call idempotent); <code>409 CARD_NOT_LINKED</code>, <code>409 UNKNOWN_CURRENCY</code>; <code>409</code> with the backend's refusal as the code (<code>ACCOUNT_CLOSED</code>, <code>ALREADY_REFUNDED</code>, <code>AMOUNT_EXCEEDS_CAPTURED</code>, <code>CURRENCY_MISMATCH</code>, or <code>RELEASE_REFUSED</code> without a reason); <code>503 BACKEND_UNAVAILABLE</code> when the backend can't be reached — try again. Each resolution is logged with the admin's name.</p>
+    <pre><code>// Response (200)
+{ "data": { "authorizationId": "…", "holdReference": "CARD-4e0694e3…", "resolution": "RELEASED",
+  "resolvedAt": "2026-11-13T10:15:00Z", "resolvedBy": "ops.admin", "backendStatus": "RELEASED",
+  "backendReason": null } }
+
+// Response (503)
+{ "data": null, "errors": [ { "code": "BACKEND_UNAVAILABLE",
+  "message": "The core banking system could not be reached; nothing was changed. Try again." } ] }</code></pre>
+    <p>The web Settlement screen's <em>Reconciliation</em> tab shows the three lists, with <em>Retry release</em> per hold and a link from each stuck item to its batch.</p>
   </div>
 </details>
 </section>
@@ -508,6 +731,9 @@ It works alongside the <strong>fep-service</strong> (ISO 8583 TCP server on port
 <section id="settlement-export">
 <h2>Settlement File Export</h2>
 <p>Pluggable scheme file exporters. Each scheme has its own file format (Visa BASE II, Mastercard IPM, Verve NIBSS, Afrigo PAPSS, UnionPay CUPS). Exporters are disabled by default — flip <code>enabled: true</code> and supply credentials in <code>application.yml</code> to activate at production.</p>
+<div class="callout info"><strong>Issuer or acquirer (backlog 21).</strong> These five formats are <em>acquirer presentments</em>: the acquirer submits clearing records, the issuer receives them and sends back chargebacks and fee collections. This platform issues cards, so <code>card.settlement.export.role</code> defaults to <code>ISSUER</code> and nothing is exported — the nightly run and the retry poller do nothing and a manual export answers <code>409 PRESENTMENT_REQUIRES_ACQUIRER_ROLE</code>, whatever a scheme's <code>enabled</code> says. Set <code>ACQUIRER</code> only for an acquiring business with its own transactions.</div>
+<div class="callout info"><strong>Card numbers in the files (backlog 2 PR C).</strong> The schemes' clearing records carry the full PAN, so under <code>ACQUIRER</code> each record's card number is decrypted from <code>cards.pan_encrypted</code> (<code>ENC1:</code> ciphertext) into the file body only — the file is built in memory, never written to disk, and sent over pinned SFTP or HTTPS (optional mTLS); an HTTPS scheme whose endpoint isn't an <code>https://</code> URL is refused before anything is sent (the file and the bearer key would travel in clear). Logs, <code>settlement_transmissions</code> (no file bytes are stored) and error messages carry the masked PAN (first 6 + last 4). Under <code>ISSUER</code> no card number is ever decrypted. <strong>Switching to <code>ACQUIRER</code> brings the transmission of cardholder data to the schemes into PCI DSS scope — a compliance decision, not a configuration change.</strong></div>
+<p><strong>Amounts</strong> in every file are whole ISO 4217 minor units (DE4), the same unit in data records and trailer totals; a fractional or over-wide amount, or a record without a currency, fails the file instead of being written. <strong>Nightly</strong> (<code>export-cron</code>): CLOSED or SETTLED batches from the last <code>lookback-days</code> (7) under their own settlement date, first attempts only. <strong>Retries</strong> are scheduled, never slept: a failed send goes back to <code>PENDING</code> with <code>nextRetryAt</code> (+<code>retry-delay-seconds</code>) and the poller (<code>retry-poll-ms</code>) sends it again, up to <code>max-retries</code>, then <code>FAILED</code>. Transmission statuses: <code>PENDING → SENDING → TRANSMITTED</code> (→ <code>ACKNOWLEDGED</code>) or <code>FAILED</code>. One live transmission per batch + scheme (unique index); a send stuck in <code>SENDING</code> past <code>sending-lease-minutes</code> becomes <code>FAILED</code> ("INTERRUPTED") and is never resent automatically — confirm with the scheme, then export again by hand.</p>
 
 <details class="endpoint">
   <summary class="endpoint-header">
@@ -518,13 +744,23 @@ It works alongside the <strong>fep-service</strong> (ISO 8583 TCP server on port
   <div class="endpoint-body">
     <h4>Query Parameters</h4>
     <table><tr><th>Param</th><th>Description</th></tr>
-      <tr><td>settlementDate</td><td>Override date (YYYY-MM-DD). Defaults to batch date.</td></tr>
+      <tr><td>settlementDate</td><td>Optional (YYYY-MM-DD). Files always carry the batch's own settlement date; any other date → <code>400 SETTLEMENT_DATE_MISMATCH</code>.</td></tr>
     </table>
-    <pre><code>// Response (200) — one record per enabled exporter
+    <h4>Errors</h4>
+    <table><tr><th>Status</th><th>Code</th><th>When</th></tr>
+      <tr><td>409</td><td><code>PRESENTMENT_REQUIRES_ACQUIRER_ROLE</code></td><td><code>card.settlement.export.role</code> isn't <code>ACQUIRER</code> (the default <code>ISSUER</code>)</td></tr>
+      <tr><td>409</td><td><code>BATCH_NOT_CLOSED</code></td><td>The batch isn't CLOSED or SETTLED (an OPEN batch would send a partial file)</td></tr>
+      <tr><td>400</td><td><code>SETTLEMENT_DATE_MISMATCH</code></td><td><code>settlementDate</code> isn't the batch's date</td></tr>
+      <tr><td>404</td><td><code>BATCH_NOT_FOUND</code></td><td>No such batch</td></tr>
+    </table>
+    <pre><code>// Response (200) — one transmission per enabled scheme sent now; schemes with a live
+// transmission (PENDING, SENDING, TRANSMITTED) are skipped. A FAILED one can be sent again.
 { "data": [
   { "id": "...", "scheme": "VISA", "status": "TRANSMITTED", "attemptCount": 1,
-    "transmittedAt": "2026-01-15T23:59:00Z" },
-  { "id": "...", "scheme": "MASTERCARD", "status": "FAILED", "errorMessage": "SFTP timeout" }
+    "recordCount": 42, "totalAmount": 1250000,          // minor units
+    "transmittedAt": "2026-01-15T23:59:00Z", "nextRetryAt": null },
+  { "id": "...", "scheme": "MASTERCARD", "status": "PENDING", "attemptCount": 1,
+    "errorMessage": "SFTP timeout", "nextRetryAt": "2026-01-16T00:04:00Z" }
 ], "errors": [] }</code></pre>
   </div>
 </details>
@@ -533,7 +769,7 @@ It works alongside the <strong>fep-service</strong> (ISO 8583 TCP server on port
 <!-- ═══════════════════════════════════════════════════════════════════════ -->
 <section id="interchange">
 <h2>Interchange Management</h2>
-<p>Per-scheme interchange rate tables and scheme assessment fees. The <code>InterchangeQualificationEngine</code> determines the applicable rate based on scheme + card type + MCC + transaction type + channel.</p>
+<p>Per-scheme interchange rate tables and scheme assessment fees. The <code>InterchangeQualificationEngine</code> determines the applicable rate based on scheme + card type + MCC + transaction type + channel, from the <strong>issuer's</strong> side (backlog 15b): a purchase <em>earns</em> interchange, cash at another bank's ATM <em>pays</em> it, and the scheme's fees are paid either way. The channel comes from the DE22 entry mode (05x chip, 07x contactless, 02x/90x magstripe = card present; 01x manual, 81x e-commerce = card not present). Scheme fees (backlog 15d, decision D2a): <code>ASSESSMENT</code> and <code>NETWORK</code> on every transaction; <code>CROSS_BORDER</code> when the acquirer's country (DE19, ISO 3166 numeric, stored as <code>authorization_log.acquiring_country</code>) isn't the card's home country (its BIN range's <code>country_code</code>) — none when either is missing or unknown, and the settlement item is flagged <code>countryUnknown</code> (authorizations logged before V20 have no DE19); <code>INTERNATIONAL_SERVICE</code> (currency conversion) when the transaction currency (DE49) isn't the card's currency (DE51). All are charges the scheme makes to the bank — part of <code>schemeFeeAmount</code>, which the backend posts DR 5006 / CR 2300 (no backend change) — never passed to the cardholder. Percentages apply to the card amount (DE6 when sent, else DE4); fee groups are rounded separately so the parts add up to the total. <code>fixedFee</code> is in <strong>major units of the row's <code>currencyCode</code></strong> (ISO 4217 alphabetic) and applies only to transactions in that currency; interchange is rounded once to the currency's digits. Scheme <code>UNIONPAY</code> is canonical (<code>UNION_PAY</code> is accepted and stored as <code>UNIONPAY</code>). <code>GET /api/v1/interchange/calculate?authId=</code> returns <code>{interchangeAmount, schemeFeeAmount, netSettlementAmount, rateApplied, direction, crossBorderFee, currencyFee, countryUnknown}</code> in major units — <code>netSettlementAmount</code> is what the issuer owes the scheme; <code>crossBorderFee</code> and <code>currencyFee</code> are the parts of <code>schemeFeeAmount</code>. Settlement items (<code>GET …/batches/{id}/items</code>) carry the same split in minor units (<code>crossBorderFee</code>, <code>currencyFee</code>, <code>countryUnknown</code>), and authorization log entries carry <code>acquiringCountry</code>. Rates and scheme fees <strong>require</strong> <code>currencyCode</code> on create and update (C.4): ISO 4217 numeric or alphabetic, stored alphabetic; missing → <code>400 CURRENCY_REQUIRED</code>, not a currency (<code>XYZ</code>, <code>000</code>) → <code>400 INVALID_CURRENCY</code>. card-service doesn't know the bank's currency, so it never fills one in (a fee left out used to become a USD fee, skipped on every naira transaction). Existing rows keep their currency.</p>
 
 <details class="endpoint">
   <summary class="endpoint-header">
@@ -549,8 +785,8 @@ It works alongside the <strong>fep-service</strong> (ISO 8583 TCP server on port
   "transactionType": "PURCHASE",  // PURCHASE | CASH | REFUND
   "channel": "CARD_PRESENT",      // CARD_PRESENT | CNP
   "ratePercent": 0.8000,
-  "fixedFee": 0.1000,
-  "currencyCode": "840",
+  "fixedFee": 0.1000,               // major units of currencyCode
+  "currencyCode": "USD",
   "effectiveFrom": "2026-01-01",
   "effectiveTo": null             // null = no expiry
 }</code></pre>
@@ -626,7 +862,7 @@ It works alongside the <strong>fep-service</strong> (ISO 8583 TCP server on port
   <div class="endpoint-body">
     <p>Collects all cards in <code>ORDERED</code> status and creates a batch job. Returns the job with all items.</p>
     <pre><code>// Response (201)
-{ "data": { "id": "...", "batchRef": "CBA-2026-01-15-001",
+{ "data": { "id": "...", "batchRef": "CBA-20260115-000001",
   "cardCount": 12, "status": "PENDING", "submittedAt": null } }</code></pre>
   </div>
 </details>
@@ -654,8 +890,14 @@ It works alongside the <strong>fep-service</strong> (ISO 8583 TCP server on port
   "merchantId": "MERCH000000001",
   "merchantName": "Coffee Shop Lagos",
   "entryMode": "CHIP",            // CHIP | SWIPE | CONTACTLESS
-  "pinBlock": null                // optional ISO-0 encrypted PIN block
+  "pinBlock": null,               // optional ISO-0 encrypted PIN block
+  "acquiringCountry": "566",      // optional DE19, 3-digit ISO 3166 numeric — tests the international switch;
+                                  // not 3 digits → 400 INVALID_ACQUIRING_COUNTRY
+  "billingAmount": 11.50,         // optional DE6 (major units of billingCurrency) — a foreign-currency purchase
+  "billingCurrency": "840",       //   converted to the card's currency; amount + currency together,
+  "conversionRate": "61150000"    //   all three together, rate 8 digits — else 400 INVALID_BILLING_FIELDS
 }
+// DE4 and DE6 are sent in minor units of their currency (JPY has none; it was ×100 before).
 
 // Response (200)
 {
@@ -762,8 +1004,8 @@ It works alongside the <strong>fep-service</strong> (ISO 8583 TCP server on port
 
 <!-- ═══════════════════════════════════════════════════════════════════════ -->
 <section id="card-api-controls">
-<h2>Card Controls (Consent-gated)</h2>
-<p>Customer card controls require FAPI 2.0 consent or an API key. Controls include freeze/unfreeze, enabling/disabling contactless/CNP transactions, and PIN change via HSM.</p>
+<h2>Card Controls</h2>
+<p>Card controls take an API key or an ADMIN/TELLER token (customer tokens aren't admitted: card-service has no customer ownership check). Controls are freeze/unfreeze, the contactless, card-not-present and international switches, and PIN change via HSM.</p>
 
 <details class="endpoint">
   <summary class="endpoint-header">
@@ -772,12 +1014,33 @@ It works alongside the <strong>fep-service</strong> (ISO 8583 TCP server on port
     <span class="endpoint-summary">Update card controls (freeze, contactless, CNP, international)</span>
   </summary>
   <div class="endpoint-body">
-    <pre><code>{
-  "frozen": false,
+    <pre><code>// Request — every field optional; one left out is unchanged
+{
+  "freeze": false,              // true = block, false = unblock (CARD.BLOCKED / CARD.UNBLOCKED)
   "contactlessEnabled": true,
   "cnpEnabled": false,
   "internationalEnabled": true
-}</code></pre>
+}
+
+// Response (200) — the card, with its switches
+{ "data": { "id": "…", "status": "ACTIVE", "contactlessEnabled": true, "cnpEnabled": false,
+            "internationalEnabled": true, … }, "meta": {}, "errors": [] }</code></pre>
+    <p>The switches are stored on the card (default on) and enforced at authorization, before any funds are
+       reserved. A switched-off channel declines with <strong>RC 57</strong> (transaction not permitted to
+       cardholder); reversals (0400) are never blocked.</p>
+    <table>
+      <tr><th>Switch off</th><th>Declined when</th></tr>
+      <tr><td><code>contactlessEnabled</code></td><td>DE22 starts <code>07</code> (contactless chip) or <code>91</code> (contactless magstripe)</td></tr>
+      <tr><td><code>cnpEnabled</code></td><td>DE22 isn't card present — card present is <code>02</code>, <code>05</code>, <code>07</code>, <code>80</code>, <code>90</code>, <code>91</code>; manual entry <code>01</code>, e-commerce <code>81</code> and a missing DE22 are not</td></tr>
+      <tr><td><code>internationalEnabled</code></td><td>the acquirer's country (DE19, ISO 3166 numeric) isn't the card's home country (its BIN range's <code>country_code</code>). <strong>Fails closed:</strong> a request without DE19, or with a code that isn't ISO 3166, is declined too</td></tr>
+    </table>
+    <p><code>CARD.CONTROLS_CHANGED</code> fires when a switch changes.</p>
+    <table>
+      <tr><th>Status</th><th>Code</th><th>When</th></tr>
+      <tr><td>400</td><td><code>CARD_COUNTRY_UNKNOWN</code></td><td><code>internationalEnabled: false</code> for a card whose BIN range has no country — the switch could never decline anything</td></tr>
+      <tr><td>400</td><td><code>INVALID_STATE</code></td><td><code>freeze</code> on a card that isn't ACTIVE, or unfreeze on one that isn't BLOCKED; nothing is changed</td></tr>
+      <tr><td>404</td><td><code>CARD_NOT_FOUND</code></td><td>no such card</td></tr>
+    </table>
   </div>
 </details>
 
@@ -837,6 +1100,7 @@ X-CBA-Delivery: {uuid}</code></pre>
   <tr><td>CARD.EXPIRED</td><td>Card reached expiry (nightly CoB job)</td></tr>
   <tr><td>CARD.PIN_CHANGED</td><td>PIN changed via HSM</td></tr>
   <tr><td>CARD.LIMIT_CHANGED</td><td>Any spending limit updated</td></tr>
+  <tr><td>CARD.CONTROLS_CHANGED</td><td>A contactless / card-not-present / international switch changed — <code>{cardId, contactlessEnabled, cnpEnabled, internationalEnabled}</code></td></tr>
   <tr><td>FRAUD.RULE_TRIGGERED</td><td>Any fraud rule score &gt; 0</td></tr>
   <tr><td>FRAUD.CARD_STEP_UP</td><td>Score 30–69; contactless step-up to online PIN</td></tr>
   <tr><td>FRAUD.CARD_DECLINED_HIGH_RISK</td><td>Score ≥ 70</td></tr>

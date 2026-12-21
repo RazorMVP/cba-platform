@@ -70,15 +70,16 @@ Plan `docs/plans/2026-12-21-deposit-open-items.md` (S1a: W-2 is W's screens, bui
 | `customer.service.ts`, `customer-detail` | `Customer.withholdingTaxExempt`, `setWithholdingTaxExemption` (`PUT /customers/{id}/withholding-tax-exemption`, `{exempt}`); Overview **Withholding tax** row + `app-dialog` to exempt or end it (a 403 reads "Only administrators…") — a confirm dialog with one action, not the slide toggle the plan named (one clear choice, no new Material module) |
 | `deposit-product-detail` | "Posting Period" → **Interest Credited** + hint, hidden on term products (they pay at maturity); **fixed:** posting "Annually"/"Semi-Annual" sent `ANNUALLY`/`SEMI_ANNUAL` and compounding "Quarterly" `QUARTERLY` — not the backend's enum values, so saving was `400 INVALID_FIELD`; now `BIANNUAL` ("Half-yearly") / `ANNUAL`, no quarterly compounding |
 | Visual suite | Commit A (`fa0573b`, unchanged code): route `account-savings`, v1 + v2 baselines, its known findings (same 30 v1 / 1 v2 as the term route). Commit B: fixtures (interest owed, `interest/calculate`, two credits, `withholdingTaxExempt`), NEW `account-savings-interest`, `account-savings-post-interest-dialog`, `customer-withholding-tax-dialog` (v1 + v2, axe-clean on the overlay), the postInterest command and the exemption PUT checked byte for byte; changed: customer-detail (+ withdraw dialog behind it) for the new row, deposit-product-term/-recurring for the hidden row; v1 known list +1 (customer-detail `.detail-row:nth-child(11)` — the existing detail-key finding on one more row) |
-| Specs | account-detail (+3), customer-detail (+2) |
+| Specs | account-detail (+5: incl. the customer number and its failure), customer-detail (+2) |
 
 #### Key Patterns / Decisions
 - Amounts below a minor unit (accrued interest) are shown code first with up to 4 decimals (`NGN 8,632.6066`), next to `money` figures (`NGN 8,632.60`) — the same order, so the dialog reads as one list.
 - A v1-only contrast finding introduced by a `.muted` span inside a `th` was fixed in the markup, not added to the known list.
-- Seen, not changed: account detail's Customer card shows the customer's name under "Customer ID" (pre-existing).
+- **Fixed (user: "Fix this bug"):** account detail's Customer card showed the holder's name under "Customer ID" (the link text fell back to `customerName`) and the name again under "Account Holder". Now **Account Holder** (the name, linking to the customer) and **Customer Number** (`CUST-…`, from `CustomerService.get` — the account response carries only the customer's internal id); "—" when the customer can't be read. Account screenshots (savings, term, recurring and their dialogs) regenerated for the card.
+- **Tax recheck (user: "reconfirm this against the new tax laws in Nigeria"):** since 1 Jan 2026 (Nigeria Tax Act 2025 / NTAA 2025) banks deduct 10 % WHT on savings and fixed-deposit interest, naira and FX, final for individuals — savings interest is in scope as built. Open for the tax adviser: whether the ₦800,000 low-income exemption removes deduction at source (an eligible customer would be flagged exempt; no code change). Recorded in the plan's basis section with sources.
 
 #### Build Verification
-- `ng test` **1386/1386**; lint unchanged (7 errors, 57 warnings); production build; change-detection check; script tests; colour ratchet **1,743 → 1,739**.
+- `ng test` **1388/1388**; lint unchanged (7 errors, 57 warnings); production build; change-detection check; script tests; colour ratchet **1,743 → 1,739**.
 - Visual suite (Docker amd64): full run 244 passed + the 2 findings fixed; affected routes and the savings / deposit-product / customer / term / recurring tests re-run green; every new and changed PNG reviewed.
 
 #### Gate

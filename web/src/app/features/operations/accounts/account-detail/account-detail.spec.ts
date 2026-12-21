@@ -21,7 +21,7 @@ type AccSvc = Record<
   'instalmentSchedule' | 'payInstalment',
   ReturnType<typeof vi.fn>
 >;
-type CustSvc = Record<'getImageMeta' | 'uploadImage', ReturnType<typeof vi.fn>>;
+type CustSvc = Record<'getImageMeta' | 'uploadImage' | 'get', ReturnType<typeof vi.fn>>;
 
 function account(over: Partial<Account> = {}): Account {
   return {
@@ -143,6 +143,7 @@ describe('AccountDetailComponent', () => {
     };
     custSvc = {
       getImageMeta: vi.fn().mockReturnValue(of({ hasImage: true })),
+      get: vi.fn().mockReturnValue(of({ id: 'cust-1', externalId: 'CUST-000101' })),
       uploadImage: vi.fn().mockReturnValue(of({ hasImage: true })),
     };
     configure('acc-1');
@@ -324,6 +325,20 @@ describe('AccountDetailComponent', () => {
       c.doReleaseHold();
       expect(svc.releaseHold).toHaveBeenCalledWith('acc-1', 'h1');
       expect(c.holdToRelease).toBeNull();
+    });
+  });
+
+  describe('Customer card', () => {
+    it('shows the holder\'s customer number, not the name, as the number', () => {
+      const c = make();
+      expect(custSvc.get).toHaveBeenCalledWith(c.account!.customerId);
+      expect(c.customerNumber).toBe('CUST-000101');
+    });
+
+    it('shows no number when the customer cannot be read', () => {
+      custSvc.get.mockReturnValue(throwError(() => new Error('403')));
+      const c = make();
+      expect(c.customerNumber).toBeNull();
     });
   });
 

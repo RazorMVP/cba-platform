@@ -349,13 +349,13 @@
         <div class="card">
           <div class="card__header">Customer</div>
           <dl class="detail-list">
-            <dt>Customer ID</dt>
+            <dt>Account Holder</dt>
             <dd>
               <a [routerLink]="['/operations/customers', account.customerId]" class="link">
-                {{ account.customerName ?? account.customerId }}
+                {{ account.customerName ?? 'Open customer' }}
               </a>
             </dd>
-            <dt>Account Holder</dt><dd>{{ account.customerName ?? '—' }}</dd>
+            <dt>Customer Number</dt><dd>{{ customerNumber ?? '—' }}</dd>
           </dl>
         </div>
 

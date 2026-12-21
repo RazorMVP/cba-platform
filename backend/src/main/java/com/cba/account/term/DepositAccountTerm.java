@@ -112,4 +112,24 @@ public class DepositAccountTerm extends AuditableEntity {
     /** The rate the interest was paid at: the booked rate at maturity, the penal rate on pre-closure (3c). */
     @Column(name = "paid_rate", precision = 8, scale = 4)
     private BigDecimal paidRate;
+
+    // ── Recurring deposits (PR 3e) ──────────────────────────────────────────────────────────────────────────────
+    // Set together, for a RECURRING_DEPOSIT account only. Its principal is what has been paid in so far.
+
+    /** The amount due each period, fixed when the deposit opened. */
+    @Column(name = "instalment_amount", precision = 19, scale = 4)
+    private BigDecimal instalmentAmount;
+
+    /** An instalment falls due every recurringFrequency × recurringFrequencyType, copied from the product at opening. */
+    @Column(name = "recurring_frequency")
+    private Integer recurringFrequency;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "recurring_frequency_type", length = 10)
+    private LockInFrequencyType recurringFrequencyType;
+
+    /** A recurring deposit: paid in by instalments, interest earned on each payment from the day it arrived. */
+    public boolean isRecurring() {
+        return instalmentAmount != null;
+    }
 }

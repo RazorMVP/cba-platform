@@ -58,6 +58,7 @@ public class AccountService {
     private final GlobalConfigurationRepository globalConfigRepository;
     private final AccountGlPosting accountGlPosting;
     private final com.cba.account.term.DepositAccountTermRepository termRepository;
+    private final com.cba.account.term.RecurringDeposits recurringDeposits;
 
     @Transactional
     public AccountResponse openAccount(OpenAccountRequest request) {
@@ -97,7 +98,8 @@ public class AccountService {
                     "Product " + product.getName() + " opens " + product.getAccountType() + " accounts, not " + request.accountType());
         }
         DepositAccountTerm term = request.accountType() == AccountType.FIXED_DEPOSIT
-                ? newTerm(request, product, customer) : null;
+                ? newTerm(request, product, customer)
+                : request.accountType() == AccountType.RECURRING_DEPOSIT ? newRecurringTerm(request, product, customer) : null;
         account.setTermDeposit(term != null);
 
         Account saved = accountRepository.save(account);
@@ -114,7 +116,8 @@ public class AccountService {
                                 "accountType", request.accountType(), "currencyCode", productCurrency,
                                 "depositAmount", term.getPrincipal(), "bookedRate", term.getBookedRate(),
                                 "depositPeriod", term.getDepositPeriod(), "depositPeriodType", term.getDepositPeriodType(),
-                                "maturityInstruction", term.getMaturityInstruction()));
+                                "maturityInstruction", term.getMaturityInstruction(),
+                                "instalmentAmount", term.getInstalmentAmount()));
         eventPublisher.publishEvent(new AccountEvent(this, saved.getId(), AccountEvent.Type.OPENED));
 
         log.info("Account opened: {} for customer {}", saved.getAccountNumber(), customer.getExternalId());
@@ -145,6 +148,53 @@ public class AccountService {
         term.setMaturityTargetAccountId(target);
         term.setStatus(DepositAccountTerm.Status.PENDING);
         return term;
+    }
+
+    /**
+     * The term of a new recurring deposit (PR 3e, R2a): an instalment within the product's instalment range
+     * ({@code min/maxDepositAmount}), a term within its range, and an instruction that doesn't renew (R5a). The
+     * frequency is copied from the product, so a later product change never reshapes the schedule; the rate is
+     * booked now. Its principal starts as the first instalment, paid at activation.
+     */
+    private DepositAccountTerm newRecurringTerm(OpenAccountRequest request, DepositProduct product, Customer customer) {
+        if (product.getRecurringFrequency() == null || product.getRecurringFrequencyType() == null) {
+            throw CbaException.badRequest("RECURRING_FREQUENCY_REQUIRED",
+                    "Product " + product.getName() + " has no instalment frequency");
+        }
+        com.cba.deposit.AccountApplicationRules.requireAmountWithin(request.instalmentAmount(),
+                product.getMinDepositAmount(), product.getMaxDepositAmount(), "instalmentAmount");
+        com.cba.deposit.AccountApplicationRules.requireTermWithin(BankTime.today(),
+                request.depositPeriod() == null ? 0 : request.depositPeriod(), request.depositPeriodType(),
+                product.getMinDepositTerm() == null ? 0 : product.getMinDepositTerm(), product.getMinDepositTermType(),
+                product.getMaxDepositTerm(), product.getMaxDepositTermType());
+        UUID target = request.maturityTargetAccountId();
+        requireMaturityInstruction(request.maturityInstruction(), target, customer.getId(), product.getCurrencyCode(), true);
+        DepositAccountTerm term = new DepositAccountTerm();
+        term.setPrincipal(request.instalmentAmount());
+        term.setInstalmentAmount(request.instalmentAmount());
+        term.setRecurringFrequency(product.getRecurringFrequency());
+        term.setRecurringFrequencyType(product.getRecurringFrequencyType());
+        term.setBookedRate(product.getInterestRate() == null ? BigDecimal.ZERO : product.getInterestRate());
+        term.setDepositPeriod(request.depositPeriod());
+        term.setDepositPeriodType(request.depositPeriodType());
+        term.setMaturityInstruction(request.maturityInstruction());
+        term.setMaturityTargetAccountId(target);
+        term.setStatus(DepositAccountTerm.Status.PENDING);
+        return term;
+    }
+
+    /**
+     * A recurring deposit matures into HOLD or TRANSFER_TO_SAVINGS only (PR 3e, R5a): renewing one means a new
+     * schedule and a new standing arrangement, so the customer opens a new deposit instead.
+     */
+    public void requireMaturityInstruction(DepositAccountTerm.MaturityInstruction instruction, UUID target,
+                                           UUID customerId, String currency, boolean recurring) {
+        if (recurring && (instruction == DepositAccountTerm.MaturityInstruction.RENEW_PRINCIPAL
+                || instruction == DepositAccountTerm.MaturityInstruction.RENEW_PRINCIPAL_AND_INTEREST)) {
+            throw CbaException.badRequest("MATURITY_INSTRUCTION_NOT_ALLOWED",
+                    "A recurring deposit matures into HOLD or TRANSFER_TO_SAVINGS; open a new deposit to save again");
+        }
+        requireMaturityInstruction(instruction, target, customerId, currency);
     }
 
     /**
@@ -318,7 +368,8 @@ public class AccountService {
             throw CbaException.badRequest("ACCOUNT_NOT_ACTIVE",
                 "Account " + account.getAccountNumber() + " is " + account.getStatus());
         }
-        requireCreditUnrestricted(account);
+        DepositAccountTerm instalmentTerm = instalmentTermOrRequireUnlocked(account);
+        if (instalmentTerm != null) recurringDeposits.requireRoom(instalmentTerm, amount);
 
         BigDecimal before = account.getBalance();
         account.credit(amount);
@@ -331,7 +382,9 @@ public class AccountService {
         // a missing GL mapping rejects the deposit instead of leaving it unposted.
         accountGlPosting.postCashMovement(account, before, BankTime.today(),
             "Cash deposit " + account.getAccountNumber(), reference);
-        return toTransactionResponse(transactionRepository.save(tx));
+        Transaction saved = transactionRepository.save(tx);
+        if (instalmentTerm != null) recurringDeposits.record(instalmentTerm, amount, BankTime.today(), saved.getId());
+        return toTransactionResponse(saved);
     }
 
     @Transactional
@@ -462,11 +515,44 @@ public class AccountService {
         }
     }
 
-    /** A running term deposit takes no money in either: it was funded once, at activation (PR 3a, D5a). */
+    /**
+     * A running term deposit takes no money in either: a fixed deposit was funded once, at activation (PR 3a, D5a);
+     * a recurring deposit takes its instalments only, by {@code payInstalment}, a counter deposit or a transfer
+     * ({@link #instalmentTermOrRequireUnlocked}, PR 3e) — never a loan disbursement, refund or other sub-ledger credit.
+     */
     public void requireCreditUnrestricted(Account account) {
         if (termLocked(account)) {
-            throw CbaException.badRequest("TERM_DEPOSIT_LOCKED",
-                "Account " + account.getAccountNumber() + " is a term deposit: it takes no further deposits");
+            throw CbaException.badRequest("TERM_DEPOSIT_LOCKED", account.getAccountType() == AccountType.RECURRING_DEPOSIT
+                ? "Account " + account.getAccountNumber() + " is a recurring deposit: it takes its instalments only "
+                        + "(payInstalment, a deposit or a transfer)"
+                : "Account " + account.getAccountNumber() + " is a term deposit: it takes no further deposits");
+        }
+    }
+
+    /**
+     * The gate for money in through a counter deposit, teller cash or a transfer (PR 3e, R1a). A running recurring
+     * deposit takes its instalments here: its term is returned so the caller records the payment
+     * ({@link com.cba.account.term.RecurringDeposits#record}) once credited, in the same transaction — which also
+     * refuses more than the schedule still expects. Any other running term deposit is locked; other accounts pass.
+     */
+    public DepositAccountTerm instalmentTermOrRequireUnlocked(Account account) {
+        if (account.getAccountType() == AccountType.RECURRING_DEPOSIT && account.isTermDeposit()) {
+            DepositAccountTerm running = termRepository.findFirstByAccountIdAndStatusIn(account.getId(),
+                    List.of(DepositAccountTerm.Status.ACTIVE)).orElse(null);
+            if (running != null && running.isRecurring()) return running;
+        }
+        requireCreditUnrestricted(account);
+        return null;
+    }
+
+    /**
+     * Payment reversal (PR 3e): money paid into a running term deposit can't be pulled back out by reversing the
+     * payment — the term keeps the instalment and its interest; the customer closes the deposit early instead.
+     */
+    public void requireTermNotRunning(Account account) {
+        if (termLocked(account)) {
+            throw CbaException.badRequest("TERM_DEPOSIT_LOCKED", "Account " + account.getAccountNumber()
+                    + " is a running term deposit: a payment into it can't be reversed; close the deposit early instead");
         }
     }
 
@@ -1130,15 +1216,26 @@ public class AccountService {
             p.isAllowOverdraft(), p.getOverdraftLimit(), p.getMinimumBalance(),
             lockinExpiry,
             a.isTermDeposit() ? termRepository.findFirstByAccountIdOrderByCreatedAtDesc(a.getId())
-                    .map(AccountService::toTermResponse).orElse(null) : null
+                    .map(this::toTermResponse).orElse(null) : null
         );
     }
 
-    static AccountResponse.Term toTermResponse(DepositAccountTerm t) {
+    AccountResponse.Term toTermResponse(DepositAccountTerm t) {
+        com.cba.account.term.RecurringDeposits.Schedule rd = null;
+        if (t.isRecurring()) {
+            // An ended term is measured on the day it ended: instalments after a pre-closure were never owed.
+            LocalDate on = t.getClosedOn() != null && t.getClosedOn().isBefore(BankTime.today()) ? t.getClosedOn() : BankTime.today();
+            rd = recurringDeposits.schedule(t, on);
+        }
         return new AccountResponse.Term(t.getStatus().name(), t.getPrincipal(), t.getBookedRate(),
                 t.getDepositPeriod(), t.getDepositPeriodType().name(), t.getStartDate(), t.getMaturityDate(),
                 t.getMaturityInstruction().name(), t.getMaturityTargetAccountId(), t.getInterestAccrued(),
-                t.getInterestAccruedThrough(), t.getRenewalCount(), t.getClosedOn(), t.getPaidRate());
+                t.getInterestAccruedThrough(), t.getRenewalCount(), t.getClosedOn(), t.getPaidRate(),
+                t.getInstalmentAmount(), t.getRecurringFrequency(),
+                t.getRecurringFrequencyType() == null ? null : t.getRecurringFrequencyType().name(),
+                rd == null ? null : rd.instalmentsTotal(), rd == null ? null : rd.instalmentsPaid(),
+                rd == null ? null : rd.instalmentsMissed(), rd == null ? null : rd.amountOverdue(),
+                rd == null ? null : rd.nextDueDate(), rd == null ? null : rd.totalPaidIn());
     }
 
     private AccountHoldResponse toHoldResponse(AccountHold h) {

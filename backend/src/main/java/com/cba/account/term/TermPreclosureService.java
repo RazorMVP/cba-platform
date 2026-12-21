@@ -154,8 +154,10 @@ public class TermPreclosureService {
     private PreclosureQuote quoteFor(Account deposit, DepositAccountTerm term, LocalDate on) {
         BigDecimal reduction = deposit.getProduct().getPreClosureRateReduction();
         BigDecimal penalRate = term.getBookedRate().subtract(reduction == null ? BigDecimal.ZERO : reduction).max(BigDecimal.ZERO);
-        BigDecimal atBooked = TermDepositService.interestFor(term, on);
-        BigDecimal paid = TermDepositService.interestFor(term, penalRate, on);
+        // A recurring deposit earns on each payment from the day it arrived (PR 3e); a fixed one on its principal.
+        List<TermDepositContribution> contributions = termDepositService.contributionsOf(term);
+        BigDecimal atBooked = TermDepositService.interestFor(term, term.getBookedRate(), on, contributions);
+        BigDecimal paid = TermDepositService.interestFor(term, penalRate, on, contributions);
         BigDecimal tax = payouts.withholdingTax(deposit, paid);
         return new PreclosureQuote(on, ChronoUnit.DAYS.between(term.getStartDate(), on), term.getPrincipal(),
                 term.getBookedRate(), penalRate, atBooked, paid, atBooked.subtract(paid), tax,

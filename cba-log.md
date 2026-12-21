@@ -57,6 +57,42 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 137) — 2026-12-21
+**GL posting PR 3e — recurring deposits on the deposit-account engine: instalments, a derived schedule, interest on each payment.**
+
+Plan `docs/plans/2026-12-21-gl-pr3e-recurring-deposits.md` (R1a–R6a; PR 3 plan D6a). Before 3e a recurring deposit couldn't be opened: there was no `RECURRING_DEPOSIT` account type, and the old module has answered 410 since A.2. Commit A pinned that (`RecurringDepositIT.cannotOpen`, passing on main); commit B builds it. Backend only — the screens are 3e-2 (R6a).
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `V81__recurring_deposits.sql` | Product `recurring_frequency` + type; term `instalment_amount`, `recurring_frequency` + type (set together, CHECK); NEW `term_deposit_contributions` (term, paid_on, amount, transaction); `RCD` number sequence; demo "Monthly Savings Plan" (USD, 6 %, 50–10,000 a month, 6–24 months, 2 points off on pre-closure) |
+| `AccountType`, `DepositAccountType`, `TransactionType` | `RECURRING_DEPOSIT` (`RCD`); `RECURRING_DEPOSIT_INSTALMENT` |
+| `product/*` | `recurringFrequency` / `recurringFrequencyType` on entity, request, response; `ProductService.applyDepositTerm`: term fields for FIXED_DEPOSIT and RECURRING_DEPOSIT, frequency required for RD (`RECURRING_FREQUENCY_REQUIRED`, YEARS refused), refused elsewhere (`FREQUENCY_ONLY_FOR_RECURRING_DEPOSIT`) |
+| `AccountService` | `newRecurringTerm` (instalment within range, term, HOLD/TRANSFER only — `MATURITY_INSTRUCTION_NOT_ALLOWED`, frequency copied); `instalmentTermOrRequireUnlocked` (the money-in gate for deposit and transfer); `requireTermNotRunning` (reversals); `deposit` records the payment; `Term` response gains the instalment summary |
+| `OpenAccountRequest` | `instalmentAmount` (the 9-argument fixed-deposit constructor kept) |
+| NEW `account.term.RecurringDeposits`, `TermDepositContribution(+Repository)` | Schedule from the start date and the frequency; paid / missed / due derived from the total paid in, oldest first; `requireRoom` (`EXCEEDS_SCHEDULE`), `record` (contribution + principal = paid in) |
+| `TermDepositService` | Activation's funding moved into `fund()` (shared); `payInstalment`; `schedule`; `interestFor` with contributions (Σ each payment from its date, rounded once) — a fixed deposit has none and keeps its formula; `changeMaturityInstruction` refuses renewals for RD |
+| `TermPreclosureService`, `TermMaturityService` | Quote per contribution; maturity refuses an RD renewal defensively (falls back to HOLD) |
+| `PaymentService` | A transfer into a running RD is an instalment (room checked on the credited amount, recorded with the credit); **`reversePayment` refuses when the destination is a running term deposit** |
+| `AccountController` | `?command=payInstalment` (`AccountCommandRequest.amount`); NEW `GET /{id}/term/schedule` |
+| `Fixed/RecurringDepositAccountController` | 410 messages point at `POST /api/v1/accounts` (codes unchanged) |
+| Tests | `RecurringDepositIT` (8): opening rules + `001-RCD-`; product rules; instalments by command, counter deposit and transfer, `EXCEEDS_SCHEDULE`, withdraw / transfer out / reversal locked, schedule; till instalment (cashier's own till, `created_by`); missed instalments with the clock moved, late payment settles the oldest; accrual per payment 1.6603 (hand-computed), rerun 0; pre-closure quote 5.4411 / 3.6274 / WHT 0.36 / payout 253.2674 = what the target receives; maturity HOLD 105.40 and TRANSFER (closed). `RecurringDepositsTest` (4): month ends (31 Jan → 28 Feb, 31 Mar; leap year), frequencies, statuses, paid ahead |
+| Docs | api-reference (opening, product fields, payInstalment, schedule, reversal rule, 410 rows, matrix), Postman (+ "Pay Recurring Deposit Instalment", "Recurring Deposit Schedule", Open Account note), docs-site copies, CLAUDE.md (backend row, Account module, module 20), backlog item 25, plans README (3d row filled, 3e row) |
+
+#### Key Patterns / Decisions
+- **R4a — interest on each payment from the day it arrived:** a recurring deposit is still a liability at amortised cost (IFRS 9 §4.2.1); its interest is an expense of each day the money is held (Appendix A), so the instalment schedule never earns interest — only money received does. Accrual, the pre-closure quote and maturity share one formula; the nightly recompute from the contributions keeps a rerun a no-op.
+- **R3a — missed instalments derived, never stored** (as overdue loan instalments are): no CoB job, no stale flag after a late payment.
+- **R1a — instalments by the ordinary money-in paths too:** one gate (`instalmentTermOrRequireUnlocked`) lets a counter deposit, teller cash or a transfer (and so a standing order — the automatic monthly debit) in, records it, and keeps the cap; sub-ledger credits (loan disbursement, refunds) stay refused.
+- **Found and fixed:** `reversePayment` never checked the term lock. Nothing could pay into a running fixed deposit, so it never mattered; with instalments arriving by transfer, reversing one would have pulled money out of a locked deposit and left its contribution behind.
+- The frequency is copied to the term at opening, so editing the product never reshapes a running schedule (beyond the plan's list; noted in the PR).
+- To confirm with finance (not a blocker): whether CBN returns report recurring deposits as time deposits (2002, the default through the term mapping) or savings — the product's GL link makes it a setting.
+
+#### Build Verification
+- Backend `./mvnw clean verify -Pfull-integration -Dupdate.api.snapshot=true`: **1348/1348**, coverage met, SpotBugs 0. Snapshot (regenerated after the 410 text change): `RECURRING_DEPOSIT` in the account/product enums, `instalmentAmount`, product frequency, `AccountCommandRequest.amount`, the term summary, `Schedule` / `Instalment`, the schedule endpoint — additive only.
+
+#### Gate
+- Endpoint surface: NEW `GET /api/v1/accounts/{id}/term/schedule`, NEW command `payInstalment`, new request/response fields. api-reference, Postman and their docs-site copies are updated.
+
 ### Session 125 (cont. 136) — 2026-12-21
 **GL posting PR 3d — term deposits on screen: product term rules, opening, funding, the term card, change instruction, close early.**
 

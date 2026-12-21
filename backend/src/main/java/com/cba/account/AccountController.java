@@ -46,10 +46,12 @@ public class AccountController {
 
     /**
      * Body of {@code POST /accounts/{id}?command=}: {@code activate} of a term deposit takes exactly one of
-     * {@code fundingAccountId} / {@code tellerSessionId}; {@code prematureClose} takes {@code reason} and optionally
+     * {@code fundingAccountId} / {@code tellerSessionId}; {@code payInstalment} (recurring deposit) takes the same and
+     * optionally {@code amount} (default one instalment); {@code prematureClose} takes {@code reason} and optionally
      * {@code targetAccountId}. Other commands take no body.
      */
-    public record AccountCommandRequest(UUID fundingAccountId, UUID tellerSessionId, UUID targetAccountId, String reason) {}
+    public record AccountCommandRequest(UUID fundingAccountId, UUID tellerSessionId, UUID targetAccountId, String reason,
+                                        BigDecimal amount) {}
 
     @GetMapping("/template")
     @PreAuthorize("hasAnyRole('ADMIN', 'TELLER')")
@@ -107,7 +109,7 @@ public class AccountController {
 
     @PostMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'TELLER')")
-    @Operation(summary = "Execute account lifecycle command (approve, activate, reject, reactivate, postInterest, prematureClose)")
+    @Operation(summary = "Execute account lifecycle command (approve, activate, reject, reactivate, postInterest, payInstalment, prematureClose)")
     public ResponseEntity<ApiResponse<AccountResponse>> executeCommand(
             @PathVariable UUID id,
             @RequestParam String command,
@@ -115,6 +117,8 @@ public class AccountController {
                     "activate a term deposit: exactly one of fundingAccountId (the customer's own account, same currency) "
                     + "or tellerSessionId (cash at an open till). prematureClose: reason (required) and targetAccountId "
                     + "(optional — the customer's account the money goes to; without it the money stays in the deposit). "
+                    + "payInstalment (recurring deposit): exactly one of fundingAccountId or tellerSessionId, and amount "
+                    + "(optional, default one instalment; no more than the schedule still expects). "
                     + "Other commands take no body")
             @RequestBody(required = false) AccountCommandRequest body,
             org.springframework.security.core.Authentication auth) {
@@ -123,6 +127,9 @@ public class AccountController {
             case "approve"      -> accountService.approveAccount(id);
             case "activate"     -> termDepositService.activate(id, body == null ? null
                     : new com.cba.account.term.TermDepositService.ActivateRequest(body.fundingAccountId(), body.tellerSessionId()), actor);
+            case "payinstalment" -> termDepositService.payInstalment(id, body == null ? null
+                    : new com.cba.account.term.TermDepositService.PayInstalmentRequest(body.amount(), body.fundingAccountId(),
+                            body.tellerSessionId()), actor);
             case "prematureclose" -> termPreclosureService.preclose(id, body == null ? null
                     : new com.cba.account.term.TermPreclosureService.PrecloseRequest(body.targetAccountId(), body.reason()), actor);
             case "reject"       -> accountService.rejectAccount(id);
@@ -142,6 +149,15 @@ public class AccountController {
             @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(
                     iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate date) {
         return ResponseEntity.ok(ApiResponse.ok(termPreclosureService.quote(id, date)));
+    }
+
+    @GetMapping("/{id}/term/schedule")
+    @PreAuthorize("hasAnyRole('ADMIN','TELLER') or (hasRole('CUSTOMER') and @customerAccess.isAccountOwner(#id))")
+    @Operation(summary = "A recurring deposit's instalments: due date, amount, paid and status (PAID, PARTLY_PAID, "
+            + "MISSED, DUE, UPCOMING — derived from the total paid in, oldest first)")
+    public ResponseEntity<ApiResponse<com.cba.account.term.RecurringDeposits.Schedule>> instalmentSchedule(
+            @PathVariable UUID id) {
+        return ResponseEntity.ok(ApiResponse.ok(termDepositService.schedule(id)));
     }
 
     @PutMapping("/{id}/term/maturity-instruction")

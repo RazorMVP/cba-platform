@@ -8,5 +8,7 @@ package com.cba.product;
 public enum DepositAccountType {
     SAVINGS,
     CHECKING,
-    FIXED_DEPOSIT
+    FIXED_DEPOSIT,
+    /** A term deposit paid in by instalments (PR 3e): instalment range, frequency, term range. */
+    RECURRING_DEPOSIT
 }

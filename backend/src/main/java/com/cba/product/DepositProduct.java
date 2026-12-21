@@ -109,6 +109,16 @@ public class DepositProduct extends AuditableEntity {
     @Column(name = "pre_closure_rate_reduction", precision = 8, scale = 4)
     private BigDecimal preClosureRateReduction;
 
+    // ── Instalments (RECURRING_DEPOSIT products, PR 3e) ──────────────
+    // An instalment falls due every recurringFrequency × recurringFrequencyType; min/maxDepositAmount is its range.
+
+    @Column(name = "recurring_frequency")
+    private Integer recurringFrequency;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "recurring_frequency_type", length = 10)
+    private LockInFrequencyType recurringFrequencyType;
+
     // ── Withdrawal settings ──────────────────────────────────────────
 
     @Column(name = "withdrawal_fee_for_transfers", nullable = false)

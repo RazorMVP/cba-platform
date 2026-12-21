@@ -39,13 +39,13 @@ public class FixedDepositAccountController {
 
     @Operation(summary = "No longer opens new applications — 410 OPEN_AS_FIXED_DEPOSIT_ACCOUNT",
             description = "A.2 (decision D3a): term deposits run on the deposit-account engine, not this module. "
-                    + "New fixed deposits are opened as deposit accounts: POST /api/v1/accounts with a FIXED_DEPOSIT deposit product. Their term and maturity are added in GL posting PR 3. "
+                    + "New fixed deposits are opened as deposit accounts: POST /api/v1/accounts with a FIXED_DEPOSIT deposit product (term, maturity and pre-closure: GL posting PR 3a–3c). "
                     + "Applications already submitted can still be read and decided (approve | reject).")
     @PostMapping
     @PreAuthorize("hasAnyRole('ADMIN','TELLER')")
     public ApiResponse<Void> submit() {
         throw new CbaException("OPEN_AS_FIXED_DEPOSIT_ACCOUNT",
-                "New fixed deposits are opened as deposit accounts: POST /api/v1/accounts with a FIXED_DEPOSIT deposit product. Their term and maturity are added in GL posting PR 3.",
+                "New fixed deposits are opened as deposit accounts: POST /api/v1/accounts with a FIXED_DEPOSIT deposit product.",
                 HttpStatus.GONE);
     }
 

@@ -39,13 +39,13 @@ public class RecurringDepositAccountController {
 
     @Operation(summary = "No longer opens new applications — 410 RECURRING_DEPOSIT_NOT_AVAILABLE",
             description = "A.2 (decision D3a): term deposits run on the deposit-account engine, not this module. "
-                    + "New recurring deposits are not taken until they move to deposit accounts (a RECURRING_DEPOSIT account type, GL posting PR 3). "
+                    + "New recurring deposits are opened as deposit accounts: POST /api/v1/accounts with a RECURRING_DEPOSIT deposit product (GL posting PR 3e). "
                     + "Applications already submitted can still be read and decided (approve | reject).")
     @PostMapping
     @PreAuthorize("hasAnyRole('ADMIN','TELLER')")
     public ApiResponse<Void> submit() {
         throw new CbaException("RECURRING_DEPOSIT_NOT_AVAILABLE",
-                "New recurring deposits are not taken until they move to deposit accounts (a RECURRING_DEPOSIT account type, GL posting PR 3).",
+                "New recurring deposits are opened as deposit accounts: POST /api/v1/accounts with a RECURRING_DEPOSIT deposit product.",
                 HttpStatus.GONE);
     }
 

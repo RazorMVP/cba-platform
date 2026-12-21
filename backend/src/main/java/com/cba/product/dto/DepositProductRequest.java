@@ -88,5 +88,10 @@ public record DepositProductRequest(
         @DecimalMin("0.00") BigDecimal minDepositAmount,
         @DecimalMin("0.00") BigDecimal maxDepositAmount,
         /** Percentage points off the booked rate on pre-closure. */
-        @DecimalMin("0.00") @DecimalMax("100.00") BigDecimal preClosureRateReduction
+        @DecimalMin("0.00") @DecimalMax("100.00") BigDecimal preClosureRateReduction,
+
+        // ── Instalments (RECURRING_DEPOSIT products only, PR 3e) ─────
+        /** An instalment falls due every recurringFrequency × recurringFrequencyType (DAYS, WEEKS or MONTHS). */
+        @Min(1) Integer recurringFrequency,
+        LockInFrequencyType recurringFrequencyType
 ) {}

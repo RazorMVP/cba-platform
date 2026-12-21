@@ -58,6 +58,7 @@ public class PaymentService {
     private final com.cba.payment.gateway.ExternalPaymentGateway externalPaymentGateway;
     private final com.cba.account.AccountGlPosting accountGlPosting;
     private final com.cba.account.AccountService accountService;
+    private final com.cba.account.term.RecurringDeposits recurringDeposits;
 
     @Lazy
     @Autowired(required = false)
@@ -96,7 +97,9 @@ public class PaymentService {
         Account destination = first.getId().equals(request.destinationAccountId()) ? first : second;
 
         validateAccountForDebit(source);
-        validateAccountActive(destination);
+        // A running recurring deposit takes a transfer as an instalment (PR 3e, R1a) — a standing order is how a
+        // customer pays one automatically; any other running term deposit is locked.
+        com.cba.account.term.DepositAccountTerm instalmentTerm = validateAccountActive(destination);
 
         String srcCcy = source.getCurrencyCode();
         String dstCcy = destination.getCurrencyCode();
@@ -114,6 +117,7 @@ public class PaymentService {
         } else {
             creditAmount = request.amount();
         }
+        if (instalmentTerm != null) recurringDeposits.requireRoom(instalmentTerm, creditAmount);
 
         // Create payment record
         Payment payment = new Payment();
@@ -159,9 +163,12 @@ public class PaymentService {
         transactionRepository.save(Transaction.of(source, TransactionType.TRANSFER_DEBIT,
             request.amount(), source.getBalance(),
             "Transfer to " + destination.getAccountNumber(), ref, createdBy));
-        transactionRepository.save(Transaction.of(destination, TransactionType.TRANSFER_CREDIT,
+        Transaction destinationTx = transactionRepository.save(Transaction.of(destination, TransactionType.TRANSFER_CREDIT,
             creditAmount, destination.getBalance(),
             "Transfer from " + source.getAccountNumber(), ref, createdBy));
+        if (instalmentTerm != null) {
+            recurringDeposits.record(instalmentTerm, creditAmount, BankTime.today(), destinationTx.getId());
+        }
 
         payment.setStatus(PaymentStatus.COMPLETED);
         payment.setExecutedDate(Instant.now());
@@ -267,6 +274,9 @@ public class PaymentService {
         Account dst = accountRepository.findByIdWithLock(max(srcId, dstId)).orElseThrow();
         // Re-assign to correct roles
         if (!src.getId().equals(srcId)) { Account tmp = src; src = dst; dst = tmp; }
+        // An instalment paid by transfer into a recurring deposit stays there while the term runs (PR 3e): the
+        // reversal would take money out of a locked deposit and leave its recorded payment behind.
+        accountService.requireTermNotRunning(dst);
 
         // Swap: credit back source, debit destination, each in its own currency. A
         // cross-currency payment credited the destination its converted amount, so that
@@ -347,12 +357,13 @@ public class PaymentService {
         accountService.requireDebitUnrestricted(account);
     }
 
-    private void validateAccountActive(Account account) {
+    /** @return the running recurring deposit term the transfer pays an instalment into, or null (PR 3e) */
+    private com.cba.account.term.DepositAccountTerm validateAccountActive(Account account) {
         if (account.getStatus() != AccountStatus.ACTIVE) {
             throw CbaException.badRequest("ACCOUNT_NOT_ACTIVE",
                 "Destination account " + account.getAccountNumber() + " is not active");
         }
-        accountService.requireCreditUnrestricted(account);
+        return accountService.instalmentTermOrRequireUnlocked(account);
     }
 
     private UUID min(UUID a, UUID b) { return a.compareTo(b) <= 0 ? a : b; }

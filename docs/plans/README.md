@@ -45,7 +45,8 @@ Every change that goes through plan mode has its approved plan kept here, one fi
 | 2026-12-19 | [Open Banking reports every card amount in the card's real currency (C.3)](2026-12-19-c3-open-banking-card-currency.md) | #379 | `5eb9f25` |
 | 2026-12-19 | [Fixed deposit, recurring deposit and share accounts can be opened (A.1)](2026-12-19-a1-term-deposit-share-accounts.md) | #380 | `f131202` |
 | 2026-12-19 | [The bank's day in the backend and card-service (Z.1, Z.2), term deposits on the deposit-account engine (A.2), card-service without USD (C.4)](2026-12-19-z1-z2-bank-day-a2-c4.md) | #381, #382, #383, #389 | `c39a630`, `7149aa4`, `a8ac009`, #389 squash |
-| 2026-12-21 | [GL posting PR 3 — term deposits on the deposit-account engine (3a–3f)](2026-12-21-gl-pr3-term-deposits.md) | 3a: #391, 3b: #393, 3c: #394, 3d: this PR | `59a3060`, `6760ba4`, `f3964dc` |
+| 2026-12-21 | [GL posting PR 3 — term deposits on the deposit-account engine (3a–3f)](2026-12-21-gl-pr3-term-deposits.md) | 3a: #391, 3b: #393, 3c: #394, 3d: #395, 3e: this PR | `59a3060`, `6760ba4`, `f3964dc`, `e0a7272` |
 | 2026-12-21 | [T.2 — a till session belongs to its cashier](2026-12-21-t2-till-ownership.md) | #392 | `03f390b` |
+| 2026-12-21 | [GL posting PR 3e — recurring deposits on the deposit-account engine](2026-12-21-gl-pr3e-recurring-deposits.md) | this PR | — |
 
 **Not here:** work done without an approved plan, including the overdue fix (#150, `f3f22fe`) and everything before 2026-10-13. Plans from those sessions weren't kept. `cba-log.md` is the record for them.

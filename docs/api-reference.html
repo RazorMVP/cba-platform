@@ -434,7 +434,7 @@ X-Tenant-ID: default
 <table>
 <tr><th>Field</th><th>Type</th><th>Description</th></tr>
 <tr><td><code>accountNumber</code></td><td>String</td><td>Auto-generated: <code>{branch}-{type}-{seq}</code></td></tr>
-<tr><td><code>accountType</code></td><td>Enum</td><td>SAVINGS, CHECKING, FIXED_DEPOSIT</td></tr>
+<tr><td><code>accountType</code></td><td>Enum</td><td>SAVINGS, CHECKING, FIXED_DEPOSIT, RECURRING_DEPOSIT</td></tr>
 <tr><td><code>balance</code></td><td>Decimal(19,4)</td><td>Current available balance</td></tr>
 <tr><td><code>currencyCode</code></td><td>ISO 4217</td><td>Defaults to tenant base currency</td></tr>
 <tr><td><code>status</code></td><td>Enum</td><td>ACTIVE, DORMANT, CLOSED</td></tr>
@@ -914,6 +914,20 @@ Where:
     <pre>{ "customerId": "...", "productId": "&lt;FIXED_DEPOSIT product&gt;", "accountType": "FIXED_DEPOSIT",
   "depositAmount": 5000.00, "depositPeriod": 12, "depositPeriodType": "MONTHS", "maturityInstruction": "HOLD" }</pre>
     <p>The account opens <code>SUBMITTED</code> with balance 0 and a <code>term</code> block (<code>status: PENDING</code>, no start date). It is funded at activation (below).</p>
+    <h4>Recurring deposits (RECURRING_DEPOSIT products — PR 3e)</h4>
+    <p>A recurring deposit is a term deposit paid in by instalments. The same fields as a fixed deposit, except <code>instalmentAmount</code> instead of <code>depositAmount</code>:</p>
+    <table class="field-table">
+      <thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Description</th></tr></thead>
+      <tbody>
+        <tr><td><code>instalmentAmount</code></td><td>decimal</td><td>✓</td><td>The amount due each period, within the product's <code>min/maxDepositAmount</code> (<code>400 AMOUNT_OUT_OF_RANGE</code>)</td></tr>
+        <tr><td><code>depositPeriod</code> + <code>depositPeriodType</code></td><td>int + enum</td><td>✓</td><td>Term, within the product's range (<code>400 TERM_OUT_OF_RANGE</code>)</td></tr>
+        <tr><td><code>maturityInstruction</code></td><td>enum</td><td>✓</td><td><code>HOLD</code> | <code>TRANSFER_TO_SAVINGS</code> only — a renewal → <code>400 MATURITY_INSTRUCTION_NOT_ALLOWED</code> (open a new deposit to save again)</td></tr>
+        <tr><td><code>maturityTargetAccountId</code></td><td>UUID</td><td>for TRANSFER_TO_SAVINGS</td><td>As for a fixed deposit</td></tr>
+      </tbody>
+    </table>
+    <p>The frequency comes from the product and is copied to the account, so a later product change never reshapes the schedule. Instalments fall due on the start date (activation) and then every period, each date counted from the start (31 Jan monthly → 28/29 Feb, 31 Mar), while before maturity. Account numbers <code>001-RCD-nnnnnnn</code>. The money sits in <strong>2002 Time Deposits</strong>, as a fixed deposit's does.</p>
+    <pre>{ "customerId": "...", "productId": "&lt;RECURRING_DEPOSIT product&gt;", "accountType": "RECURRING_DEPOSIT",
+  "instalmentAmount": 100.00, "depositPeriod": 12, "depositPeriodType": "MONTHS", "maturityInstruction": "HOLD" }</pre>
   </div>
 </details>
 
@@ -997,7 +1011,7 @@ Where:
 <details class="endpoint">
   <summary>
     <span class="method post">POST</span>
-    <span class="endpoint-path">/api/v1/accounts/{id}?command=approve|activate|reject|reactivate|prematureClose</span>
+    <span class="endpoint-path">/api/v1/accounts/{id}?command=approve|activate|reject|reactivate|payInstalment|prematureClose</span>
     <span class="endpoint-summary">Execute account lifecycle command</span>
   </summary>
   <div class="endpoint-body">
@@ -1023,6 +1037,7 @@ Where:
             "closedOn": null, "paidRate": null } } }</pre>
     <p><strong>While the term runs</strong> no money moves in or out: deposit, withdraw, transfers (either side), teller cash, standing orders and card holds/debits answer <code>TERM_DEPOSIT_LOCKED</code> (card paths decline with that reason). Holds (liens) can still be placed. <code>?command=postInterest</code> and <code>GET /{id}/interest/calculate</code> → <code>400 TERM_DEPOSIT_INTEREST</code>: a term deposit's interest accrues nightly (<code>interestAccrualJob</code>) at the booked rate, DR 5002 Interest Expense / CR <strong>2003 Interest Payable on Deposits</strong>, and is paid at maturity by <code>termDepositMaturityJob</code> (below), or at the penal rate on pre-closure (<code>?command=prematureClose</code>). A running term deposit never becomes DORMANT.</p>
     <p><strong>Also fixed in PR 3a:</strong> transfers did not check a product's lock-in period (withdrawals did); they now apply the same rule (<code>ACCOUNT_IN_LOCKIN_PERIOD</code>).</p>
+    <p><strong>A recurring deposit (PR 3e)</strong> is activated the same way and the funding moves its <strong>first instalment</strong>. While its term runs it takes its instalments — by <code>?command=payInstalment</code>, a counter deposit, teller cash or a transfer (standing orders included) — and nothing else; money out is locked as for a fixed deposit. Reversing a payment into a running term deposit → <code>400 TERM_DEPOSIT_LOCKED</code> (it would take the instalment back out; close the deposit early instead).</p>
     <h4>At maturity (PR 3b)</h4>
     <p>The nightly <code>termDepositMaturityJob</code> (after interest accrual) takes every running term whose maturity date has come, one deposit per transaction:</p>
     <ol>
@@ -1101,6 +1116,47 @@ Where:
       <tr><td><code>409 TERM_NOT_RUNNING</code></td><td>already matured or pre-closed</td></tr>
     </table>
     <h4>Required Role</h4><p>ADMIN, TELLER — audited (<code>TERM_PRECLOSED</code> with the figures and <code>reasonId</code>)</p>
+  </div>
+</details>
+
+<details class="endpoint">
+  <summary class="endpoint-header">
+    <span class="method POST">POST</span>
+    <span class="endpoint-path">/api/v1/accounts/{id}?command=payInstalment</span>
+    <span class="endpoint-summary">Pay an instalment into a recurring deposit (PR 3e)</span>
+  </summary>
+  <div class="endpoint-body">
+    <pre>{ "fundingAccountId": "savings-uuid", "amount": 100.00 }</pre>
+    <p>Exactly one of <code>fundingAccountId</code> (the customer's own account, same currency, under the withdrawal rules) or <code>tellerSessionId</code> (cash at the signed-in cashier's own till) — <code>400 FUNDING_REQUIRED</code>. <code>amount</code> is optional: one instalment by default. Posts like activation (DR the source / CR 2002), transaction <code>RECURRING_DEPOSIT_INSTALMENT</code> on both sides. Returns the account with its <code>term</code>.</p>
+    <p>The total paid in settles instalments <strong>oldest first</strong>: a late payment clears the oldest missed instalment, anything beyond pays the next ones ahead. No more than the schedule still expects: <code>400 EXCEEDS_SCHEDULE</code> names what is left. A counter deposit or a transfer into the deposit counts the same way (and is refused the same way). Interest is earned on each payment from the day it arrived. Audited <code>INSTALMENT_PAID</code>.</p>
+    <table>
+      <tr><th>Error</th><th>When</th></tr>
+      <tr><td><code>400 NOT_A_RECURRING_DEPOSIT</code></td><td>another account type</td></tr>
+      <tr><td><code>400 EXCEEDS_SCHEDULE</code></td><td>more than instalments × amount − paid in</td></tr>
+      <tr><td><code>400 INVALID_AMOUNT</code></td><td>zero or negative</td></tr>
+      <tr><td><code>409 ACCOUNT_NOT_ACTIVE</code></td><td>the deposit is frozen, dormant or closed</td></tr>
+      <tr><td><code>409 TERM_NOT_RUNNING</code></td><td>not activated, matured or pre-closed</td></tr>
+      <tr><td><code>403 SESSION_NOT_OWNED</code> …</td><td>a till that isn't the signed-in cashier's (T.2)</td></tr>
+    </table>
+    <h4>Required Role</h4><p>ADMIN, TELLER</p>
+  </div>
+</details>
+
+<details class="endpoint">
+  <summary class="endpoint-header">
+    <span class="method GET">GET</span>
+    <span class="endpoint-path">/api/v1/accounts/{id}/term/schedule</span>
+    <span class="endpoint-summary">A recurring deposit's instalments (PR 3e)</span>
+  </summary>
+  <div class="endpoint-body">
+    <p>Every instalment with its due date, amount, what has been paid against it and a status, all <strong>derived on each read</strong> from the total paid in (never stored): <code>PAID</code>; <code>MISSED</code> — due date passed, not fully paid (no penalty, no closure); <code>DUE</code> — due today; <code>PARTLY_PAID</code> — part paid ahead; <code>UPCOMING</code>. Before activation the dates are projected from today; after a pre-closure the schedule is read as of the closing day.</p>
+<pre>{ "data": { "instalmentAmount": 100.0000, "recurringFrequency": 1, "recurringFrequencyType": "MONTHS",
+  "instalmentsTotal": 12, "instalmentsPaid": 2, "instalmentsMissed": 1, "amountOverdue": 100.0000,
+  "nextDueDate": "2027-03-21", "totalPaidIn": 200.0000, "remaining": 1000.0000,
+  "instalments": [ { "number": 1, "dueDate": "2026-12-21", "amount": 100.0000, "paid": 100.0000, "status": "PAID" },
+                   { "number": 3, "dueDate": "2027-02-21", "amount": 100.0000, "paid": 0, "status": "MISSED" }, … ] } }</pre>
+    <p>The account's <code>term</code> block carries the same summary: <code>instalmentAmount</code>, <code>recurringFrequency</code>, <code>recurringFrequencyType</code>, <code>instalmentsTotal</code>, <code>instalmentsPaid</code>, <code>instalmentsMissed</code>, <code>amountOverdue</code>, <code>nextDueDate</code>, <code>totalPaidIn</code> (all null for a fixed deposit); its <code>principal</code> is what has been paid in. <code>400 NOT_A_RECURRING_DEPOSIT</code>.</p>
+    <h4>Required Role</h4><p>ADMIN, TELLER, or the CUSTOMER who owns the account</p>
   </div>
 </details>
 
@@ -1962,7 +2018,7 @@ X-Gateway-Signature: sha256=&lt;hex(HMAC-SHA256(secret, timestamp + "." + rawBod
         <tr><td><code>name</code></td><td>string(100)</td><td>✓</td><td>Full product name</td></tr>
         <tr><td><code>shortName</code></td><td>string(4)</td><td>✓</td><td>Unique short code, auto-uppercased</td></tr>
         <tr><td><code>description</code></td><td>string</td><td></td><td>Free-text description</td></tr>
-        <tr><td><code>accountType</code></td><td>enum</td><td>✓</td><td><code>SAVINGS</code> | <code>CHECKING</code> | <code>FIXED_DEPOSIT</code></td></tr>
+        <tr><td><code>accountType</code></td><td>enum</td><td>✓</td><td><code>SAVINGS</code> | <code>CHECKING</code> | <code>FIXED_DEPOSIT</code> | <code>RECURRING_DEPOSIT</code></td></tr>
         <tr><td><code>currencyCode</code></td><td>string(3)</td><td></td><td>ISO 4217 (default USD)</td></tr>
         <tr><td colspan="4" style="background:#f8f9fa;font-weight:600">Balance</td></tr>
         <tr><td><code>minimumBalance</code></td><td>decimal ≥ 0</td><td></td><td>Minimum balance to keep account open (default 0)</td></tr>
@@ -2000,6 +2056,8 @@ X-Gateway-Signature: sha256=&lt;hex(HMAC-SHA256(secret, timestamp + "." + rawBod
         <tr><td><code>minDepositTerm</code> / <code>maxDepositTerm</code></td><td>int ≥ 1</td><td></td><td>Shortest / longest term a deposit may run; each with its <code>…Type</code> (<code>DAYS</code> | <code>WEEKS</code> | <code>MONTHS</code> | <code>YEARS</code>). Terms are compared by the date they end, so 30 DAYS vs 1 MONTH depends on the month. Minimum after maximum → <code>400 INVALID_TERM_RANGE</code></td></tr>
         <tr><td><code>minDepositAmount</code> / <code>maxDepositAmount</code></td><td>decimal ≥ 0</td><td></td><td>Smallest / largest principal, in the product's currency. Minimum above maximum → <code>400 INVALID_AMOUNT_RANGE</code></td></tr>
         <tr><td><code>preClosureRateReduction</code></td><td>decimal 0–100</td><td></td><td>Percentage points taken off the booked rate if the customer closes the deposit early (floored at 0; principal is never reduced)</td></tr>
+        <tr><td colspan="4" style="background:#f8f9fa;font-weight:600">Instalments (RECURRING_DEPOSIT products — PR 3e; the term fields above apply too, <code>min/maxDepositAmount</code> being the instalment range)</td></tr>
+        <tr><td><code>recurringFrequency</code> + <code>recurringFrequencyType</code></td><td>int ≥ 1 + enum</td><td>for RECURRING_DEPOSIT</td><td>An instalment falls due every N <code>DAYS</code> | <code>WEEKS</code> | <code>MONTHS</code>. Missing, or <code>YEARS</code> → <code>400 RECURRING_FREQUENCY_REQUIRED</code>; on any other product type → <code>400 FREQUENCY_ONLY_FOR_RECURRING_DEPOSIT</code></td></tr>
         <tr><td colspan="4">Any term field on a SAVINGS or CHECKING product → <code>400 TERM_ONLY_FOR_FIXED_DEPOSIT</code>.</td></tr>
       </tbody>
     </table>
@@ -2677,11 +2735,11 @@ POST /api/v1/fixeddepositaccounts/{id}?command=activate
 <tr><td>POST</td><td>/api/v1/recurringdepositproducts</td><td>Create RD product</td><td>ADMIN</td></tr>
 <tr><td>GET</td><td>/api/v1/recurringdepositaccounts</td><td>List RD accounts (<code>?customerId=</code>)</td><td>ADMIN, TELLER; CUSTOMER own</td></tr>
 <tr><td>GET</td><td>/api/v1/recurringdepositaccounts/{id}</td><td>Get an RD account</td><td>ADMIN, TELLER; CUSTOMER own</td></tr>
-<tr><td>POST</td><td>/api/v1/recurringdepositaccounts</td><td><code>410 RECURRING_DEPOSIT_NOT_AVAILABLE</code> — no new applications (A.2) until recurring deposits move to deposit accounts (GL posting PR 3)</td><td>ADMIN, TELLER</td></tr>
+<tr><td>POST</td><td>/api/v1/recurringdepositaccounts</td><td><code>410 RECURRING_DEPOSIT_NOT_AVAILABLE</code> — no new applications (A.2); open a <code>RECURRING_DEPOSIT</code> deposit account instead (PR 3e)</td><td>ADMIN, TELLER</td></tr>
 <tr><td>POST</td><td>/api/v1/recurringdepositaccounts/{id}?command=approve|reject</td><td>Decide a SUBMITTED application</td><td>ADMIN, TELLER</td></tr>
 <tr><td>POST</td><td>/api/v1/recurringdepositaccounts/{id}?command=activate|mature|prematureClose</td><td><code>501 NOT_BUILT_YET</code> — moves money (GL posting PR 3)</td><td>ADMIN, TELLER</td></tr>
 </table>
-<p><strong>No new applications (A.2, 2026-12-19, decision D3a).</strong> Like fixed deposits, recurring deposits will run on the deposit-account engine (a <code>RECURRING_DEPOSIT</code> account type, GL posting PR 3). Until then <code>POST /api/v1/recurringdepositaccounts</code> answers <code>410 RECURRING_DEPOSIT_NOT_AVAILABLE</code> whatever the body; applications already submitted can still be listed, read and decided.</p>
+<p><strong>No new applications (A.2, 2026-12-19, decision D3a).</strong> Like fixed deposits, recurring deposits run on the deposit-account engine: since GL posting PR 3e they are opened with <code>POST /api/v1/accounts</code> on a <code>RECURRING_DEPOSIT</code> deposit product. <code>POST /api/v1/recurringdepositaccounts</code> answers <code>410 RECURRING_DEPOSIT_NOT_AVAILABLE</code> whatever the body; applications already submitted can still be listed, read and decided (the module goes in PR 3f).</p>
 <p><strong>Accounts (A.1, 2026-12-19).</strong> Until A.1 no recurring deposit account could be opened (every submission was a 500) and the endpoints returned the stored record with its customer. A.1 then:</p>
 <ul>
 <li><strong>Submit</strong> (A.1 only — replaced by the 410 above) gave the account a number from a database sequence (<code>001-RD-0000001</code>), the product's currency and its nominal rate; the instalment (<code>mandatoryRecommendedDepositAmount</code>) must be within the product's minimum and maximum deposit amount (<code>AMOUNT_OUT_OF_RANGE</code>) and the term within its terms (<code>TERM_OUT_OF_RANGE</code>). It is refused with <code>400</code> when the customer hasn't completed KYC (<code>CUSTOMER_NOT_KYC_ACTIVE</code>) or the product is inactive (<code>PRODUCT_INACTIVE</code>). A missing required field is <code>400 VALIDATION_ERROR</code>; an unknown <code>depositPeriodType</code> is <code>400 INVALID_FIELD</code>.</li>
@@ -3781,6 +3839,8 @@ V59 seeds placeholders: stage 1 0–30 days 2%, stage 2 31–90 20%, stage 3 91+
 <tr><td>PUT</td><td>/api/v1/accounts/{id}/term/maturity-instruction</td><td>Change a term deposit's maturity instruction, up to the day before maturity (PR 3b)</td><td>ADMIN, TELLER</td></tr>
 <tr><td>GET</td><td>/api/v1/accounts/{id}/term/preclosure-quote</td><td>What closing a term deposit early would pay (PR 3c)</td><td>ADMIN, TELLER, CUSTOMER (own)</td></tr>
 <tr><td>POST</td><td>/api/v1/accounts/{id}?command=prematureClose</td><td>Close a term deposit early at the penal rate; principal paid in full (PR 3c)</td><td>ADMIN, TELLER</td></tr>
+<tr><td>POST</td><td>/api/v1/accounts/{id}?command=payInstalment</td><td>Pay an instalment into a recurring deposit from the customer's own account or a till (PR 3e)</td><td>ADMIN, TELLER</td></tr>
+<tr><td>GET</td><td>/api/v1/accounts/{id}/term/schedule</td><td>A recurring deposit's instalments: paid, missed, due, upcoming (PR 3e)</td><td>ADMIN, TELLER, CUSTOMER (own)</td></tr>
 <tr><td>POST</td><td>/api/v1/accounts/{id}/deposit</td><td>Teller deposit — creates immutable Transaction ledger record</td><td>ADMIN, TELLER</td></tr>
 <tr><td>POST</td><td>/api/v1/accounts/{id}/withdraw</td><td>Teller withdrawal — enforces minimum balance rule</td><td>ADMIN, TELLER</td></tr>
 <tr><td>GET</td><td>/api/v1/accounts/{id}/transactions</td><td>Transaction ledger (paginated)</td><td>ADMIN, TELLER, CUSTOMER</td></tr>

@@ -63,7 +63,11 @@ public record DepositProductResponse(
         LockInFrequencyType maxDepositTermType,
         BigDecimal minDepositAmount,
         BigDecimal maxDepositAmount,
-        BigDecimal preClosureRateReduction
+        BigDecimal preClosureRateReduction,
+
+        // Instalments (RECURRING_DEPOSIT products, PR 3e)
+        Integer recurringFrequency,
+        LockInFrequencyType recurringFrequencyType
 ) {
     public record GlAccountRef(UUID id, String glCode, String name) {
         public static GlAccountRef of(GlAccount a) {
@@ -102,7 +106,8 @@ public record DepositProductResponse(
                 p.getMinDepositTerm(), p.getMinDepositTermType(),
                 p.getMaxDepositTerm(), p.getMaxDepositTermType(),
                 p.getMinDepositAmount(), p.getMaxDepositAmount(),
-                p.getPreClosureRateReduction()
+                p.getPreClosureRateReduction(),
+                p.getRecurringFrequency(), p.getRecurringFrequencyType()
         );
     }
 }

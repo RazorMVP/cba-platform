@@ -45,6 +45,11 @@
       "key": "domesticPaymentId",
       "value": "",
       "description": "PISP payment id"
+    },
+    {
+      "key": "recurringDepositId",
+      "value": "",
+      "type": "string"
     }
   ],
   "auth": {
@@ -2047,7 +2052,7 @@
                 "accounts"
               ]
             },
-            "description": "Open a new account for a customer. The account type and interest configuration is inherited from the linked deposit product.\n\n**Currency (C.1):** the account is in its deposit product's currency. `currencyCode` is optional; when sent it must equal the product's \u2192 else 400 CURRENCY_MISMATCH (not ISO 4217 \u2192 400 INVALID_CURRENCY).\n\n`accountType` must equal the product's account type \u2192 else 400 ACCOUNT_TYPE_MISMATCH (PR 3a). For a FIXED_DEPOSIT product use **Open Term Deposit**.",
+            "description": "Open a new account for a customer. The account type and interest configuration is inherited from the linked deposit product.\n\n**Currency (C.1):** the account is in its deposit product's currency. `currencyCode` is optional; when sent it must equal the product's \u2192 else 400 CURRENCY_MISMATCH (not ISO 4217 \u2192 400 INVALID_CURRENCY).\n\n`accountType` must equal the product's account type \u2192 else 400 ACCOUNT_TYPE_MISMATCH (PR 3a). For a FIXED_DEPOSIT product use **Open Term Deposit**. PR 3e: a RECURRING_DEPOSIT account (on a RECURRING_DEPOSIT product) takes instalmentAmount (within the product's min/maxDepositAmount) instead of depositAmount, depositPeriod + depositPeriodType, and maturityInstruction HOLD or TRANSFER_TO_SAVINGS (a renewal \u2192 400 MATURITY_INSTRUCTION_NOT_ALLOWED); account numbers 001-RCD-nnnnnnn.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"customerId\": \"{{customerId}}\",\n  \"productId\": \"{{productId}}\",\n  \"accountType\": \"SAVINGS\",\n  \"currencyCode\": \"USD\",\n  \"openingBalance\": \"1000.00\"\n}",
@@ -2578,7 +2583,7 @@
                 "accounts"
               ]
             },
-            "description": "PR 3a. Opens a term deposit on a FIXED_DEPOSIT deposit product. Principal (`depositAmount`) and term (`depositPeriod` + `depositPeriodType` DAYS|WEEKS|MONTHS|YEARS) must fall within the product's ranges (400 AMOUNT_OUT_OF_RANGE / TERM_OUT_OF_RANGE; terms compared by the date they end). `maturityInstruction` HOLD | TRANSFER_TO_SAVINGS | RENEW_PRINCIPAL | RENEW_PRINCIPAL_AND_INTEREST is required (400 MATURITY_INSTRUCTION_REQUIRED); TRANSFER_TO_SAVINGS needs `maturityTargetAccountId` (400 MATURITY_TARGET_REQUIRED) \u2014 the same customer's account, same currency, not a term deposit (400 INVALID_MATURITY_TARGET). The rate is booked from the product now. The account opens SUBMITTED with balance 0 and a `term` block in status PENDING. Roles: ADMIN, TELLER."
+            "description": "PR 3a. Opens a term deposit on a FIXED_DEPOSIT deposit product. Principal (`depositAmount`) and term (`depositPeriod` + `depositPeriodType` DAYS|WEEKS|MONTHS|YEARS) must fall within the product's ranges (400 AMOUNT_OUT_OF_RANGE / TERM_OUT_OF_RANGE; terms compared by the date they end). `maturityInstruction` HOLD | TRANSFER_TO_SAVINGS | RENEW_PRINCIPAL | RENEW_PRINCIPAL_AND_INTEREST is required (400 MATURITY_INSTRUCTION_REQUIRED); TRANSFER_TO_SAVINGS needs `maturityTargetAccountId` (400 MATURITY_TARGET_REQUIRED) \u2014 the same customer's account, same currency, not a term deposit (400 INVALID_MATURITY_TARGET). The rate is booked from the product now. The account opens SUBMITTED with balance 0 and a `term` block in status PENDING. Roles: ADMIN, TELLER. PR 3e: a RECURRING_DEPOSIT account (on a RECURRING_DEPOSIT product) takes instalmentAmount (within the product's min/maxDepositAmount) instead of depositAmount, depositPeriod + depositPeriodType, and maturityInstruction HOLD or TRANSFER_TO_SAVINGS (a renewal \u2192 400 MATURITY_INSTRUCTION_NOT_ALLOWED); account numbers 001-RCD-nnnnnnn."
           },
           "response": [
             {
@@ -3223,6 +3228,196 @@
                 }
               ],
               "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": [\n    {\n      \"code\": \"TERM_MATURED\",\n      \"message\": \"The term reached its maturity date (2026-12-21); it matures in the close of business\",\n      \"field\": null\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "Pay Recurring Deposit Instalment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/accounts/:id?command=payInstalment",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{recurringDepositId}}"
+                }
+              ],
+              "query": [
+                {
+                  "key": "command",
+                  "value": "payInstalment"
+                }
+              ]
+            },
+            "description": "PR 3e. Money into a running recurring deposit: exactly one of fundingAccountId (the customer's own account, same currency, under the withdrawal rules) or tellerSessionId (cash at the signed-in cashier's own till) \u2014 400 FUNDING_REQUIRED. amount optional (default one instalment). DR the source / CR 2002 Time Deposits; transaction RECURRING_DEPOSIT_INSTALMENT on both sides. The total paid in settles instalments oldest first (a late payment clears the oldest missed one, extra pays ahead); more than the schedule still expects \u2192 400 EXCEEDS_SCHEDULE. A counter deposit or a transfer (standing orders included) counts the same way. Interest is earned on each payment from the day it arrived. 400 NOT_A_RECURRING_DEPOSIT, 400 INVALID_AMOUNT, 409 ACCOUNT_NOT_ACTIVE, 409 TERM_NOT_RUNNING. Roles: ADMIN, TELLER.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fundingAccountId\": \"{{accountId}}\",\n  \"amount\": 100.00\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK \u2014 instalment paid",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/accounts/:id?command=payInstalment",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "accounts",
+                    ":id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "{{recurringDepositId}}"
+                    }
+                  ],
+                  "query": [
+                    {
+                      "key": "command",
+                      "value": "payInstalment"
+                    }
+                  ]
+                },
+                "description": "PR 3e. Money into a running recurring deposit: exactly one of fundingAccountId (the customer's own account, same currency, under the withdrawal rules) or tellerSessionId (cash at the signed-in cashier's own till) \u2014 400 FUNDING_REQUIRED. amount optional (default one instalment). DR the source / CR 2002 Time Deposits; transaction RECURRING_DEPOSIT_INSTALMENT on both sides. The total paid in settles instalments oldest first (a late payment clears the oldest missed one, extra pays ahead); more than the schedule still expects \u2192 400 EXCEEDS_SCHEDULE. A counter deposit or a transfer (standing orders included) counts the same way. Interest is earned on each payment from the day it arrived. 400 NOT_A_RECURRING_DEPOSIT, 400 INVALID_AMOUNT, 409 ACCOUNT_NOT_ACTIVE, 409 TERM_NOT_RUNNING. Roles: ADMIN, TELLER.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"fundingAccountId\": \"{{accountId}}\",\n  \"amount\": 100.00\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": \"rd-uuid\",\n    \"accountNumber\": \"001-RCD-0000001\",\n    \"accountType\": \"RECURRING_DEPOSIT\",\n    \"status\": \"ACTIVE\",\n    \"balance\": 200.0,\n    \"currencyCode\": \"USD\",\n    \"term\": {\n      \"status\": \"ACTIVE\",\n      \"principal\": 200.0,\n      \"bookedRate\": 6.0,\n      \"depositPeriod\": 12,\n      \"depositPeriodType\": \"MONTHS\",\n      \"startDate\": \"2026-12-21\",\n      \"maturityDate\": \"2027-12-21\",\n      \"maturityInstruction\": \"HOLD\",\n      \"maturityTargetAccountId\": null,\n      \"interestAccrued\": 0.0,\n      \"interestAccruedThrough\": \"2026-12-21\",\n      \"renewalCount\": 0,\n      \"closedOn\": null,\n      \"paidRate\": null,\n      \"instalmentAmount\": 100.0,\n      \"recurringFrequency\": 1,\n      \"recurringFrequencyType\": \"MONTHS\",\n      \"instalmentsTotal\": 12,\n      \"instalmentsPaid\": 2,\n      \"instalmentsMissed\": 0,\n      \"amountOverdue\": 0,\n      \"nextDueDate\": \"2027-02-21\",\n      \"totalPaidIn\": 200.0\n    }\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
+            }
+          ]
+        },
+        {
+          "name": "Recurring Deposit Schedule",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/accounts/:id/term/schedule",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts",
+                ":id",
+                "term",
+                "schedule"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{recurringDepositId}}"
+                }
+              ]
+            },
+            "description": "PR 3e. A recurring deposit's instalments \u2014 due date, amount, paid against it and status, derived on every read from the total paid in (never stored): PAID, MISSED (due date passed, not fully paid; no penalty, no closure), DUE (today), PARTLY_PAID (part paid ahead), UPCOMING. Before activation the dates are projected from today; after a pre-closure the schedule is read as of the closing day. 400 NOT_A_RECURRING_DEPOSIT. Roles: ADMIN, TELLER, or the owning CUSTOMER."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/accounts/:id/term/schedule",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "accounts",
+                    ":id",
+                    "term",
+                    "schedule"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "{{recurringDepositId}}"
+                    }
+                  ]
+                },
+                "description": "PR 3e. A recurring deposit's instalments \u2014 due date, amount, paid against it and status, derived on every read from the total paid in (never stored): PAID, MISSED (due date passed, not fully paid; no penalty, no closure), DUE (today), PARTLY_PAID (part paid ahead), UPCOMING. Before activation the dates are projected from today; after a pre-closure the schedule is read as of the closing day. 400 NOT_A_RECURRING_DEPOSIT. Roles: ADMIN, TELLER, or the owning CUSTOMER."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"instalmentAmount\": 100.0,\n    \"recurringFrequency\": 1,\n    \"recurringFrequencyType\": \"MONTHS\",\n    \"instalmentsTotal\": 12,\n    \"instalmentsPaid\": 2,\n    \"instalmentsMissed\": 1,\n    \"amountOverdue\": 100.0,\n    \"nextDueDate\": \"2027-03-21\",\n    \"totalPaidIn\": 200.0,\n    \"remaining\": 1000.0,\n    \"instalments\": [\n      {\n        \"number\": 1,\n        \"dueDate\": \"2026-12-21\",\n        \"amount\": 100.0,\n        \"paid\": 100.0,\n        \"status\": \"PAID\"\n      },\n      {\n        \"number\": 2,\n        \"dueDate\": \"2027-01-21\",\n        \"amount\": 100.0,\n        \"paid\": 100.0,\n        \"status\": \"PAID\"\n      },\n      {\n        \"number\": 3,\n        \"dueDate\": \"2027-02-21\",\n        \"amount\": 100.0,\n        \"paid\": 0,\n        \"status\": \"MISSED\"\n      },\n      {\n        \"number\": 4,\n        \"dueDate\": \"2027-03-21\",\n        \"amount\": 100.0,\n        \"paid\": 0,\n        \"status\": \"UPCOMING\"\n      }\n    ]\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
             }
           ]
         },

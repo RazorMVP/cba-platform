@@ -8,6 +8,9 @@
   "account-term-deposit": [
     "color-contrast | .btn-warning"
   ],
+  "account-term-deposit-monthly": [
+    "color-contrast | .btn-warning"
+  ],
   "accounting-rules": [],
   "accounts-list": [],
   "admin-audit-log": [],

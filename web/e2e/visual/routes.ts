@@ -20,6 +20,7 @@ export const VISUAL_ROUTES: VisualRoute[] = [
   { name: 'account-savings', path: '/operations/accounts/a1000000-0000-4000-8000-000000000001' }, // deposit open items W-2
   { name: 'account-term-deposit', path: '/operations/accounts/a1000000-0000-4000-8000-0000000000f1' }, // GL PR 3d
   { name: 'account-recurring-deposit', path: '/operations/accounts/a1000000-0000-4000-8000-0000000000f2' }, // GL PR 3e-2
+  { name: 'account-term-deposit-monthly', path: '/operations/accounts/a1000000-0000-4000-8000-0000000000f3' }, // deposit open items P-2
   // (b) money flows — skin only during the restyle
   { name: 'payments-list', path: '/operations/payments' },
   { name: 'teller-list', path: '/operations/teller' },

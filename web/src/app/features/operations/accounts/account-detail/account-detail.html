@@ -122,6 +122,30 @@
               </div>
             }
           </div>
+          @if (newForm.accountType === 'FIXED_DEPOSIT' && payoutChoices(selectedProduct, newForm.accountType).length > 1) {
+            <div class="form-row">
+              <div class="form-field">
+                <label class="form-label" for="td-payout">Pay interest</label>
+                <select id="td-payout" class="form-input" [(ngModel)]="newForm.interestPayout">
+                  @for (p of payoutChoices(selectedProduct, newForm.accountType); track p) { <option [value]="p">{{ payoutLabels[p] }}</option> }
+                </select>
+              </div>
+              @if (isPeriodic(newForm.interestPayout)) {
+                <div class="form-field">
+                  <label class="form-label" for="td-payout-account">Interest paid to <span class="required">*</span></label>
+                  <select id="td-payout-account" class="form-input" [(ngModel)]="newForm.interestPayoutAccountId">
+                    <option value="">— Choose an account —</option>
+                    @for (a of payoutAccounts(newForm.currencyCode); track a.id) {
+                      <option [value]="a.id">{{ a.accountNumber }} · {{ typeLabels[a.accountType] }}</option>
+                    }
+                  </select>
+                </div>
+              }
+            </div>
+            @if (isPeriodic(newForm.interestPayout)) {
+              <p class="form-hint">Interest is paid on each {{ newForm.interestPayout === 'MONTHLY' ? 'monthly' : 'three-month' }} anniversary of the start date, net of withholding tax; what is left is paid at maturity.</p>
+            }
+          }
           @if (newForm.accountType === 'RECURRING_DEPOSIT') {
             <p class="form-hint">The first instalment is paid when the deposit is activated. Instalments then come in each period, and nothing can be taken out until maturity except by closing early.</p>
           } @else {
@@ -399,9 +423,22 @@
               @if (term.status === 'ACTIVE') {
                 <dt>Interest owed</dt>
                 <dd class="num">
-                  {{ term.interestAccrued | money:account.currencyCode }}
+                  {{ interestOwed(term) | money:account.currencyCode }}
                   @if (term.interestAccruedThrough) { <span class="muted">&nbsp;to {{ term.interestAccruedThrough | date:'mediumDate' }}</span> }
                 </dd>
+              }
+              @if (isPeriodic(term.interestPayout)) {
+                <dt>Interest paid</dt>
+                <dd>{{ payoutLabels[term.interestPayout!] }} to {{ accountNumberOf(term.interestPayoutAccountId) }}</dd>
+                <dt>Paid out</dt>
+                <dd class="num">
+                  {{ (term.interestPaid ?? 0) | money:account.currencyCode }}
+                  @if (term.interestPaidThrough) { <span class="muted">&nbsp;to {{ term.interestPaidThrough | date:'mediumDate' }}</span> }
+                </dd>
+                @if (term.status === 'ACTIVE') {
+                  <dt>Next payout</dt>
+                  <dd>{{ term.nextInterestPayoutDate ? (term.nextInterestPayoutDate | date:'mediumDate') : 'At maturity' }}</dd>
+                }
               }
               <dt>At maturity</dt><dd>{{ instructionLabels[term.maturityInstruction] }}</dd>
               @if (term.maturityTargetAccountId) {
@@ -1372,6 +1409,25 @@
           </mat-select>
         </mat-form-field>
       }
+      @if (account!.accountType === 'FIXED_DEPOSIT' && instructionPayoutChoices(term).length > 1) {
+        <mat-form-field class="field-full">
+          <mat-label>Pay interest</mat-label>
+          <mat-select [(ngModel)]="instructionForm.interestPayout">
+            @for (p of instructionPayoutChoices(term); track p) { <mat-option [value]="p">{{ payoutLabels[p] }}</mat-option> }
+          </mat-select>
+        </mat-form-field>
+        @if (isPeriodic(instructionForm.interestPayout)) {
+          <mat-form-field class="field-full">
+            <mat-label>Interest paid to</mat-label>
+            <mat-select [(ngModel)]="instructionForm.interestPayoutAccountId" required>
+              @for (a of payoutAccounts(account!.currencyCode, account!.id); track a.id) {
+                <mat-option [value]="a.id">{{ a.accountNumber }} · {{ typeLabels[a.accountType] }}</mat-option>
+              }
+            </mat-select>
+            <mat-hint>Paid on each anniversary of the start date, net of withholding tax.</mat-hint>
+          </mat-form-field>
+        }
+      }
       @if (termErrorText) { <div class="modal__error" role="alert">{{ termErrorText }}</div> }
     </div>
     <ng-container dialogFooter>
@@ -1392,7 +1448,13 @@
       } @else if (quote) {
         <p class="dialog-desc">
           Held {{ quote.daysHeld }} days. Interest is paid at <strong>{{ quote.penalRate }}%</strong> instead of the booked
-          {{ quote.bookedRate }}%. The principal is always paid in full.
+          {{ quote.bookedRate }}%.
+          @if (quote.interestRecovered) {
+            More interest was already paid out than the early-closure rate allows: the difference is taken back from the
+            deposit, and the tax on it given back.
+          } @else {
+            The principal is always paid in full.
+          }
         </p>
         <table class="quote-table">
           <tbody>
@@ -1400,7 +1462,13 @@
             <tr><th scope="row">Interest at {{ quote.bookedRate }}%</th><td class="num">{{ quote.interestAtBookedRate | money:account!.currencyCode }}</td></tr>
             <tr><th scope="row">Forfeited</th><td class="num">− {{ quote.reversal | money:account!.currencyCode }}</td></tr>
             <tr><th scope="row">Interest paid at {{ quote.penalRate }}%</th><td class="num">{{ quote.interestPaid | money:account!.currencyCode }}</td></tr>
+            @if (quote.interestAlreadyPaid) {
+              <tr><th scope="row">Already paid out</th><td class="num">− {{ quote.interestAlreadyPaid | money:account!.currencyCode }}</td></tr>
+            }
             <tr><th scope="row">Withholding tax</th><td class="num">− {{ quote.withholdingTax | money:account!.currencyCode }}</td></tr>
+            @if (quote.withholdingTaxRefunded) {
+              <tr><th scope="row">Tax given back</th><td class="num">{{ quote.withholdingTaxRefunded | money:account!.currencyCode }}</td></tr>
+            }
             <tr class="quote-table__total"><th scope="row">Customer receives</th><td class="num">{{ quote.payout | money:account!.currencyCode }}</td></tr>
           </tbody>
         </table>

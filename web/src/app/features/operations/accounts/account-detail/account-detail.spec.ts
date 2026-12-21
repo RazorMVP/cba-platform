@@ -6,7 +6,7 @@ import { of, throwError } from 'rxjs';
 import { AccountDetailComponent } from './account-detail';
 import {
   AccountService, Account, AccountTerm, Transaction, AccountHold, InterestCalculation, OpenAccountTemplate,
-  InstalmentSchedule, PreclosureQuote,
+  InstalmentSchedule, PreclosureQuote, termError,
 } from '../account.service';
 import { CustomerService } from '../../customers/customer.service';
 import { ProductService } from '../../../products/product.service';
@@ -556,8 +556,10 @@ describe('AccountDetailComponent', () => {
     it('changes the instruction; HOLD drops the payout account', () => {
       const c = make();
       c.openTermDialog('instruction');
-      expect(c.instructionForm).toEqual({ maturityInstruction: 'HOLD', maturityTargetAccountId: '' });
-      c.instructionForm = { maturityInstruction: 'RENEW_PRINCIPAL', maturityTargetAccountId: '' };
+      expect(c.instructionForm).toEqual({
+        maturityInstruction: 'HOLD', maturityTargetAccountId: '', interestPayout: 'AT_MATURITY', interestPayoutAccountId: '',
+      });
+      c.instructionForm = { ...c.instructionForm, maturityInstruction: 'RENEW_PRINCIPAL', maturityTargetAccountId: '' };
       expect(c.instructionReady).toBe(false);
       c.instructionForm.maturityTargetAccountId = 'sav-1';
       c.doChangeInstruction();
@@ -565,7 +567,7 @@ describe('AccountDetailComponent', () => {
         .toBe(JSON.stringify({ maturityInstruction: 'RENEW_PRINCIPAL', maturityTargetAccountId: 'sav-1' }));
       expect(c.termDialog).toBeNull();
       c.openTermDialog('instruction');
-      c.instructionForm = { maturityInstruction: 'HOLD', maturityTargetAccountId: 'sav-1' };
+      c.instructionForm = { ...c.instructionForm, maturityInstruction: 'HOLD', maturityTargetAccountId: 'sav-1' };
       c.doChangeInstruction();
       expect(JSON.stringify(svc.changeMaturityInstruction.mock.calls[1][1])).toBe(JSON.stringify({ maturityInstruction: 'HOLD' }));
     });
@@ -593,6 +595,108 @@ describe('AccountDetailComponent', () => {
       expect(c.termErrorText).toBe('A hold (lien) is on the deposit. Release it first.');
       expect(c.termDialog).toBe('preclose');
       expect(JSON.stringify(svc.prematureClose.mock.calls[0][1])).toBe(JSON.stringify({ reason: 'x' }));
+    });
+  });
+
+  describe('interest paid out monthly or quarterly (deposit open items P-2)', () => {
+    const monthly = { interestPayout: 'MONTHLY' as const, interestPayoutAccountId: 'sav-1', interestPaid: 100.5,
+      interestPaidThrough: '2026-11-21', nextInterestPayoutDate: '2026-12-21' };
+
+    it('the Term card counts only what is still owed, and shows the payout', () => {
+      svc.get.mockReturnValue(of(termDeposit({}, monthly)));
+      const fixture = TestBed.createComponent(AccountDetailComponent);
+      fixture.detectChanges();
+      const card = (fixture.nativeElement as HTMLElement).querySelector('.term-card')!.textContent!;
+      // 125.3425 accrued, 100.50 paid out: 24.84 owed.
+      expect(card).toContain('USD 24.84');
+      expect(card).toContain('Monthly to');
+      expect(card).toContain('USD 100.50');
+      expect(card).toContain('Next payout');
+    });
+
+    it('opening a fixed deposit: the product offers the choices, a periodic payout needs its account', () => {
+      TestBed.resetTestingModule(); configure('new');
+      productSvc.getDepositProduct.mockReturnValue(of({ id: 'fd-p', accountType: 'FIXED_DEPOSIT',
+        allowedInterestPayouts: ['AT_MATURITY', 'QUARTERLY'] }));
+      const c = make();
+      c.templateProducts = [{ id: 'fd-p', name: 'FD', accountType: 'FIXED_DEPOSIT', interestRate: 5, minimumBalance: 0, currencyCode: 'USD' }];
+      c.onProductSelected('fd-p');
+      expect(c.payoutChoices(c.selectedProduct, 'FIXED_DEPOSIT')).toEqual(['AT_MATURITY', 'QUARTERLY']);
+      expect(c.payoutChoices(c.selectedProduct, 'RECURRING_DEPOSIT')).toEqual(['AT_MATURITY']);
+      Object.assign(c.newForm, {
+        customerId: 'cust-1', productId: 'fd-p', accountType: 'FIXED_DEPOSIT', currencyCode: 'USD',
+        depositAmount: 5000, depositPeriod: 12, depositPeriodType: 'MONTHS', maturityInstruction: 'HOLD',
+      });
+      expect(c.createBody().interestPayout).toBeUndefined();
+      c.newForm.interestPayout = 'QUARTERLY';
+      expect(c.termFieldsReady).toBe(false);
+      c.newForm.interestPayoutAccountId = 'sav-1';
+      expect(c.termFieldsReady).toBe(true);
+      expect(JSON.stringify(c.createBody())).toBe(JSON.stringify({
+        customerId: 'cust-1', productId: 'fd-p', accountType: 'FIXED_DEPOSIT', currencyCode: 'USD',
+        depositAmount: 5000, depositPeriod: 12, depositPeriodType: 'MONTHS', maturityInstruction: 'HOLD',
+        interestPayout: 'QUARTERLY', interestPayoutAccountId: 'sav-1',
+      }));
+    });
+
+    it('the instruction dialog sends the payout only when it changes', () => {
+      svc.get.mockReturnValue(of(termDeposit({}, monthly)));
+      productSvc.getDepositProduct.mockReturnValue(of({ id: 'p1', accountType: 'FIXED_DEPOSIT',
+        allowedInterestPayouts: ['AT_MATURITY', 'MONTHLY', 'QUARTERLY'] }));
+      const c = make();
+      c.openTermDialog('instruction');
+      expect(productSvc.getDepositProduct).toHaveBeenCalledWith('p1');
+      expect(c.instructionForm.interestPayout).toBe('MONTHLY');
+      expect(JSON.stringify(c.instructionBody(c.account!.term!))).toBe(JSON.stringify({ maturityInstruction: 'HOLD' }));
+      c.instructionForm.interestPayout = 'QUARTERLY';
+      expect(JSON.stringify(c.instructionBody(c.account!.term!))).toBe(JSON.stringify({
+        maturityInstruction: 'HOLD', interestPayout: 'QUARTERLY', interestPayoutAccountId: 'sav-1',
+      }));
+      c.instructionForm.interestPayout = 'AT_MATURITY';
+      expect(JSON.stringify(c.instructionBody(c.account!.term!)))
+        .toBe(JSON.stringify({ maturityInstruction: 'HOLD', interestPayout: 'AT_MATURITY' }));
+      c.instructionForm.interestPayout = 'MONTHLY';
+      c.instructionForm.interestPayoutAccountId = '';
+      expect(c.instructionReady).toBe(false);
+    });
+
+    it("the deposit's current payout stays a choice even if the product no longer offers it", () => {
+      svc.get.mockReturnValue(of(termDeposit({}, monthly)));
+      productSvc.getDepositProduct.mockReturnValue(of({ id: 'p1', accountType: 'FIXED_DEPOSIT', allowedInterestPayouts: ['AT_MATURITY'] }));
+      const c = make();
+      c.openTermDialog('instruction');
+      expect(c.instructionPayoutChoices(c.account!.term!)).toEqual(['AT_MATURITY', 'MONTHLY']);
+    });
+
+    it('closing early after payouts shows what was already paid and the tax given back', () => {
+      svc.get.mockReturnValue(of(termDeposit({}, monthly)));
+      svc.preclosureQuote.mockReturnValue(of({ ...quote, withholdingTax: 0, payout: 4973.37,
+        interestAlreadyPaid: 104.79, interestRecovered: 29.58, withholdingTaxRefunded: 2.95 }));
+      const fixture = TestBed.createComponent(AccountDetailComponent);
+      fixture.detectChanges();
+      fixture.componentInstance.openTermDialog('preclose');
+      fixture.detectChanges();
+      const text = document.body.textContent!;
+      expect(text).toContain('Already paid out');
+      expect(text).toContain('Tax given back');
+      expect(text).toContain('taken back from the deposit');
+      expect(text).not.toContain('The principal is always paid in full');
+    });
+
+    it('a recovery is money out, the tax refund money in', () => {
+      const c = make();
+      expect(c.isCredit(txn({ transactionType: 'TERM_INTEREST_RECOVERY' }))).toBe(false);
+      expect(c.isCredit(txn({ transactionType: 'WITHHOLDING_TAX_REFUND' }))).toBe(true);
+    });
+
+    it('payout refusals in plain words', () => {
+      for (const [code, words] of [
+        ['PAYOUT_NOT_ALLOWED', "doesn't pay interest that often"],
+        ['PAYOUT_ACCOUNT_REQUIRED', 'Choose the account the interest is paid to.'],
+        ['INVALID_PAYOUT_ACCOUNT', 'another account of the same customer'],
+      ]) {
+        expect(termError({ error: { errors: [{ code }] } }, 'x')).toContain(words);
+      }
     });
   });
 

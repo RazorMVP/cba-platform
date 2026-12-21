@@ -181,7 +181,7 @@ describe('DepositProductDetailComponent', () => {
       const body = svc.updateDepositProduct.mock.calls[0][1];
       for (const field of ['minDepositTerm', 'minDepositTermType', 'maxDepositTerm', 'maxDepositTermType',
                            'minDepositAmount', 'maxDepositAmount', 'preClosureRateReduction',
-                           'recurringFrequency', 'recurringFrequencyType']) {
+                           'recurringFrequency', 'recurringFrequencyType', 'allowedInterestPayouts']) {
         expect(field in body, field).toBe(false);
       }
       expect(c.form.minDepositTerm).toBe(6);
@@ -204,6 +204,29 @@ describe('DepositProductDetailComponent', () => {
       fixture.detectChanges();
       const el = fixture.nativeElement as HTMLElement;
       expect(el.querySelector('.term-card')?.textContent).toContain('2 percentage points off the booked rate');
+    });
+
+    it('interest payouts (deposit open items P-2): shown, kept on an edit, toggled; at maturity always', () => {
+      svc.getDepositProduct.mockReturnValue(of({ ...fd(), allowedInterestPayouts: ['AT_MATURITY', 'MONTHLY'] }));
+      configure('d1', svc);
+      const fixture = TestBed.createComponent(DepositProductDetailComponent);
+      fixture.detectChanges();
+      expect((fixture.nativeElement as HTMLElement).querySelector('.term-card')?.textContent).toContain('At maturity or monthly');
+      const c = fixture.componentInstance;
+      c.enterEditMode();
+      expect(c.offersPayout('MONTHLY')).toBe(true);
+      expect(c.offersPayout('QUARTERLY')).toBe(false);
+      c.togglePayout('QUARTERLY', true);
+      c.togglePayout('MONTHLY', false);
+      c.togglePayout('AT_MATURITY', false);
+      c.save();
+      expect(svc.updateDepositProduct.mock.calls[0][1].allowedInterestPayouts).toEqual(['AT_MATURITY', 'QUARTERLY']);
+    });
+
+    it('payout words', () => {
+      const c = make('d1');
+      expect(c.payoutsLabel(null)).toBe('at maturity');
+      expect(c.payoutsLabel(['AT_MATURITY', 'MONTHLY', 'QUARTERLY'])).toBe('at maturity, monthly or every 3 months');
     });
   });
 

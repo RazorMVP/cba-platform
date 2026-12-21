@@ -89,7 +89,13 @@ export interface AccountCreateRequest {
   maturityTargetAccountId?: string;
   /** RECURRING_DEPOSIT only (GL PR 3e): the amount due each period, instead of depositAmount. */
   instalmentAmount?: number;
+  /** FIXED_DEPOSIT only (deposit open items P): sent only for a periodic payout; left out = at maturity. */
+  interestPayout?: InterestPayout;
+  interestPayoutAccountId?: string;
 }
+
+/** When a term deposit's interest is paid (deposit open items P): at maturity, or monthly / quarterly to an account. */
+export type InterestPayout = 'AT_MATURITY' | 'MONTHLY' | 'QUARTERLY';
 
 export type TermUnit = 'DAYS' | 'WEEKS' | 'MONTHS' | 'YEARS';
 export type MaturityInstruction = 'HOLD' | 'TRANSFER_TO_SAVINGS' | 'RENEW_PRINCIPAL' | 'RENEW_PRINCIPAL_AND_INTEREST';
@@ -124,6 +130,20 @@ export interface AccountTerm {
   /** The first instalment due today or later that isn't fully paid. */
   nextDueDate?: string | null;
   totalPaidIn?: number | null;
+  // Interest payout (deposit open items P). `interestAccrued − interestPaid` is still owed.
+  interestPayout?: InterestPayout;
+  interestPayoutAccountId?: string | null;
+  /** Gross interest already paid out to the payout account. */
+  interestPaid?: number;
+  /** The last payout date handled; null before the first. */
+  interestPaidThrough?: string | null;
+  /** The next payout date; null when the rest is paid at maturity. */
+  nextInterestPayoutDate?: string | null;
+}
+
+/** Interest owed and not yet paid: accrued less what periodic payouts already paid out (deposit open items P). */
+export function interestOwed(term: AccountTerm): number {
+  return term.interestAccrued - (term.interestPaid ?? 0);
 }
 
 export type InstalmentStatus = 'PAID' | 'PARTLY_PAID' | 'MISSED' | 'DUE' | 'UPCOMING';
@@ -168,6 +188,9 @@ export interface ActivateTermRequest {
 export interface MaturityInstructionRequest {
   maturityInstruction: MaturityInstruction;
   maturityTargetAccountId?: string;
+  /** Deposit open items P: sent only when the payout changes; left out, it stays as it is. */
+  interestPayout?: InterestPayout;
+  interestPayoutAccountId?: string;
 }
 
 /** `GET /accounts/{id}/term/preclosure-quote` (GL PR 3c): what closing early on `date` pays. */
@@ -182,6 +205,12 @@ export interface PreclosureQuote {
   reversal: number;
   withholdingTax: number;
   payout: number;
+  /** Deposit open items P: penal interest already paid out monthly or quarterly. */
+  interestAlreadyPaid?: number;
+  /** Paid out above the penal amount, taken back from the deposit. */
+  interestRecovered?: number;
+  /** The withholding tax taken on the recovered interest, given back. */
+  withholdingTaxRefunded?: number;
 }
 
 /** `?command=prematureClose` (GL PR 3c). Without a target the money stays in the deposit. */
@@ -235,6 +264,12 @@ export function termError(err: unknown, fallback: string): string {
       return 'A recurring deposit is kept or paid out at maturity; it is not renewed.';
     case 'INVALID_AMOUNT':
       return 'Enter an amount above zero.';
+    case 'PAYOUT_NOT_ALLOWED':
+      return "The product doesn't pay interest that often. A recurring deposit pays its interest at maturity.";
+    case 'PAYOUT_ACCOUNT_REQUIRED':
+      return 'Choose the account the interest is paid to.';
+    case 'INVALID_PAYOUT_ACCOUNT':
+      return "Interest is paid to another account of the same customer, in the deposit's currency, that isn't a term deposit.";
     default:
       return tillError(err, fallback);
   }

@@ -554,6 +554,7 @@
     "color-contrast | .card:nth-child(3) > .card__body > .detail-row:nth-child(1) > .detail-key",
     "color-contrast | .card:nth-child(3) > .card__body > .detail-row:nth-child(2) > .detail-key",
     "color-contrast | .card:nth-child(3) > .card__body > .detail-row:nth-child(3) > .detail-key",
+    "color-contrast | .card:nth-child(3) > .card__body > .detail-row:nth-child(4) > .detail-key",
     "color-contrast | .card:nth-child(4) > .card__body > .muted",
     "color-contrast | .card:nth-child(6) > .card__body > .detail-row > .detail-key",
     "color-contrast | .detail-row:nth-child(4) > .detail-key",

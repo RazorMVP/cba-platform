@@ -57,6 +57,31 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 140) — 2026-12-21
+**partner-docs: the Postman collection and the card API reference published to partners are copies of `docs/` again, and a required check keeps every published copy in step.**
+
+Found in GL posting PR 3f (#398): `partner-docs/static/postman/cba-postman-collection-v2.json` had been an exact copy of `docs/cba-postman-collection-v2.json` from Session 117 to #228, then nobody copied it. Checking every published copy turned up a second one: `partner-docs/static/card-api-reference.html` was copied once in Session 117 and never again.
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `partner-docs/static/postman/cba-postman-collection-v2.json` | = `docs/cba-postman-collection-v2.json` (was #228's; +4,233 / −309 lines: everything documented from #229 to #398) |
+| `partner-docs/static/card-api-reference.html` | = `docs/card-api-reference.html` (was Session 117's: missed #330 reversal matching by DE90 + terminal, #379 card amounts in the card's currency, #389 `currencyCode` required on `POST /card-api/v1/cards` — breaking for partners) |
+| `docs/plans/README.md` | GL PR 3 row: 3f #398 `fdd3e66` |
+| NEW `scripts/check-doc-copies.mjs` | The 4 `docs/` sources and their 7 published copies; fails naming each copy that differs or is missing; `--write` copies them |
+| `security-scan.yml` | Dependency Review job: new step "Published API docs match docs/" (every PR, already a required check — user's choice, option 1) |
+| CLAUDE.md | partner-docs version row; CI note on the new check; docs-hosting how-to now `--write` |
+
+#### Key Patterns / Decisions
+- Every published copy checked: docs-site `api-reference`, `card-api-reference`, `partner-api-reference`, Postman — in sync; partner-docs `partner-api-reference` — in sync; the two above — re-copied. No page links to an anchor inside them, and the file names are unchanged.
+- Root cause: copying to `partner-docs/static/` was a manual step that nothing checked; the backend `api-doc-check` only runs when `backend/` changes. **Guard (user: "add the docs-copy check to Dependency Review"):** the job runs on every PR and is already required, so a PR that edits a `docs/` source without its copies — backend, card-service or docs-only — can't merge. A step there rather than a new job: no ruleset change.
+
+#### Build Verification
+- `node scripts/check-doc-copies.mjs`: 7 copies match. Proven to fail: one copy changed and one deleted → exit 1 naming both; `--write` restored them → exit 0.
+
+#### Gate
+- API surface unchanged — verified via gate grep; no api-reference/postman edits owed (the partner copies now carry what `docs/` already documented).
+
 ### Session 125 (cont. 139) — 2026-12-21
 **GL posting PR 3f — the old fixed / recurring deposit module is removed; term deposits live only on the deposit-account engine.**
 

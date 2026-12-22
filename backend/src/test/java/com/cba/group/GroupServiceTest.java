@@ -166,6 +166,43 @@ class GroupServiceTest {
             assertThatThrownBy(() -> groupService.activateGroup(groupId))
                 .isInstanceOf(CbaException.class).hasMessageContaining("Only a pending group");
         }
+
+        @Test
+        @DisplayName("updateGroup edits the name and keeps the status and activation date")
+        void updateGroup_success() {
+            when(groupRepository.findById(groupId)).thenReturn(Optional.of(group));
+            when(groupRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+            GroupResponse result = groupService.updateGroup(groupId,
+                    new GroupRequest("Savings Circle B", "EXT-1", officeId, null, null, null));
+            assertThat(result.name()).isEqualTo("Savings Circle B");
+            assertThat(result.status()).isEqualTo(Group.Status.PENDING);
+            verify(memberRepository, times(1)).countByGroupIdAndActiveTrue(groupId); // only for memberCount: same office, no move check
+        }
+
+        @Test
+        @DisplayName("updateGroup refuses an office move while the group has active members")
+        void updateGroup_officeWithMembers() {
+            when(groupRepository.findById(groupId)).thenReturn(Optional.of(group));
+            when(memberRepository.countByGroupIdAndActiveTrue(groupId)).thenReturn(2L);
+            assertThatThrownBy(() -> groupService.updateGroup(groupId,
+                    new GroupRequest("x", null, UUID.randomUUID(), null, null, null)))
+                .isInstanceOf(CbaException.class).hasMessageContaining("2 active member");
+            verify(groupRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("updateGroup refuses a changed activation date and a closed group")
+        void updateGroup_refusals() {
+            when(groupRepository.findById(groupId)).thenReturn(Optional.of(group));
+            assertThatThrownBy(() -> groupService.updateGroup(groupId,
+                    new GroupRequest("x", null, officeId, null, null, java.time.LocalDate.of(2026, 1, 1))))
+                .isInstanceOf(CbaException.class).hasMessageContaining("activation date");
+            group.setStatus(Group.Status.CLOSED);
+            assertThatThrownBy(() -> groupService.updateGroup(groupId,
+                    new GroupRequest("x", null, officeId, null, null, null)))
+                .isInstanceOf(CbaException.class).hasMessageContaining("closed group");
+        }
     }
 
     @Nested

@@ -57,6 +57,36 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 148) — 2026-12-22
+**A group can be edited: `PUT /api/v1/groups/{id}`.** User: "Do 1, then 2, then 3" (1 = this; 2 = restyle 3a-4b; 3 = plan G.1, group collections and GLIM).
+
+Why: PR #406 (3a-4a) listed three group gaps under "Not in this PR" without fixing them. Postman documented "Update group" (`PUT /groups/{id}`) and the web had `GroupsService.updateGroup()`, but the backend had no such endpoint. The other two (recording collections, creating GLIM shares) move money or need a bank decision, so they go to the G.1 plan.
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `backend/.../group/GroupService.java` | NEW `updateGroup(id, GroupRequest)` + `auditOf(Group)` |
+| `backend/.../group/GroupController.java` | NEW `PUT /api/v1/groups/{id}` (ADMIN, TELLER) |
+| `backend/src/test/.../integration/GroupsIT.java` | NEW `update` test |
+| `backend/src/test/.../group/GroupServiceTest.java` | +3 unit tests |
+| `backend/docs/openapi-snapshot.yaml` | the new PUT (operationId `updateGroup_1`: the tax module has an `updateGroup`) |
+| `docs/api-reference.html` | groups table + API matrix rows |
+| `docs/cba-postman-collection-v2.json` (+ 2 copies) | "Update group": body fixed (it sent only `name`, which is a 400 since `officeId` is required), description, 200 + 409 examples |
+| `CLAUDE.md` | backend version row; Group module: edit rules, and collection sheets / GLIM marked read-only (it claimed "processing" and "support") |
+
+#### Key Patterns / Decisions
+- **Same body as create, every field replaced.** This matches `PUT /centers/{id}` and the web's existing `updateGroup(id, CreateGroupRequest)`, so the web needs no change.
+- **An edit never changes state.** `activationDate` must be left out or unchanged (`400 ACTIVATION_DATE_NOT_EDITABLE`); a pending group becomes active only through `/activate`. Center update still writes `activationDate` directly. Not changed here; noted for G.1.
+- **The office moves only with no active members** (`409 GROUP_HAS_MEMBERS`): members are customers of an office, so moving them is a transfer (customer `proposeTransfer`), not an edit.
+- **A closed group can't be edited** (`409 GROUP_CLOSED`). Nothing closes a group yet; the test sets it by SQL.
+- **Audited `UPDATED` with before and after** (`AuditValues`: ids, name, status, dates; no personal data).
+- **No screen change.** Neither the group nor the center screens have an edit form. Adding one is a separate item, not part of the restyle (3a-4b).
+
+#### Build Verification
+- `GroupServiceTest` 23, `CenterServiceTest` 10, `GroupsIT` 6: all pass.
+- `-Pfull-integration`: **1381/1381**, coverage met, SpotBugs 0.
+- API surface changed: gate grep shows `@PutMapping("/api/v1/groups/{id}")`; api-reference, Postman and the OpenAPI snapshot are updated.
+
 ### Session 125 (cont. 147) — 2026-12-22
 **Restyle 3a-4a — the groups and centers API answers what the screens ask: creating a center, collection sheets and GLIM were 500s, there was no members list, and sheets and GLIM returned entities with the customer record attached.**
 

@@ -69,6 +69,41 @@ class GroupsIT extends AbstractIntegrationTest {
     }
 
     @Test
+    @DisplayName("update: name, staff and center edit; activation date, a closed group and an office move with members are refused")
+    void update() throws Exception {
+        UUID group = group(null);
+        UUID center = center();
+        UUID head = UUID.fromString("10000000-0000-0000-0000-000000000001");
+
+        JsonNode edited = ok(HttpMethod.PUT, "/api/v1/groups/" + group,
+                body("name", "Renamed group", "externalId", "EXT-9", "officeId", MAIN_BRANCH, "centerId", center));
+        assertThat(edited.get("name").asText()).isEqualTo("Renamed group");
+        assertThat(edited.get("externalId").asText()).isEqualTo("EXT-9");
+        assertThat(edited.get("centerId").asText()).isEqualTo(center.toString());
+        assertThat(edited.get("status").asText()).isEqualTo("PENDING"); // an edit never changes the state
+        assertThat(jdbc.queryForObject("SELECT new_values->>'name' FROM audit_log WHERE entity_type = 'GROUP' "
+                + "AND entity_id = ? AND action = 'UPDATED'", String.class, group.toString())).isEqualTo("Renamed group");
+
+        assertThat(error(HttpMethod.PUT, "/api/v1/groups/" + group,
+                body("name", "x", "officeId", MAIN_BRANCH, "activationDate", LocalDate.of(2026, 1, 1)), 400))
+                .isEqualTo("ACTIVATION_DATE_NOT_EDITABLE");
+
+        UUID ada = customer("Ada", "Obi");
+        ok(HttpMethod.POST, "/api/v1/groups/" + group + "/members/" + ada, null);
+        assertThat(error(HttpMethod.PUT, "/api/v1/groups/" + group, body("name", "x", "officeId", head), 409))
+                .isEqualTo("GROUP_HAS_MEMBERS");
+        ok(HttpMethod.DELETE, "/api/v1/groups/" + group + "/members/" + ada, null);
+        assertThat(ok(HttpMethod.PUT, "/api/v1/groups/" + group, body("name", "Moved", "officeId", head))
+                .get("officeId").asText()).isEqualTo(head.toString());
+
+        jdbc.update("UPDATE groups SET status = 'CLOSED' WHERE id = ?", group); // nothing closes a group yet
+        assertThat(error(HttpMethod.PUT, "/api/v1/groups/" + group, body("name", "x", "officeId", head), 409))
+                .isEqualTo("GROUP_CLOSED");
+        assertThat(error(HttpMethod.PUT, "/api/v1/groups/" + UUID.randomUUID(),
+                body("name", "x", "officeId", head), 404)).isNotBlank();
+    }
+
+    @Test
     @DisplayName("activate: a pending group or center becomes active once; again is 409; an unknown center command 400")
     void activate() throws Exception {
         UUID group = group(null);

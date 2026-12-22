@@ -63,8 +63,12 @@ public interface LoanRepository extends JpaRepository<Loan, UUID> {
     @Query(value = "SELECT name FROM groups WHERE id = :groupId", nativeQuery = true)
     Optional<String> groupName(@Param("groupId") UUID groupId);
 
-    @Query(value = """
-            SELECT EXISTS (SELECT 1 FROM group_members
-                           WHERE group_id = :groupId AND customer_id = :customerId AND is_active)""", nativeQuery = true)
-    boolean isActiveGroupMember(@Param("groupId") UUID groupId, @Param("customerId") UUID customerId);
+    /**
+     * The borrower's membership of the group (true = active; empty = never a member), the row locked until the
+     * transaction ends: a loan through the group and the member's removal take the same lock, so neither can slip
+     * past the other's check.
+     */
+    @Query(value = "SELECT is_active FROM group_members WHERE group_id = :groupId AND customer_id = :customerId FOR UPDATE",
+            nativeQuery = true)
+    Optional<Boolean> lockGroupMembership(@Param("groupId") UUID groupId, @Param("customerId") UUID customerId);
 }

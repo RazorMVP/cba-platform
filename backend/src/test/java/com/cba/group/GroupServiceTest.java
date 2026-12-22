@@ -296,14 +296,14 @@ class GroupServiceTest {
             member.setCustomer(customer);
             member.setActive(true);
 
-            when(memberRepository.findByGroupIdAndActiveTrue(groupId)).thenReturn(List.of(member));
+            when(memberRepository.lockMembership(groupId, customerId)).thenReturn(Optional.of(member));
 
             assertThatCode(() -> groupService.removeMember(groupId, customerId)).doesNotThrowAnyException();
             verify(memberRepository).save(argThat(m -> !m.isActive()));
         }
 
         @Test
-        @DisplayName("removeMember refuses a member whose loan through the group still runs")
+        @DisplayName("removeMember refuses a member whose loan through the group isn't finished")
         void removeMember_runningGroupLoan() {
             UUID customerId = UUID.randomUUID();
             Customer customer = new Customer();
@@ -311,12 +311,12 @@ class GroupServiceTest {
             GroupMember member = new GroupMember();
             member.setCustomer(customer);
             member.setActive(true);
-            when(memberRepository.findByGroupIdAndActiveTrue(groupId)).thenReturn(List.of(member));
-            when(loanRepository.existsByGroupIdAndCustomerIdAndStatusIn(groupId, customerId, GroupService.RUNNING))
+            when(memberRepository.lockMembership(groupId, customerId)).thenReturn(Optional.of(member));
+            when(loanRepository.existsByGroupIdAndCustomerIdAndStatusIn(groupId, customerId, GroupService.OPEN))
                 .thenReturn(true);
 
             assertThatThrownBy(() -> groupService.removeMember(groupId, customerId))
-                .isInstanceOf(CbaException.class).hasMessageContaining("still running");
+                .isInstanceOf(CbaException.class).hasMessageContaining("not finished");
             verify(memberRepository, never()).save(any());
         }
 
@@ -324,7 +324,7 @@ class GroupServiceTest {
         @DisplayName("removeMember throws when member not found")
         void removeMember_notFound_throws() {
             UUID customerId = UUID.randomUUID();
-            when(memberRepository.findByGroupIdAndActiveTrue(groupId)).thenReturn(List.of());
+            when(memberRepository.lockMembership(groupId, customerId)).thenReturn(Optional.empty());
 
             assertThatThrownBy(() -> groupService.removeMember(groupId, customerId))
                 .isInstanceOf(CbaException.class);

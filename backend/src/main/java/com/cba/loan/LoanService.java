@@ -118,6 +118,7 @@ public class LoanService {
             throw CbaException.badRequest("INVALID_LOAN_STATE",
                 "Loan can only be approved from SUBMITTED or UNDER_REVIEW state");
         }
+        if (loan.getGroupId() != null) requireGroupMember(loan.getGroupId(), loan.getCustomer().getId());
 
         loan.setStatus(LoanStatus.APPROVED);
         loan.setApprovedAmount(loan.getPrincipalAmount());
@@ -139,6 +140,7 @@ public class LoanService {
         if (loan.getStatus() != LoanStatus.APPROVED) {
             throw CbaException.badRequest("INVALID_LOAN_STATE", "Loan must be APPROVED before disbursement");
         }
+        if (loan.getGroupId() != null) requireGroupMember(loan.getGroupId(), loan.getCustomer().getId());
 
         BigDecimal amount = loan.getApprovedAmount();
         LocalDate today = BankTime.today();
@@ -796,8 +798,9 @@ public class LoanService {
     }
 
     /**
-     * A loan through a group (G.1): the group must exist and be ACTIVE, and the borrower one of its active members.
-     * The loan stays the member's own contract; the group only shares responsibility for it.
+     * A loan through a group (G.1): the group must exist and be ACTIVE, and the borrower one of its active members —
+     * checked at application, approval and disbursement, with the membership row locked (the member's removal
+     * takes the same lock). The loan stays the member's own contract; the group only shares responsibility for it.
      */
     private void requireGroupMember(UUID groupId, UUID customerId) {
         if (groupId == null) return;
@@ -807,7 +810,7 @@ public class LoanService {
             throw CbaException.conflict("INVALID_GROUP_STATE",
                     "A loan can be taken through an active group only; this group is " + status);
         }
-        if (!loanRepository.isActiveGroupMember(groupId, customerId)) {
+        if (!loanRepository.lockGroupMembership(groupId, customerId).orElse(false)) {
             throw CbaException.badRequest("NOT_A_GROUP_MEMBER",
                     "The borrower is not an active member of the group");
         }

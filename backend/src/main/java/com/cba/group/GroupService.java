@@ -50,8 +50,12 @@ public class GroupService {
     private final GroupMemberRepository memberRepository;
     private final CollectionSheetRepository sheetRepository;
 
-    /** A loan that still runs: collected at meetings, and its borrower can't leave the group. */
+    /** A loan that still runs: collected at meetings. */
     static final List<LoanStatus> RUNNING = List.of(LoanStatus.ACTIVE, LoanStatus.IN_ARREARS);
+
+    /** A loan through the group that isn't finished: applied for, approved or running. Its borrower can't leave. */
+    static final List<LoanStatus> OPEN = List.of(LoanStatus.SUBMITTED, LoanStatus.UNDER_REVIEW, LoanStatus.APPROVED,
+            LoanStatus.DISBURSED, LoanStatus.ACTIVE, LoanStatus.IN_ARREARS);
     private final OfficeRepository officeRepository;
     private final StaffRepository staffRepository;
     private final CustomerRepository customerRepository;
@@ -246,16 +250,16 @@ public class GroupService {
 
     @Transactional
     public void removeMember(UUID groupId, UUID customerId) {
-        List<GroupMember> members = memberRepository.findByGroupIdAndActiveTrue(groupId);
-        GroupMember member = members.stream()
-                .filter(m -> m.getCustomer().getId().equals(customerId))
-                .findFirst()
+        // Locked: a loan through the group checks membership under the same lock at application, approval and
+        // disbursement, so a removal can't slip between that check and the loan going out.
+        GroupMember member = memberRepository.lockMembership(groupId, customerId)
+                .filter(GroupMember::isActive)
                 .orElseThrow(() -> CbaException.notFound("GroupMember", customerId.toString()));
-        // A member whose loan through the group still runs stays: removing them would drop the loan off every sheet
-        // while the group still shares responsibility for it.
-        if (loanRepository.existsByGroupIdAndCustomerIdAndStatusIn(groupId, customerId, RUNNING)) {
+        // A member whose loan through the group is still open stays: applied for, approved or running, the group
+        // shares responsibility for it, and a running loan would drop off every sheet.
+        if (loanRepository.existsByGroupIdAndCustomerIdAndStatusIn(groupId, customerId, OPEN)) {
             throw CbaException.conflict("MEMBER_HAS_GROUP_LOAN",
-                    "The member has a loan through this group that is still running");
+                    "The member has a loan through this group that is not finished");
         }
         member.setActive(false);
         memberRepository.save(member);

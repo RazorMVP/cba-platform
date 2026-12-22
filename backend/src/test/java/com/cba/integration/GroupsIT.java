@@ -276,17 +276,44 @@ class GroupsIT extends AbstractIntegrationTest {
     }
 
     @Test
-    @DisplayName("a member with a running loan through the group can't be removed; once it is repaid they can")
+    @DisplayName("a member whose loan through the group isn't finished can't be removed — applied for or running; once repaid they can")
     void removeMemberWithGroupLoan() throws Exception {
         UUID group = activeGroup();
         UUID ada = customer("Ada", "Remove");
         ok(HttpMethod.POST, "/api/v1/groups/" + group + "/members/" + ada, null);
-        UUID loan = groupLoan(ada, group);
+        UUID applied = UUID.fromString(ok(HttpMethod.POST, "/api/v1/loans",
+                application(ada, savings(ada), group)).get("id").asText());
 
         assertThat(error(HttpMethod.DELETE, "/api/v1/groups/" + group + "/members/" + ada, 409))
-                .isEqualTo("MEMBER_HAS_GROUP_LOAN");
-        jdbc.update("UPDATE loans SET status = 'CLOSED_OBLIGATIONS_MET' WHERE id = ?", loan);
+                .as("still only applied for").isEqualTo("MEMBER_HAS_GROUP_LOAN");
+        loanService.approveLoan(applied, "it");
+        loanService.disburseLoan(applied);
+        assertThat(error(HttpMethod.DELETE, "/api/v1/groups/" + group + "/members/" + ada, 409))
+                .as("running").isEqualTo("MEMBER_HAS_GROUP_LOAN");
+        jdbc.update("UPDATE loans SET status = 'CLOSED_OBLIGATIONS_MET' WHERE id = ?", applied);
         ok(HttpMethod.DELETE, "/api/v1/groups/" + group + "/members/" + ada, null);
+    }
+
+    @Test
+    @DisplayName("membership is checked again at approval and at disbursement")
+    void membershipRecheckedBeforeMoneyMoves() throws Exception {
+        UUID group = activeGroup();
+        UUID ada = customer("Ada", "Recheck");
+        ok(HttpMethod.POST, "/api/v1/groups/" + group + "/members/" + ada, null);
+        UUID loan = UUID.fromString(ok(HttpMethod.POST, "/api/v1/loans",
+                application(ada, savings(ada), group)).get("id").asText());
+
+        // Membership ended behind the API's back (the removal itself is refused while the loan is open).
+        jdbc.update("UPDATE group_members SET is_active = false WHERE group_id = ? AND customer_id = ?", group, ada);
+        assertThatThrownBy(() -> loanService.approveLoan(loan, "it"))
+                .isInstanceOf(CbaException.class).hasMessageContaining("not an active member");
+
+        jdbc.update("UPDATE group_members SET is_active = true WHERE group_id = ? AND customer_id = ?", group, ada);
+        loanService.approveLoan(loan, "it");
+        jdbc.update("UPDATE groups SET status = 'CLOSED' WHERE id = ?", group);
+        assertThatThrownBy(() -> loanService.disburseLoan(loan))
+                .isInstanceOf(CbaException.class).hasMessageContaining("active group only");
+        assertThat(jdbc.queryForObject("SELECT status FROM loans WHERE id = ?", String.class, loan)).isEqualTo("APPROVED");
     }
 
     @Test

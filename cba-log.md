@@ -85,9 +85,9 @@ Why: GLIM could never have a row — `glim_accounts` modelled one "parent group 
 | `backend/.../db/migration/V87__group_loans.sql` (NEW) | `loans.group_id` + partial index; drops `glim_accounts` only when empty (`V87: glim_accounts still has N row(s)`, the V82 pattern) |
 | `backend/.../loan/Loan.java`, `dto/LoanApplicationRequest.java`, `dto/LoanResponse.java` | `groupId` (plain id, no relation — `group` already depends on `loan`); request `groupId` (6-arg constructor kept); response `groupId`, `groupName` |
 | `backend/.../loan/LoanRepository.java` | group loans by group / status; `groupStatus`, `groupName`, `isActiveGroupMember` by native SQL |
-| `backend/.../loan/LoanService.java` | `requireGroupMember`: group exists (`404 GROUP_NOT_FOUND`), ACTIVE (`409 INVALID_GROUP_STATE`), borrower an active member (`400 NOT_A_GROUP_MEMBER`); `groupId` audited |
-| `backend/.../group/GroupService.java`, `GroupController.java` | sheet = the group's running loans; GLIM = the group's loans; `409 MEMBER_HAS_GROUP_LOAN`; `GET /groups?customerId=`; `GlimAccount`, `GlimAccountRepository` deleted |
-| `backend/src/test/.../integration/GroupsIT.java` | `collectionSheet` and `glim` rewritten, NEW `groupLoanApplication`, `removeMemberWithGroupLoan`, `glimTableDropped` — 5 failing on unchanged code |
+| `backend/.../loan/LoanService.java` | `requireGroupMember` at application, approval and disbursement: group exists (`404 GROUP_NOT_FOUND`), ACTIVE (`409 INVALID_GROUP_STATE`), borrower an active member (`400 NOT_A_GROUP_MEMBER`), the membership row locked; `groupId` audited |
+| `backend/.../group/GroupService.java`, `GroupController.java`, `GroupMemberRepository.java` | sheet = the group's running loans; GLIM = the group's loans; `409 MEMBER_HAS_GROUP_LOAN` while a group loan isn't finished, the membership row locked; `GET /groups?customerId=`; `GlimAccount`, `GlimAccountRepository` deleted |
+| `backend/src/test/.../integration/GroupsIT.java` | `collectionSheet` and `glim` rewritten, NEW `groupLoanApplication`, `removeMemberWithGroupLoan`, `membershipRecheckedBeforeMoneyMoves`, `glimTableDropped` — all failing on unchanged code (the last two cases also on this PR's first commit) |
 | `backend/src/test/.../group/GroupServiceTest.java` | GLIM from loans, empty sheet from loans, removal refused |
 | `web/.../loans/loan-new/*` (NEW), `loans.routes.ts` | New Loan on its own lazy route |
 | `web/.../loans/loan-detail/*` | the old application branch removed; the group named and linked |
@@ -99,11 +99,11 @@ Why: GLIM could never have a row — `glim_accounts` modelled one "parent group 
 #### Key Patterns / Decisions
 - **No package cycle:** `group` depends on `loan`, so `Loan.groupId` is a plain column and the loan side reads groups with three native queries in `LoanRepository`.
 - **Found while adding the group field — New Loan had never submitted an application.** The form asked for pasted ids and never sent `linkedAccountId`, which the backend requires (`@NotNull`), so every submit was a 400; it also sent an interest rate and a disbursement date nothing reads. The API reference and Postman documented the same wrong body. The new form picks the customer by name, the product, the borrower's own account in the product's currency, and an optional group.
-- **A member can't leave while their group loan runs** — otherwise the loan would drop off every sheet while the group still shares responsibility for it.
+- **A member can't leave while a loan through the group isn't finished** (applied for, approved or running), and membership is checked again at approval and disbursement. **Found by the commit security review:** the first version refused removal only for running loans and checked membership only at application, so a member could be removed while their loan waited for approval and then receive it. Both paths now take a row lock on the membership (`SELECT … FOR UPDATE`), so a removal and a disbursement can't interleave.
 - **Existing loans keep no group** — none was ever linked to one, so there is nothing to back-fill.
 
 #### Build Verification
-- Backend: `-Pfull-integration` **1388/1388**; JaCoCo coverage met; SpotBugs 0. OpenAPI snapshot: `groupId` on `Loan`, `LoanApplicationRequest`, `LoanResponse`, `groupName` on `LoanResponse`, the `customerId` query parameter.
+- Backend: `-Pfull-integration` **1389/1389**; JaCoCo coverage met; SpotBugs 0. OpenAPI snapshot: `groupId` on `Loan`, `LoanApplicationRequest`, `LoanResponse`, `groupName` on `LoanResponse`, the `customerId` query parameter.
 - Web: `ng test` 1427/1427; lint unchanged (7 errors, 55 warnings); build OK; `check:change-detection` OK; colour ratchet 1,585 (none added).
 - Visual: see the PR (Docker amd64).
 - Gate grep: `@RequestParam UUID customerId` on `GET /api/v1/groups` → api-reference, matrix and Postman updated.

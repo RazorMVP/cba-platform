@@ -13245,7 +13245,7 @@
                 "{{customerId}}"
               ]
             },
-            "description": "Ends the customer's membership. G.1: 409 MEMBER_HAS_GROUP_LOAN while the member has an ACTIVE or IN_ARREARS loan through the group.",
+            "description": "Ends the customer's membership. G.1: 409 MEMBER_HAS_GROUP_LOAN while the member has a loan through the group that isn't finished (applied for, approved or running).",
             "auth": {
               "type": "bearer",
               "bearer": [

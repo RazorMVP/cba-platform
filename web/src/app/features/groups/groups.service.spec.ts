@@ -21,11 +21,20 @@ describe('GroupsService', () => {
     service = TestBed.inject(GroupsService);
   });
 
-  it('listGroups passes a status filter only when given', () => {
-    service.listGroups('ACTIVE').subscribe();
-    expect(api.get).toHaveBeenCalledWith('/groups', { status: 'ACTIVE' });
+  it('listGroups lists every group (the list filters by status in the browser)', () => {
     service.listGroups().subscribe();
-    expect(api.get).toHaveBeenCalledWith('/groups', undefined);
+    expect(api.get).toHaveBeenCalledWith('/groups');
+  });
+
+  it('members, collection sheets and GLIM shares route to the real endpoints (restyle 3a-4a)', () => {
+    service.getGroupMembers('g1').subscribe();
+    expect(api.get).toHaveBeenCalledWith('/groups/g1/members');
+    service.listCollectionSheets('g1').subscribe();
+    expect(api.get).toHaveBeenCalledWith('/groups/g1/collectionsheets');
+    service.getGlimShares('g1').subscribe();
+    expect(api.get).toHaveBeenCalledWith('/groups/g1/glimaccounts');
+    service.getCenterMembers('ct1').subscribe();
+    expect(api.get).toHaveBeenCalledWith('/centers/ct1/members');
   });
 
   it('group CRUD + activate route correctly', () => {
@@ -37,7 +46,8 @@ describe('GroupsService', () => {
     service.updateGroup('g1', req).subscribe();
     expect(api.put).toHaveBeenCalledWith('/groups/g1', req);
     service.activateGroup('g1').subscribe();
-    expect(api.command).toHaveBeenCalledWith('/groups/g1', 'activate');
+    expect(api.post).toHaveBeenCalledWith('/groups/g1/activate', {});
+    expect(api.command).not.toHaveBeenCalled();
   });
 
   it('member add/remove route under the group', () => {
@@ -63,8 +73,8 @@ describe('GroupsService', () => {
   });
 
   it('center operations route correctly', () => {
-    service.listCenters('PENDING').subscribe();
-    expect(api.get).toHaveBeenCalledWith('/centers', { status: 'PENDING' });
+    service.listCenters().subscribe();
+    expect(api.get).toHaveBeenCalledWith('/centers');
     service.activateCenter('ct1').subscribe();
     expect(api.command).toHaveBeenCalledWith('/centers/ct1', 'activate');
     service.getCenterGroups('ct1').subscribe();

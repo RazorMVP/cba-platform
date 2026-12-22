@@ -31,7 +31,6 @@ export class GroupsListComponent implements OnInit {
     { label: 'All',      value: '' },
     { label: 'Pending',  value: 'PENDING' },
     { label: 'Active',   value: 'ACTIVE' },
-    { label: 'Inactive', value: 'INACTIVE' },
     { label: 'Closed',   value: 'CLOSED' },
   ];
 

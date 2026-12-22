@@ -11,7 +11,7 @@ function center(over: Partial<Center> = {}): Center {
   return {
     id: 'ct1', name: 'North Center', externalId: null, officeId: 'o1', officeName: 'HQ',
     staffId: null, staffName: null, status: 'ACTIVE', activationDate: '2026-01-01',
-    groupCount: 3, ...over,
+    groupCount: 3, meetingDayOfWeek: null, ...over,
   };
 }
 

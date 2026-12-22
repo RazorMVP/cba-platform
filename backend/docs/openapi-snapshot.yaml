@@ -624,10 +624,10 @@ components:
         meta:
           $ref: "#/components/schemas/PageMeta"
       type: "object"
-    ApiResponseCollectionSheet:
+    ApiResponseCollectionSheetResponse:
       properties:
         data:
-          $ref: "#/components/schemas/CollectionSheet"
+          $ref: "#/components/schemas/CollectionSheetResponse"
         errors:
           items:
             $ref: "#/components/schemas/ApiError"
@@ -1145,11 +1145,11 @@ components:
         meta:
           $ref: "#/components/schemas/PageMeta"
       type: "object"
-    ApiResponseListCollectionSheet:
+    ApiResponseListCollectionSheetResponse:
       properties:
         data:
           items:
-            $ref: "#/components/schemas/CollectionSheet"
+            $ref: "#/components/schemas/CollectionSheetResponse"
           type: "array"
         errors:
           items:
@@ -1262,11 +1262,11 @@ components:
         meta:
           $ref: "#/components/schemas/PageMeta"
       type: "object"
-    ApiResponseListGlimAccount:
+    ApiResponseListGlimAccountResponse:
       properties:
         data:
           items:
-            $ref: "#/components/schemas/GlimAccount"
+            $ref: "#/components/schemas/GlimAccountResponse"
           type: "array"
         errors:
           items:
@@ -1280,6 +1280,19 @@ components:
         data:
           items:
             $ref: "#/components/schemas/GlobalConfiguration"
+          type: "array"
+        errors:
+          items:
+            $ref: "#/components/schemas/ApiError"
+          type: "array"
+        meta:
+          $ref: "#/components/schemas/PageMeta"
+      type: "object"
+    ApiResponseListGroupMemberResponse:
+      properties:
+        data:
+          items:
+            $ref: "#/components/schemas/GroupMemberResponse"
           type: "array"
         errors:
           items:
@@ -3460,43 +3473,6 @@ components:
           format: "uuid"
           type: "string"
       type: "object"
-    Center:
-      properties:
-        activationDate:
-          format: "date"
-          type: "string"
-        createdAt:
-          format: "date-time"
-          type: "string"
-        createdBy:
-          type: "string"
-        externalId:
-          type: "string"
-        id:
-          format: "uuid"
-          type: "string"
-        meetingDayOfWeek:
-          type: "string"
-        name:
-          type: "string"
-        office:
-          $ref: "#/components/schemas/Office"
-        staff:
-          $ref: "#/components/schemas/Staff"
-        status:
-          enum:
-          - "ACTIVE"
-          - "INACTIVE"
-          type: "string"
-        updatedAt:
-          format: "date-time"
-          type: "string"
-        updatedBy:
-          type: "string"
-        version:
-          format: "int64"
-          type: "integer"
-      type: "object"
     CenterRequest:
       properties:
         activationDate:
@@ -3526,6 +3502,9 @@ components:
           type: "string"
         externalId:
           type: "string"
+        groupCount:
+          format: "int64"
+          type: "integer"
         id:
           format: "uuid"
           type: "string"
@@ -3545,8 +3524,9 @@ components:
           type: "string"
         status:
           enum:
+          - "PENDING"
           - "ACTIVE"
-          - "INACTIVE"
+          - "CLOSED"
           type: "string"
       type: "object"
     ChangePasswordRequest:
@@ -3888,40 +3868,22 @@ components:
           format: "int64"
           type: "integer"
       type: "object"
-    CollectionSheet:
-      properties:
-        group:
-          $ref: "#/components/schemas/Group"
-        id:
-          format: "uuid"
-          type: "string"
-        items:
-          items:
-            $ref: "#/components/schemas/CollectionSheetItem"
-          type: "array"
-        meetingDate:
-          format: "date"
-          type: "string"
-        status:
-          enum:
-          - "PENDING"
-          - "PROCESSED"
-          type: "string"
-      type: "object"
-    CollectionSheetItem:
+    CollectionSheetItemResponse:
       properties:
         collected:
           type: "boolean"
         collectedAmount:
           type: "number"
-        collectionSheet:
-          $ref: "#/components/schemas/CollectionSheet"
-        customer:
-          $ref: "#/components/schemas/Customer"
+        currencyCode:
+          type: "string"
+        customerId:
+          format: "uuid"
+          type: "string"
+        customerName:
+          type: "string"
         dueAmount:
           type: "number"
-        id:
-          format: "uuid"
+        loanAccountNumber:
           type: "string"
         loanId:
           format: "uuid"
@@ -3938,6 +3900,37 @@ components:
       required:
       - "groupId"
       - "meetingDate"
+      type: "object"
+    CollectionSheetResponse:
+      properties:
+        groupId:
+          format: "uuid"
+          type: "string"
+        id:
+          format: "uuid"
+          type: "string"
+        items:
+          items:
+            $ref: "#/components/schemas/CollectionSheetItemResponse"
+          type: "array"
+        meetingDate:
+          format: "date"
+          type: "string"
+        status:
+          type: "string"
+        totals:
+          items:
+            $ref: "#/components/schemas/CollectionSheetTotal"
+          type: "array"
+      type: "object"
+    CollectionSheetTotal:
+      properties:
+        collected:
+          type: "number"
+        currencyCode:
+          type: "string"
+        due:
+          type: "number"
       type: "object"
     ColumnRequest:
       properties:
@@ -6338,21 +6331,27 @@ components:
         office:
           $ref: "#/components/schemas/Office"
       type: "object"
-    GlimAccount:
+    GlimAccountResponse:
       properties:
         currencyCode:
           type: "string"
-        customer:
-          $ref: "#/components/schemas/Customer"
-        group:
-          $ref: "#/components/schemas/Group"
+        customerId:
+          format: "uuid"
+          type: "string"
+        customerName:
+          type: "string"
         id:
           format: "uuid"
           type: "string"
         individualAmount:
           type: "number"
-        loan:
-          $ref: "#/components/schemas/Loan"
+        loanAccountNumber:
+          type: "string"
+        loanId:
+          format: "uuid"
+          type: "string"
+        loanStatus:
+          type: "string"
       type: "object"
     GlobalConfiguration:
       properties:
@@ -6379,43 +6378,23 @@ components:
           format: "int64"
           type: "integer"
       type: "object"
-    Group:
+    GroupMemberResponse:
       properties:
-        activationDate:
-          format: "date"
-          type: "string"
-        center:
-          $ref: "#/components/schemas/Center"
-        createdAt:
-          format: "date-time"
-          type: "string"
-        createdBy:
-          type: "string"
-        externalId:
-          type: "string"
-        id:
+        customerId:
           format: "uuid"
           type: "string"
-        name:
+        customerName:
           type: "string"
-        office:
-          $ref: "#/components/schemas/Office"
-        staff:
-          $ref: "#/components/schemas/Staff"
-        status:
-          enum:
-          - "PENDING"
-          - "ACTIVE"
-          - "CLOSED"
+        customerNumber:
           type: "string"
-        updatedAt:
-          format: "date-time"
+        groupId:
+          format: "uuid"
           type: "string"
-        updatedBy:
+        groupName:
           type: "string"
-        version:
-          format: "int64"
-          type: "integer"
+        joinedDate:
+          format: "date"
+          type: "string"
       type: "object"
     GroupRequest:
       properties:
@@ -6455,6 +6434,9 @@ components:
         id:
           format: "uuid"
           type: "string"
+        memberCount:
+          format: "int64"
+          type: "integer"
         name:
           type: "string"
         officeId:
@@ -11519,44 +11501,6 @@ components:
         unsorted:
           type: "boolean"
       type: "object"
-    Staff:
-      properties:
-        active:
-          type: "boolean"
-        createdAt:
-          format: "date-time"
-          type: "string"
-        createdBy:
-          type: "string"
-        displayName:
-          type: "string"
-        email:
-          type: "string"
-        firstName:
-          type: "string"
-        id:
-          format: "uuid"
-          type: "string"
-        joiningDate:
-          format: "date"
-          type: "string"
-        lastName:
-          type: "string"
-        loanOfficer:
-          type: "boolean"
-        mobileNo:
-          type: "string"
-        office:
-          $ref: "#/components/schemas/Office"
-        updatedAt:
-          format: "date-time"
-          type: "string"
-        updatedBy:
-          type: "string"
-        version:
-          format: "int64"
-          type: "integer"
-      type: "object"
     StaffConsentResponse:
       properties:
         consentId:
@@ -14380,6 +14324,47 @@ paths:
       summary: "Update center details"
       tags:
       - "Groups & Centers"
+  /api/v1/centers/{id}/groups:
+    get:
+      operationId: "listGroups_2"
+      parameters:
+      - in: "path"
+        name: "id"
+        required: true
+        schema:
+          format: "uuid"
+          type: "string"
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseListGroupResponse"
+          description: "OK"
+      summary: "List a center's groups, each with its member count"
+      tags:
+      - "Groups & Centers"
+  /api/v1/centers/{id}/members:
+    get:
+      description: "Group by group, then by name; customer number and name only."
+      operationId: "listMembers_1"
+      parameters:
+      - in: "path"
+        name: "id"
+        required: true
+        schema:
+          format: "uuid"
+          type: "string"
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseListGroupMemberResponse"
+          description: "OK"
+      summary: "List the active members of every group in a center"
+      tags:
+      - "Groups & Centers"
   /api/v1/charges:
     get:
       operationId: "list_29"
@@ -15065,6 +15050,10 @@ paths:
       - "Codes & Code Values"
   /api/v1/collectionsheets:
     post:
+      description: "One item per member loan with something owed by the meeting date:\
+        \ the unpaid part of every instalment due on or before it, in the loan's currency;\
+        \ totals one line per currency. 400 SHEET_EXISTS when the group already has\
+        \ a sheet for that date."
       operationId: "generateSheet"
       requestBody:
         content:
@@ -15077,7 +15066,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseCollectionSheet"
+                $ref: "#/components/schemas/ApiResponseCollectionSheetResponse"
           description: "OK"
       summary: "Generate a collection sheet for a group meeting"
       tags:
@@ -17420,7 +17409,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseListCollectionSheet"
+                $ref: "#/components/schemas/ApiResponseListCollectionSheetResponse"
           description: "OK"
       summary: "List collection sheets for a group"
       tags:
@@ -17440,9 +17429,31 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseListGlimAccount"
+                $ref: "#/components/schemas/ApiResponseListGlimAccountResponse"
           description: "OK"
       summary: "List GLIM accounts for a group (individual loan tracking per member)"
+      tags:
+      - "Groups & Centers"
+  /api/v1/groups/{groupId}/members:
+    get:
+      description: "Customer id, customer number, name and joining date, by name.\
+        \ No other personal data."
+      operationId: "listMembers"
+      parameters:
+      - in: "path"
+        name: "groupId"
+        required: true
+        schema:
+          format: "uuid"
+          type: "string"
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseListGroupMemberResponse"
+          description: "OK"
+      summary: "List a group's active members"
       tags:
       - "Groups & Centers"
   /api/v1/groups/{groupId}/members/{customerId}:

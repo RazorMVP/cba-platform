@@ -157,6 +157,15 @@ class GroupServiceTest {
             GroupResponse result = groupService.activateGroup(groupId);
             assertThat(result.status()).isEqualTo(Group.Status.ACTIVE);
         }
+
+        @Test
+        @DisplayName("activateGroup refuses a group that isn't pending (restyle 3a-4a: it reset the activation date)")
+        void activateGroup_notPending() {
+            group.setStatus(Group.Status.ACTIVE);
+            when(groupRepository.findById(groupId)).thenReturn(Optional.of(group));
+            assertThatThrownBy(() -> groupService.activateGroup(groupId))
+                .isInstanceOf(CbaException.class).hasMessageContaining("Only a pending group");
+        }
     }
 
     @Nested
@@ -171,7 +180,7 @@ class GroupServiceTest {
             customer.setId(customerId);
 
             when(groupRepository.findById(groupId)).thenReturn(Optional.of(group));
-            when(memberRepository.existsByGroupIdAndCustomerId(groupId, customerId)).thenReturn(false);
+            when(memberRepository.findByGroupIdAndCustomerId(groupId, customerId)).thenReturn(Optional.empty());
             when(customerRepository.findById(customerId)).thenReturn(Optional.of(customer));
 
             assertThatCode(() -> groupService.addMember(groupId, customerId)).doesNotThrowAnyException();
@@ -179,11 +188,31 @@ class GroupServiceTest {
         }
 
         @Test
+        @DisplayName("addMember re-activates a removed member's row (restyle 3a-4a: it was MEMBER_EXISTS for ever)")
+        void addMember_rejoins() {
+            UUID customerId = UUID.randomUUID();
+            Customer customer = new Customer();
+            customer.setId(customerId);
+            GroupMember old = new GroupMember();
+            old.setCustomer(customer);
+            old.setActive(false);
+            old.setJoiningDate(LocalDate.of(2020, 1, 1));
+            when(groupRepository.findById(groupId)).thenReturn(Optional.of(group));
+            when(memberRepository.findByGroupIdAndCustomerId(groupId, customerId)).thenReturn(Optional.of(old));
+            when(customerRepository.findById(customerId)).thenReturn(Optional.of(customer));
+
+            groupService.addMember(groupId, customerId);
+            verify(memberRepository).save(argThat(m -> m == old && m.isActive() && m.getJoiningDate().equals(BankTime.today())));
+        }
+
+        @Test
         @DisplayName("addMember throws when customer already in group")
         void addMember_duplicate_throws() {
             UUID customerId = UUID.randomUUID();
             when(groupRepository.findById(groupId)).thenReturn(Optional.of(group));
-            when(memberRepository.existsByGroupIdAndCustomerId(groupId, customerId)).thenReturn(true);
+            GroupMember active = new GroupMember();
+            active.setActive(true);
+            when(memberRepository.findByGroupIdAndCustomerId(groupId, customerId)).thenReturn(Optional.of(active));
 
             assertThatThrownBy(() -> groupService.addMember(groupId, customerId))
                 .isInstanceOf(CbaException.class)
@@ -237,8 +266,10 @@ class GroupServiceTest {
             });
 
             CollectionSheetRequest req = new CollectionSheetRequest(groupId, meetingDate);
-            CollectionSheet result = groupService.generateCollectionSheet(req);
-            assertThat(result.getMeetingDate()).isEqualTo(meetingDate);
+            var result = groupService.generateCollectionSheet(req);
+            assertThat(result.meetingDate()).isEqualTo(meetingDate);
+            assertThat(result.items()).isEmpty();
+            assertThat(result.totals()).isEmpty();
         }
 
         @Test
@@ -258,8 +289,35 @@ class GroupServiceTest {
         @Test
         @DisplayName("getGroupSheets returns list of sheets")
         void getGroupSheets_returnsList() {
-            when(sheetRepository.findByGroupId(groupId)).thenReturn(List.of(new CollectionSheet()));
+            CollectionSheet sheet = new CollectionSheet();
+            sheet.setGroup(group);
+            sheet.setMeetingDate(LocalDate.of(2027, 1, 15));
+            when(groupRepository.findById(groupId)).thenReturn(Optional.of(group));
+            when(sheetRepository.findByGroupIdOrderByMeetingDateDesc(groupId)).thenReturn(List.of(sheet));
             assertThat(groupService.getGroupSheets(groupId)).hasSize(1);
+        }
+
+        @Test
+        @DisplayName("dueBy: the unpaid part of instalments due on or before the date, settled ones left out")
+        void dueBy() {
+            com.cba.loan.Loan loan = new com.cba.loan.Loan();
+            loan.getRepaymentSchedule().add(instalment(LocalDate.of(2027, 1, 1), "100", "40", com.cba.loan.LoanRepaymentSchedule.InstallmentStatus.PARTIALLY_PAID));
+            loan.getRepaymentSchedule().add(instalment(LocalDate.of(2027, 2, 1), "100", "0", com.cba.loan.LoanRepaymentSchedule.InstallmentStatus.PENDING));
+            loan.getRepaymentSchedule().add(instalment(LocalDate.of(2027, 3, 1), "100", "0", com.cba.loan.LoanRepaymentSchedule.InstallmentStatus.PENDING));
+            loan.getRepaymentSchedule().add(instalment(LocalDate.of(2026, 12, 1), "100", "100", com.cba.loan.LoanRepaymentSchedule.InstallmentStatus.PAID));
+            assertThat(GroupService.dueBy(loan, LocalDate.of(2027, 2, 1))).isEqualByComparingTo("160");
+            assertThat(GroupService.dueBy(loan, LocalDate.of(2026, 12, 31))).isEqualByComparingTo("0");
+        }
+
+        private com.cba.loan.LoanRepaymentSchedule instalment(LocalDate due, String principal, String paid,
+                                                              com.cba.loan.LoanRepaymentSchedule.InstallmentStatus status) {
+            com.cba.loan.LoanRepaymentSchedule i = new com.cba.loan.LoanRepaymentSchedule();
+            i.setDueDate(due);
+            i.setPrincipalDue(new java.math.BigDecimal(principal));
+            i.setPrincipalPaid(new java.math.BigDecimal(paid));
+            i.setInterestDue(java.math.BigDecimal.ZERO);
+            i.setStatus(status);
+            return i;
         }
     }
 
@@ -270,8 +328,21 @@ class GroupServiceTest {
         @Test
         @DisplayName("getGlimAccounts returns GLIM accounts for group")
         void getGlimAccounts_returnsList() {
-            when(glimRepository.findByGroupId(groupId)).thenReturn(List.of(new GlimAccount()));
-            assertThat(groupService.getGlimAccounts(groupId)).hasSize(1);
+            com.cba.loan.Loan loan = new com.cba.loan.Loan();
+            loan.setId(UUID.randomUUID());
+            loan.setStatus(com.cba.loan.LoanStatus.ACTIVE);
+            Customer customer = new Customer();
+            customer.setId(UUID.randomUUID());
+            GlimAccount row = new GlimAccount();
+            row.setLoan(loan);
+            row.setCustomer(customer);
+            row.setIndividualAmount(java.math.BigDecimal.TEN);
+            row.setCurrencyCode("NGN");
+            when(groupRepository.findById(groupId)).thenReturn(Optional.of(group));
+            when(glimRepository.findByGroupId(groupId)).thenReturn(List.of(row));
+            var result = groupService.getGlimAccounts(groupId);
+            assertThat(result).hasSize(1);
+            assertThat(result.get(0).currencyCode()).isEqualTo("NGN");
         }
 
         @Test

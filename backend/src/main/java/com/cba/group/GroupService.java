@@ -8,18 +8,33 @@ import com.cba.customer.Customer;
 import com.cba.customer.CustomerRepository;
 import com.cba.group.dto.CollectionSheetRequest;
 import com.cba.group.dto.GroupRequest;
+import com.cba.group.dto.CollectionSheetResponse;
+import com.cba.group.dto.GlimAccountResponse;
+import com.cba.group.dto.GroupMemberResponse;
 import com.cba.group.dto.GroupResponse;
+import com.cba.loan.Loan;
+import com.cba.loan.LoanRepaymentSchedule;
 import com.cba.loan.LoanRepository;
 import com.cba.loan.LoanStatus;
 import com.cba.office.OfficeRepository;
 import com.cba.office.StaffRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.UUID;
 
 @Service
@@ -63,7 +78,7 @@ public class GroupService {
 
         Group saved = groupRepository.save(group);
         auditLogService.log("GROUP", saved.getId().toString(), "CREATED", null, "name=" + saved.getName());
-        return GroupResponse.from(saved);
+        return response(saved);
     }
 
     @Transactional(readOnly = true)
@@ -71,22 +86,34 @@ public class GroupService {
         List<Group> groups = officeId != null
                 ? groupRepository.findByOfficeId(officeId)
                 : groupRepository.findAll();
-        return groups.stream().map(GroupResponse::from).toList();
+        return responses(groups);
     }
 
     @Transactional(readOnly = true)
     public GroupResponse getGroup(UUID id) {
-        return GroupResponse.from(findGroupOrThrow(id));
+        return response(findGroupOrThrow(id));
+    }
+
+    /** A center's groups, each with its member count (restyle 3a-4a). */
+    @Transactional(readOnly = true)
+    public List<GroupResponse> listCenterGroups(UUID centerId) {
+        requireCenter(centerId);
+        return responses(groupRepository.findByCenterId(centerId).stream()
+                .sorted(Comparator.comparing(Group::getName, String.CASE_INSENSITIVE_ORDER)).toList());
     }
 
     @Transactional
     public GroupResponse activateGroup(UUID id) {
         Group group = findGroupOrThrow(id);
+        if (group.getStatus() != Group.Status.PENDING) {
+            throw CbaException.conflict("INVALID_GROUP_STATE", "Only a pending group can be activated; this one is "
+                    + group.getStatus());
+        }
         group.setStatus(Group.Status.ACTIVE);
         group.setActivationDate(BankTime.today());
         Group saved = groupRepository.save(group);
         auditLogService.log("GROUP", id.toString(), "ACTIVATED");
-        return GroupResponse.from(saved);
+        return response(saved);
     }
 
     // ── Members ───────────────────────────────────────────────────────────────
@@ -94,19 +121,53 @@ public class GroupService {
     @Transactional
     public void addMember(UUID groupId, UUID customerId) {
         Group group = findGroupOrThrow(groupId);
-        if (memberRepository.existsByGroupIdAndCustomerId(groupId, customerId)) {
+        // (group, customer) is unique (V7): a removed member re-joins on their old row — before 3a-4a the row made
+        // every attempt MEMBER_EXISTS, so nobody could ever re-join.
+        GroupMember member = memberRepository.findByGroupIdAndCustomerId(groupId, customerId).orElse(null);
+        if (member != null && member.isActive()) {
             throw CbaException.badRequest("MEMBER_EXISTS", "Customer is already a member of this group");
         }
         Customer customer = customerRepository.findById(customerId)
                 .orElseThrow(() -> CbaException.notFound("Customer", customerId.toString()));
 
-        GroupMember member = new GroupMember();
+        if (member == null) member = new GroupMember();
         member.setGroup(group);
         member.setCustomer(customer);
         member.setJoiningDate(BankTime.today());
         member.setActive(true);
         memberRepository.save(member);
         auditLogService.log("GROUP_MEMBER", groupId.toString(), "ADDED", null, "customerId=" + customerId);
+    }
+
+    /** A group's active members by name (restyle 3a-4a): name and customer number only, no other personal data. */
+    @Transactional(readOnly = true)
+    public List<GroupMemberResponse> listMembers(UUID groupId) {
+        return members(List.of(findGroupOrThrow(groupId)));
+    }
+
+    /** The active members of every group in a center, group by group (restyle 3a-4a). */
+    @Transactional(readOnly = true)
+    public List<GroupMemberResponse> listCenterMembers(UUID centerId) {
+        requireCenter(centerId);
+        return members(groupRepository.findByCenterId(centerId).stream()
+                .sorted(Comparator.comparing(Group::getName, String.CASE_INSENSITIVE_ORDER)).toList());
+    }
+
+    private List<GroupMemberResponse> members(List<Group> groups) {
+        List<GroupMember> rows = new ArrayList<>();
+        for (Group g : groups) rows.addAll(memberRepository.findByGroupIdAndActiveTrue(g.getId()));
+        Map<UUID, Customer> customers = customers(rows.stream().map(m -> m.getCustomer().getId()).toList());
+        Map<UUID, Integer> groupOrder = new HashMap<>();
+        for (int i = 0; i < groups.size(); i++) groupOrder.put(groups.get(i).getId(), i);
+        return rows.stream()
+                .map(m -> {
+                    Customer c = customers.get(m.getCustomer().getId());
+                    return new GroupMemberResponse(m.getCustomer().getId(), c == null ? null : c.getExternalId(),
+                            nameOf(c), m.getGroup().getId(), m.getGroup().getName(), m.getJoiningDate());
+                })
+                .sorted(Comparator.comparing((GroupMemberResponse r) -> groupOrder.get(r.groupId()))
+                        .thenComparing(r -> r.customerName() == null ? "" : r.customerName(), String.CASE_INSENSITIVE_ORDER))
+                .toList();
     }
 
     @Transactional
@@ -123,7 +184,7 @@ public class GroupService {
     // ── Collection Sheets ─────────────────────────────────────────────────────
 
     @Transactional
-    public CollectionSheet generateCollectionSheet(CollectionSheetRequest req) {
+    public CollectionSheetResponse generateCollectionSheet(CollectionSheetRequest req) {
         Group group = findGroupOrThrow(req.groupId());
 
         if (sheetRepository.findByGroupIdAndMeetingDate(req.groupId(), req.meetingDate()).isPresent()) {
@@ -135,41 +196,90 @@ public class GroupService {
         sheet.setGroup(group);
         sheet.setMeetingDate(req.meetingDate());
 
-        // Pre-populate items from active members' due installments
+        // One row per member loan with something owed by the meeting date: the unpaid part of every instalment
+        // due on or before it (restyle 3a-4a — it was the loan's whole outstanding balance, i.e. the whole loan).
+        LocalDate meeting = req.meetingDate();
         List<GroupMember> members = memberRepository.findByGroupIdAndActiveTrue(req.groupId());
         for (GroupMember m : members) {
-            // Find the member's active loans and their next due installment
-            loanRepository.findByCustomerId(m.getCustomer().getId(), PageRequest.of(0, 10))
-                    .getContent().stream()
-                    .filter(l -> l.getStatus() == LoanStatus.ACTIVE || l.getStatus() == LoanStatus.IN_ARREARS)
-                    .forEach(loan -> {
-                        CollectionSheetItem item = new CollectionSheetItem();
-                        item.setCollectionSheet(sheet);
-                        item.setCustomer(m.getCustomer());
-                        item.setLoanId(loan.getId());
-                        // Use outstanding balance as due amount if no installment schedule available
-                        item.setDueAmount(loan.getOutstandingBalance());
-                        item.setCollected(false);
-                        sheet.getItems().add(item);
-                    });
+            for (LoanStatus status : List.of(LoanStatus.ACTIVE, LoanStatus.IN_ARREARS)) {
+                for (Loan loan : loanRepository.findByCustomerIdAndStatus(m.getCustomer().getId(), status, Pageable.unpaged())) {
+                    BigDecimal due = dueBy(loan, meeting);
+                    if (due.signum() <= 0) continue;
+                    CollectionSheetItem item = new CollectionSheetItem();
+                    item.setCollectionSheet(sheet);
+                    item.setCustomer(m.getCustomer());
+                    item.setLoanId(loan.getId());
+                    item.setDueAmount(due);
+                    item.setCollected(false);
+                    sheet.getItems().add(item);
+                }
+            }
         }
 
         CollectionSheet saved = sheetRepository.save(sheet);
         auditLogService.log("COLLECTION_SHEET", saved.getId().toString(), "GENERATED", null,
                 "groupId=" + req.groupId() + ",meetingDate=" + req.meetingDate());
-        return saved;
+        return sheetResponse(saved);
     }
 
+    /** A group's collection sheets, the latest meeting first. */
     @Transactional(readOnly = true)
-    public List<CollectionSheet> getGroupSheets(UUID groupId) {
-        return sheetRepository.findByGroupId(groupId);
+    public List<CollectionSheetResponse> getGroupSheets(UUID groupId) {
+        findGroupOrThrow(groupId);
+        return sheetRepository.findByGroupIdOrderByMeetingDateDesc(groupId).stream().map(this::sheetResponse).toList();
+    }
+
+    /** What a loan's borrower owes by {@code date}: the unpaid part of every instalment due on or before it. */
+    static BigDecimal dueBy(Loan loan, LocalDate date) {
+        return loan.getRepaymentSchedule().stream()
+                .filter(i -> !i.getDueDate().isAfter(date) && !i.isSettled())
+                .map(LoanRepaymentSchedule::unpaid)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    private CollectionSheetResponse sheetResponse(CollectionSheet sheet) {
+        Map<UUID, Customer> customers = customers(sheet.getItems().stream().map(i -> i.getCustomer().getId()).toList());
+        Map<UUID, Loan> loans = loanRepository.findAllById(sheet.getItems().stream().map(CollectionSheetItem::getLoanId)
+                .filter(java.util.Objects::nonNull).toList()).stream().collect(Collectors.toMap(Loan::getId, Function.identity()));
+        List<CollectionSheetResponse.Item> items = sheet.getItems().stream().map(i -> {
+            Loan loan = i.getLoanId() == null ? null : loans.get(i.getLoanId());
+            return new CollectionSheetResponse.Item(i.getCustomer().getId(), nameOf(customers.get(i.getCustomer().getId())),
+                    i.getLoanId(), loan == null ? null : loan.getLoanAccountNumber(), currencyOf(loan),
+                    i.getDueAmount(), i.getCollectedAmount() == null ? BigDecimal.ZERO : i.getCollectedAmount(), i.isCollected());
+        }).sorted(Comparator.comparing((CollectionSheetResponse.Item it) -> it.customerName() == null ? "" : it.customerName(),
+                String.CASE_INSENSITIVE_ORDER)).toList();
+        // One total per currency, never added across currencies (C.2).
+        Map<String, BigDecimal[]> sums = new LinkedHashMap<>();
+        for (CollectionSheetResponse.Item it : items) {
+            BigDecimal[] t = sums.computeIfAbsent(it.currencyCode() == null ? "" : it.currencyCode(),
+                    k -> new BigDecimal[] { BigDecimal.ZERO, BigDecimal.ZERO });
+            t[0] = t[0].add(it.dueAmount());
+            t[1] = t[1].add(it.collectedAmount());
+        }
+        List<CollectionSheetResponse.Total> totals = sums.entrySet().stream()
+                .sorted(Map.Entry.comparingByKey())
+                .map(e -> new CollectionSheetResponse.Total(e.getKey().isEmpty() ? null : e.getKey(), e.getValue()[0], e.getValue()[1]))
+                .toList();
+        return new CollectionSheetResponse(sheet.getId(), sheet.getGroup().getId(), sheet.getMeetingDate(),
+                sheet.getStatus().name(), items, totals);
     }
 
     // ── GLIM ─────────────────────────────────────────────────────────────────
 
+    /** Each member's share of the group's loans (restyle 3a-4a): ids, names and amounts, never the entities. */
     @Transactional(readOnly = true)
-    public List<GlimAccount> getGlimAccounts(UUID groupId) {
-        return glimRepository.findByGroupId(groupId);
+    public List<GlimAccountResponse> getGlimAccounts(UUID groupId) {
+        findGroupOrThrow(groupId);
+        List<GlimAccount> rows = glimRepository.findByGroupId(groupId);
+        Map<UUID, Customer> customers = customers(rows.stream().map(g -> g.getCustomer().getId()).toList());
+        return rows.stream().map(g -> {
+            Loan loan = g.getLoan();
+            String currency = g.getCurrencyCode() != null ? g.getCurrencyCode() : currencyOf(loan);
+            return new GlimAccountResponse(g.getId(), loan.getId(), loan.getLoanAccountNumber(), loan.getStatus().name(),
+                    g.getCustomer().getId(), nameOf(customers.get(g.getCustomer().getId())), g.getIndividualAmount(), currency);
+        }).sorted(Comparator.comparing(GlimAccountResponse::loanAccountNumber, Comparator.nullsLast(Comparator.naturalOrder()))
+                .thenComparing(r -> r.customerName() == null ? "" : r.customerName(), String.CASE_INSENSITIVE_ORDER))
+                .toList();
     }
 
     // ── Staff Assignment ─────────────────────────────────────────────────────
@@ -181,7 +291,7 @@ public class GroupService {
                 .orElseThrow(() -> CbaException.notFound("Staff", staffId.toString())));
         Group saved = groupRepository.save(group);
         auditLogService.log("GROUP", groupId.toString(), "STAFF_ASSIGNED", null, "staffId=" + staffId);
-        return GroupResponse.from(saved);
+        return response(saved);
     }
 
     @Transactional
@@ -190,10 +300,44 @@ public class GroupService {
         group.setStaff(null);
         Group saved = groupRepository.save(group);
         auditLogService.log("GROUP", groupId.toString(), "STAFF_UNASSIGNED");
-        return GroupResponse.from(saved);
+        return response(saved);
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
+
+    private GroupResponse response(Group g) {
+        return GroupResponse.from(g, memberRepository.countByGroupIdAndActiveTrue(g.getId()));
+    }
+
+    private List<GroupResponse> responses(List<Group> groups) {
+        Map<UUID, Long> counts = new HashMap<>();
+        if (!groups.isEmpty()) {
+            for (Object[] row : memberRepository.countActiveByGroupIds(groups.stream().map(Group::getId).toList())) {
+                counts.put((UUID) row[0], (Long) row[1]);
+            }
+        }
+        return groups.stream().map(g -> GroupResponse.from(g, counts.getOrDefault(g.getId(), 0L))).toList();
+    }
+
+    /** Customers read through their own repository, where the PII converter decrypts the names (CLAUDE.md gotcha). */
+    private Map<UUID, Customer> customers(Collection<UUID> ids) {
+        if (ids.isEmpty()) return Map.of();
+        return customerRepository.findAllById(ids.stream().distinct().toList()).stream()
+                .collect(Collectors.toMap(Customer::getId, Function.identity()));
+    }
+
+    private static String nameOf(Customer c) {
+        if (c == null) return null;
+        return ((c.getFirstName() == null ? "" : c.getFirstName()) + " " + (c.getLastName() == null ? "" : c.getLastName())).trim();
+    }
+
+    private static String currencyOf(Loan loan) {
+        return loan == null || loan.getProduct() == null ? null : loan.getProduct().getCurrencyCode();
+    }
+
+    private void requireCenter(UUID centerId) {
+        if (!centerRepository.existsById(centerId)) throw CbaException.notFound("Center", centerId.toString());
+    }
 
     private Group findGroupOrThrow(UUID id) {
         return groupRepository.findById(id)

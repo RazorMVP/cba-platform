@@ -13,7 +13,7 @@ function center(over: Partial<Center> = {}): Center {
   return {
     id: 'ct1', name: 'North', externalId: null, officeId: 'o1', officeName: 'HQ',
     staffId: null, staffName: null, status: 'PENDING', activationDate: null,
-    groupCount: 2, ...over,
+    groupCount: 2, meetingDayOfWeek: null, ...over,
   };
 }
 const grp: Group = {
@@ -21,7 +21,9 @@ const grp: Group = {
   officeId: 'o1', officeName: 'HQ', staffId: null, staffName: null,
   status: 'ACTIVE', activationDate: '2026-01-01', memberCount: 4,
 };
-const mem: GroupMember = { customerId: 'c1', customerName: 'Jo', accountNo: 'A1', joinedDate: '2026-01-01' };
+const mem: GroupMember = {
+  customerId: 'c1', customerNumber: 'CUST-1', customerName: 'Jo', groupId: 'g1', groupName: 'Alpha', joinedDate: '2026-01-01',
+};
 
 describe('CenterDetailComponent', () => {
   let svc: Svc;

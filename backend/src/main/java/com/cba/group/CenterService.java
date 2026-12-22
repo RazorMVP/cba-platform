@@ -21,6 +21,7 @@ import java.util.UUID;
 public class CenterService {
 
     private final CenterRepository centerRepository;
+    private final GroupRepository groupRepository;
     private final OfficeRepository officeRepository;
     private final StaffRepository staffRepository;
     private final AuditLogService auditLogService;
@@ -32,11 +33,11 @@ public class CenterService {
         if (req.activationDate() != null && !req.activationDate().isAfter(BankTime.today())) {
             center.setStatus(Center.Status.ACTIVE);
         } else {
-            center.setStatus(Center.Status.INACTIVE);
+            center.setStatus(Center.Status.PENDING);
         }
         Center saved = centerRepository.save(center);
         auditLogService.log("CENTER", saved.getId().toString(), "CREATE", null, auditOf(saved));
-        return CenterResponse.from(saved);
+        return response(saved);
     }
 
     @Transactional(readOnly = true)
@@ -44,12 +45,14 @@ public class CenterService {
         List<Center> centers = officeId != null
                 ? centerRepository.findByOfficeId(officeId)
                 : centerRepository.findAll();
-        return centers.stream().map(CenterResponse::from).toList();
+        java.util.Map<UUID, Long> counts = new java.util.HashMap<>();
+        for (Object[] row : groupRepository.countByCenter()) counts.put((UUID) row[0], (Long) row[1]);
+        return centers.stream().map(c -> CenterResponse.from(c, counts.getOrDefault(c.getId(), 0L))).toList();
     }
 
     @Transactional(readOnly = true)
     public CenterResponse getCenter(UUID id) {
-        return CenterResponse.from(findOrThrow(id));
+        return response(findOrThrow(id));
     }
 
     @Transactional
@@ -58,17 +61,21 @@ public class CenterService {
         applyRequest(center, req);
         Center saved = centerRepository.save(center);
         auditLogService.log("CENTER", id.toString(), "UPDATE", null, auditOf(saved));
-        return CenterResponse.from(saved);
+        return response(saved);
     }
 
     @Transactional
     public CenterResponse activateCenter(UUID id) {
         Center center = findOrThrow(id);
+        if (center.getStatus() != Center.Status.PENDING) {
+            throw CbaException.conflict("INVALID_CENTER_STATE", "Only a pending center can be activated; this one is "
+                    + center.getStatus());
+        }
         center.setStatus(Center.Status.ACTIVE);
         center.setActivationDate(BankTime.today());
         Center saved = centerRepository.save(center);
         auditLogService.log("CENTER", id.toString(), "ACTIVATE");
-        return CenterResponse.from(saved);
+        return response(saved);
     }
 
     @Transactional
@@ -91,6 +98,10 @@ public class CenterService {
         } else {
             center.setStaff(null);
         }
+    }
+
+    private CenterResponse response(Center c) {
+        return CenterResponse.from(c, c.getId() == null ? 0 : groupRepository.countByCenterId(c.getId()));
     }
 
     private Center findOrThrow(UUID id) {

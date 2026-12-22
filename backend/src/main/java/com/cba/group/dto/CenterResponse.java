@@ -15,9 +15,11 @@ public record CenterResponse(
         UUID staffId,
         String staffName,
         LocalDate activationDate,
-        String meetingDayOfWeek
+        String meetingDayOfWeek,
+        /** Groups in the center (restyle 3a-4a). */
+        long groupCount
 ) {
-    public static CenterResponse from(Center c) {
+    public static CenterResponse from(Center c, long groupCount) {
         return new CenterResponse(
                 c.getId(),
                 c.getName(),
@@ -28,7 +30,8 @@ public record CenterResponse(
                 c.getStaff() != null ? c.getStaff().getId() : null,
                 c.getStaff() != null ? c.getStaff().getDisplayName() : null,
                 c.getActivationDate(),
-                c.getMeetingDayOfWeek()
+                c.getMeetingDayOfWeek(),
+                groupCount
         );
     }
 }

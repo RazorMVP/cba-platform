@@ -3,6 +3,9 @@ package com.cba.group;
 import com.cba.common.response.ApiResponse;
 import com.cba.group.dto.CollectionSheetRequest;
 import com.cba.group.dto.GroupRequest;
+import com.cba.group.dto.CollectionSheetResponse;
+import com.cba.group.dto.GlimAccountResponse;
+import com.cba.group.dto.GroupMemberResponse;
 import com.cba.group.dto.GroupResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -55,6 +58,14 @@ public class GroupController {
 
     // ── Members ───────────────────────────────────────────────────────────────
 
+    @GetMapping("/api/v1/groups/{groupId}/members")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TELLER')")
+    @Operation(summary = "List a group's active members",
+            description = "Customer id, customer number, name and joining date, by name. No other personal data.")
+    public ResponseEntity<ApiResponse<List<GroupMemberResponse>>> listMembers(@PathVariable UUID groupId) {
+        return ResponseEntity.ok(ApiResponse.ok(groupService.listMembers(groupId)));
+    }
+
     @PostMapping("/api/v1/groups/{groupId}/members/{customerId}")
     @PreAuthorize("hasAnyRole('ADMIN', 'TELLER')")
     @Operation(summary = "Add a customer to a group")
@@ -94,8 +105,11 @@ public class GroupController {
 
     @PostMapping("/api/v1/collectionsheets")
     @PreAuthorize("hasAnyRole('ADMIN', 'TELLER')")
-    @Operation(summary = "Generate a collection sheet for a group meeting")
-    public ResponseEntity<ApiResponse<CollectionSheet>> generateSheet(
+    @Operation(summary = "Generate a collection sheet for a group meeting",
+            description = "One item per member loan with something owed by the meeting date: the unpaid part of every "
+                    + "instalment due on or before it, in the loan's currency; totals one line per currency. "
+                    + "400 SHEET_EXISTS when the group already has a sheet for that date.")
+    public ResponseEntity<ApiResponse<CollectionSheetResponse>> generateSheet(
             @Valid @RequestBody CollectionSheetRequest req) {
         return ResponseEntity.ok(ApiResponse.ok(groupService.generateCollectionSheet(req)));
     }
@@ -103,7 +117,7 @@ public class GroupController {
     @GetMapping("/api/v1/groups/{groupId}/collectionsheets")
     @PreAuthorize("hasAnyRole('ADMIN', 'TELLER')")
     @Operation(summary = "List collection sheets for a group")
-    public ResponseEntity<ApiResponse<List<CollectionSheet>>> getGroupSheets(@PathVariable UUID groupId) {
+    public ResponseEntity<ApiResponse<List<CollectionSheetResponse>>> getGroupSheets(@PathVariable UUID groupId) {
         return ResponseEntity.ok(ApiResponse.ok(groupService.getGroupSheets(groupId)));
     }
 
@@ -112,7 +126,7 @@ public class GroupController {
     @GetMapping("/api/v1/groups/{groupId}/glimaccounts")
     @PreAuthorize("hasAnyRole('ADMIN', 'TELLER')")
     @Operation(summary = "List GLIM accounts for a group (individual loan tracking per member)")
-    public ResponseEntity<ApiResponse<List<GlimAccount>>> getGlimAccounts(@PathVariable UUID groupId) {
+    public ResponseEntity<ApiResponse<List<GlimAccountResponse>>> getGlimAccounts(@PathVariable UUID groupId) {
         return ResponseEntity.ok(ApiResponse.ok(groupService.getGlimAccounts(groupId)));
     }
 }

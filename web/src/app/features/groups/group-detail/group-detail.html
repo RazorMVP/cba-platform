@@ -68,13 +68,13 @@
         } @else {
           <table class="data-table">
             <thead>
-              <tr><th>Customer</th><th>Account No.</th><th>Joined</th><th class="action-cell"></th></tr>
+              <tr><th>Customer</th><th>Customer No.</th><th>Joined</th><th class="action-cell"></th></tr>
             </thead>
             <tbody>
               @for (m of members; track m.customerId) {
                 <tr class="table-row">
                   <td><strong>{{ m.customerName }}</strong></td>
-                  <td class="mono muted">{{ m.accountNo }}</td>
+                  <td class="mono muted">{{ m.customerNumber }}</td>
                   <td class="muted">{{ m.joinedDate }}</td>
                   <td class="action-cell">
                     <button class="btn-icon btn-icon--danger" (click)="removeMember(m.customerId)" title="Remove">
@@ -101,6 +101,7 @@
             </button>
           </div>
         </div>
+        @if (sheetError) { <div class="modal__error" role="alert">{{ sheetError }}</div> }
         @if (!sheet) {
           <div class="empty-state">
             <span class="material-icons">receipt_long</span>
@@ -108,27 +109,28 @@
           </div>
         } @else {
           <div class="sheet-summary">
-            <div class="summary-item">
-              <span class="summary-label">Total Due</span>
-              <span class="summary-value">{{ totalDue | number:'1.2-2' }}</span>
-            </div>
-            <div class="summary-item">
-              <span class="summary-label">Total Collected</span>
-              <span class="summary-value summary-value--success">{{ totalCollected | number:'1.2-2' }}</span>
-            </div>
+            @for (t of sheet.totals; track t.currencyCode) {
+              <div class="summary-item">
+                <span class="summary-label">Total Due</span>
+                <span class="summary-value">{{ t.due | money:t.currencyCode }}</span>
+              </div>
+              <div class="summary-item">
+                <span class="summary-label">Total Collected</span>
+                <span class="summary-value summary-value--success">{{ t.collected | money:t.currencyCode }}</span>
+              </div>
+            }
           </div>
           <table class="data-table">
             <thead>
-              <tr><th>Customer</th><th>Loan Account</th><th>Due</th><th>Paid</th><th>Outstanding</th></tr>
+              <tr><th>Customer</th><th>Loan Account</th><th>Due by meeting</th><th>Collected</th></tr>
             </thead>
             <tbody>
               @for (item of sheet.items; track item.loanId) {
                 <tr class="table-row">
                   <td>{{ item.customerName }}</td>
-                  <td class="mono muted">{{ item.loanAccountNo }}</td>
-                  <td>{{ item.dueAmount | number:'1.2-2' }}</td>
-                  <td class="success">{{ item.paidAmount | number:'1.2-2' }}</td>
-                  <td [class.danger]="item.outstanding > 0">{{ item.outstanding | number:'1.2-2' }}</td>
+                  <td class="mono muted">{{ item.loanAccountNumber }}</td>
+                  <td>{{ item.dueAmount | money:item.currencyCode }}</td>
+                  <td class="success">{{ item.collectedAmount | money:item.currencyCode }}</td>
                 </tr>
               }
             </tbody>
@@ -149,20 +151,20 @@
             <p>No GLIM accounts for this group.</p>
           </div>
         } @else {
-          @for (g of glim; track g.id) {
+          @for (g of glim; track g.loanId) {
             <div class="glim-card">
               <div class="glim-header">
-                <span class="mono">{{ g.accountNo }}</span>
-                <app-status-badge [label]="g.status" [variant]="statusVariant(g.status)"></app-status-badge>
-                <span class="glim-total">Total: {{ g.totalAmount | number:'1.2-2' }}</span>
+                <span class="mono">{{ g.loanAccountNumber }}</span>
+                <app-status-badge [label]="g.loanStatus" [variant]="statusVariant(g.loanStatus)"></app-status-badge>
+                <span class="glim-total">Total: {{ g.total | money:g.currencyCode }}</span>
               </div>
               <table class="data-table data-table--compact">
                 <thead>
                   <tr><th>Member</th><th>Individual Amount</th></tr>
                 </thead>
                 <tbody>
-                  @for (m of g.members; track m.customerId) {
-                    <tr><td>{{ m.customerName }}</td><td>{{ m.individualAmount | number:'1.2-2' }}</td></tr>
+                  @for (m of g.shares; track m.id) {
+                    <tr><td>{{ m.customerName }}</td><td>{{ m.individualAmount | money:m.currencyCode }}</td></tr>
                   }
                 </tbody>
               </table>

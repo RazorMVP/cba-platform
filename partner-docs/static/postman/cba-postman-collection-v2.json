@@ -12897,7 +12897,7 @@
                 "{{groupId}}"
               ]
             },
-            "description": "",
+            "description": "Edits a group's name, externalId, staffId, centerId and officeId (the same body as create; every field is replaced, so send the current values of the ones you don't change). Status is never changed here: a pending group becomes active only through POST /groups/{id}/activate.\n\nRefusals:\n- 400 ACTIVATION_DATE_NOT_EDITABLE: activationDate sent and different from the group's\n- 409 GROUP_HAS_MEMBERS: officeId changes while the group has active members (members belong to an office)\n- 409 GROUP_CLOSED: the group is closed\n- 403 STAFF_CHANGE_REQUIRES_ADMIN: staffId differs from the group's current staff and the caller isn't an ADMIN (/assignstaff is ADMIN only; a TELLER sends the current staffId, null when none)\n- 404: unknown group, office, staff or center\n\nAudited as GROUP UPDATED with the values before and after. Added in cont. 148; until then this request had no backend endpoint.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -12910,7 +12910,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Sunrise Savings Group (Updated)\"\n}",
+              "raw": "{\n  \"name\": \"Sunrise Savings Group (Updated)\",\n  \"externalId\": \"GRP-EXT-001\",\n  \"officeId\": \"{{officeId}}\",\n  \"staffId\": null,\n  \"centerId\": \"{{centerId}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -12918,7 +12918,114 @@
               }
             }
           },
-          "response": []
+          "response": [
+            {
+              "name": "200 Updated",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/groups/{{groupId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "groups",
+                    "{{groupId}}"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Sunrise Savings Group (Updated)\",\n  \"externalId\": \"GRP-EXT-001\",\n  \"officeId\": \"{{officeId}}\",\n  \"staffId\": null,\n  \"centerId\": \"{{centerId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": \"{{groupId}}\",\n    \"name\": \"Sunrise Savings Group (Updated)\",\n    \"externalId\": \"GRP-EXT-001\",\n    \"status\": \"PENDING\",\n    \"officeId\": \"{{officeId}}\",\n    \"officeName\": \"Main Branch\",\n    \"staffId\": null,\n    \"staffName\": null,\n    \"centerId\": \"{{centerId}}\",\n    \"centerName\": \"Lagos Island Center\",\n    \"activationDate\": null,\n    \"memberCount\": 0\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
+            },
+            {
+              "name": "409 Office change with members",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/groups/{{groupId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "groups",
+                    "{{groupId}}"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Sunrise Savings Group (Updated)\",\n  \"externalId\": \"GRP-EXT-001\",\n  \"officeId\": \"{{officeId}}\",\n  \"staffId\": null,\n  \"centerId\": \"{{centerId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": [\n    {\n      \"code\": \"GROUP_HAS_MEMBERS\",\n      \"message\": \"The office can't change while the group has 3 active member(s); members belong to an office\",\n      \"field\": null\n    }\n  ]\n}"
+            }
+          ]
         },
         {
           "name": "Activate group",

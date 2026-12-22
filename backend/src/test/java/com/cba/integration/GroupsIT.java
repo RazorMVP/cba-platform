@@ -1,5 +1,8 @@
 package com.cba.integration;
 
+import com.cba.common.exception.CbaException;
+import com.cba.group.GroupService;
+import com.cba.group.dto.GroupRequest;
 import com.cba.loan.LoanService;
 import com.cba.loan.dto.LoanApplicationRequest;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -14,6 +17,9 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -24,6 +30,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Restyle 3a-4a: the groups and centers screens had never worked against the backend — no members list, no
@@ -40,6 +47,7 @@ class GroupsIT extends AbstractIntegrationTest {
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
     @Autowired LoanService loanService;
+    @Autowired GroupService groupService;
 
     @Test
     @DisplayName("members: listed with name, number and joining date; counted; a removed member can join again")
@@ -66,6 +74,69 @@ class GroupsIT extends AbstractIntegrationTest {
         assertThat(ok(HttpMethod.GET, "/api/v1/groups/" + group, null).get("memberCount").asInt()).isEqualTo(1);
         ok(HttpMethod.POST, "/api/v1/groups/" + group + "/members/" + ada, null); // was MEMBER_EXISTS for ever
         assertThat(ok(HttpMethod.GET, "/api/v1/groups/" + group + "/members", null)).hasSize(2);
+    }
+
+    @Test
+    @DisplayName("update: name, staff and center edit; activation date, a closed group and an office move with members are refused")
+    void update() throws Exception {
+        UUID group = group(null);
+        UUID center = center();
+        UUID head = UUID.fromString("10000000-0000-0000-0000-000000000001");
+
+        JsonNode edited = ok(HttpMethod.PUT, "/api/v1/groups/" + group,
+                body("name", "Renamed group", "externalId", "EXT-9", "officeId", MAIN_BRANCH, "centerId", center));
+        assertThat(edited.get("name").asText()).isEqualTo("Renamed group");
+        assertThat(edited.get("externalId").asText()).isEqualTo("EXT-9");
+        assertThat(edited.get("centerId").asText()).isEqualTo(center.toString());
+        assertThat(edited.get("status").asText()).isEqualTo("PENDING"); // an edit never changes the state
+        assertThat(jdbc.queryForObject("SELECT new_values->>'name' FROM audit_log WHERE entity_type = 'GROUP' "
+                + "AND entity_id = ? AND action = 'UPDATED'", String.class, group.toString())).isEqualTo("Renamed group");
+
+        assertThat(error(HttpMethod.PUT, "/api/v1/groups/" + group,
+                body("name", "x", "officeId", MAIN_BRANCH, "activationDate", LocalDate.of(2026, 1, 1)), 400))
+                .isEqualTo("ACTIVATION_DATE_NOT_EDITABLE");
+
+        UUID ada = customer("Ada", "Obi");
+        ok(HttpMethod.POST, "/api/v1/groups/" + group + "/members/" + ada, null);
+        assertThat(error(HttpMethod.PUT, "/api/v1/groups/" + group, body("name", "x", "officeId", head), 409))
+                .isEqualTo("GROUP_HAS_MEMBERS");
+        ok(HttpMethod.DELETE, "/api/v1/groups/" + group + "/members/" + ada, null);
+        assertThat(ok(HttpMethod.PUT, "/api/v1/groups/" + group, body("name", "Moved", "officeId", head))
+                .get("officeId").asText()).isEqualTo(head.toString());
+
+        jdbc.update("UPDATE groups SET status = 'CLOSED' WHERE id = ?", group); // nothing closes a group yet
+        assertThat(error(HttpMethod.PUT, "/api/v1/groups/" + group, body("name", "x", "officeId", head), 409))
+                .isEqualTo("GROUP_CLOSED");
+        assertThat(error(HttpMethod.PUT, "/api/v1/groups/" + UUID.randomUUID(),
+                body("name", "x", "officeId", head), 404)).isNotBlank();
+    }
+
+    @Test
+    @DisplayName("update: a TELLER keeps the staff but can't change or clear it (/assignstaff is ADMIN only)")
+    void update_staffNeedsAdmin() throws Exception {
+        UUID group = group(null);
+        JsonNode officer = ok(HttpMethod.POST, "/api/v1/staff",
+                body("firstName", "Officer", "lastName", "Ade", "officeId", MAIN_BRANCH)); // was a 500: display_name
+        assertThat(officer.get("displayName").asText()).isEqualTo("Officer Ade");
+        UUID staff = UUID.fromString(officer.get("id").asText());
+        ok(HttpMethod.POST, "/api/v1/groups/" + group + "/assignstaff?staffId=" + staff, null); // dev bypass = ADMIN
+
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
+                "teller", "n/a", List.of(new SimpleGrantedAuthority("ROLE_TELLER"))));
+        try {
+            assertThat(groupService.updateGroup(group,
+                    new GroupRequest("Teller rename", null, MAIN_BRANCH, staff, null, null)).name())
+                    .isEqualTo("Teller rename"); // same staff: allowed
+            assertThatThrownBy(() -> groupService.updateGroup(group,
+                    new GroupRequest("x", null, MAIN_BRANCH, null, null, null)))
+                    .isInstanceOf(CbaException.class).hasMessageContaining("Only an administrator");
+            assertThatThrownBy(() -> groupService.updateGroup(group,
+                    new GroupRequest("x", null, MAIN_BRANCH, UUID.randomUUID(), null, null)))
+                    .isInstanceOf(CbaException.class).hasMessageContaining("Only an administrator");
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+        assertThat(jdbc.queryForObject("SELECT staff_id FROM groups WHERE id = ?", UUID.class, group)).isEqualTo(staff);
     }
 
     @Test

@@ -34,6 +34,19 @@ public class GroupController {
         return ResponseEntity.ok(ApiResponse.ok(groupService.createGroup(req)));
     }
 
+    @PutMapping("/api/v1/groups/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TELLER')")
+    @Operation(summary = "Update a group",
+            description = "Edits name, externalId, staffId, centerId and officeId. The activation date can't be "
+                    + "edited (400 ACTIVATION_DATE_NOT_EDITABLE unless left out or unchanged); the office changes "
+                    + "only while the group has no active members (409 GROUP_HAS_MEMBERS); a closed group can't "
+                    + "be edited (409 GROUP_CLOSED). Changing or clearing staffId needs ADMIN, as /assignstaff does "
+                    + "(403 STAFF_CHANGE_REQUIRES_ADMIN); a TELLER sends the current staffId.")
+    public ResponseEntity<ApiResponse<GroupResponse>> updateGroup(
+            @PathVariable UUID id, @Valid @RequestBody GroupRequest req) {
+        return ResponseEntity.ok(ApiResponse.ok(groupService.updateGroup(id, req)));
+    }
+
     @GetMapping("/api/v1/groups")
     @PreAuthorize("hasAnyRole('ADMIN', 'TELLER')")
     @Operation(summary = "List groups (optionally filter by officeId)")

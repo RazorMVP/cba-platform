@@ -3,6 +3,7 @@ package com.cba.group;
 
 import com.cba.common.time.BankTime;
 import com.cba.audit.AuditLogService;
+import com.cba.audit.AuditValues;
 import com.cba.common.exception.CbaException;
 import com.cba.customer.Customer;
 import com.cba.customer.CustomerRepository;
@@ -21,6 +22,8 @@ import com.cba.office.StaffRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,6 +36,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.UUID;
@@ -100,6 +104,71 @@ public class GroupService {
         requireCenter(centerId);
         return responses(groupRepository.findByCenterId(centerId).stream()
                 .sorted(Comparator.comparing(Group::getName, String.CASE_INSENSITIVE_ORDER)).toList());
+    }
+
+    /**
+     * Edits a group's name, external id, staff, center and office. Status and the activation date are not
+     * edited here — a group becomes active only through {@code /activate}, so an edit can't change its state.
+     * The office moves only while the group has no active members: members belong to an office, and moving
+     * them is a transfer, not an edit.
+     */
+    @Transactional
+    public GroupResponse updateGroup(UUID id, GroupRequest req) {
+        Group group = findGroupOrThrow(id);
+        if (group.getStatus() == Group.Status.CLOSED) {
+            throw CbaException.conflict("GROUP_CLOSED", "A closed group can't be edited");
+        }
+        if (req.activationDate() != null && !req.activationDate().equals(group.getActivationDate())) {
+            throw CbaException.badRequest("ACTIVATION_DATE_NOT_EDITABLE",
+                    "The activation date can't be edited; activate a pending group with /activate");
+        }
+        AuditValues before = auditOf(group);
+
+        boolean officeChanges = group.getOffice() == null || !group.getOffice().getId().equals(req.officeId());
+        if (officeChanges) {
+            long members = memberRepository.countByGroupIdAndActiveTrue(id);
+            if (members > 0) {
+                throw CbaException.conflict("GROUP_HAS_MEMBERS", "The office can't change while the group has "
+                        + members + " active member(s); members belong to an office");
+            }
+            group.setOffice(officeRepository.findById(req.officeId())
+                    .orElseThrow(() -> CbaException.notFound("Office", req.officeId().toString())));
+        }
+        group.setName(req.name());
+        group.setExternalId(req.externalId());
+        UUID currentStaff = group.getStaff() == null ? null : group.getStaff().getId();
+        if (!Objects.equals(currentStaff, req.staffId())) {
+            // /assignstaff is ADMIN-only; this edit must not be a way round it (commit security review).
+            if (!callerIsAdmin()) {
+                throw CbaException.forbidden("STAFF_CHANGE_REQUIRES_ADMIN",
+                        "Only an administrator can change a group's staff; send the current staffId to keep it");
+            }
+            group.setStaff(req.staffId() == null ? null : staffRepository.findById(req.staffId())
+                    .orElseThrow(() -> CbaException.notFound("Staff", req.staffId().toString())));
+        }
+        group.setCenter(req.centerId() == null ? null : centerRepository.findById(req.centerId())
+                .orElseThrow(() -> CbaException.notFound("Center", req.centerId().toString())));
+
+        Group saved = groupRepository.save(group);
+        auditLogService.log("GROUP", id.toString(), "UPDATED", before, auditOf(saved));
+        return response(saved);
+    }
+
+    private static boolean callerIsAdmin() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        return auth != null && auth.getAuthorities().stream().anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+    }
+
+    private static AuditValues auditOf(Group g) {
+        return AuditValues.builder()
+                .put("name", g.getName())
+                .put("externalId", g.getExternalId())
+                .put("status", g.getStatus())
+                .put("officeId", g.getOffice() == null ? null : g.getOffice().getId())
+                .put("staffId", g.getStaff() == null ? null : g.getStaff().getId())
+                .put("centerId", g.getCenter() == null ? null : g.getCenter().getId())
+                .put("activationDate", g.getActivationDate())
+                .build();
     }
 
     @Transactional

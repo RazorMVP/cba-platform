@@ -156,6 +156,13 @@ test.describe('groups grid and dialogs (3a-4b)', () => {
   const findings = (v: Awaited<ReturnType<typeof overlayAxe>>['violations']) =>
     v.flatMap((x) => x.nodes.map((n) => `${x.id} | ${n.target.join(' ')}`));
 
+  test("the group's loans tab (GLIM)", async ({ page }, info) => {
+    await openScreen(page, '/groups/groups/9a000000-0000-4000-8000-000000000001', theme(info));
+    await page.getByRole('button', { name: /^(GLIM Accounts|Group Loans)$/ }).click();
+    await expect(page.getByText('001-LN-0000311').first()).toBeVisible();
+    await expect(page).toHaveScreenshot('group-detail-loans.png', { fullPage: true });
+  });
+
   test('Enter on a group row opens the group', async ({ page }, info) => {
     await openScreen(page, '/groups', theme(info));
     await page.locator('[row-index="0"] [role="gridcell"]').first().focus();

@@ -83,6 +83,9 @@
     "color-contrast | .customer-link",
     "color-contrast | strong"
   ],
+  "loan-new": [
+    "label | input[type=\"date\"]"
+  ],
   "loan-products": [],
   "loans-list": [],
   "open-banking-consents": [],

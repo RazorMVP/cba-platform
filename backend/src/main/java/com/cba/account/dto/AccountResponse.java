@@ -97,5 +97,7 @@ public record AccountResponse(
             /** The last payout date handled; null before the first. */
             LocalDate interestPaidThrough,
             /** The next payout date, or null when the rest is paid at maturity. */
-            LocalDate nextInterestPayoutDate) {}
+            LocalDate nextInterestPayoutDate,
+            /** The rate chart {@code bookedRate} came from; null when it is the product's rate (open items R). */
+            java.util.UUID rateChartId) {}
 }

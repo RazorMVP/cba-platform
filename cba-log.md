@@ -57,6 +57,23 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 151) — 2026-12-22
+**web: `domutils` 4.1.2 clears 5 high advisories that failed every web PR's Security Audit.** Found on #409 (G.1 G1a), whose required Web CI gate failed on `npm audit --audit-level=high` for a reason unrelated to it.
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `web/package-lock.json` | `domutils` 4.0.2 → 4.1.2, `dom-serializer` 3.1.1 → 3.2.0 (+ its own `entities`); nothing else moved (package keys diffed against `origin/main`) |
+| `CLAUDE.md` | npm audit row |
+
+#### Key Patterns / Decisions
+- **In range, lockfile only:** `css-select` 7.0.0 and `htmlparser2` 12.0.0 (both under `beasties`, under `@angular/build`) ask for `domutils ^4.0.2`, so `npm update domutils --package-lock-only` reaches the fixed 4.1.x without an override or a floor.
+- **Not reachable here, fixed anyway:** `beasties` inlines critical CSS, which the production build has off (`inlineCritical: false`, cont. 80). The gate blocks on any high advisory, and the dependency update is the fix, not a suppression.
+
+#### Build Verification
+- `npm ci` (clean), `npm audit` **0 vulnerabilities**, production build OK, `ng test` 1422/1422.
+- API surface unchanged — verified via gate grep; no api-reference/postman edits owed.
+
 ### Session 125 (cont. 149) — 2026-12-22
 **Restyle 3a-4b: groups, centers and consents on the shared building blocks.** User: "Do 1, then 2, then 3" (this is 2; 1 was #407, 3 is plan G.1). Plan `docs/plans/2026-12-16-restyle-phase-3-screens.md`, "3a-4b as built".
 

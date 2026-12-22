@@ -1,4 +1,8 @@
 {
+  "account-new": [
+    "select-name | .form-field:nth-child(1) > select",
+    "select-name | .form-field:nth-child(3) > select"
+  ],
   "account-recurring-deposit": [
     "color-contrast | .btn-warning"
   ],

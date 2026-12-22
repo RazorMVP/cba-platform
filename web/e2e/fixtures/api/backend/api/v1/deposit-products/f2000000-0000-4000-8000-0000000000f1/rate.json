@@ -1,0 +1,12 @@
+{
+  "data": {
+    "rate": 12.5,
+    "source": "RATE_CHART",
+    "rateChartId": "f3000000-0000-4000-8000-000000000002",
+    "rateChartName": "2026 rate sheet",
+    "bandAmount": 5000000,
+    "date": "2026-12-15"
+  },
+  "meta": {},
+  "errors": []
+}

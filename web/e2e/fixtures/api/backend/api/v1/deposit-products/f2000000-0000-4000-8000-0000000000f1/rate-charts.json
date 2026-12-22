@@ -1,0 +1,34 @@
+{
+  "data": [
+    {
+      "id": "f3000000-0000-4000-8000-000000000002",
+      "productId": "f2000000-0000-4000-8000-0000000000f1",
+      "name": "2026 rate sheet",
+      "termType": "MONTHS",
+      "effectiveFrom": "2026-01-01",
+      "effectiveTo": null,
+      "inUse": true,
+      "slabs": [
+        { "termOver": 0, "termUpTo": 6, "amountOver": null, "amountUpTo": 10000000, "annualRate": 11 },
+        { "termOver": 0, "termUpTo": 6, "amountOver": 10000000, "amountUpTo": null, "annualRate": 11.5 },
+        { "termOver": 6, "termUpTo": 12, "amountOver": null, "amountUpTo": null, "annualRate": 12.5 },
+        { "termOver": 12, "termUpTo": null, "amountOver": null, "amountUpTo": null, "annualRate": 13 }
+      ]
+    },
+    {
+      "id": "f3000000-0000-4000-8000-000000000001",
+      "productId": "f2000000-0000-4000-8000-0000000000f1",
+      "name": "2025 rate sheet",
+      "termType": "MONTHS",
+      "effectiveFrom": "2025-01-01",
+      "effectiveTo": "2025-12-31",
+      "inUse": true,
+      "slabs": [
+        { "termOver": 0, "termUpTo": 12, "amountOver": null, "amountUpTo": null, "annualRate": 10 },
+        { "termOver": 12, "termUpTo": null, "amountOver": null, "amountUpTo": null, "annualRate": 10.5 }
+      ]
+    }
+  ],
+  "meta": {},
+  "errors": []
+}

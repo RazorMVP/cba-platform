@@ -1,0 +1,33 @@
+{
+  "data": {
+    "depositProducts": [
+      {
+        "id": "f2000000-0000-4000-8000-000000000001",
+        "name": "Nubeero Savings Plus",
+        "accountType": "SAVINGS",
+        "interestRate": 4,
+        "minimumBalance": 1000,
+        "currencyCode": "NGN"
+      },
+      {
+        "id": "f2000000-0000-4000-8000-0000000000f1",
+        "name": "Nubeero Fixed 12",
+        "accountType": "FIXED_DEPOSIT",
+        "interestRate": 12,
+        "minimumBalance": 0,
+        "currencyCode": "NGN"
+      },
+      {
+        "id": "f2000000-0000-4000-8000-0000000000f2",
+        "name": "Nubeero Monthly Saver",
+        "accountType": "RECURRING_DEPOSIT",
+        "interestRate": 12,
+        "minimumBalance": 0,
+        "currencyCode": "NGN"
+      }
+    ],
+    "accountTypes": ["SAVINGS", "CHECKING", "FIXED_DEPOSIT", "RECURRING_DEPOSIT"]
+  },
+  "meta": {},
+  "errors": []
+}

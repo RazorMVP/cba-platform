@@ -98,7 +98,8 @@ export interface AccountCreateRequest {
 export type InterestPayout = 'AT_MATURITY' | 'MONTHLY' | 'QUARTERLY';
 
 export type TermUnit = 'DAYS' | 'WEEKS' | 'MONTHS' | 'YEARS';
-export type MaturityInstruction = 'HOLD' | 'TRANSFER_TO_SAVINGS' | 'RENEW_PRINCIPAL' | 'RENEW_PRINCIPAL_AND_INTEREST';
+export type MaturityInstruction =
+  'HOLD' | 'TRANSFER_TO_SAVINGS' | 'RENEW_PRINCIPAL' | 'RENEW_PRINCIPAL_AND_INTEREST';
 
 /** Backend `AccountResponse.Term`. `interestAccrued` is owed, not yet paid. */
 export interface AccountTerm {
@@ -224,14 +225,17 @@ export interface PrecloseRequest {
  * message, else the fallback.
  */
 export function termError(err: unknown, fallback: string): string {
-  const e = (err as { error?: { errors?: { code?: string; message?: string }[] } })?.error?.errors?.[0];
+  const e = (err as { error?: { errors?: { code?: string; message?: string }[] } })?.error
+    ?.errors?.[0];
   switch (e?.code) {
+    case 'RATE_NOT_AVAILABLE':
+      return "The product's rate chart has no rate for this amount and term. Choose another amount or term.";
     case 'FUNDING_REQUIRED':
       return "Choose where the money comes from: one of the customer's accounts, or cash at your till.";
     case 'FUNDING_ACCOUNT_NOT_OWN':
       return "The principal can only come from the customer's own account.";
     case 'CURRENCY_MISMATCH':
-      return "That account or till is in another currency than the deposit.";
+      return 'That account or till is in another currency than the deposit.';
     case 'INSUFFICIENT_AVAILABLE_BALANCE':
     case 'INSUFFICIENT_BALANCE':
     case 'INSUFFICIENT_FUNDS':
@@ -280,9 +284,14 @@ export class AccountService {
   private readonly api = inject(ApiService);
 
   /** Every account, or one customer's, optionally of one type (`GET /accounts`; cont. 96). */
-  list(page = 0, size = 20, customerId?: string, accountType?: Account['accountType']): Observable<PageResponse<Account>> {
+  list(
+    page = 0,
+    size = 20,
+    customerId?: string,
+    accountType?: Account['accountType'],
+  ): Observable<PageResponse<Account>> {
     const params: Record<string, string> = {};
-    if (customerId)  params['customerId']  = customerId;
+    if (customerId) params['customerId'] = customerId;
     if (accountType) params['accountType'] = accountType;
     return this.api.getPage<Account>('/accounts', page, size, params);
   }
@@ -309,7 +318,10 @@ export class AccountService {
   }
 
   preclosureQuote(id: string, date?: string): Observable<PreclosureQuote> {
-    return this.api.get<PreclosureQuote>(`/accounts/${id}/term/preclosure-quote`, date ? { date } : undefined);
+    return this.api.get<PreclosureQuote>(
+      `/accounts/${id}/term/preclosure-quote`,
+      date ? { date } : undefined,
+    );
   }
 
   prematureClose(id: string, body: PrecloseRequest): Observable<Account> {
@@ -342,7 +354,12 @@ export class AccountService {
     return this.api.putParams<Account>(`/accounts/${id}/status`, { status: 'CLOSED' });
   }
 
-  getTransactions(id: string, page = 0, size = 20, transactionType?: string): Observable<PageResponse<Transaction>> {
+  getTransactions(
+    id: string,
+    page = 0,
+    size = 20,
+    transactionType?: string,
+  ): Observable<PageResponse<Transaction>> {
     const params: Record<string, string> = {};
     if (transactionType) params['transactionType'] = transactionType;
     return this.api.getPage<Transaction>(`/accounts/${id}/transactions`, page, size, params);
@@ -441,7 +458,8 @@ export const POSTING_PERIOD_NAMES: Record<InterestPostingPeriod, string> = {
 
 /** A refusal to credit interest or close an account, in plain words (deposit open items W). */
 export function interestError(err: unknown, fallback: string): string {
-  const e = (err as { error?: { errors?: { code?: string; message?: string }[] } })?.error?.errors?.[0];
+  const e = (err as { error?: { errors?: { code?: string; message?: string }[] } })?.error
+    ?.errors?.[0];
   switch (e?.code) {
     case 'NO_INTEREST_DUE':
       return 'Nothing to credit yet: less than one minor unit of interest has accrued since the last credit.';

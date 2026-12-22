@@ -6215,6 +6215,756 @@
               "source": "require 'net/http'\nrequire 'json'\n\nuri = URI('{{base_url}}/api/v1/deposit-products/{{depositProductId}}')\nhttp = Net::HTTP.new(uri.host, uri.port)\nreq = Net::HTTP::Delete.new(uri)\nreq['Authorization'] = 'Bearer {{access_token}}'\nreq['Content-Type'] = 'application/json'\nreq['X-Tenant-ID'] = '{{tenant_id}}'\nputs http.request(req).body"
             }
           ]
+        },
+        {
+          "name": "List Rate Charts",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Tenant-ID",
+                "value": "{{tenant_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/deposit-products/{{depositProductId}}/rate-charts",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "deposit-products",
+                "{{depositProductId}}",
+                "rate-charts"
+              ]
+            },
+            "description": "Deposit open items R. A fixed or recurring deposit product's rate charts, the latest first. Each chart is in force from effectiveFrom to effectiveTo (no end when null); its slabs give an annual rate for terms over termOver up to and including termUpTo (in termType units) and amounts over amountOver up to and including amountUpTo (no limit when null). inUse: a deposit booked its rate from the chart (it can then only be renamed or ended). Roles: ADMIN, TELLER, CUSTOMER."
+          },
+          "x-code-samples": [
+            {
+              "lang": "cURL",
+              "source": "curl -X GET '{{base_url}}/api/v1/deposit-products/{{depositProductId}}/rate-charts' \\\n  -H 'Authorization: Bearer {{access_token}}' \\\n  -H 'Content-Type: application/json' \\\n  -H 'X-Tenant-ID: {{tenant_id}}'"
+            },
+            {
+              "lang": "JavaScript (fetch)",
+              "source": "fetch('{{base_url}}/api/v1/deposit-products/{{depositProductId}}/rate-charts', {\n  method: 'GET',\n  headers: {\n    'Authorization': 'Bearer {{access_token}}',\n    'Content-Type': 'application/json',\n    'X-Tenant-ID': '{{tenant_id}}'\n  }\n}).then(r => r.json()).then(console.log);"
+            },
+            {
+              "lang": "Python (requests)",
+              "source": "import requests\n\nresponse = requests.get(\n    '{{base_url}}/api/v1/deposit-products/{{depositProductId}}/rate-charts',\n    headers={\n        'Authorization': 'Bearer {{access_token}}',\n        'X-Tenant-ID': '{{tenant_id}}'\n    }\n)\nprint(response.json())"
+            },
+            {
+              "lang": "Java (OkHttp)",
+              "source": "OkHttpClient client = new OkHttpClient();\nRequest request = new Request.Builder()\n    .url(\"{{base_url}}/api/v1/deposit-products/{{depositProductId}}/rate-charts\")\n    .get()\n    .addHeader(\"Authorization\", \"Bearer \" + accessToken)\n    .addHeader(\"X-Tenant-ID\", tenantId)\n    .build();\nResponse response = client.newCall(request).execute();\nSystem.out.println(response.body().string());"
+            },
+            {
+              "lang": "C# (HttpClient)",
+              "source": "var client = new HttpClient();\nclient.DefaultRequestHeaders.Authorization =\n    new AuthenticationHeaderValue(\"Bearer\", \"{{access_token}}\");\nclient.DefaultRequestHeaders.Add(\"X-Tenant-ID\", \"{{tenant_id}}\");\nvar response = await client.GetAsync(\"{{base_url}}/api/v1/deposit-products/{{depositProductId}}/rate-charts\");\nConsole.WriteLine(await response.Content.ReadAsStringAsync());"
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Tenant-ID",
+                    "value": "{{tenant_id}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/deposit-products/{{depositProductId}}/rate-charts",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "deposit-products",
+                    "{{depositProductId}}",
+                    "rate-charts"
+                  ]
+                },
+                "description": "Deposit open items R. A fixed or recurring deposit product's rate charts, the latest first. Each chart is in force from effectiveFrom to effectiveTo (no end when null); its slabs give an annual rate for terms over termOver up to and including termUpTo (in termType units) and amounts over amountOver up to and including amountUpTo (no limit when null). inUse: a deposit booked its rate from the chart (it can then only be renamed or ended). Roles: ADMIN, TELLER, CUSTOMER."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": [\n    {\n      \"id\": \"{{rateChartId}}\",\n      \"productId\": \"{{depositProductId}}\",\n      \"inUse\": true,\n      \"name\": \"2027 rate sheet\",\n      \"termType\": \"MONTHS\",\n      \"effectiveFrom\": \"2027-01-01\",\n      \"effectiveTo\": null,\n      \"slabs\": [\n        {\n          \"termOver\": 0,\n          \"termUpTo\": 6,\n          \"amountOver\": null,\n          \"amountUpTo\": 10000000,\n          \"annualRate\": 11.0\n        },\n        {\n          \"termOver\": 0,\n          \"termUpTo\": 6,\n          \"amountOver\": 10000000,\n          \"amountUpTo\": null,\n          \"annualRate\": 11.5\n        },\n        {\n          \"termOver\": 6,\n          \"termUpTo\": null,\n          \"amountOver\": null,\n          \"amountUpTo\": null,\n          \"annualRate\": 12.5\n        }\n      ]\n    }\n  ],\n  \"meta\": {},\n  \"errors\": []\n}"
+            }
+          ]
+        },
+        {
+          "name": "Add Rate Chart",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Tenant-ID",
+                "value": "{{tenant_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/deposit-products/{{depositProductId}}/rate-charts",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "deposit-products",
+                "{{depositProductId}}",
+                "rate-charts"
+              ]
+            },
+            "description": "Deposit open items R. Adds a rate chart. A deposit opening while it is in force books the slab matching its term (compared by the date the term ends) and amount (a recurring deposit: instalment x instalments); with no chart in force, the product's rate. Errors: 400 RATE_CHART_NOT_ALLOWED (not a fixed or recurring deposit product), 400 INVALID_RATE_SLAB, 400 OVERLAPPING_SLABS, 400 OVERLAPPING_CHARTS (another chart is in force on some of the same days), 400 INVALID_DATES. Role: ADMIN.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"2027 rate sheet\",\n  \"termType\": \"MONTHS\",\n  \"effectiveFrom\": \"2027-01-01\",\n  \"effectiveTo\": null,\n  \"slabs\": [\n    {\n      \"termOver\": 0,\n      \"termUpTo\": 6,\n      \"amountOver\": null,\n      \"amountUpTo\": 10000000,\n      \"annualRate\": 11.0\n    },\n    {\n      \"termOver\": 0,\n      \"termUpTo\": 6,\n      \"amountOver\": 10000000,\n      \"amountUpTo\": null,\n      \"annualRate\": 11.5\n    },\n    {\n      \"termOver\": 6,\n      \"termUpTo\": null,\n      \"amountOver\": null,\n      \"amountUpTo\": null,\n      \"annualRate\": 12.5\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "x-code-samples": [
+            {
+              "lang": "cURL",
+              "source": "curl -X POST '{{base_url}}/api/v1/deposit-products/{{depositProductId}}/rate-charts' \\\n  -H 'Authorization: Bearer {{access_token}}' \\\n  -H 'Content-Type: application/json' \\\n  -H 'X-Tenant-ID: {{tenant_id}}' \\\n  -d '{\"name\": \"2027 rate sheet\", \"termType\": \"MONTHS\", \"effectiveFrom\": \"2027-01-01\", \"effectiveTo\": null, \"slabs\": [{\"termOver\": 0, \"termUpTo\": 6, \"amountOver\": null, \"amountUpTo\": 10000000, \"annualRate\": 11.0}, {\"termOver\": 0, \"termUpTo\": 6, \"amountOver\": 10000000, \"amountUpTo\": null, \"annualRate\": 11.5}, {\"termOver\": 6, \"termUpTo\": null, \"amountOver\": null, \"amountUpTo\": null, \"annualRate\": 12.5}]}'"
+            },
+            {
+              "lang": "JavaScript (fetch)",
+              "source": "fetch('{{base_url}}/api/v1/deposit-products/{{depositProductId}}/rate-charts', {\n  method: 'POST',\n  headers: {\n    'Authorization': 'Bearer {{access_token}}',\n    'Content-Type': 'application/json',\n    'X-Tenant-ID': '{{tenant_id}}'\n  },\n  body: JSON.stringify({\n  \"name\": \"2027 rate sheet\",\n  \"termType\": \"MONTHS\",\n  \"effectiveFrom\": \"2027-01-01\",\n  \"effectiveTo\": null,\n  \"slabs\": [\n    {\n      \"termOver\": 0,\n      \"termUpTo\": 6,\n      \"amountOver\": null,\n      \"amountUpTo\": 10000000,\n      \"annualRate\": 11.0\n    },\n    {\n      \"termOver\": 0,\n      \"termUpTo\": 6,\n      \"amountOver\": 10000000,\n      \"amountUpTo\": null,\n      \"annualRate\": 11.5\n    },\n    {\n      \"termOver\": 6,\n      \"termUpTo\": null,\n      \"amountOver\": null,\n      \"amountUpTo\": null,\n      \"annualRate\": 12.5\n    }\n  ]\n})\n}).then(r => r.json()).then(console.log);"
+            },
+            {
+              "lang": "Python (requests)",
+              "source": "import requests\n\nresponse = requests.post(\n    '{{base_url}}/api/v1/deposit-products/{{depositProductId}}/rate-charts',\n    headers={\n        'Authorization': 'Bearer {{access_token}}',\n        'X-Tenant-ID': '{{tenant_id}}'\n    },\n    json={\"name\": \"2027 rate sheet\", \"termType\": \"MONTHS\", \"effectiveFrom\": \"2027-01-01\", \"effectiveTo\": null, \"slabs\": [{\"termOver\": 0, \"termUpTo\": 6, \"amountOver\": null, \"amountUpTo\": 10000000, \"annualRate\": 11.0}, {\"termOver\": 0, \"termUpTo\": 6, \"amountOver\": 10000000, \"amountUpTo\": null, \"annualRate\": 11.5}, {\"termOver\": 6, \"termUpTo\": null, \"amountOver\": null, \"amountUpTo\": null, \"annualRate\": 12.5}]}\n)\nprint(response.json())"
+            },
+            {
+              "lang": "Java (OkHttp)",
+              "source": "OkHttpClient client = new OkHttpClient();\nRequest request = new Request.Builder()\n    .url(\"{{base_url}}/api/v1/deposit-products/{{depositProductId}}/rate-charts\")\n    .post(RequestBody.create(\"{\\\"name\\\": \\\"2027 rate sheet\\\", \\\"termType\\\": \\\"MONTHS\\\", \\\"effectiveFrom\\\": \\\"2027-01-01\\\", \\\"effectiveTo\\\": null, \\\"slabs\\\": [{\\\"termOver\\\": 0, \\\"termUpTo\\\": 6, \\\"amountOver\\\": null, \\\"amountUpTo\\\": 10000000, \\\"annualRate\\\": 11.0}, {\\\"termOver\\\": 0, \\\"termUpTo\\\": 6, \\\"amountOver\\\": 10000000, \\\"amountUpTo\\\": null, \\\"annualRate\\\": 11.5}, {\\\"termOver\\\": 6, \\\"termUpTo\\\": null, \\\"amountOver\\\": null, \\\"amountUpTo\\\": null, \\\"annualRate\\\": 12.5}]}\", MediaType.parse(\"application/json\")))\n    .addHeader(\"Authorization\", \"Bearer \" + accessToken)\n    .addHeader(\"X-Tenant-ID\", tenantId)\n    .build();\nResponse response = client.newCall(request).execute();\nSystem.out.println(response.body().string());"
+            },
+            {
+              "lang": "C# (HttpClient)",
+              "source": "var client = new HttpClient();\nclient.DefaultRequestHeaders.Authorization =\n    new AuthenticationHeaderValue(\"Bearer\", \"{{access_token}}\");\nclient.DefaultRequestHeaders.Add(\"X-Tenant-ID\", \"{{tenant_id}}\");\nvar response = await client.PostAsync(\"{{base_url}}/api/v1/deposit-products/{{depositProductId}}/rate-charts\", new StringContent(\"{\\\"name\\\": \\\"2027 rate sheet\\\", \\\"termType\\\": \\\"MONTHS\\\", \\\"effectiveFrom\\\": \\\"2027-01-01\\\", \\\"effectiveTo\\\": null, \\\"slabs\\\": [{\\\"termOver\\\": 0, \\\"termUpTo\\\": 6, \\\"amountOver\\\": null, \\\"amountUpTo\\\": 10000000, \\\"annualRate\\\": 11.0}, {\\\"termOver\\\": 0, \\\"termUpTo\\\": 6, \\\"amountOver\\\": 10000000, \\\"amountUpTo\\\": null, \\\"annualRate\\\": 11.5}, {\\\"termOver\\\": 6, \\\"termUpTo\\\": null, \\\"amountOver\\\": null, \\\"amountUpTo\\\": null, \\\"annualRate\\\": 12.5}]}\", Encoding.UTF8, \"application/json\"));\nConsole.WriteLine(await response.Content.ReadAsStringAsync());"
+            }
+          ],
+          "response": [
+            {
+              "name": "201 Created",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Tenant-ID",
+                    "value": "{{tenant_id}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/deposit-products/{{depositProductId}}/rate-charts",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "deposit-products",
+                    "{{depositProductId}}",
+                    "rate-charts"
+                  ]
+                },
+                "description": "Deposit open items R. Adds a rate chart. A deposit opening while it is in force books the slab matching its term (compared by the date the term ends) and amount (a recurring deposit: instalment x instalments); with no chart in force, the product's rate. Errors: 400 RATE_CHART_NOT_ALLOWED (not a fixed or recurring deposit product), 400 INVALID_RATE_SLAB, 400 OVERLAPPING_SLABS, 400 OVERLAPPING_CHARTS (another chart is in force on some of the same days), 400 INVALID_DATES. Role: ADMIN.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"2027 rate sheet\",\n  \"termType\": \"MONTHS\",\n  \"effectiveFrom\": \"2027-01-01\",\n  \"effectiveTo\": null,\n  \"slabs\": [\n    {\n      \"termOver\": 0,\n      \"termUpTo\": 6,\n      \"amountOver\": null,\n      \"amountUpTo\": 10000000,\n      \"annualRate\": 11.0\n    },\n    {\n      \"termOver\": 0,\n      \"termUpTo\": 6,\n      \"amountOver\": 10000000,\n      \"amountUpTo\": null,\n      \"annualRate\": 11.5\n    },\n    {\n      \"termOver\": 6,\n      \"termUpTo\": null,\n      \"amountOver\": null,\n      \"amountUpTo\": null,\n      \"annualRate\": 12.5\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": \"{{rateChartId}}\",\n    \"productId\": \"{{depositProductId}}\",\n    \"inUse\": false,\n    \"name\": \"2027 rate sheet\",\n    \"termType\": \"MONTHS\",\n    \"effectiveFrom\": \"2027-01-01\",\n    \"effectiveTo\": null,\n    \"slabs\": [\n      {\n        \"termOver\": 0,\n        \"termUpTo\": 6,\n        \"amountOver\": null,\n        \"amountUpTo\": 10000000,\n        \"annualRate\": 11.0\n      },\n      {\n        \"termOver\": 0,\n        \"termUpTo\": 6,\n        \"amountOver\": 10000000,\n        \"amountUpTo\": null,\n        \"annualRate\": 11.5\n      },\n      {\n        \"termOver\": 6,\n        \"termUpTo\": null,\n        \"amountOver\": null,\n        \"amountUpTo\": null,\n        \"annualRate\": 12.5\n      }\n    ]\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
+            },
+            {
+              "name": "400 Overlapping slabs",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Tenant-ID",
+                    "value": "{{tenant_id}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/deposit-products/{{depositProductId}}/rate-charts",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "deposit-products",
+                    "{{depositProductId}}",
+                    "rate-charts"
+                  ]
+                },
+                "description": "Deposit open items R. Adds a rate chart. A deposit opening while it is in force books the slab matching its term (compared by the date the term ends) and amount (a recurring deposit: instalment x instalments); with no chart in force, the product's rate. Errors: 400 RATE_CHART_NOT_ALLOWED (not a fixed or recurring deposit product), 400 INVALID_RATE_SLAB, 400 OVERLAPPING_SLABS, 400 OVERLAPPING_CHARTS (another chart is in force on some of the same days), 400 INVALID_DATES. Role: ADMIN.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"2027 rate sheet\",\n  \"termType\": \"MONTHS\",\n  \"effectiveFrom\": \"2027-01-01\",\n  \"effectiveTo\": null,\n  \"slabs\": [\n    {\n      \"termOver\": 0,\n      \"termUpTo\": 6,\n      \"amountOver\": null,\n      \"amountUpTo\": 10000000,\n      \"annualRate\": 11.0\n    },\n    {\n      \"termOver\": 0,\n      \"termUpTo\": 6,\n      \"amountOver\": 10000000,\n      \"amountUpTo\": null,\n      \"annualRate\": 11.5\n    },\n    {\n      \"termOver\": 6,\n      \"termUpTo\": null,\n      \"amountOver\": null,\n      \"amountUpTo\": null,\n      \"annualRate\": 12.5\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": [\n    {\n      \"code\": \"OVERLAPPING_SLABS\",\n      \"message\": \"Slabs 1 and 2 cover some of the same terms and amounts, so a deposit could get either rate\",\n      \"field\": null\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "Update Rate Chart",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Tenant-ID",
+                "value": "{{tenant_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/deposit-products/{{depositProductId}}/rate-charts/{{rateChartId}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "deposit-products",
+                "{{depositProductId}}",
+                "rate-charts",
+                "{{rateChartId}}"
+              ]
+            },
+            "description": "Deposit open items R. Replaces the chart, slabs included. A chart a deposit booked its rate from can only be renamed or ended (today at the earliest): anything else 409 RATE_CHART_IN_USE. Same 400s as Add. Role: ADMIN.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"2026 rate sheet (closed)\",\n  \"termType\": \"MONTHS\",\n  \"effectiveFrom\": \"2026-01-01\",\n  \"effectiveTo\": \"2026-12-31\",\n  \"slabs\": [\n    {\n      \"termOver\": 0,\n      \"termUpTo\": 6,\n      \"amountOver\": null,\n      \"amountUpTo\": 10000000,\n      \"annualRate\": 11.0\n    },\n    {\n      \"termOver\": 0,\n      \"termUpTo\": 6,\n      \"amountOver\": 10000000,\n      \"amountUpTo\": null,\n      \"annualRate\": 11.5\n    },\n    {\n      \"termOver\": 6,\n      \"termUpTo\": null,\n      \"amountOver\": null,\n      \"amountUpTo\": null,\n      \"annualRate\": 12.5\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "x-code-samples": [
+            {
+              "lang": "cURL",
+              "source": "curl -X PUT '{{base_url}}/api/v1/deposit-products/{{depositProductId}}/rate-charts/{{rateChartId}}' \\\n  -H 'Authorization: Bearer {{access_token}}' \\\n  -H 'Content-Type: application/json' \\\n  -H 'X-Tenant-ID: {{tenant_id}}' \\\n  -d '{\"name\": \"2026 rate sheet (closed)\", \"termType\": \"MONTHS\", \"effectiveFrom\": \"2026-01-01\", \"effectiveTo\": \"2026-12-31\", \"slabs\": [{\"termOver\": 0, \"termUpTo\": 6, \"amountOver\": null, \"amountUpTo\": 10000000, \"annualRate\": 11.0}, {\"termOver\": 0, \"termUpTo\": 6, \"amountOver\": 10000000, \"amountUpTo\": null, \"annualRate\": 11.5}, {\"termOver\": 6, \"termUpTo\": null, \"amountOver\": null, \"amountUpTo\": null, \"annualRate\": 12.5}]}'"
+            },
+            {
+              "lang": "JavaScript (fetch)",
+              "source": "fetch('{{base_url}}/api/v1/deposit-products/{{depositProductId}}/rate-charts/{{rateChartId}}', {\n  method: 'PUT',\n  headers: {\n    'Authorization': 'Bearer {{access_token}}',\n    'Content-Type': 'application/json',\n    'X-Tenant-ID': '{{tenant_id}}'\n  },\n  body: JSON.stringify({\n  \"name\": \"2026 rate sheet (closed)\",\n  \"termType\": \"MONTHS\",\n  \"effectiveFrom\": \"2026-01-01\",\n  \"effectiveTo\": \"2026-12-31\",\n  \"slabs\": [\n    {\n      \"termOver\": 0,\n      \"termUpTo\": 6,\n      \"amountOver\": null,\n      \"amountUpTo\": 10000000,\n      \"annualRate\": 11.0\n    },\n    {\n      \"termOver\": 0,\n      \"termUpTo\": 6,\n      \"amountOver\": 10000000,\n      \"amountUpTo\": null,\n      \"annualRate\": 11.5\n    },\n    {\n      \"termOver\": 6,\n      \"termUpTo\": null,\n      \"amountOver\": null,\n      \"amountUpTo\": null,\n      \"annualRate\": 12.5\n    }\n  ]\n})\n}).then(r => r.json()).then(console.log);"
+            },
+            {
+              "lang": "Python (requests)",
+              "source": "import requests\n\nresponse = requests.put(\n    '{{base_url}}/api/v1/deposit-products/{{depositProductId}}/rate-charts/{{rateChartId}}',\n    headers={\n        'Authorization': 'Bearer {{access_token}}',\n        'X-Tenant-ID': '{{tenant_id}}'\n    },\n    json={\"name\": \"2026 rate sheet (closed)\", \"termType\": \"MONTHS\", \"effectiveFrom\": \"2026-01-01\", \"effectiveTo\": \"2026-12-31\", \"slabs\": [{\"termOver\": 0, \"termUpTo\": 6, \"amountOver\": null, \"amountUpTo\": 10000000, \"annualRate\": 11.0}, {\"termOver\": 0, \"termUpTo\": 6, \"amountOver\": 10000000, \"amountUpTo\": null, \"annualRate\": 11.5}, {\"termOver\": 6, \"termUpTo\": null, \"amountOver\": null, \"amountUpTo\": null, \"annualRate\": 12.5}]}\n)\nprint(response.json())"
+            },
+            {
+              "lang": "Java (OkHttp)",
+              "source": "OkHttpClient client = new OkHttpClient();\nRequest request = new Request.Builder()\n    .url(\"{{base_url}}/api/v1/deposit-products/{{depositProductId}}/rate-charts/{{rateChartId}}\")\n    .put(RequestBody.create(\"{\\\"name\\\": \\\"2026 rate sheet (closed)\\\", \\\"termType\\\": \\\"MONTHS\\\", \\\"effectiveFrom\\\": \\\"2026-01-01\\\", \\\"effectiveTo\\\": \\\"2026-12-31\\\", \\\"slabs\\\": [{\\\"termOver\\\": 0, \\\"termUpTo\\\": 6, \\\"amountOver\\\": null, \\\"amountUpTo\\\": 10000000, \\\"annualRate\\\": 11.0}, {\\\"termOver\\\": 0, \\\"termUpTo\\\": 6, \\\"amountOver\\\": 10000000, \\\"amountUpTo\\\": null, \\\"annualRate\\\": 11.5}, {\\\"termOver\\\": 6, \\\"termUpTo\\\": null, \\\"amountOver\\\": null, \\\"amountUpTo\\\": null, \\\"annualRate\\\": 12.5}]}\", MediaType.parse(\"application/json\")))\n    .addHeader(\"Authorization\", \"Bearer \" + accessToken)\n    .addHeader(\"X-Tenant-ID\", tenantId)\n    .build();\nResponse response = client.newCall(request).execute();\nSystem.out.println(response.body().string());"
+            },
+            {
+              "lang": "C# (HttpClient)",
+              "source": "var client = new HttpClient();\nclient.DefaultRequestHeaders.Authorization =\n    new AuthenticationHeaderValue(\"Bearer\", \"{{access_token}}\");\nclient.DefaultRequestHeaders.Add(\"X-Tenant-ID\", \"{{tenant_id}}\");\nvar response = await client.PutAsync(\"{{base_url}}/api/v1/deposit-products/{{depositProductId}}/rate-charts/{{rateChartId}}\", new StringContent(\"{\\\"name\\\": \\\"2026 rate sheet (closed)\\\", \\\"termType\\\": \\\"MONTHS\\\", \\\"effectiveFrom\\\": \\\"2026-01-01\\\", \\\"effectiveTo\\\": \\\"2026-12-31\\\", \\\"slabs\\\": [{\\\"termOver\\\": 0, \\\"termUpTo\\\": 6, \\\"amountOver\\\": null, \\\"amountUpTo\\\": 10000000, \\\"annualRate\\\": 11.0}, {\\\"termOver\\\": 0, \\\"termUpTo\\\": 6, \\\"amountOver\\\": 10000000, \\\"amountUpTo\\\": null, \\\"annualRate\\\": 11.5}, {\\\"termOver\\\": 6, \\\"termUpTo\\\": null, \\\"amountOver\\\": null, \\\"amountUpTo\\\": null, \\\"annualRate\\\": 12.5}]}\", Encoding.UTF8, \"application/json\"));\nConsole.WriteLine(await response.Content.ReadAsStringAsync());"
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Tenant-ID",
+                    "value": "{{tenant_id}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/deposit-products/{{depositProductId}}/rate-charts/{{rateChartId}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "deposit-products",
+                    "{{depositProductId}}",
+                    "rate-charts",
+                    "{{rateChartId}}"
+                  ]
+                },
+                "description": "Deposit open items R. Replaces the chart, slabs included. A chart a deposit booked its rate from can only be renamed or ended (today at the earliest): anything else 409 RATE_CHART_IN_USE. Same 400s as Add. Role: ADMIN.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"2026 rate sheet (closed)\",\n  \"termType\": \"MONTHS\",\n  \"effectiveFrom\": \"2026-01-01\",\n  \"effectiveTo\": \"2026-12-31\",\n  \"slabs\": [\n    {\n      \"termOver\": 0,\n      \"termUpTo\": 6,\n      \"amountOver\": null,\n      \"amountUpTo\": 10000000,\n      \"annualRate\": 11.0\n    },\n    {\n      \"termOver\": 0,\n      \"termUpTo\": 6,\n      \"amountOver\": 10000000,\n      \"amountUpTo\": null,\n      \"annualRate\": 11.5\n    },\n    {\n      \"termOver\": 6,\n      \"termUpTo\": null,\n      \"amountOver\": null,\n      \"amountUpTo\": null,\n      \"annualRate\": 12.5\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": \"{{rateChartId}}\",\n    \"productId\": \"{{depositProductId}}\",\n    \"inUse\": true,\n    \"name\": \"2026 rate sheet (closed)\",\n    \"termType\": \"MONTHS\",\n    \"effectiveFrom\": \"2026-01-01\",\n    \"effectiveTo\": \"2026-12-31\",\n    \"slabs\": [\n      {\n        \"termOver\": 0,\n        \"termUpTo\": 6,\n        \"amountOver\": null,\n        \"amountUpTo\": 10000000,\n        \"annualRate\": 11.0\n      },\n      {\n        \"termOver\": 0,\n        \"termUpTo\": 6,\n        \"amountOver\": 10000000,\n        \"amountUpTo\": null,\n        \"annualRate\": 11.5\n      },\n      {\n        \"termOver\": 6,\n        \"termUpTo\": null,\n        \"amountOver\": null,\n        \"amountUpTo\": null,\n        \"annualRate\": 12.5\n      }\n    ]\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
+            },
+            {
+              "name": "409 In use",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Tenant-ID",
+                    "value": "{{tenant_id}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/deposit-products/{{depositProductId}}/rate-charts/{{rateChartId}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "deposit-products",
+                    "{{depositProductId}}",
+                    "rate-charts",
+                    "{{rateChartId}}"
+                  ]
+                },
+                "description": "Deposit open items R. Replaces the chart, slabs included. A chart a deposit booked its rate from can only be renamed or ended (today at the earliest): anything else 409 RATE_CHART_IN_USE. Same 400s as Add. Role: ADMIN.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"2026 rate sheet (closed)\",\n  \"termType\": \"MONTHS\",\n  \"effectiveFrom\": \"2026-01-01\",\n  \"effectiveTo\": \"2026-12-31\",\n  \"slabs\": [\n    {\n      \"termOver\": 0,\n      \"termUpTo\": 6,\n      \"amountOver\": null,\n      \"amountUpTo\": 10000000,\n      \"annualRate\": 11.0\n    },\n    {\n      \"termOver\": 0,\n      \"termUpTo\": 6,\n      \"amountOver\": 10000000,\n      \"amountUpTo\": null,\n      \"annualRate\": 11.5\n    },\n    {\n      \"termOver\": 6,\n      \"termUpTo\": null,\n      \"amountOver\": null,\n      \"amountUpTo\": null,\n      \"annualRate\": 12.5\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": [\n    {\n      \"code\": \"RATE_CHART_IN_USE\",\n      \"message\": \"Deposits booked their rate from \\\"2026 rate sheet\\\": only its name and end date can change. Add a new chart for new rates\",\n      \"field\": null\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "Delete Rate Chart",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Tenant-ID",
+                "value": "{{tenant_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/deposit-products/{{depositProductId}}/rate-charts/{{rateChartId}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "deposit-products",
+                "{{depositProductId}}",
+                "rate-charts",
+                "{{rateChartId}}"
+              ]
+            },
+            "description": "Deposit open items R. Deletes a chart no deposit booked its rate from; otherwise 409 RATE_CHART_IN_USE (give it an end date instead). Role: ADMIN."
+          },
+          "x-code-samples": [
+            {
+              "lang": "cURL",
+              "source": "curl -X DELETE '{{base_url}}/api/v1/deposit-products/{{depositProductId}}/rate-charts/{{rateChartId}}' \\\n  -H 'Authorization: Bearer {{access_token}}' \\\n  -H 'Content-Type: application/json' \\\n  -H 'X-Tenant-ID: {{tenant_id}}'"
+            },
+            {
+              "lang": "JavaScript (fetch)",
+              "source": "fetch('{{base_url}}/api/v1/deposit-products/{{depositProductId}}/rate-charts/{{rateChartId}}', {\n  method: 'DELETE',\n  headers: {\n    'Authorization': 'Bearer {{access_token}}',\n    'Content-Type': 'application/json',\n    'X-Tenant-ID': '{{tenant_id}}'\n  }\n}).then(r => r.json()).then(console.log);"
+            },
+            {
+              "lang": "Python (requests)",
+              "source": "import requests\n\nresponse = requests.delete(\n    '{{base_url}}/api/v1/deposit-products/{{depositProductId}}/rate-charts/{{rateChartId}}',\n    headers={\n        'Authorization': 'Bearer {{access_token}}',\n        'X-Tenant-ID': '{{tenant_id}}'\n    }\n)\nprint(response.json())"
+            },
+            {
+              "lang": "Java (OkHttp)",
+              "source": "OkHttpClient client = new OkHttpClient();\nRequest request = new Request.Builder()\n    .url(\"{{base_url}}/api/v1/deposit-products/{{depositProductId}}/rate-charts/{{rateChartId}}\")\n    .delete()\n    .addHeader(\"Authorization\", \"Bearer \" + accessToken)\n    .addHeader(\"X-Tenant-ID\", tenantId)\n    .build();\nResponse response = client.newCall(request).execute();\nSystem.out.println(response.body().string());"
+            },
+            {
+              "lang": "C# (HttpClient)",
+              "source": "var client = new HttpClient();\nclient.DefaultRequestHeaders.Authorization =\n    new AuthenticationHeaderValue(\"Bearer\", \"{{access_token}}\");\nclient.DefaultRequestHeaders.Add(\"X-Tenant-ID\", \"{{tenant_id}}\");\nvar response = await client.DeleteAsync(\"{{base_url}}/api/v1/deposit-products/{{depositProductId}}/rate-charts/{{rateChartId}}\");\nConsole.WriteLine(await response.Content.ReadAsStringAsync());"
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Tenant-ID",
+                    "value": "{{tenant_id}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/deposit-products/{{depositProductId}}/rate-charts/{{rateChartId}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "deposit-products",
+                    "{{depositProductId}}",
+                    "rate-charts",
+                    "{{rateChartId}}"
+                  ]
+                },
+                "description": "Deposit open items R. Deletes a chart no deposit booked its rate from; otherwise 409 RATE_CHART_IN_USE (give it an end date instead). Role: ADMIN."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": []\n}"
+            },
+            {
+              "name": "409 In use",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Tenant-ID",
+                    "value": "{{tenant_id}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/deposit-products/{{depositProductId}}/rate-charts/{{rateChartId}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "deposit-products",
+                    "{{depositProductId}}",
+                    "rate-charts",
+                    "{{rateChartId}}"
+                  ]
+                },
+                "description": "Deposit open items R. Deletes a chart no deposit booked its rate from; otherwise 409 RATE_CHART_IN_USE (give it an end date instead). Role: ADMIN."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": [\n    {\n      \"code\": \"RATE_CHART_IN_USE\",\n      \"message\": \"Deposits booked their rate from \\\"2026 rate sheet\\\": it can't be deleted. Give it an end date instead\",\n      \"field\": null\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "Quote Deposit Rate",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Tenant-ID",
+                "value": "{{tenant_id}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/deposit-products/{{depositProductId}}/rate?amount=5000000&period=12&periodType=MONTHS",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "deposit-products",
+                "{{depositProductId}}",
+                "rate"
+              ],
+              "query": [
+                {
+                  "key": "amount",
+                  "value": "5000000"
+                },
+                {
+                  "key": "period",
+                  "value": "12"
+                },
+                {
+                  "key": "periodType",
+                  "value": "MONTHS"
+                },
+                {
+                  "key": "date",
+                  "value": "2026-12-22",
+                  "description": "Optional; today by default",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Deposit open items R. The rate a deposit of this amount (a recurring deposit: its instalment) and term would book on date (default today): source RATE_CHART (the chart in force) or PRODUCT (no chart in force); bandAmount is what the bands were matched on. Errors: 400 RATE_NOT_AVAILABLE (a chart is in force and has no band for it \u2014 opening such a deposit is refused the same way), 400 INVALID_AMOUNT, 400 TERM_OUT_OF_RANGE. Roles: ADMIN, TELLER, CUSTOMER."
+          },
+          "x-code-samples": [
+            {
+              "lang": "cURL",
+              "source": "curl -X GET '{{base_url}}/api/v1/deposit-products/{{depositProductId}}/rate?amount=5000000&period=12&periodType=MONTHS&date=2026-12-22' \\\n  -H 'Authorization: Bearer {{access_token}}' \\\n  -H 'Content-Type: application/json' \\\n  -H 'X-Tenant-ID: {{tenant_id}}'"
+            },
+            {
+              "lang": "JavaScript (fetch)",
+              "source": "fetch('{{base_url}}/api/v1/deposit-products/{{depositProductId}}/rate?amount=5000000&period=12&periodType=MONTHS&date=2026-12-22', {\n  method: 'GET',\n  headers: {\n    'Authorization': 'Bearer {{access_token}}',\n    'Content-Type': 'application/json',\n    'X-Tenant-ID': '{{tenant_id}}'\n  }\n}).then(r => r.json()).then(console.log);"
+            },
+            {
+              "lang": "Python (requests)",
+              "source": "import requests\n\nresponse = requests.get(\n    '{{base_url}}/api/v1/deposit-products/{{depositProductId}}/rate?amount=5000000&period=12&periodType=MONTHS&date=2026-12-22',\n    headers={\n        'Authorization': 'Bearer {{access_token}}',\n        'X-Tenant-ID': '{{tenant_id}}'\n    }\n)\nprint(response.json())"
+            },
+            {
+              "lang": "Java (OkHttp)",
+              "source": "OkHttpClient client = new OkHttpClient();\nRequest request = new Request.Builder()\n    .url(\"{{base_url}}/api/v1/deposit-products/{{depositProductId}}/rate?amount=5000000&period=12&periodType=MONTHS&date=2026-12-22\")\n    .get()\n    .addHeader(\"Authorization\", \"Bearer \" + accessToken)\n    .addHeader(\"X-Tenant-ID\", tenantId)\n    .build();\nResponse response = client.newCall(request).execute();\nSystem.out.println(response.body().string());"
+            },
+            {
+              "lang": "C# (HttpClient)",
+              "source": "var client = new HttpClient();\nclient.DefaultRequestHeaders.Authorization =\n    new AuthenticationHeaderValue(\"Bearer\", \"{{access_token}}\");\nclient.DefaultRequestHeaders.Add(\"X-Tenant-ID\", \"{{tenant_id}}\");\nvar response = await client.GetAsync(\"{{base_url}}/api/v1/deposit-products/{{depositProductId}}/rate?amount=5000000&period=12&periodType=MONTHS&date=2026-12-22\");\nConsole.WriteLine(await response.Content.ReadAsStringAsync());"
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Tenant-ID",
+                    "value": "{{tenant_id}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/deposit-products/{{depositProductId}}/rate?amount=5000000&period=12&periodType=MONTHS",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "deposit-products",
+                    "{{depositProductId}}",
+                    "rate"
+                  ],
+                  "query": [
+                    {
+                      "key": "amount",
+                      "value": "5000000"
+                    },
+                    {
+                      "key": "period",
+                      "value": "12"
+                    },
+                    {
+                      "key": "periodType",
+                      "value": "MONTHS"
+                    },
+                    {
+                      "key": "date",
+                      "value": "2026-12-22",
+                      "description": "Optional; today by default",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Deposit open items R. The rate a deposit of this amount (a recurring deposit: its instalment) and term would book on date (default today): source RATE_CHART (the chart in force) or PRODUCT (no chart in force); bandAmount is what the bands were matched on. Errors: 400 RATE_NOT_AVAILABLE (a chart is in force and has no band for it \u2014 opening such a deposit is refused the same way), 400 INVALID_AMOUNT, 400 TERM_OUT_OF_RANGE. Roles: ADMIN, TELLER, CUSTOMER."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"rate\": 12.5,\n    \"source\": \"RATE_CHART\",\n    \"rateChartId\": \"{{rateChartId}}\",\n    \"rateChartName\": \"2026 rate sheet\",\n    \"bandAmount\": 5000000,\n    \"date\": \"2026-12-22\"\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
+            },
+            {
+              "name": "400 No band",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Tenant-ID",
+                    "value": "{{tenant_id}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/deposit-products/{{depositProductId}}/rate?amount=5000000&period=12&periodType=MONTHS",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "deposit-products",
+                    "{{depositProductId}}",
+                    "rate"
+                  ],
+                  "query": [
+                    {
+                      "key": "amount",
+                      "value": "5000000"
+                    },
+                    {
+                      "key": "period",
+                      "value": "12"
+                    },
+                    {
+                      "key": "periodType",
+                      "value": "MONTHS"
+                    },
+                    {
+                      "key": "date",
+                      "value": "2026-12-22",
+                      "description": "Optional; today by default",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Deposit open items R. The rate a deposit of this amount (a recurring deposit: its instalment) and term would book on date (default today): source RATE_CHART (the chart in force) or PRODUCT (no chart in force); bandAmount is what the bands were matched on. Errors: 400 RATE_NOT_AVAILABLE (a chart is in force and has no band for it \u2014 opening such a deposit is refused the same way), 400 INVALID_AMOUNT, 400 TERM_OUT_OF_RANGE. Roles: ADMIN, TELLER, CUSTOMER."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": [\n    {\n      \"code\": \"RATE_NOT_AVAILABLE\",\n      \"message\": \"Rate chart \\\"Short only\\\" has no rate for a term of 12 MONTHS and an amount of 5000\",\n      \"field\": null\n    }\n  ]\n}"
+            }
+          ]
         }
       ]
     },

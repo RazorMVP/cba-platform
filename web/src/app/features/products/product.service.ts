@@ -5,19 +5,30 @@ import { ApiService } from '../../core/api/api.service';
 
 // ── Shared refs ──────────────────────────────────────────────────────────────
 
-export interface GlAccountRef { id: string; glCode: string; name: string; }
-export interface FundRef       { id: string; name: string; }
-export interface ChargeRef     { id: string; name: string; chargeTimeType: string; }
+export interface GlAccountRef {
+  id: string;
+  glCode: string;
+  name: string;
+}
+export interface FundRef {
+  id: string;
+  name: string;
+}
+export interface ChargeRef {
+  id: string;
+  name: string;
+  chargeTimeType: string;
+}
 
 export interface AllowAttributeOverrides {
-  amortizationType:                   boolean;
-  interestType:                       boolean;
-  repaymentEvery:                     boolean;
-  repaymentFrequency:                 boolean;
-  repaymentStrategy:                  boolean;
+  amortizationType: boolean;
+  interestType: boolean;
+  repaymentEvery: boolean;
+  repaymentFrequency: boolean;
+  repaymentStrategy: boolean;
   graceOnPrincipalAndInterestPayment: boolean;
-  graceOnInterestCharged:             boolean;
-  interestRatePerPeriod:              boolean;
+  graceOnInterestCharged: boolean;
+  interestRatePerPeriod: boolean;
 }
 
 // ── Loan Product ─────────────────────────────────────────────────────────────
@@ -240,6 +251,53 @@ export interface DepositProductCreateRequest {
   allowedInterestPayouts?: InterestPayout[] | null;
 }
 
+// ── Rate charts (deposit open items R) ────────────────────────────────────────
+
+export type TermUnit = 'DAYS' | 'WEEKS' | 'MONTHS' | 'YEARS';
+
+/**
+ * One band: terms over `termOver` up to and including `termUpTo` (no limit when null), and amounts over
+ * `amountOver` up to and including `amountUpTo` (no limit when null). Neighbouring bands share a boundary.
+ */
+export interface RateSlab {
+  termOver: number;
+  termUpTo: number | null;
+  amountOver: number | null;
+  amountUpTo: number | null;
+  annualRate: number;
+}
+
+/** A term deposit product's rates by term and amount, in force from `effectiveFrom` to `effectiveTo` (no end when null). */
+export interface RateChart {
+  id: string;
+  productId: string;
+  name: string;
+  termType: TermUnit;
+  effectiveFrom: string;
+  effectiveTo: string | null;
+  /** A deposit booked its rate from it: it can't be deleted, only renamed or ended. */
+  inUse: boolean;
+  slabs: RateSlab[];
+}
+
+export interface RateChartRequest {
+  name: string;
+  termType: TermUnit;
+  effectiveFrom: string;
+  effectiveTo: string | null;
+  slabs: RateSlab[];
+}
+
+/** What a deposit opening today would book. `bandAmount`: a recurring deposit's instalment × instalments. */
+export interface RateQuote {
+  rate: number;
+  source: 'RATE_CHART' | 'PRODUCT';
+  rateChartId: string | null;
+  rateChartName: string | null;
+  bandAmount: number;
+  date: string;
+}
+
 // ── Share Product ─────────────────────────────────────────────────────────────
 
 export interface ShareProduct {
@@ -283,8 +341,15 @@ export interface ShareProductRequest {
 
 export type ChargeAppliesTo = 'LOAN' | 'SAVINGS' | 'CLIENT' | 'SHARE';
 export type ChargeTimeType =
-  'DISBURSEMENT' | 'SPECIFIED_DUE_DATE' | 'INSTALLMENT_FEE' | 'OVERDUE_INSTALLMENT' |
-  'ANNUAL_FEE' | 'MONTHLY_FEE' | 'WITHDRAWAL_FEE' | 'SAVINGS_ACTIVATION' | 'SHARE_PURCHASE';
+  | 'DISBURSEMENT'
+  | 'SPECIFIED_DUE_DATE'
+  | 'INSTALLMENT_FEE'
+  | 'OVERDUE_INSTALLMENT'
+  | 'ANNUAL_FEE'
+  | 'MONTHLY_FEE'
+  | 'WITHDRAWAL_FEE'
+  | 'SAVINGS_ACTIVATION'
+  | 'SHARE_PURCHASE';
 export type ChargeCalculation =
   'FLAT' | 'PERCENT_OF_AMOUNT' | 'PERCENT_OF_INTEREST' | 'PERCENT_OF_AMOUNT_AND_INTEREST';
 
@@ -359,6 +424,42 @@ export class ProductService {
 
   deactivateDepositProduct(id: string): Observable<void> {
     return this.api.delete<void>(`/deposit-products/${id}`);
+  }
+
+  // ── Rate charts (deposit open items R) ────────────────────────────────────
+
+  listRateCharts(productId: string): Observable<RateChart[]> {
+    return this.api.get<RateChart[]>(`/deposit-products/${productId}/rate-charts`);
+  }
+
+  createRateChart(productId: string, body: RateChartRequest): Observable<RateChart> {
+    return this.api.post<RateChart>(`/deposit-products/${productId}/rate-charts`, body);
+  }
+
+  updateRateChart(
+    productId: string,
+    chartId: string,
+    body: RateChartRequest,
+  ): Observable<RateChart> {
+    return this.api.put<RateChart>(`/deposit-products/${productId}/rate-charts/${chartId}`, body);
+  }
+
+  deleteRateChart(productId: string, chartId: string): Observable<void> {
+    return this.api.delete<void>(`/deposit-products/${productId}/rate-charts/${chartId}`);
+  }
+
+  /** The rate a deposit of this amount (a recurring deposit's instalment) and term would book today. */
+  quoteRate(
+    productId: string,
+    amount: number,
+    period: number,
+    periodType: string,
+  ): Observable<RateQuote> {
+    return this.api.get<RateQuote>(`/deposit-products/${productId}/rate`, {
+      amount,
+      period,
+      periodType,
+    });
   }
 
   // Share Products

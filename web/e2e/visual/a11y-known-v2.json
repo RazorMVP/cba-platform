@@ -1,8 +1,5 @@
 {
-  "account-new": [
-    "select-name | .form-field:nth-child(1) > select",
-    "select-name | .form-field:nth-child(3) > select"
-  ],
+  "account-new": [],
   "account-recurring-deposit": [
     "color-contrast | .btn-warning"
   ],
@@ -63,6 +60,7 @@
   "customer-new": [],
   "customers-list": [],
   "dashboard": [],
+  "deposit-product-recurring": [],
   "deposit-product-term": [],
   "gl-accounts": [],
   "groups": [],

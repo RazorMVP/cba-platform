@@ -6,27 +6,43 @@ import { ProductService, DepositProduct } from '../../product.service';
 import { provideBankCurrency } from '../../../../core/currency/bank-currency.testing';
 
 type Svc = Record<
-  'getDepositProduct' | 'createDepositProduct' | 'updateDepositProduct' | 'deactivateDepositProduct',
+  | 'getDepositProduct'
+  | 'createDepositProduct'
+  | 'updateDepositProduct'
+  | 'deactivateDepositProduct'
+  | 'listRateCharts',
   ReturnType<typeof vi.fn>
 >;
 
 function product(over: Partial<DepositProduct> = {}): DepositProduct {
   return {
-    id: 'd1', name: 'Standard Savings', shortName: 'SAV', description: 'desc',
-    accountType: 'SAVINGS', currencyCode: 'USD', minimumBalance: 0,
-    interestRate: 2, interestCompounding: 'MONTHLY', interestPostingPeriodType: 'MONTHLY',
-    daysInYearType: 'ACTUAL', daysInMonthType: 'ACTUAL',
-    withdrawalFeeForTransfers: false, allowOverdraft: false, accountingType: 'NONE',
+    id: 'd1',
+    name: 'Standard Savings',
+    shortName: 'SAV',
+    description: 'desc',
+    accountType: 'SAVINGS',
+    currencyCode: 'USD',
+    minimumBalance: 0,
+    interestRate: 2,
+    interestCompounding: 'MONTHLY',
+    interestPostingPeriodType: 'MONTHLY',
+    daysInYearType: 'ACTUAL',
+    daysInMonthType: 'ACTUAL',
+    withdrawalFeeForTransfers: false,
+    allowOverdraft: false,
+    accountingType: 'NONE',
     savingsReferenceAccount: { id: 'gl1', glCode: '2000', name: 'Savings Ref' },
     charges: [{ id: 'c1', name: 'Fee', chargeTimeType: 'WITHDRAWAL_FEE' }],
-    active: true, ...over,
+    active: true,
+    ...over,
   };
 }
 
 function configure(routeId: string, svc: Svc) {
   TestBed.configureTestingModule({
     imports: [DepositProductDetailComponent],
-    providers: [provideBankCurrency(), 
+    providers: [
+      provideBankCurrency(),
       provideRouter([]),
       { provide: ProductService, useValue: svc },
       { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => routeId } } } },
@@ -43,6 +59,8 @@ describe('DepositProductDetailComponent', () => {
       createDepositProduct: vi.fn().mockReturnValue(of(product({ id: 'new1' }))),
       updateDepositProduct: vi.fn().mockReturnValue(of(product({ name: 'Updated' }))),
       deactivateDepositProduct: vi.fn().mockReturnValue(of(void 0)),
+      // The rate charts card on a term product (deposit open items R) lists the product's charts.
+      listRateCharts: vi.fn().mockReturnValue(of([])),
     };
   });
 
@@ -150,14 +168,24 @@ describe('DepositProductDetailComponent', () => {
     it('exposes the GL account field descriptors', () => {
       const c = make('d1');
       expect(c.glAccountFields.length).toBe(8);
-      expect(c.glAccountFields[0]).toEqual({ key: 'savingsReferenceAccount', label: 'Savings Reference' });
+      expect(c.glAccountFields[0]).toEqual({
+        key: 'savingsReferenceAccount',
+        label: 'Savings Reference',
+      });
     });
   });
   describe('term rules (FIXED_DEPOSIT, GL PR 3d)', () => {
-    const fd = () => product({
-      accountType: 'FIXED_DEPOSIT', minDepositTerm: 3, minDepositTermType: 'MONTHS', maxDepositTerm: 24,
-      maxDepositTermType: 'MONTHS', minDepositAmount: 1000, maxDepositAmount: null, preClosureRateReduction: 2,
-    });
+    const fd = () =>
+      product({
+        accountType: 'FIXED_DEPOSIT',
+        minDepositTerm: 3,
+        minDepositTermType: 'MONTHS',
+        maxDepositTerm: 24,
+        maxDepositTermType: 'MONTHS',
+        minDepositAmount: 1000,
+        maxDepositAmount: null,
+        preClosureRateReduction: 2,
+      });
 
     it('an edit keeps the term rules (the backend replaces them on every save; leaving them out cleared them)', () => {
       svc.getDepositProduct.mockReturnValue(of(fd()));
@@ -168,8 +196,13 @@ describe('DepositProductDetailComponent', () => {
       c.save();
       const body = svc.updateDepositProduct.mock.calls[0][1];
       expect(body).toMatchObject({
-        minDepositTerm: 3, minDepositTermType: 'MONTHS', maxDepositTerm: 24, maxDepositTermType: 'MONTHS',
-        minDepositAmount: 1000, maxDepositAmount: null, preClosureRateReduction: 2,
+        minDepositTerm: 3,
+        minDepositTermType: 'MONTHS',
+        maxDepositTerm: 24,
+        maxDepositTermType: 'MONTHS',
+        minDepositAmount: 1000,
+        maxDepositAmount: null,
+        preClosureRateReduction: 2,
       });
     });
 
@@ -179,9 +212,18 @@ describe('DepositProductDetailComponent', () => {
       c.form.minDepositTerm = 6;
       c.save();
       const body = svc.updateDepositProduct.mock.calls[0][1];
-      for (const field of ['minDepositTerm', 'minDepositTermType', 'maxDepositTerm', 'maxDepositTermType',
-                           'minDepositAmount', 'maxDepositAmount', 'preClosureRateReduction',
-                           'recurringFrequency', 'recurringFrequencyType', 'allowedInterestPayouts']) {
+      for (const field of [
+        'minDepositTerm',
+        'minDepositTermType',
+        'maxDepositTerm',
+        'maxDepositTermType',
+        'minDepositAmount',
+        'maxDepositAmount',
+        'preClosureRateReduction',
+        'recurringFrequency',
+        'recurringFrequencyType',
+        'allowedInterestPayouts',
+      ]) {
         expect(field in body, field).toBe(false);
       }
       expect(c.form.minDepositTerm).toBe(6);
@@ -203,15 +245,21 @@ describe('DepositProductDetailComponent', () => {
       const fixture = TestBed.createComponent(DepositProductDetailComponent);
       fixture.detectChanges();
       const el = fixture.nativeElement as HTMLElement;
-      expect(el.querySelector('.term-card')?.textContent).toContain('2 percentage points off the booked rate');
+      expect(el.querySelector('.term-card')?.textContent).toContain(
+        '2 percentage points off the booked rate',
+      );
     });
 
     it('interest payouts (deposit open items P-2): shown, kept on an edit, toggled; at maturity always', () => {
-      svc.getDepositProduct.mockReturnValue(of({ ...fd(), allowedInterestPayouts: ['AT_MATURITY', 'MONTHLY'] }));
+      svc.getDepositProduct.mockReturnValue(
+        of({ ...fd(), allowedInterestPayouts: ['AT_MATURITY', 'MONTHLY'] }),
+      );
       configure('d1', svc);
       const fixture = TestBed.createComponent(DepositProductDetailComponent);
       fixture.detectChanges();
-      expect((fixture.nativeElement as HTMLElement).querySelector('.term-card')?.textContent).toContain('At maturity or monthly');
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('.term-card')?.textContent,
+      ).toContain('At maturity or monthly');
       const c = fixture.componentInstance;
       c.enterEditMode();
       expect(c.offersPayout('MONTHLY')).toBe(true);
@@ -220,22 +268,35 @@ describe('DepositProductDetailComponent', () => {
       c.togglePayout('MONTHLY', false);
       c.togglePayout('AT_MATURITY', false);
       c.save();
-      expect(svc.updateDepositProduct.mock.calls[0][1].allowedInterestPayouts).toEqual(['AT_MATURITY', 'QUARTERLY']);
+      expect(svc.updateDepositProduct.mock.calls[0][1].allowedInterestPayouts).toEqual([
+        'AT_MATURITY',
+        'QUARTERLY',
+      ]);
     });
 
     it('payout words', () => {
       const c = make('d1');
       expect(c.payoutsLabel(null)).toBe('at maturity');
-      expect(c.payoutsLabel(['AT_MATURITY', 'MONTHLY', 'QUARTERLY'])).toBe('at maturity, monthly or every 3 months');
+      expect(c.payoutsLabel(['AT_MATURITY', 'MONTHLY', 'QUARTERLY'])).toBe(
+        'at maturity, monthly or every 3 months',
+      );
     });
   });
 
   describe('instalments (RECURRING_DEPOSIT, GL PR 3e-2)', () => {
-    const rd = () => product({
-      accountType: 'RECURRING_DEPOSIT', minDepositTerm: 6, minDepositTermType: 'MONTHS', maxDepositTerm: 24,
-      maxDepositTermType: 'MONTHS', minDepositAmount: 50, maxDepositAmount: 10000, preClosureRateReduction: 2,
-      recurringFrequency: 1, recurringFrequencyType: 'MONTHS',
-    });
+    const rd = () =>
+      product({
+        accountType: 'RECURRING_DEPOSIT',
+        minDepositTerm: 6,
+        minDepositTermType: 'MONTHS',
+        maxDepositTerm: 24,
+        maxDepositTermType: 'MONTHS',
+        minDepositAmount: 50,
+        maxDepositAmount: 10000,
+        preClosureRateReduction: 2,
+        recurringFrequency: 1,
+        recurringFrequencyType: 'MONTHS',
+      });
 
     it('an edit sends the term rules and the frequency', () => {
       svc.getDepositProduct.mockReturnValue(of(rd()));
@@ -245,7 +306,11 @@ describe('DepositProductDetailComponent', () => {
       expect(c.isRecurring).toBe(true);
       c.save();
       expect(svc.updateDepositProduct.mock.calls[0][1]).toMatchObject({
-        minDepositTerm: 6, minDepositAmount: 50, maxDepositAmount: 10000, recurringFrequency: 1, recurringFrequencyType: 'MONTHS',
+        minDepositTerm: 6,
+        minDepositAmount: 50,
+        maxDepositAmount: 10000,
+        recurringFrequency: 1,
+        recurringFrequencyType: 'MONTHS',
       });
     });
 
@@ -259,7 +324,8 @@ describe('DepositProductDetailComponent', () => {
       configure('d1', svc);
       const fixture = TestBed.createComponent(DepositProductDetailComponent);
       fixture.detectChanges();
-      const text = (fixture.nativeElement as HTMLElement).querySelector('.term-card')?.textContent ?? '';
+      const text =
+        (fixture.nativeElement as HTMLElement).querySelector('.term-card')?.textContent ?? '';
       expect(text).toContain('Every Month');
       expect(text).toContain('Instalment Amount');
     });

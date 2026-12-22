@@ -49,10 +49,11 @@ public class GroupController {
 
     @GetMapping("/api/v1/groups")
     @PreAuthorize("hasAnyRole('ADMIN', 'TELLER')")
-    @Operation(summary = "List groups (optionally filter by officeId)")
+    @Operation(summary = "List groups (optionally filter by officeId, or by customerId: the groups the customer is an active member of)")
     public ResponseEntity<ApiResponse<List<GroupResponse>>> listGroups(
-            @RequestParam(required = false) UUID officeId) {
-        return ResponseEntity.ok(ApiResponse.ok(groupService.listGroups(officeId)));
+            @RequestParam(required = false) UUID officeId,
+            @RequestParam(required = false) UUID customerId) {
+        return ResponseEntity.ok(ApiResponse.ok(groupService.listGroups(officeId, customerId)));
     }
 
     @GetMapping("/api/v1/groups/{id}")

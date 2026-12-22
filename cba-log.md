@@ -74,6 +74,40 @@ _None — all Phase 1 backend modules are now complete._
 - `npm ci` (clean), `npm audit` **0 vulnerabilities**, production build OK, `ng test` 1422/1422.
 - API surface unchanged — verified via gate grep; no api-reference/postman edits owed.
 
+### Session 125 (cont. 150) — 2026-12-22
+**G.1 G1a: a loan can be taken through a group; GLIM is the group's loans; New Loan works for the first time.** User: "go G.1" (step 3 of "Do 1, then 2, then 3"); plan `docs/plans/2026-12-22-g1-group-collections-glim.md`, every recommendation accepted (G1a–G8a). This is PR 1 of 3 (G1a; then G1b saving a collection sheet, G1b-2 its dialog).
+
+Why: GLIM could never have a row — `glim_accounts` modelled one "parent group loan" with member shares, nothing created one, and its NOT NULL share columns weren't mapped. Loans had no link to a group at all, so a collection sheet swept every running loan of every member, personal loans included. Decision G1a: a group loan is **the member's own loan taken through the group** — the CBN's preferred solidarity model (2020 MFB guidelines: individual loans, shared responsibility), each borrower reported to the CRMS by BVN (circular April 2021), each contract its own IFRS 9 unit of account (§5.5.1); the group guarantee gets no LGD credit (B5.5.55; IFRIC agenda decision March 2019).
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `backend/.../db/migration/V87__group_loans.sql` (NEW) | `loans.group_id` + partial index; drops `glim_accounts` only when empty (`V87: glim_accounts still has N row(s)`, the V82 pattern) |
+| `backend/.../loan/Loan.java`, `dto/LoanApplicationRequest.java`, `dto/LoanResponse.java` | `groupId` (plain id, no relation — `group` already depends on `loan`); request `groupId` (6-arg constructor kept); response `groupId`, `groupName` |
+| `backend/.../loan/LoanRepository.java` | group loans by group / status; `groupStatus`, `groupName`, `isActiveGroupMember` by native SQL |
+| `backend/.../loan/LoanService.java` | `requireGroupMember`: group exists (`404 GROUP_NOT_FOUND`), ACTIVE (`409 INVALID_GROUP_STATE`), borrower an active member (`400 NOT_A_GROUP_MEMBER`); `groupId` audited |
+| `backend/.../group/GroupService.java`, `GroupController.java` | sheet = the group's running loans; GLIM = the group's loans; `409 MEMBER_HAS_GROUP_LOAN`; `GET /groups?customerId=`; `GlimAccount`, `GlimAccountRepository` deleted |
+| `backend/src/test/.../integration/GroupsIT.java` | `collectionSheet` and `glim` rewritten, NEW `groupLoanApplication`, `removeMemberWithGroupLoan`, `glimTableDropped` — 5 failing on unchanged code |
+| `backend/src/test/.../group/GroupServiceTest.java` | GLIM from loans, empty sheet from loans, removal refused |
+| `web/.../loans/loan-new/*` (NEW), `loans.routes.ts` | New Loan on its own lazy route |
+| `web/.../loans/loan-detail/*` | the old application branch removed; the group named and linked |
+| `web/.../groups/group-detail/*`, `groups.service.ts` | **Group Loans** tab: one row per member's loan, linked; `listGroups(customerId?)` |
+| `web/.../loans/loan.service.ts` | `LoanCreateRequest` = the backend's request (`linkedAccountId`, `notes`, `groupId`); `Loan.groupId`, `groupName` |
+| `web/e2e/visual/*` | commit A: `loan-new` and `group-detail-loans` on unchanged code; commit B: the new screens, a filled New Loan with the POST body `exact`; GLIM fixture one loan per member; loan-detail fixture names its group |
+| `docs/api-reference.html`, Postman (+ copies), `docs/integration-runbook.md` §9, `CLAUDE.md`, `docs/plans/*` | loan application body (it lacked `linkedAccountId` and listed fields nothing reads), `groupId`, `customerId` filter, removal 409, GLIM; V87 runbook note |
+
+#### Key Patterns / Decisions
+- **No package cycle:** `group` depends on `loan`, so `Loan.groupId` is a plain column and the loan side reads groups with three native queries in `LoanRepository`.
+- **Found while adding the group field — New Loan had never submitted an application.** The form asked for pasted ids and never sent `linkedAccountId`, which the backend requires (`@NotNull`), so every submit was a 400; it also sent an interest rate and a disbursement date nothing reads. The API reference and Postman documented the same wrong body. The new form picks the customer by name, the product, the borrower's own account in the product's currency, and an optional group.
+- **A member can't leave while their group loan runs** — otherwise the loan would drop off every sheet while the group still shares responsibility for it.
+- **Existing loans keep no group** — none was ever linked to one, so there is nothing to back-fill.
+
+#### Build Verification
+- Backend: `-Pfull-integration` **1388/1388**; JaCoCo coverage met; SpotBugs 0. OpenAPI snapshot: `groupId` on `Loan`, `LoanApplicationRequest`, `LoanResponse`, `groupName` on `LoanResponse`, the `customerId` query parameter.
+- Web: `ng test` 1427/1427; lint unchanged (7 errors, 55 warnings); build OK; `check:change-detection` OK; colour ratchet 1,585 (none added).
+- Visual: see the PR (Docker amd64).
+- Gate grep: `@RequestParam UUID customerId` on `GET /api/v1/groups` → api-reference, matrix and Postman updated.
+
 ### Session 125 (cont. 149) — 2026-12-22
 **Restyle 3a-4b: groups, centers and consents on the shared building blocks.** User: "Do 1, then 2, then 3" (this is 2; 1 was #407, 3 is plan G.1). Plan `docs/plans/2026-12-16-restyle-phase-3-screens.md`, "3a-4b as built".
 

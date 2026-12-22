@@ -85,6 +85,7 @@ public class LoanService {
 
         Account linkedAccount = accountRepository.findById(request.linkedAccountId())
             .orElseThrow(() -> CbaException.notFound("Account", request.linkedAccountId()));
+        requireGroupMember(request.groupId(), customer.getId());
 
         Loan loan = new Loan();
         loan.setLoanAccountNumber(referenceNumbers.next(ReferenceKind.LOAN));
@@ -95,13 +96,14 @@ public class LoanService {
         loan.setInterestRate(product.getDefaultInterestRate());
         loan.setTermMonths(request.termMonths());
         loan.setNotes(request.notes());
+        loan.setGroupId(request.groupId());
 
         Loan saved = loanRepository.save(loan);
 
         auditLogService.log("LOAN", saved.getId().toString(), "APPLIED", null,
                 AuditValues.of("customerId", request.customerId(), "productId", request.productId(),
                         "linkedAccountId", request.linkedAccountId(), "principalAmount", request.principalAmount(),
-                        "termMonths", request.termMonths()));
+                        "termMonths", request.termMonths(), "groupId", request.groupId()));
         eventPublisher.publishEvent(new LoanEvent(this, saved.getId(), customer.getId(), LoanEvent.Type.APPLIED));
 
         log.info("Loan application submitted: {}", saved.getLoanAccountNumber());
@@ -793,6 +795,24 @@ public class LoanService {
         }
     }
 
+    /**
+     * A loan through a group (G.1): the group must exist and be ACTIVE, and the borrower one of its active members.
+     * The loan stays the member's own contract; the group only shares responsibility for it.
+     */
+    private void requireGroupMember(UUID groupId, UUID customerId) {
+        if (groupId == null) return;
+        String status = loanRepository.groupStatus(groupId)
+                .orElseThrow(() -> CbaException.notFound("Group", groupId));
+        if (!"ACTIVE".equals(status)) {
+            throw CbaException.conflict("INVALID_GROUP_STATE",
+                    "A loan can be taken through an active group only; this group is " + status);
+        }
+        if (!loanRepository.isActiveGroupMember(groupId, customerId)) {
+            throw CbaException.badRequest("NOT_A_GROUP_MEMBER",
+                    "The borrower is not an active member of the group");
+        }
+    }
+
     private Loan findById(UUID id) {
         return loanRepository.findById(id)
             .orElseThrow(() -> CbaException.notFound("Loan", id));
@@ -815,7 +835,9 @@ public class LoanService {
             l.getRepaymentSchedule().stream()
                 .map(s -> s.getInterestWaived().add(s.getInterestCancelled()))
                 .reduce(BigDecimal.ZERO, BigDecimal::add),
-            l.getModificationDiscountRemaining()
+            l.getModificationDiscountRemaining(),
+            l.getGroupId(),
+            l.getGroupId() == null ? null : loanRepository.groupName(l.getGroupId()).orElse(null)
         );
     }
 

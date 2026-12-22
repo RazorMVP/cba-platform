@@ -798,21 +798,16 @@
     "color-contrast | strong"
   ],
   "loan-new": [
-    "color-contrast | .back-link",
-    "color-contrast | .form-field:nth-child(1) > .form-hint[_ngcontent-ng-c2498246828=\"\"]",
-    "color-contrast | .form-field:nth-child(2) > .form-hint[_ngcontent-ng-c2498246828=\"\"]",
-    "color-contrast | .form-field:nth-child(3) > .form-hint[_ngcontent-ng-c2498246828=\"\"]",
-    "color-contrast | .nav-group:nth-child(1) > .nav-group__header > .nav-group__label",
-    "color-contrast | .nav-group:nth-child(10) > .nav-group__header > .nav-group__label",
-    "color-contrast | .nav-group:nth-child(2) > .nav-group__header > .nav-group__label",
-    "color-contrast | .nav-group:nth-child(3) > .nav-group__header > .nav-group__label",
-    "color-contrast | .nav-group:nth-child(4) > .nav-group__header > .nav-group__label",
-    "color-contrast | .nav-group:nth-child(5) > .nav-group__header > .nav-group__label",
-    "color-contrast | .nav-group:nth-child(6) > .nav-group__header > .nav-group__label",
-    "color-contrast | .nav-group:nth-child(7) > .nav-group__header > .nav-group__label",
-    "color-contrast | .nav-group:nth-child(8) > .nav-group__header > .nav-group__label",
-    "color-contrast | .nav-group:nth-child(9) > .nav-group__header > .nav-group__label",
-    "label | input[type=\"date\"]"
+    "color-contrast | .nav-group[_ngcontent-ng-c1601103647=\"\"]:nth-child(1) > .nav-group__header > .nav-group__label",
+    "color-contrast | .nav-group[_ngcontent-ng-c1601103647=\"\"]:nth-child(10) > .nav-group__header > .nav-group__label",
+    "color-contrast | .nav-group[_ngcontent-ng-c1601103647=\"\"]:nth-child(2) > .nav-group__header > .nav-group__label",
+    "color-contrast | .nav-group[_ngcontent-ng-c1601103647=\"\"]:nth-child(3) > .nav-group__header > .nav-group__label",
+    "color-contrast | .nav-group[_ngcontent-ng-c1601103647=\"\"]:nth-child(4) > .nav-group__header > .nav-group__label",
+    "color-contrast | .nav-group[_ngcontent-ng-c1601103647=\"\"]:nth-child(5) > .nav-group__header > .nav-group__label",
+    "color-contrast | .nav-group[_ngcontent-ng-c1601103647=\"\"]:nth-child(6) > .nav-group__header > .nav-group__label",
+    "color-contrast | .nav-group[_ngcontent-ng-c1601103647=\"\"]:nth-child(7) > .nav-group__header > .nav-group__label",
+    "color-contrast | .nav-group[_ngcontent-ng-c1601103647=\"\"]:nth-child(8) > .nav-group__header > .nav-group__label",
+    "color-contrast | .nav-group[_ngcontent-ng-c1601103647=\"\"]:nth-child(9) > .nav-group__header > .nav-group__label"
   ],
   "loan-products": [
     "color-contrast | .clickable-row:nth-child(1) > td:nth-child(1) > .product-desc",

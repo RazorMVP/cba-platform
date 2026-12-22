@@ -11,6 +11,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -20,8 +21,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -48,6 +51,7 @@ class GroupsIT extends AbstractIntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired LoanService loanService;
     @Autowired GroupService groupService;
+    @Autowired TransactionTemplate tx;
 
     @Test
     @DisplayName("members: listed with name, number and joining date; counted; a removed member can join again")
@@ -181,12 +185,13 @@ class GroupsIT extends AbstractIntegrationTest {
     }
 
     @Test
-    @DisplayName("collection sheet: due = unpaid instalments due by the meeting date, in the loan's currency; no personal data")
+    @DisplayName("collection sheet: the group's loans only; due = unpaid instalments due by the meeting date, in the loan's currency; no personal data")
     void collectionSheet() throws Exception {
-        UUID group = group(null);
+        UUID group = activeGroup();
         UUID ada = customer("Ada", "Collect");
         ok(HttpMethod.POST, "/api/v1/groups/" + group + "/members/" + ada, null);
-        UUID loan = loan(ada);
+        UUID loan = groupLoan(ada, group);
+        UUID personal = loan(ada); // not made through the group: collected at the branch, never on the group's sheet
         LocalDate second = jdbc.queryForObject(
                 "SELECT due_date FROM loan_repayment_schedule WHERE loan_id = ? AND installment_no = 2", LocalDate.class, loan);
         BigDecimal dueByMeeting = jdbc.queryForObject("""
@@ -201,6 +206,7 @@ class GroupsIT extends AbstractIntegrationTest {
         assertThat(r.getBody()).doesNotContain("collect@example.com").doesNotContain("0803").doesNotContain("\"customer\"");
         JsonNode sheet = json.readTree(r.getBody()).get("data");
         assertThat(sheet.get("groupId").asText()).isEqualTo(group.toString());
+        assertThat(sheet.get("items")).as("the group loan only, not the personal loan " + personal).hasSize(1);
         JsonNode item = sheet.get("items").get(0);
         assertThat(item.get("customerName").asText()).isEqualTo("Ada Collect");
         assertThat(item.get("loanId").asText()).isEqualTo(loan.toString());
@@ -219,24 +225,88 @@ class GroupsIT extends AbstractIntegrationTest {
     }
 
     @Test
-    @DisplayName("GLIM: each member's share of the group loan, in its currency; no personal data")
+    @DisplayName("GLIM: the loans members took through the group, each in its own currency; no personal data")
     void glim() throws Exception {
-        UUID group = group(null);
+        UUID group = activeGroup();
         UUID ada = customer("Ada", "Glim");
-        UUID loan = loan(ada);
-        jdbc.update("""
-                INSERT INTO glim_accounts (group_id, loan_id, customer_id, principal_share, outstanding_share,
-                                           individual_amount, currency_code)
-                VALUES (?, ?, ?, 600, 600, 600, 'USD')""", group, loan, ada);
+        UUID bola = customer("Bola", "Glim");
+        ok(HttpMethod.POST, "/api/v1/groups/" + group + "/members/" + ada, null);
+        ok(HttpMethod.POST, "/api/v1/groups/" + group + "/members/" + bola, null);
+        UUID adaLoan = groupLoan(ada, group);
+        UUID bolaLoan = groupLoan(bola, group);
+        loan(ada); // personal: not listed
+
         ResponseEntity<String> r = send(HttpMethod.GET, "/api/v1/groups/" + group + "/glimaccounts", null);
         assertThat(r.getStatusCode().value()).as(r.getBody()).isEqualTo(200);
         assertThat(r.getBody()).doesNotContain("glim@example.com").doesNotContain("\"customer\"").doesNotContain("\"loan\"");
-        JsonNode row = json.readTree(r.getBody()).get("data").get(0);
-        assertThat(row.get("customerName").asText()).isEqualTo("Ada Glim");
-        assertThat(row.get("loanId").asText()).isEqualTo(loan.toString());
+        JsonNode rows = json.readTree(r.getBody()).get("data");
+        assertThat(texts(rows, "loanId")).containsExactlyInAnyOrder(adaLoan.toString(), bolaLoan.toString());
+        JsonNode row = rows.get(0);
+        assertThat(row.get("id").asText()).isEqualTo(row.get("loanId").asText());
         assertThat(row.get("loanAccountNumber").asText()).isNotBlank();
-        assertThat(row.get("individualAmount").decimalValue()).isEqualByComparingTo("600");
+        assertThat(row.get("loanStatus").asText()).isEqualTo("ACTIVE");
+        assertThat(row.get("individualAmount").decimalValue()).isEqualByComparingTo("1200");
         assertThat(row.get("currencyCode").asText()).isEqualTo("USD");
+        assertThat(texts(rows, "customerName")).containsExactlyInAnyOrder("Ada Glim", "Bola Glim");
+
+        JsonNode loan = ok(HttpMethod.GET, "/api/v1/loans/" + adaLoan, null);
+        assertThat(loan.get("groupId").asText()).isEqualTo(group.toString());
+        assertThat(loan.get("groupName").asText()).startsWith("IT Group ");
+    }
+
+    @Test
+    @DisplayName("a loan through a group: the group must be active and the borrower one of its active members")
+    void groupLoanApplication() throws Exception {
+        UUID pending = group(null);
+        UUID active = activeGroup();
+        UUID ada = customer("Ada", "Apply");
+        ok(HttpMethod.POST, "/api/v1/groups/" + pending + "/members/" + ada, null);
+        UUID account = savings(ada);
+
+        assertThat(error(HttpMethod.POST, "/api/v1/loans", application(ada, account, active), 400))
+                .isEqualTo("NOT_A_GROUP_MEMBER");
+        // New Loan's picker: the groups the customer belongs to
+        assertThat(texts(ok(HttpMethod.GET, "/api/v1/groups?customerId=" + ada, null), "id"))
+                .containsExactly(pending.toString());
+        assertThat(error(HttpMethod.POST, "/api/v1/loans", application(ada, account, pending), 409))
+                .isEqualTo("INVALID_GROUP_STATE");
+        assertThat(error(HttpMethod.POST, "/api/v1/loans", application(ada, account, UUID.randomUUID()), 404))
+                .isEqualTo("GROUP_NOT_FOUND");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM loans WHERE customer_id = ?", Integer.class, ada)).isZero();
+    }
+
+    @Test
+    @DisplayName("a member with a running loan through the group can't be removed; once it is repaid they can")
+    void removeMemberWithGroupLoan() throws Exception {
+        UUID group = activeGroup();
+        UUID ada = customer("Ada", "Remove");
+        ok(HttpMethod.POST, "/api/v1/groups/" + group + "/members/" + ada, null);
+        UUID loan = groupLoan(ada, group);
+
+        assertThat(error(HttpMethod.DELETE, "/api/v1/groups/" + group + "/members/" + ada, 409))
+                .isEqualTo("MEMBER_HAS_GROUP_LOAN");
+        jdbc.update("UPDATE loans SET status = 'CLOSED_OBLIGATIONS_MET' WHERE id = ?", loan);
+        ok(HttpMethod.DELETE, "/api/v1/groups/" + group + "/members/" + ada, null);
+    }
+
+    @Test
+    @DisplayName("the old GLIM table is gone, and V87 refuses to drop it while it holds a row")
+    void glimTableDropped() throws Exception {
+        assertThat(jdbc.queryForObject("SELECT to_regclass('public.glim_accounts') IS NULL", Boolean.class)).isTrue();
+        String sql = new ClassPathResource("db/migration/V87__group_loans.sql").getContentAsString(StandardCharsets.UTF_8);
+        String check = sql.substring(sql.indexOf("DO $$"), sql.indexOf("END $$;") + "END $$;".length());
+        assertThatThrownBy(() -> tx.executeWithoutResult(status -> {
+            status.setRollbackOnly();
+            jdbc.execute("CREATE TABLE public.glim_accounts (id int)");
+            jdbc.execute("INSERT INTO public.glim_accounts VALUES (1)");
+            jdbc.execute(check);
+        })).hasMessageContaining("V87: glim_accounts still has 1 row(s)");
+        tx.executeWithoutResult(status -> {
+            status.setRollbackOnly();
+            jdbc.execute("CREATE TABLE public.glim_accounts (id int)");
+            jdbc.execute(check); // empty: passes
+        });
+        assertThat(jdbc.queryForObject("SELECT to_regclass('public.glim_accounts') IS NULL", Boolean.class)).isTrue();
     }
 
     // ── helpers ───────────────────────────────────────────────────────────────
@@ -249,6 +319,12 @@ class GroupsIT extends AbstractIntegrationTest {
         Map<String, Object> b = body("name", name, "officeId", MAIN_BRANCH);
         if (center != null) b.put("centerId", center);
         return UUID.fromString(ok(HttpMethod.POST, "/api/v1/groups", b).get("id").asText());
+    }
+
+    UUID activeGroup() throws Exception {
+        UUID group = group(null);
+        ok(HttpMethod.POST, "/api/v1/groups/" + group + "/activate", null);
+        return group;
     }
 
     UUID center() throws Exception {
@@ -275,19 +351,37 @@ class GroupsIT extends AbstractIntegrationTest {
         return id;
     }
 
-    /** A disbursed USD loan of 1,200 over 12 months. */
+    /** A disbursed USD loan of 1,200 over 12 months, the customer's own (not through a group). */
     UUID loan(UUID customer) {
+        UUID loanId = loanService.applyForLoan(new LoanApplicationRequest(
+                customer, USD_LOAN_PRODUCT, savings(customer), new BigDecimal("1200.00"), 12, "groups-it")).id();
+        loanService.approveLoan(loanId, "it");
+        loanService.disburseLoan(loanId);
+        return loanId;
+    }
+
+    /** The same loan applied for through {@code group} over HTTP, then approved and disbursed. */
+    UUID groupLoan(UUID customer, UUID group) throws Exception {
+        UUID loanId = UUID.fromString(ok(HttpMethod.POST, "/api/v1/loans",
+                application(customer, savings(customer), group)).get("id").asText());
+        loanService.approveLoan(loanId, "it");
+        loanService.disburseLoan(loanId);
+        return loanId;
+    }
+
+    static Map<String, Object> application(UUID customer, UUID account, UUID group) {
+        return body("customerId", customer, "productId", USD_LOAN_PRODUCT, "linkedAccountId", account,
+                "principalAmount", new BigDecimal("1200.00"), "termMonths", 12, "notes", "groups-it", "groupId", group);
+    }
+
+    UUID savings(UUID customer) {
         UUID account = UUID.randomUUID();
         jdbc.update("""
                 INSERT INTO accounts (id, account_number, customer_id, product_id, account_type,
                                       status, balance, currency_code, opened_date, created_by)
                 VALUES (?, ?, ?, ?, 'SAVINGS', 'ACTIVE', 100.00, 'USD', DATE '2025-01-01', 'groups-it')""",
                 account, "GRP-SAV-" + account.toString().substring(0, 6), customer, SAVINGS_PRODUCT);
-        UUID loanId = loanService.applyForLoan(new LoanApplicationRequest(
-                customer, USD_LOAN_PRODUCT, account, new BigDecimal("1200.00"), 12, "groups-it")).id();
-        loanService.approveLoan(loanId, "it");
-        loanService.disburseLoan(loanId);
-        return loanId;
+        return account;
     }
 
     JsonNode ok(HttpMethod method, String path, Object body) throws Exception {
@@ -318,7 +412,6 @@ class GroupsIT extends AbstractIntegrationTest {
         return m;
     }
 
-    @SuppressWarnings("unused")
     static List<String> texts(JsonNode array, String field) {
         List<String> out = new ArrayList<>();
         array.forEach(n -> out.add(n.get(field).asText()));

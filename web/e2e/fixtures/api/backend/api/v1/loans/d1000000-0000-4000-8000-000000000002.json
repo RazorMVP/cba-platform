@@ -23,7 +23,9 @@
     "interestWaived": 0,
     "modificationDiscountRemaining": 0,
     "daysPastDue": 66,
-    "disbursedDate": "2026-03-10"
+    "disbursedDate": "2026-03-10",
+    "groupId": "9a000000-0000-4000-8000-000000000001",
+    "groupName": "Ajegunle Women Traders"
   },
   "meta": {},
   "errors": []

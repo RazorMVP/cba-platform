@@ -4,10 +4,12 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Repository
@@ -46,4 +48,23 @@ public interface LoanRepository extends JpaRepository<Loan, UUID> {
 
     /** Whether any record uses this product — its currency can't change after that (C.1). */
     boolean existsByProductId(java.util.UUID productId);
+
+    // ── Loans through a group (G.1). Groups are read by SQL: the group package depends on loans, not the reverse.
+
+    List<Loan> findByGroupIdOrderByLoanAccountNumberAsc(UUID groupId);
+
+    List<Loan> findByGroupIdAndStatusIn(UUID groupId, List<LoanStatus> statuses);
+
+    boolean existsByGroupIdAndCustomerIdAndStatusIn(UUID groupId, UUID customerId, List<LoanStatus> statuses);
+
+    @Query(value = "SELECT status FROM groups WHERE id = :groupId", nativeQuery = true)
+    Optional<String> groupStatus(@Param("groupId") UUID groupId);
+
+    @Query(value = "SELECT name FROM groups WHERE id = :groupId", nativeQuery = true)
+    Optional<String> groupName(@Param("groupId") UUID groupId);
+
+    @Query(value = """
+            SELECT EXISTS (SELECT 1 FROM group_members
+                           WHERE group_id = :groupId AND customer_id = :customerId AND is_active)""", nativeQuery = true)
+    boolean isActiveGroupMember(@Param("groupId") UUID groupId, @Param("customerId") UUID customerId);
 }

@@ -6898,6 +6898,9 @@ components:
         fullyProvidedSince:
           format: "date"
           type: "string"
+        groupId:
+          format: "uuid"
+          type: "string"
         id:
           format: "uuid"
           type: "string"
@@ -6989,6 +6992,9 @@ components:
     LoanApplicationRequest:
       properties:
         customerId:
+          format: "uuid"
+          type: "string"
+        groupId:
           format: "uuid"
           type: "string"
         linkedAccountId:
@@ -7830,6 +7836,11 @@ components:
         eclStage:
           format: "int32"
           type: "integer"
+        groupId:
+          format: "uuid"
+          type: "string"
+        groupName:
+          type: "string"
         id:
           format: "uuid"
           type: "string"
@@ -17321,6 +17332,12 @@ paths:
         schema:
           format: "uuid"
           type: "string"
+      - in: "query"
+        name: "customerId"
+        required: false
+        schema:
+          format: "uuid"
+          type: "string"
       responses:
         "200":
           content:
@@ -17328,7 +17345,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiResponseListGroupResponse"
           description: "OK"
-      summary: "List groups (optionally filter by officeId)"
+      summary: "List groups (optionally filter by officeId, or by customerId: the\
+        \ groups the customer is an active member of)"
       tags:
       - "Groups & Centers"
     post:

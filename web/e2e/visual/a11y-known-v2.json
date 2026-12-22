@@ -80,12 +80,11 @@
     "select-name | select"
   ],
   "loan-detail": [
-    "color-contrast | .customer-link",
+    "color-contrast | .loan-customer:nth-child(2) > .customer-link",
+    "color-contrast | .loan-customer:nth-child(3) > .customer-link",
     "color-contrast | strong"
   ],
-  "loan-new": [
-    "label | input[type=\"date\"]"
-  ],
+  "loan-new": [],
   "loan-products": [],
   "loans-list": [],
   "open-banking-consents": [],

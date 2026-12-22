@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, Router, provideRouter } from '@angular/router';
+import { ActivatedRoute, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { LoanDetailComponent } from './loan-detail';
 import {
@@ -114,15 +114,6 @@ describe('LoanDetailComponent', () => {
     expect(svc.getSchedule).toHaveBeenCalledWith('loan-1');
     expect(c.schedule).toHaveLength(1);
     expect(c.scheduleLoaded).toBe(true);
-  });
-
-  it('enters creation mode for the "new" route without loading a loan', () => {
-    TestBed.resetTestingModule();
-    configure('new');
-    const c = make();
-    expect(svc.get).not.toHaveBeenCalled();
-    expect(c.isNew).toBe(true);
-    expect(c.loading).toBe(false);
   });
 
   describe('tab navigation lazy-loads tab data once', () => {
@@ -411,18 +402,13 @@ describe('LoanDetailComponent', () => {
     });
   });
 
-  it('navigates to the new loan after creation', () => {
-    TestBed.resetTestingModule();
-    configure('new');
+  it('names the group the loan was taken through, linked to it (G.1)', () => {
+    svc.get.mockReturnValue(of(loan({ groupId: 'g7', groupName: 'Ajegunle Women Traders' })));
     const fixture = TestBed.createComponent(LoanDetailComponent);
     fixture.detectChanges();
-    const c = fixture.componentInstance;
-    const router = TestBed.inject(Router);
-    const navSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
-    c.newForm = { customerId: 'cust-1', productId: 'p1', principalAmount: 5000, termMonths: 12 };
-    c.submitCreate();
-    expect(svc.create).toHaveBeenCalledWith(c.newForm);
-    expect(navSpy).toHaveBeenCalled();
+    const link = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a'))
+      .find(a => a.textContent?.trim() === 'Ajegunle Women Traders');
+    expect(link?.getAttribute('href')).toBe('/groups/groups/g7');
   });
 
   describe('amounts are in the loan\'s own currency (they were always dollars)', () => {

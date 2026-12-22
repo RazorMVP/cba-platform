@@ -3988,10 +3988,10 @@
                 "loans"
               ]
             },
-            "description": "Submit a loan application. Status starts at SUBMITTED. Loan officer must review and approve before disbursement.",
+            "description": "Submit a loan application. Status starts at SUBMITTED; a loan officer approves it before disbursement. linkedAccountId (required) is the borrower's account the loan is paid into and repaid from; the rate comes from the product. G.1: groupId (optional) takes the loan through a group: the member's own loan, the group shares responsibility (CBN solidarity lending). The group must be ACTIVE (409 INVALID_GROUP_STATE) and the borrower an active member (400 NOT_A_GROUP_MEMBER). The body this request had (interestRate, repaymentType, disbursementAccountId, purpose) was never read and lacked linkedAccountId, so it was always refused.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"customerId\": \"{{customerId}}\",\n  \"productId\": \"{{loanProductId}}\",\n  \"principalAmount\": \"10000.00\",\n  \"termMonths\": 12,\n  \"interestRate\": \"12.50\",\n  \"repaymentType\": \"ANNUITY\",\n  \"disbursementAccountId\": \"{{accountId}}\",\n  \"purpose\": \"Business working capital\"\n}",
+              "raw": "{\n  \"customerId\": \"{{customerId}}\",\n  \"productId\": \"{{loanProductId}}\",\n  \"linkedAccountId\": \"{{accountId}}\",\n  \"principalAmount\": \"10000.00\",\n  \"termMonths\": 12,\n  \"notes\": \"Business working capital\",\n  \"groupId\": \"{{groupId}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -4031,6 +4031,102 @@
             {
               "lang": "Ruby (Net::HTTP)",
               "source": "require 'net/http'\nrequire 'json'\n\nuri = URI('{{base_url}}/api/v1/loans')\nhttp = Net::HTTP.new(uri.host, uri.port)\nreq = Net::HTTP::Post.new(uri)\nreq['Authorization'] = 'Bearer {{access_token}}'\nreq['Content-Type'] = 'application/json'\nreq['X-Tenant-ID'] = '{{tenant_id}}'\nreq.body = \"{\\\"customerId\\\": \\\"{{customerId}}\\\", \\\"productId\\\": \\\"{{loanProductId}}\\\", \\\"principalAmount\\\": \\\"10000.00\\\", \\\"termMonths\\\": 12, \\\"interestRate\\\": \\\"12.50\\\", \\\"repaymentType\\\": \\\"ANNUITY\\\", \\\"disbursementAccountId\\\": \\\"{{accountId}}\\\", \\\"purpose\\\": \\\"Business working capital\\\"}\"\nputs http.request(req).body"
+            }
+          ],
+          "response": [
+            {
+              "name": "201 Created",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Tenant-ID",
+                    "value": "{{tenant_id}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/loans",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "loans"
+                  ]
+                },
+                "description": "Submit a loan application. Status starts at SUBMITTED; a loan officer approves it before disbursement. linkedAccountId (required) is the borrower's account the loan is paid into and repaid from; the rate comes from the product. G.1: groupId (optional) takes the loan through a group: the member's own loan, the group shares responsibility (CBN solidarity lending). The group must be ACTIVE (409 INVALID_GROUP_STATE) and the borrower an active member (400 NOT_A_GROUP_MEMBER). The body this request had (interestRate, repaymentType, disbursementAccountId, purpose) was never read and lacked linkedAccountId, so it was always refused.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"customerId\": \"{{customerId}}\",\n  \"productId\": \"{{loanProductId}}\",\n  \"linkedAccountId\": \"{{accountId}}\",\n  \"principalAmount\": \"10000.00\",\n  \"termMonths\": 12,\n  \"notes\": \"Business working capital\",\n  \"groupId\": \"{{groupId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": \"d1000000-0000-4000-8000-0000000000a1\",\n    \"loanAccountNumber\": \"001-LN-0000311\",\n    \"customerId\": \"c1000000-0000-4000-8000-000000000001\",\n    \"customerName\": \"Adaeze Okonkwo\",\n    \"productName\": \"Group Microloan\",\n    \"currencyCode\": \"NGN\",\n    \"principalAmount\": 10000.0,\n    \"status\": \"SUBMITTED\",\n    \"groupId\": \"9a000000-0000-4000-8000-000000000001\",\n    \"groupName\": \"Ajegunle Women Traders\"\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
+            },
+            {
+              "name": "400 Not a group member",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Tenant-ID",
+                    "value": "{{tenant_id}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/loans",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "loans"
+                  ]
+                },
+                "description": "Submit a loan application. Status starts at SUBMITTED; a loan officer approves it before disbursement. linkedAccountId (required) is the borrower's account the loan is paid into and repaid from; the rate comes from the product. G.1: groupId (optional) takes the loan through a group: the member's own loan, the group shares responsibility (CBN solidarity lending). The group must be ACTIVE (409 INVALID_GROUP_STATE) and the borrower an active member (400 NOT_A_GROUP_MEMBER). The body this request had (interestRate, repaymentType, disbursementAccountId, purpose) was never read and lacked linkedAccountId, so it was always refused.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"customerId\": \"{{customerId}}\",\n  \"productId\": \"{{loanProductId}}\",\n  \"linkedAccountId\": \"{{accountId}}\",\n  \"principalAmount\": \"10000.00\",\n  \"termMonths\": 12,\n  \"notes\": \"Business working capital\",\n  \"groupId\": \"{{groupId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": [\n    {\n      \"code\": \"NOT_A_GROUP_MEMBER\",\n      \"message\": \"The borrower is not an active member of the group\",\n      \"field\": null\n    }\n  ]\n}"
             }
           ]
         },
@@ -12771,7 +12867,7 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/groups",
+              "raw": "{{baseUrl}}/api/v1/groups?officeId={{officeId}}&customerId={{customerId}}",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -12779,9 +12875,23 @@
                 "api",
                 "v1",
                 "groups"
+              ],
+              "query": [
+                {
+                  "key": "officeId",
+                  "value": "{{officeId}}",
+                  "disabled": true,
+                  "description": "Optional: one office's groups"
+                },
+                {
+                  "key": "customerId",
+                  "value": "{{customerId}}",
+                  "disabled": true,
+                  "description": "Optional (G.1): the groups this customer is an active member of"
+                }
               ]
             },
-            "description": "",
+            "description": "All groups, or one office's (officeId), or (G.1) the groups a customer is an active member of (customerId). Each carries memberCount.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -13135,7 +13245,7 @@
                 "{{customerId}}"
               ]
             },
-            "description": "",
+            "description": "Ends the customer's membership. G.1: 409 MEMBER_HAS_GROUP_LOAN while the member has an ACTIVE or IN_ARREARS loan through the group.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -13354,7 +13464,7 @@
                 "glimaccounts"
               ]
             },
-            "description": "Restyle 3a-4a. Each member's share of the group's loans, one row per share (the screen groups by loan); ids, names and amounts only \u2014 the entities with the customer and loan records are no longer returned.",
+            "description": "G.1: the loans members took through the group (each the member's own contract), in loan-number order. id = loanId; individualAmount = the approved amount (the requested principal before approval), in the loan's currency. The old parent-loan-with-shares table is gone (V87). Ids, names and amounts only.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -13411,7 +13521,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"data\": [\n    {\n      \"id\": \"{{glimId}}\",\n      \"loanId\": \"{{loanId}}\",\n      \"loanAccountNumber\": \"001-LN-0000123\",\n      \"loanStatus\": \"ACTIVE\",\n      \"customerId\": \"{{customerId}}\",\n      \"customerName\": \"Ada Obi\",\n      \"individualAmount\": 150000.0,\n      \"currencyCode\": \"NGN\"\n    }\n  ],\n  \"meta\": {},\n  \"errors\": []\n}"
+              "body": "{\n  \"data\": [\n    {\n      \"id\": \"d1000000-0000-4000-8000-0000000000a1\",\n      \"loanId\": \"d1000000-0000-4000-8000-0000000000a1\",\n      \"loanAccountNumber\": \"001-LN-0000311\",\n      \"loanStatus\": \"ACTIVE\",\n      \"customerId\": \"c1000000-0000-4000-8000-000000000001\",\n      \"customerName\": \"Adaeze Okonkwo\",\n      \"individualAmount\": 150000.0,\n      \"currencyCode\": \"NGN\"\n    },\n    {\n      \"id\": \"d1000000-0000-4000-8000-0000000000a3\",\n      \"loanId\": \"d1000000-0000-4000-8000-0000000000a3\",\n      \"loanAccountNumber\": \"001-LN-0000313\",\n      \"loanStatus\": \"IN_ARREARS\",\n      \"customerId\": \"c1000000-0000-4000-8000-000000000002\",\n      \"customerName\": \"Chiamaka Eze\",\n      \"individualAmount\": 90000.0,\n      \"currencyCode\": \"NGN\"\n    }\n  ],\n  \"meta\": {},\n  \"errors\": []\n}"
             }
           ]
         },

@@ -1,0 +1,20 @@
+@use 'assets/styles/design-system' as *;
+
+:host { display: block; }
+
+.page { padding: var(--cba-space-6); }
+
+.back-link {
+  display: inline-flex; align-items: center; gap: var(--cba-space-1);
+  font-size: var(--cba-text-sm); color: var(--cba-color-text-secondary); text-decoration: none;
+  margin-bottom: var(--cba-space-5);
+  .material-icons { font-size: 18px; }
+  &:hover { color: var(--cba-color-text-primary); }
+}
+
+// Room for each field's hint below it, so it never runs into the next label.
+.create-form-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cba-space-4);
+}

@@ -46,6 +46,9 @@ export interface Loan {
   interestWaived?: number | null;
   /** IFRS 9 §5.4.3 modification discount not yet unwound into interest income. */
   modificationDiscountRemaining?: number | null;
+  /** The group the member borrowed through (G.1); null for the customer's own loan. */
+  groupId?: string | null;
+  groupName?: string | null;
 }
 
 export interface RepaymentInstallment {
@@ -99,13 +102,20 @@ export interface WaiveInterestRequest {
   approvalReference?: string;
 }
 
+/**
+ * A loan application (backend `LoanApplicationRequest`). The rate comes from the product and the disbursement
+ * date is the day it is disbursed — the old form's interest rate and disbursement date were never read.
+ */
 export interface LoanCreateRequest {
   customerId: string;
   productId: string;
+  /** The borrower's account the loan is paid into and repaid from (required). */
+  linkedAccountId: string;
   principalAmount: number;
   termMonths: number;
-  interestRate?: number;
-  disbursementDate?: string;
+  notes?: string;
+  /** Optional (G.1): the group the member borrows through. */
+  groupId?: string;
 }
 
 export interface LoanCharge {

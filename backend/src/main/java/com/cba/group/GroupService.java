@@ -21,7 +21,6 @@ import com.cba.office.OfficeRepository;
 import com.cba.office.StaffRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.domain.Pageable;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -50,7 +49,9 @@ public class GroupService {
     private final CenterRepository centerRepository;
     private final GroupMemberRepository memberRepository;
     private final CollectionSheetRepository sheetRepository;
-    private final GlimAccountRepository glimRepository;
+
+    /** A loan that still runs: collected at meetings, and its borrower can't leave the group. */
+    static final List<LoanStatus> RUNNING = List.of(LoanStatus.ACTIVE, LoanStatus.IN_ARREARS);
     private final OfficeRepository officeRepository;
     private final StaffRepository staffRepository;
     private final CustomerRepository customerRepository;
@@ -85,9 +86,13 @@ public class GroupService {
         return response(saved);
     }
 
+    /** Every group, or an office's, or (G.1) the groups a customer is an active member of — New Loan's picker. */
     @Transactional(readOnly = true)
-    public List<GroupResponse> listGroups(UUID officeId) {
-        List<Group> groups = officeId != null
+    public List<GroupResponse> listGroups(UUID officeId, UUID customerId) {
+        List<Group> groups = customerId != null
+                ? memberRepository.findByCustomerIdAndActiveTrue(customerId).stream().map(GroupMember::getGroup)
+                        .filter(g -> officeId == null || officeId.equals(g.getOffice().getId())).toList()
+                : officeId != null
                 ? groupRepository.findByOfficeId(officeId)
                 : groupRepository.findAll();
         return responses(groups);
@@ -246,6 +251,12 @@ public class GroupService {
                 .filter(m -> m.getCustomer().getId().equals(customerId))
                 .findFirst()
                 .orElseThrow(() -> CbaException.notFound("GroupMember", customerId.toString()));
+        // A member whose loan through the group still runs stays: removing them would drop the loan off every sheet
+        // while the group still shares responsibility for it.
+        if (loanRepository.existsByGroupIdAndCustomerIdAndStatusIn(groupId, customerId, RUNNING)) {
+            throw CbaException.conflict("MEMBER_HAS_GROUP_LOAN",
+                    "The member has a loan through this group that is still running");
+        }
         member.setActive(false);
         memberRepository.save(member);
     }
@@ -265,24 +276,19 @@ public class GroupService {
         sheet.setGroup(group);
         sheet.setMeetingDate(req.meetingDate());
 
-        // One row per member loan with something owed by the meeting date: the unpaid part of every instalment
-        // due on or before it (restyle 3a-4a — it was the loan's whole outstanding balance, i.e. the whole loan).
+        // One row per loan taken through this group (G.1) with something owed by the meeting date: the unpaid part
+        // of every instalment due on or before it. A member's own loans are collected at the branch, not here.
         LocalDate meeting = req.meetingDate();
-        List<GroupMember> members = memberRepository.findByGroupIdAndActiveTrue(req.groupId());
-        for (GroupMember m : members) {
-            for (LoanStatus status : List.of(LoanStatus.ACTIVE, LoanStatus.IN_ARREARS)) {
-                for (Loan loan : loanRepository.findByCustomerIdAndStatus(m.getCustomer().getId(), status, Pageable.unpaged())) {
-                    BigDecimal due = dueBy(loan, meeting);
-                    if (due.signum() <= 0) continue;
-                    CollectionSheetItem item = new CollectionSheetItem();
-                    item.setCollectionSheet(sheet);
-                    item.setCustomer(m.getCustomer());
-                    item.setLoanId(loan.getId());
-                    item.setDueAmount(due);
-                    item.setCollected(false);
-                    sheet.getItems().add(item);
-                }
-            }
+        for (Loan loan : loanRepository.findByGroupIdAndStatusIn(req.groupId(), RUNNING)) {
+            BigDecimal due = dueBy(loan, meeting);
+            if (due.signum() <= 0) continue;
+            CollectionSheetItem item = new CollectionSheetItem();
+            item.setCollectionSheet(sheet);
+            item.setCustomer(loan.getCustomer());
+            item.setLoanId(loan.getId());
+            item.setDueAmount(due);
+            item.setCollected(false);
+            sheet.getItems().add(item);
         }
 
         CollectionSheet saved = sheetRepository.save(sheet);
@@ -335,19 +341,18 @@ public class GroupService {
 
     // ── GLIM ─────────────────────────────────────────────────────────────────
 
-    /** Each member's share of the group's loans (restyle 3a-4a): ids, names and amounts, never the entities. */
+    /**
+     * GLIM (G.1): the loans members took through the group, each the member's own contract — the loan, its status,
+     * the borrower and the amount lent, in the loan's currency. Ids and names only, never the entities.
+     */
     @Transactional(readOnly = true)
     public List<GlimAccountResponse> getGlimAccounts(UUID groupId) {
         findGroupOrThrow(groupId);
-        List<GlimAccount> rows = glimRepository.findByGroupId(groupId);
-        Map<UUID, Customer> customers = customers(rows.stream().map(g -> g.getCustomer().getId()).toList());
-        return rows.stream().map(g -> {
-            Loan loan = g.getLoan();
-            String currency = g.getCurrencyCode() != null ? g.getCurrencyCode() : currencyOf(loan);
-            return new GlimAccountResponse(g.getId(), loan.getId(), loan.getLoanAccountNumber(), loan.getStatus().name(),
-                    g.getCustomer().getId(), nameOf(customers.get(g.getCustomer().getId())), g.getIndividualAmount(), currency);
-        }).sorted(Comparator.comparing(GlimAccountResponse::loanAccountNumber, Comparator.nullsLast(Comparator.naturalOrder()))
-                .thenComparing(r -> r.customerName() == null ? "" : r.customerName(), String.CASE_INSENSITIVE_ORDER))
+        List<Loan> loans = loanRepository.findByGroupIdOrderByLoanAccountNumberAsc(groupId);
+        Map<UUID, Customer> customers = customers(loans.stream().map(l -> l.getCustomer().getId()).toList());
+        return loans.stream().map(l -> new GlimAccountResponse(l.getId(), l.getId(), l.getLoanAccountNumber(),
+                        l.getStatus().name(), l.getCustomer().getId(), nameOf(customers.get(l.getCustomer().getId())),
+                        l.getApprovedAmount() != null ? l.getApprovedAmount() : l.getPrincipalAmount(), currencyOf(l)))
                 .toList();
     }
 

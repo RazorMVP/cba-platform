@@ -47,7 +47,10 @@ public record LoanResponse(
         /** Interest waived: accrued interest derecognised plus future interest given up. */
         BigDecimal interestWaived,
         /** IFRS 9 §5.4.3 modification discount not yet unwound into interest income. */
-        BigDecimal modificationDiscountRemaining
+        BigDecimal modificationDiscountRemaining,
+        /** The group the member borrowed through (G.1); null for the customer's own loan. */
+        UUID groupId,
+        String groupName
 ) {
     /**
      * The view a borrower may see: the bank's internal credit-risk and accounting figures
@@ -60,6 +63,6 @@ public record LoanResponse(
                 applicationDate, approvalDate, disbursementDate, maturityDate,
                 daysPastDue, false, null, null,
                 null, null, null,
-                writtenOffOn, null, null, null, recoveredAmount, null, null);
+                writtenOffOn, null, null, null, recoveredAmount, null, null, groupId, groupName);
     }
 }

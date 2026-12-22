@@ -6,7 +6,6 @@ import { GroupDetailComponent } from './group-detail';
 import {
   GroupsService, Group, GroupMember, CollectionSheet, GlimShare,
 } from '../groups.service';
-import { groupByLoan } from './group-detail';
 import { AdminService } from '../../admin/admin.service';
 import { CustomerService } from '../../operations/customers/customer.service';
 
@@ -102,13 +101,11 @@ describe('GroupDetailComponent', () => {
   });
 
   describe('switchTab', () => {
-    it('lazy-loads GLIM accounts only once on first glim tab visit', () => {
+    it('lazy-loads the group loans only once on the first visit to the tab', () => {
       const c = make();
       c.switchTab('glim');
       expect(svc.getGlimShares).toHaveBeenCalledWith('g1');
-      expect(c.glim).toHaveLength(1);
-      expect(c.glim[0].total).toBe(500);
-      expect(c.glim[0].shares).toHaveLength(2);
+      expect(c.glim.map(l => l.loanId)).toEqual(['l9', 'l9']);
       c.switchTab('members');
       c.switchTab('glim');
       expect(svc.getGlimShares).toHaveBeenCalledTimes(1);
@@ -152,9 +149,16 @@ describe('GroupDetailComponent', () => {
     expect(c.sheet).toBeNull();
   });
 
-  it('groupByLoan builds one card per loan with its total in its currency', () => {
-    const loans = groupByLoan([share(), share({ id: 'sh2', individualAmount: 200 }), share({ id: 'sh3', loanId: 'l8', individualAmount: 50 })]);
-    expect(loans.map(l => [l.loanId, l.total, l.shares.length])).toEqual([['l9', 500, 2], ['l8', 50, 1]]);
+  it("the Group Loans tab lists each member's loan with a link to it", () => {
+    const fixture = TestBed.createComponent(GroupDetailComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.switchTab('glim');
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelector('#glim-title')?.textContent).toBe('Group Loans');
+    const link = el.querySelector('tbody a') as HTMLAnchorElement;
+    expect(link.textContent?.trim()).toBe('LN9');
+    expect(link.getAttribute('href')).toBe('/operations/loans/l9');
   });
 
   it('a refused activation is shown (it failed silently)', () => {

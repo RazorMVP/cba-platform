@@ -195,3 +195,44 @@ test.describe('groups grid and dialogs (3a-4b)', () => {
     expect(findings((await overlayAxe(page)).violations)).toEqual([]);
   });
 });
+
+test.describe('New Loan through a group (G.1 G1a)', () => {
+  const GROUP = '9a000000-0000-4000-8000-000000000001';
+  const ADAEZE = 'c1000000-0000-4000-8000-000000000001';
+  const passTime = (page: Page) => page.clock.setFixedTime(new Date(FIXED_NOW.getTime() + 1_000));
+
+  test("sends the borrower's account and the group, byte for byte", async ({ page }, info) => {
+    await openScreen(page, '/operations/loans/new', theme(info));
+    const search = page.waitForRequest(
+      (r) => r.method() === 'GET' && r.url().includes('/api/v1/customers?') && r.url().includes('search=Ada'),
+    );
+    await page.getByRole('combobox', { name: 'Customer' }).fill('Ada');
+    await passTime(page);
+    await search;
+    await page.getByRole('option', { name: /Adaeze Okonkwo/ }).click();
+    await page.getByRole('combobox', { name: /^Loan product/ }).click();
+    await page.getByRole('option', { name: /SME Working Capital/ }).click();
+    // The customer's only running NGN savings or current account is picked for them.
+    await expect(page.getByRole('combobox', { name: /^Account paid into/ })).toContainText('0123456781');
+    await page.getByRole('combobox', { name: /^Group/ }).click();
+    await page.getByRole('option', { name: 'Ajegunle Women Traders' }).click();
+    await page.getByRole('spinbutton', { name: /^Principal amount/ }).fill('750000');
+    await page.getByRole('spinbutton', { name: /^Term/ }).fill('6');
+    await expect(page).toHaveScreenshot('loan-new-filled.png', { fullPage: true });
+    await expectRequest(
+      page,
+      'POST',
+      '/api/v1/loans',
+      () => page.getByRole('button', { name: /Submit Application/ }).click(),
+      {
+        customerId: ADAEZE,
+        productId: 'f1000000-0000-4000-8000-000000000001',
+        linkedAccountId: 'a1000000-0000-4000-8000-000000000001',
+        principalAmount: 750000,
+        termMonths: 6,
+        groupId: GROUP,
+      },
+      { exact: true },
+    );
+  });
+});

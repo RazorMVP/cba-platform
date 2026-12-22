@@ -16,16 +16,6 @@ import {
 import { AdminService } from '../../admin/admin.service';
 import { CustomerService } from '../../operations/customers/customer.service';
 
-/** A group loan with its members' shares (GLIM), built from the backend's one-row-per-share list. */
-export interface GlimLoan {
-  loanId: string;
-  loanAccountNumber: string | null;
-  loanStatus: string;
-  currencyCode: string | null;
-  total: number;
-  shares: GlimShare[];
-}
-
 type Tab = 'members' | 'collection-sheet' | 'glim' | 'staff';
 
 /**
@@ -58,14 +48,14 @@ export class GroupDetailComponent implements OnInit {
   readonly tabs: Array<{ id: Tab; label: string }> = [
     { id: 'members', label: 'Members' },
     { id: 'collection-sheet', label: 'Collection Sheet' },
-    { id: 'glim', label: 'GLIM Accounts' },
+    { id: 'glim', label: 'Group Loans' },
     { id: 'staff', label: 'Staff' },
   ];
 
   group:   Group | null           = null;
   members: GroupMember[]          = [];
   sheet:   CollectionSheet | null = null;
-  glim:    GlimLoan[]             = [];
+  glim:    GlimShare[]            = [];
   glimLoaded = false;
 
   loading      = true;
@@ -121,7 +111,7 @@ export class GroupDetailComponent implements OnInit {
     if (!this.group) return;
     if (tab === 'glim' && !this.glimLoaded) {
       this.svc.getGlimShares(this.group.id).subscribe({
-        next: rows => { this.glim = groupByLoan(rows); this.glimLoaded = true; },
+        next: rows => { this.glim = rows; this.glimLoaded = true; },
       });
     }
   }
@@ -232,20 +222,4 @@ export class GroupDetailComponent implements OnInit {
 
 function message(e: HttpErrorResponse, fallback: string): string {
   return e?.error?.errors?.[0]?.message ?? fallback;
-}
-
-/** One card per group loan, its shares by member name; totals in the loan's own currency. */
-export function groupByLoan(rows: GlimShare[]): GlimLoan[] {
-  const loans = new Map<string, GlimLoan>();
-  for (const r of rows) {
-    let loan = loans.get(r.loanId);
-    if (!loan) {
-      loan = { loanId: r.loanId, loanAccountNumber: r.loanAccountNumber, loanStatus: r.loanStatus,
-               currencyCode: r.currencyCode, total: 0, shares: [] };
-      loans.set(r.loanId, loan);
-    }
-    loan.shares.push(r);
-    loan.total += Number(r.individualAmount);
-  }
-  return [...loans.values()];
 }

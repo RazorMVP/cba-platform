@@ -120,12 +120,6 @@
 .summary-value { font-size: var(--cba-text-lg); font-weight: var(--cba-font-weight-semibold); color: var(--cba-color-text-primary); font-variant-numeric: tabular-nums; }
 
 // GLIM
-.glim-card { border-bottom: 1px solid var(--cba-color-border-default); &:last-child { border-bottom: none; } }
-.glim-header {
-  display: flex; align-items: center; gap: var(--cba-space-3);
-  padding: var(--cba-space-3) var(--cba-space-5); background: var(--cba-color-grey-50);
-}
-.glim-total { margin-left: auto; font-size: var(--cba-text-sm); font-weight: var(--cba-font-weight-semibold); font-variant-numeric: tabular-nums; }
 .mono { font-family: monospace; }
 
 // Staff

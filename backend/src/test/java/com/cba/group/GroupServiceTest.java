@@ -41,7 +41,6 @@ class GroupServiceTest {
     @Mock CenterRepository centerRepository;
     @Mock GroupMemberRepository memberRepository;
     @Mock CollectionSheetRepository sheetRepository;
-    @Mock GlimAccountRepository glimRepository;
     @Mock OfficeRepository officeRepository;
     @Mock StaffRepository staffRepository;
     @Mock CustomerRepository customerRepository;
@@ -120,7 +119,7 @@ class GroupServiceTest {
         @DisplayName("listGroups returns all groups when no officeId filter")
         void listGroups_noFilter_returnsAll() {
             when(groupRepository.findAll()).thenReturn(List.of(group));
-            List<GroupResponse> result = groupService.listGroups(null);
+            List<GroupResponse> result = groupService.listGroups(null, null);
             assertThat(result).hasSize(1);
         }
 
@@ -128,7 +127,7 @@ class GroupServiceTest {
         @DisplayName("listGroups filters by officeId when provided")
         void listGroups_withOfficeId() {
             when(groupRepository.findByOfficeId(officeId)).thenReturn(List.of(group));
-            List<GroupResponse> result = groupService.listGroups(officeId);
+            List<GroupResponse> result = groupService.listGroups(officeId, null);
             assertThat(result).hasSize(1);
         }
 
@@ -297,17 +296,35 @@ class GroupServiceTest {
             member.setCustomer(customer);
             member.setActive(true);
 
-            when(memberRepository.findByGroupIdAndActiveTrue(groupId)).thenReturn(List.of(member));
+            when(memberRepository.lockMembership(groupId, customerId)).thenReturn(Optional.of(member));
 
             assertThatCode(() -> groupService.removeMember(groupId, customerId)).doesNotThrowAnyException();
             verify(memberRepository).save(argThat(m -> !m.isActive()));
         }
 
         @Test
+        @DisplayName("removeMember refuses a member whose loan through the group isn't finished")
+        void removeMember_runningGroupLoan() {
+            UUID customerId = UUID.randomUUID();
+            Customer customer = new Customer();
+            customer.setId(customerId);
+            GroupMember member = new GroupMember();
+            member.setCustomer(customer);
+            member.setActive(true);
+            when(memberRepository.lockMembership(groupId, customerId)).thenReturn(Optional.of(member));
+            when(loanRepository.existsByGroupIdAndCustomerIdAndStatusIn(groupId, customerId, GroupService.OPEN))
+                .thenReturn(true);
+
+            assertThatThrownBy(() -> groupService.removeMember(groupId, customerId))
+                .isInstanceOf(CbaException.class).hasMessageContaining("not finished");
+            verify(memberRepository, never()).save(any());
+        }
+
+        @Test
         @DisplayName("removeMember throws when member not found")
         void removeMember_notFound_throws() {
             UUID customerId = UUID.randomUUID();
-            when(memberRepository.findByGroupIdAndActiveTrue(groupId)).thenReturn(List.of());
+            when(memberRepository.lockMembership(groupId, customerId)).thenReturn(Optional.empty());
 
             assertThatThrownBy(() -> groupService.removeMember(groupId, customerId))
                 .isInstanceOf(CbaException.class);
@@ -319,13 +336,13 @@ class GroupServiceTest {
     class CollectionSheets {
 
         @Test
-        @DisplayName("generateCollectionSheet creates sheet for group with no active members")
+        @DisplayName("generateCollectionSheet creates an empty sheet for a group with no loans through it")
         void generateCollectionSheet_emptyMembers() {
             LocalDate meetingDate = BankTime.today().plusDays(7);
             when(groupRepository.findById(groupId)).thenReturn(Optional.of(group));
             when(sheetRepository.findByGroupIdAndMeetingDate(groupId, meetingDate))
                 .thenReturn(Optional.empty());
-            when(memberRepository.findByGroupIdAndActiveTrue(groupId)).thenReturn(List.of());
+            when(loanRepository.findByGroupIdAndStatusIn(groupId, GroupService.RUNNING)).thenReturn(List.of());
             when(sheetRepository.save(any())).thenAnswer(inv -> {
                 CollectionSheet s = inv.getArgument(0);
                 s.setId(UUID.randomUUID());
@@ -393,22 +410,26 @@ class GroupServiceTest {
     class GlimAndStaff {
 
         @Test
-        @DisplayName("getGlimAccounts returns GLIM accounts for group")
+        @DisplayName("getGlimAccounts lists the loans taken through the group, the approved amount in the loan's currency")
         void getGlimAccounts_returnsList() {
-            com.cba.loan.Loan loan = new com.cba.loan.Loan();
-            loan.setId(UUID.randomUUID());
-            loan.setStatus(com.cba.loan.LoanStatus.ACTIVE);
+            com.cba.product.LoanProduct product = new com.cba.product.LoanProduct();
+            product.setCurrencyCode("NGN");
             Customer customer = new Customer();
             customer.setId(UUID.randomUUID());
-            GlimAccount row = new GlimAccount();
-            row.setLoan(loan);
-            row.setCustomer(customer);
-            row.setIndividualAmount(java.math.BigDecimal.TEN);
-            row.setCurrencyCode("NGN");
+            com.cba.loan.Loan loan = new com.cba.loan.Loan();
+            loan.setId(UUID.randomUUID());
+            loan.setLoanAccountNumber("001-LN-0000001");
+            loan.setStatus(com.cba.loan.LoanStatus.ACTIVE);
+            loan.setCustomer(customer);
+            loan.setProduct(product);
+            loan.setPrincipalAmount(new java.math.BigDecimal("50000"));
+            loan.setApprovedAmount(new java.math.BigDecimal("40000"));
             when(groupRepository.findById(groupId)).thenReturn(Optional.of(group));
-            when(glimRepository.findByGroupId(groupId)).thenReturn(List.of(row));
+            when(loanRepository.findByGroupIdOrderByLoanAccountNumberAsc(groupId)).thenReturn(List.of(loan));
             var result = groupService.getGlimAccounts(groupId);
             assertThat(result).hasSize(1);
+            assertThat(result.get(0).loanId()).isEqualTo(loan.getId());
+            assertThat(result.get(0).individualAmount()).isEqualByComparingTo("40000");
             assertThat(result.get(0).currencyCode()).isEqualTo("NGN");
         }
 

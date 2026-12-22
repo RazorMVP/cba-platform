@@ -139,35 +139,36 @@
       </section>
     }
 
-    <!-- GLIM -->
+    <!-- Group loans (GLIM, G.1): each member's own loan taken through the group -->
     @if (activeTab === 'glim') {
       <section class="card" aria-labelledby="glim-title">
-        <div class="card__header"><h2 class="card__title" id="glim-title">GLIM Accounts</h2></div>
+        <div class="card__header"><h2 class="card__title" id="glim-title">Group Loans</h2></div>
         @if (!glimLoaded) {
-          <p class="tab-loading">Loading GLIM accounts…</p>
+          <p class="tab-loading">Loading group loans…</p>
         } @else if (glim.length === 0) {
           <div class="empty-state">
             <span class="material-icons" aria-hidden="true">account_balance</span>
-            <p>No GLIM accounts for this group.</p>
+            <p>No member has taken a loan through this group.</p>
           </div>
         } @else {
-          @for (g of glim; track g.loanId) {
-            <div class="glim-card">
-              <div class="glim-header">
-                <span class="mono">{{ g.loanAccountNumber }}</span>
-                <app-status-badge [label]="statusLabel(g.loanStatus)" [variant]="statusVariant(g.loanStatus)" />
-                <span class="glim-total">Total {{ g.total | money:g.currencyCode }}</span>
-              </div>
-              <table class="data-table">
-                <thead><tr><th scope="col">Member</th><th scope="col" class="num">Share</th></tr></thead>
-                <tbody>
-                  @for (m of g.shares; track m.id) {
-                    <tr><td>{{ m.customerName }}</td><td class="num">{{ m.individualAmount | money:m.currencyCode }}</td></tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-          }
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Loan</th><th scope="col">Member</th><th scope="col">Status</th>
+                <th scope="col" class="num">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (l of glim; track l.loanId) {
+                <tr>
+                  <td class="mono"><a [routerLink]="['/operations/loans', l.loanId]">{{ l.loanAccountNumber }}</a></td>
+                  <td>{{ l.customerName }}</td>
+                  <td><app-status-badge [label]="statusLabel(l.loanStatus)" [variant]="statusVariant(l.loanStatus)" /></td>
+                  <td class="num">{{ l.individualAmount | money:l.currencyCode }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
         }
       </section>
     }

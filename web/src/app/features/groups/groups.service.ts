@@ -60,7 +60,7 @@ export interface CollectionSheet {
   totals: CollectionSheetTotal[];
 }
 
-/** One member's share of a group loan (GLIM); the screen groups the rows by loan. */
+/** A loan a member took through the group (GLIM, G.1): each member borrows in their own name. `id` is the loan's. */
 export interface GlimShare {
   id: string;
   loanId: string;
@@ -125,9 +125,12 @@ export class GroupsService {
   private readonly api = inject(ApiService);
 
   // ── Groups ─────────────────────────────────────────────────────────────────
-  /** Every group; the list filters by status in the browser (the endpoint filters by office only). */
-  listGroups(): Observable<Group[]> {
-    return this.api.get<Group[]>('/groups');
+  /**
+   * Every group (the list filters by status in the browser), or the groups a customer is an active member of
+   * (G.1 — New Loan's group picker).
+   */
+  listGroups(customerId?: string): Observable<Group[]> {
+    return customerId ? this.api.get<Group[]>('/groups', { customerId }) : this.api.get<Group[]>('/groups');
   }
 
   getGroup(id: string): Observable<Group> {

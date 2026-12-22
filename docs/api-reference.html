@@ -1460,7 +1460,8 @@ Where:
     <span class="endpoint-summary">Apply for a loan</span>
   </summary>
   <div class="endpoint-body">
-    <pre>{ "customerId": "...", "productId": "...", "principalAmount": "10000.00", "termMonths": 12, "interestRate": "12.50", "repaymentType": "ANNUITY" }</pre>
+    <pre>{ "customerId": "...", "productId": "...", "linkedAccountId": "...", "principalAmount": "10000.00", "termMonths": 12, "notes": "optional", "groupId": "optional" }</pre>
+    <p><code>linkedAccountId</code> (required) is the borrower's account the loan is paid into and repaid from. The rate comes from the product (<code>defaultInterestRate</code>); the disbursement date is the day it is disbursed. <em>G.1:</em> <code>groupId</code> (optional) takes the loan through a group — solidarity lending (CBN 2020 microfinance guidelines): the loan is still the member's own contract, with its own schedule, IFRS 9 stage and CRMS line, and the group shares responsibility for it. The group must be <code>ACTIVE</code> (<code>409 INVALID_GROUP_STATE</code>; unknown <code>404 GROUP_NOT_FOUND</code>) and the borrower one of its active members (<code>400 NOT_A_GROUP_MEMBER</code>) — checked again at approval and disbursement, with the membership row locked (a removal takes the same lock). Loan responses carry <code>groupId</code> and <code>groupName</code> (null for the customer's own loan). ADMIN, TELLER.</p>
   </div>
 </details>
 
@@ -2645,7 +2646,7 @@ difference = actual_cash - closing_balance</pre>
 <!-- GROUPS ─────────────────────────────────────────────────────────────── -->
 <section id="groups">
 <h2>Group &amp; Center Management <span style="font-size:.75rem;font-weight:400;color:#065f46;background:#d1fae5;padding:.15em .5em;border-radius:4px;margin-left:.5rem">Live</span></h2>
-<p>For microfinance deployments — group loans, collection sheets, and center management. GLIM (Group Loan Individual Monitoring) supported. Centers are the parent tier; groups belong to a center. Collection sheets pre-populate due installments for all active members at a meeting date.</p>
+<p>For microfinance deployments — group loans, collection sheets, and center management. Centers are the parent tier; groups belong to a center. <em>G.1:</em> a group loan is a member's own loan taken through the group (<code>POST /api/v1/loans</code> with <code>groupId</code>) — one contract per member, the CBN's solidarity model; GLIM (Group Loan Individual Monitoring) is the group's list of those loans. Collection sheets list the group's loans with what is due by a meeting date.</p>
 <div class="status-flow"><span class="status-pill">PENDING</span>→<span class="status-pill">ACTIVE</span></div>
 
 <h3>Centers</h3>
@@ -2665,13 +2666,13 @@ difference = actual_cash - closing_balance</pre>
 <table>
 <tr><th>Method</th><th>Path</th><th>Description</th><th>Role</th></tr>
 <tr><td>POST</td><td>/api/v1/groups</td><td>Create a group (optionally linked to a center)</td><td>ADMIN, TELLER</td></tr>
-<tr><td>GET</td><td>/api/v1/groups</td><td>List groups (filter by <code>officeId</code>); each carries <code>memberCount</code> (active members)</td><td>ADMIN, TELLER</td></tr>
+<tr><td>GET</td><td>/api/v1/groups</td><td>List groups (filter by <code>officeId</code>; <em>G.1:</em> <code>customerId</code> = the groups the customer is an active member of); each carries <code>memberCount</code> (active members)</td><td>ADMIN, TELLER</td></tr>
 <tr><td>GET</td><td>/api/v1/groups/{id}</td><td>Get group details</td><td>ADMIN, TELLER</td></tr>
 <tr><td>PUT</td><td>/api/v1/groups/{id}</td><td><em>cont. 148.</em> Edit name, <code>externalId</code>, <code>staffId</code>, <code>centerId</code>, <code>officeId</code> (create's body; every field replaced). Never changes the status. <code>400 ACTIVATION_DATE_NOT_EDITABLE</code> when <code>activationDate</code> differs; <code>409 GROUP_HAS_MEMBERS</code> when the office changes while the group has active members; <code>409 GROUP_CLOSED</code>. Changing or clearing <code>staffId</code> needs ADMIN, as <code>/assignstaff</code> does (<code>403 STAFF_CHANGE_REQUIRES_ADMIN</code>; a TELLER sends the current value). Audited before/after. Postman listed it before it existed</td><td>ADMIN, TELLER</td></tr>
 <tr><td>POST</td><td>/api/v1/groups/{id}/activate</td><td>Activate a pending group; any other status <code>409 INVALID_GROUP_STATE</code> (it reset an active group's activation date)</td><td>ADMIN, TELLER</td></tr>
 <tr><td>GET</td><td>/api/v1/groups/{groupId}/members</td><td><em>Restyle 3a-4a.</em> Active members by name: <code>{ customerId, customerNumber, customerName, groupId, groupName, joinedDate }</code> — no other personal data</td><td>ADMIN, TELLER</td></tr>
 <tr><td>POST</td><td>/api/v1/groups/{groupId}/members/{customerId}</td><td>Add customer to group (<code>400 MEMBER_EXISTS</code> when already an active member). A removed member re-joins — it was refused for ever</td><td>ADMIN, TELLER</td></tr>
-<tr><td>DELETE</td><td>/api/v1/groups/{groupId}/members/{customerId}</td><td>Remove customer from group</td><td>ADMIN, TELLER</td></tr>
+<tr><td>DELETE</td><td>/api/v1/groups/{groupId}/members/{customerId}</td><td>Remove customer from group. <em>G.1:</em> <code>409 MEMBER_HAS_GROUP_LOAN</code> while the member has a loan through the group that isn't finished — applied for, approved or running (<code>SUBMITTED</code> … <code>IN_ARREARS</code>)</td><td>ADMIN, TELLER</td></tr>
 <tr><td>POST</td><td>/api/v1/groups/{groupId}/assignstaff?staffId=&lt;uuid&gt;</td><td>Assign a loan officer to the group</td><td>ADMIN</td></tr>
 <tr><td>DELETE</td><td>/api/v1/groups/{groupId}/assignstaff</td><td>Remove the assigned staff from the group</td><td>ADMIN</td></tr>
 </table>
@@ -2679,9 +2680,9 @@ difference = actual_cash - closing_balance</pre>
 <h3>Collection Sheets &amp; GLIM</h3>
 <table>
 <tr><th>Method</th><th>Path</th><th>Description</th><th>Role</th></tr>
-<tr><td>POST</td><td>/api/v1/collectionsheets</td><td>Generate a collection sheet — body <code>{ groupId, meetingDate }</code>. One item per member loan (ACTIVE / IN_ARREARS) with something owed by the meeting date: <code>dueAmount</code> = the unpaid part of every instalment due on or before it (<em>restyle 3a-4a:</em> it was the loan's whole outstanding balance), in the loan's <code>currencyCode</code>. Returns <code>{ id, groupId, meetingDate, status, items: [{ customerId, customerName, loanId, loanAccountNumber, currencyCode, dueAmount, collectedAmount, collected }], totals: [{ currencyCode, due, collected }] }</code> — totals one line per currency. <code>400 SHEET_EXISTS</code> for a date that already has one</td><td>ADMIN, TELLER</td></tr>
+<tr><td>POST</td><td>/api/v1/collectionsheets</td><td>Generate a collection sheet — body <code>{ groupId, meetingDate }</code>. One item per loan taken through the group (ACTIVE / IN_ARREARS; <em>G.1:</em> a member's own loans are no longer listed) with something owed by the meeting date: <code>dueAmount</code> = the unpaid part of every instalment due on or before it (<em>restyle 3a-4a:</em> it was the loan's whole outstanding balance), in the loan's <code>currencyCode</code>. Returns <code>{ id, groupId, meetingDate, status, items: [{ customerId, customerName, loanId, loanAccountNumber, currencyCode, dueAmount, collectedAmount, collected }], totals: [{ currencyCode, due, collected }] }</code> — totals one line per currency. <code>400 SHEET_EXISTS</code> for a date that already has one</td><td>ADMIN, TELLER</td></tr>
 <tr><td>GET</td><td>/api/v1/groups/{groupId}/collectionsheets</td><td>The group's collection sheets, latest meeting first, in the same shape</td><td>ADMIN, TELLER</td></tr>
-<tr><td>GET</td><td>/api/v1/groups/{groupId}/glimaccounts</td><td>Each member's share of the group's loans: <code>[{ id, loanId, loanAccountNumber, loanStatus, customerId, customerName, individualAmount, currencyCode }]</code>. <em>Restyle 3a-4a:</em> collection sheets and GLIM returned the entities, with the customer record attached — a 500, and a path for decrypted personal data</td><td>ADMIN, TELLER</td></tr>
+<tr><td>GET</td><td>/api/v1/groups/{groupId}/glimaccounts</td><td><em>G.1:</em> the loans members took through the group, in loan-number order: <code>[{ id, loanId, loanAccountNumber, loanStatus, customerId, customerName, individualAmount, currencyCode }]</code> — <code>id</code> = <code>loanId</code>, <code>individualAmount</code> = the approved amount (the requested principal before approval), in the loan's currency. The old <code>glim_accounts</code> table (a "parent group loan" with member shares, which nothing could create) is dropped (V87). <em>Restyle 3a-4a:</em> collection sheets and GLIM returned the entities, with the customer record attached — a 500, and a path for decrypted personal data</td><td>ADMIN, TELLER</td></tr>
 </table>
 <p><strong>Center fields:</strong> <code>name</code>, <code>officeId</code>, <code>staffId</code>, <code>activationDate</code>, <code>meetingDayOfWeek</code> (e.g. <code>MONDAY</code>) — <strong>Group fields:</strong> <code>name</code>, <code>officeId</code>, <code>staffId</code>, <code>centerId</code> (optional), <code>activationDate</code></p>
 </section>
@@ -3911,7 +3912,7 @@ V59 seeds placeholders: stage 1 0–30 days 2%, stage 2 31–90 20%, stage 3 91+
 <!-- Loans -->
 <tr><td>GET</td><td>/api/v1/loans</td><td>List loans (filter by ?customerId, ?status)</td><td>ADMIN, TELLER</td></tr>
 <tr><td>GET</td><td>/api/v1/loans/{id}</td><td>Get loan</td><td>ADMIN, TELLER</td></tr>
-<tr><td>POST</td><td>/api/v1/loans</td><td>Apply for loan</td><td>ADMIN, TELLER</td></tr>
+<tr><td>POST</td><td>/api/v1/loans</td><td>Apply for loan (optional groupId)</td><td>ADMIN, TELLER</td></tr>
 <tr><td>PUT</td><td>/api/v1/loans/{id}/approve</td><td>Approve loan</td><td>ADMIN</td></tr>
 <tr><td>PUT</td><td>/api/v1/loans/{id}/disburse</td><td>Disburse loan (DR 1100 / CR 2001)</td><td>ADMIN, TELLER</td></tr>
 <tr><td>PUT</td><td>/api/v1/loans/{id}/reject</td><td>Reject loan application</td><td>ADMIN, TELLER</td></tr>
@@ -4011,7 +4012,7 @@ V59 seeds placeholders: stage 1 0–30 days 2%, stage 2 31–90 20%, stage 3 91+
 <tr><td>DELETE</td><td>/api/v1/centers/{id}</td><td>Delete center</td><td>ADMIN</td></tr>
 <!-- Groups -->
 <tr><td>POST</td><td>/api/v1/groups</td><td>Create group</td><td>ADMIN, TELLER</td></tr>
-<tr><td>GET</td><td>/api/v1/groups</td><td>List groups</td><td>ADMIN, TELLER</td></tr>
+<tr><td>GET</td><td>/api/v1/groups</td><td>List groups (?officeId, ?customerId)</td><td>ADMIN, TELLER</td></tr>
 <tr><td>GET</td><td>/api/v1/groups/{id}</td><td>Get group</td><td>ADMIN, TELLER</td></tr>
 <tr><td>PUT</td><td>/api/v1/groups/{id}</td><td>Update group</td><td>ADMIN, TELLER</td></tr>
 <tr><td>POST</td><td>/api/v1/groups/{id}/activate</td><td>Activate group</td><td>ADMIN, TELLER</td></tr>
@@ -4020,7 +4021,7 @@ V59 seeds placeholders: stage 1 0–30 days 2%, stage 2 31–90 20%, stage 3 91+
 <tr><td>DELETE</td><td>/api/v1/groups/{groupId}/members/{customerId}</td><td>Remove member</td><td>ADMIN, TELLER</td></tr>
 <tr><td>POST</td><td>/api/v1/collectionsheets</td><td>Generate collection sheet</td><td>ADMIN, TELLER</td></tr>
 <tr><td>GET</td><td>/api/v1/groups/{groupId}/collectionsheets</td><td>List collection sheets</td><td>ADMIN, TELLER</td></tr>
-<tr><td>GET</td><td>/api/v1/groups/{groupId}/glimaccounts</td><td>GLIM accounts</td><td>ADMIN, TELLER</td></tr>
+<tr><td>GET</td><td>/api/v1/groups/{groupId}/glimaccounts</td><td>Loans taken through the group (GLIM)</td><td>ADMIN, TELLER</td></tr>
 <!-- Offices & Staff -->
 <tr><td>GET</td><td>/api/v1/offices</td><td>List offices</td><td>ADMIN</td></tr>
 <tr><td>POST</td><td>/api/v1/offices</td><td>Create office</td><td>ADMIN</td></tr>

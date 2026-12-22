@@ -1,7 +1,7 @@
 {
   "data": [
     {
-      "id": "9b000000-0000-4000-8000-000000000001",
+      "id": "d1000000-0000-4000-8000-0000000000a1",
       "loanId": "d1000000-0000-4000-8000-0000000000a1",
       "loanAccountNumber": "001-LN-0000311",
       "loanStatus": "ACTIVE",
@@ -11,23 +11,23 @@
       "currencyCode": "NGN"
     },
     {
-      "id": "9b000000-0000-4000-8000-000000000002",
-      "loanId": "d1000000-0000-4000-8000-0000000000a1",
-      "loanAccountNumber": "001-LN-0000311",
-      "loanStatus": "ACTIVE",
-      "customerId": "c1000000-0000-4000-8000-000000000003",
-      "customerName": "Babatunde Adeyemi",
-      "individualAmount": 120000,
-      "currencyCode": "NGN"
-    },
-    {
-      "id": "9b000000-0000-4000-8000-000000000003",
-      "loanId": "d1000000-0000-4000-8000-0000000000a1",
-      "loanAccountNumber": "001-LN-0000311",
-      "loanStatus": "ACTIVE",
+      "id": "d1000000-0000-4000-8000-0000000000a3",
+      "loanId": "d1000000-0000-4000-8000-0000000000a3",
+      "loanAccountNumber": "001-LN-0000313",
+      "loanStatus": "IN_ARREARS",
       "customerId": "c1000000-0000-4000-8000-000000000002",
       "customerName": "Chiamaka Eze",
       "individualAmount": 90000,
+      "currencyCode": "NGN"
+    },
+    {
+      "id": "d1000000-0000-4000-8000-000000000002",
+      "loanId": "d1000000-0000-4000-8000-000000000002",
+      "loanAccountNumber": "LN-000102",
+      "loanStatus": "IN_ARREARS",
+      "customerId": "c1000000-0000-4000-8000-000000000003",
+      "customerName": "Babatunde Adeyemi",
+      "individualAmount": 3000000,
       "currencyCode": "NGN"
     }
   ],

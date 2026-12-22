@@ -16,5 +16,13 @@ public record LoanApplicationRequest(
         @NotNull @Min(1)
         Integer termMonths,
 
-        String notes
-) {}
+        String notes,
+
+        /** Optional (G.1): the group the member borrows through — active, with the borrower an active member. */
+        UUID groupId
+) {
+    public LoanApplicationRequest(UUID customerId, UUID productId, UUID linkedAccountId,
+                                  BigDecimal principalAmount, Integer termMonths, String notes) {
+        this(customerId, productId, linkedAccountId, principalAmount, termMonths, notes, null);
+    }
+}

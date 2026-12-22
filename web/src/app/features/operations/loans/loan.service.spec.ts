@@ -35,7 +35,7 @@ describe('LoanService', () => {
   });
 
   it('create() posts the loan body', () => {
-    const body = { customerId: 'c1', productId: 'p1', principalAmount: 1000, termMonths: 12 };
+    const body = { customerId: 'c1', productId: 'p1', linkedAccountId: 'a1', principalAmount: 1000, termMonths: 12 };
     service.create(body).subscribe();
     expect(api.post).toHaveBeenCalledWith('/loans', body);
   });

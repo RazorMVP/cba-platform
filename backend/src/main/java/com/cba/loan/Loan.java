@@ -46,6 +46,14 @@ public class Loan extends AuditableEntity {
     @JoinColumn(name = "linked_account_id")
     private Account linkedAccount;
 
+    /**
+     * The group the member borrowed through (G.1), or null for a loan of their own. A plain id, not a relation:
+     * the group package already depends on loans. The loan is still the member's alone — the group shares
+     * responsibility, not the contract (CBN 2020 MFB guidelines, solidarity lending).
+     */
+    @Column(name = "group_id")
+    private UUID groupId;
+
     @Column(name = "principal_amount", nullable = false, precision = 19, scale = 4)
     private BigDecimal principalAmount;
 

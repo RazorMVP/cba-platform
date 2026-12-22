@@ -17,6 +17,7 @@ export const VISUAL_ROUTES: VisualRoute[] = [
   { name: 'customer-detail', path: '/operations/customers/c1000000-0000-4000-8000-000000000001' },
   { name: 'customer-new', path: '/operations/customers/new' }, // restyle 3a-2
   { name: 'loan-detail', path: '/operations/loans/d1000000-0000-4000-8000-000000000002' },
+  { name: 'loan-new', path: '/operations/loans/new' }, // G.1 G1a
   { name: 'account-savings', path: '/operations/accounts/a1000000-0000-4000-8000-000000000001' }, // deposit open items W-2
   { name: 'account-term-deposit', path: '/operations/accounts/a1000000-0000-4000-8000-0000000000f1' }, // GL PR 3d
   { name: 'account-recurring-deposit', path: '/operations/accounts/a1000000-0000-4000-8000-0000000000f2' }, // GL PR 3e-2

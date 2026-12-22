@@ -1,12 +1,12 @@
 import { Component, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule, CurrencyPipe, DatePipe, PercentPipe } from '@angular/common';
-import { RouterLink, ActivatedRoute, Router } from '@angular/router';
+import { RouterLink, ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { StatusBadgeComponent } from '../../../../shared/components/status-badge/status-badge';
 import {
   LoanService, Loan, RepaymentInstallment,
   LoanCharge, AvailableCharge, Guarantor, Collateral, AuditEntry,
-  LoanCreateRequest, LoanRescheduleRequest, CreateRescheduleRequest,
+  LoanRescheduleRequest, CreateRescheduleRequest,
   ReagingRequest, CreateReagingRequest, FrequencyType,
   LoanNote, LoanDocument, LoanPayment, ForeclosureQuote, WaiverScope,
   isOverdue, stillOwed, installmentDisplayStatus,
@@ -33,7 +33,6 @@ export type LoanTab = 'summary' | 'schedule' | 'charges' | 'collateral' | 'docum
 })
 export class LoanDetailComponent implements OnInit {
   private readonly route  = inject(ActivatedRoute);
-  private readonly router = inject(Router);
   private readonly svc    = inject(LoanService);
 
   loan: Loan | null = null;
@@ -42,10 +41,6 @@ export class LoanDetailComponent implements OnInit {
   activeTab: LoanTab = 'summary';
 
   // Creation mode
-  isNew = false;
-  saving = false;
-  saveError = '';
-  newForm: LoanCreateRequest = { customerId: '', productId: '', principalAmount: 0, termMonths: 12 };
 
   // Schedule tab
   schedule: RepaymentInstallment[] = [];
@@ -186,11 +181,6 @@ export class LoanDetailComponent implements OnInit {
 
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('id')!;
-    if (id === 'new') {
-      this.isNew = true;
-      this.loading = false;
-      return;
-    }
     this.svc.get(id).subscribe({
       next: l => {
         this.loan = l;
@@ -204,16 +194,6 @@ export class LoanDetailComponent implements OnInit {
         }
       },
       error: () => { this.error = 'Loan not found.'; this.loading = false; },
-    });
-  }
-
-  submitCreate(): void {
-    if (!this.newForm.customerId || !this.newForm.productId || this.newForm.principalAmount <= 0 || this.newForm.termMonths <= 0) return;
-    this.saving = true;
-    this.saveError = '';
-    this.svc.create(this.newForm).subscribe({
-      next:  l  => this.router.navigate(['..', l.id], { relativeTo: this.route }),
-      error: () => { this.saveError = 'Failed to create loan. Please try again.'; this.saving = false; },
     });
   }
 

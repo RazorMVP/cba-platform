@@ -13,6 +13,13 @@ public interface GroupMemberRepository extends JpaRepository<GroupMember, UUID> 
     /** The membership row, active or not: (group, customer) is unique, so a removed member re-joins on this row. */
     java.util.Optional<GroupMember> findByGroupIdAndCustomerId(UUID groupId, UUID customerId);
 
+    /** The membership row, locked until the transaction ends (G.1: a loan through the group takes the same lock). */
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @org.springframework.data.jpa.repository.Query(
+            "SELECT m FROM GroupMember m WHERE m.group.id = :groupId AND m.customer.id = :customerId")
+    java.util.Optional<GroupMember> lockMembership(@org.springframework.data.repository.query.Param("groupId") UUID groupId,
+                                                   @org.springframework.data.repository.query.Param("customerId") UUID customerId);
+
     long countByGroupIdAndActiveTrue(UUID groupId);
 
     /** Active members per group, for the given groups (rows: group id, count). */

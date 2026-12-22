@@ -1,0 +1,74 @@
+<div class="page">
+  <a routerLink=".." class="back-link">
+    <span class="material-icons" aria-hidden="true">arrow_back</span> Loans
+  </a>
+
+  <div class="create-form-wrap">
+    <h1 class="create-title">New Loan Application</h1>
+
+    <app-combobox label="Customer" required serverSearch [options]="customerOptions"
+                  placeholder="Type a name or customer number" noMatchText="No active customer matches"
+                  (searchText)="searchCustomers($event)"
+                  [ngModel]="customerId" (ngModelChange)="onCustomerChange($event)" />
+
+    <mat-form-field>
+      <mat-label>Loan product</mat-label>
+      <mat-select required [ngModel]="productId" (ngModelChange)="onProductChange($event)">
+        @for (p of productList; track p.id) {
+          <mat-option [value]="p.id">{{ p.name }} ({{ p.currencyCode }})</mat-option>
+        }
+      </mat-select>
+      @if (product) {
+        <mat-hint>{{ product.minPrincipal | money:product.currencyCode }} to {{ product.maxPrincipal | money:product.currencyCode }}</mat-hint>
+      }
+    </mat-form-field>
+
+    <mat-form-field>
+      <mat-label>Account paid into and repaid from</mat-label>
+      <mat-select required [(ngModel)]="linkedAccountId" [disabled]="!customerId">
+        @for (a of linkableAccounts; track a.id) {
+          <mat-option [value]="a.id">{{ a.accountNumber }} · {{ a.balance | money:a.currencyCode }}</mat-option>
+        }
+      </mat-select>
+      @if (accountsLoaded && linkableAccounts.length === 0) {
+        <mat-hint>The customer has no active savings or current account{{ product ? ' in ' + product.currencyCode : '' }}.</mat-hint>
+      }
+    </mat-form-field>
+
+    <mat-form-field>
+      <mat-label>Group (optional)</mat-label>
+      <mat-select [(ngModel)]="groupId" [disabled]="!customerId">
+        <mat-option value="">None — the customer's own loan</mat-option>
+        @for (g of activeGroups; track g.id) {
+          <mat-option [value]="g.id">{{ g.name }}</mat-option>
+        }
+      </mat-select>
+      <mat-hint>A loan through a group is collected at the group's meetings.</mat-hint>
+    </mat-form-field>
+
+    <div class="form-row">
+      <mat-form-field>
+        <mat-label>Principal amount</mat-label>
+        <input matInput required type="number" min="1" autocomplete="off" [(ngModel)]="principalAmount" />
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>Term (months)</mat-label>
+        <input matInput required type="number" min="1" max="360" autocomplete="off" [(ngModel)]="termMonths" />
+      </mat-form-field>
+    </div>
+
+    <mat-form-field>
+      <mat-label>Notes (optional)</mat-label>
+      <input matInput autocomplete="off" maxlength="500" [(ngModel)]="notes" />
+    </mat-form-field>
+
+    @if (saveError) { <div class="modal__error" role="alert">{{ saveError }}</div> }
+
+    <div class="create-actions">
+      <button type="button" class="btn-primary" [disabled]="!canSubmit" (click)="submit()">
+        @if (saving) { <span class="spinner" aria-hidden="true"></span> Submitting… } @else { Submit Application }
+      </button>
+      <a routerLink=".." class="btn-secondary">Cancel</a>
+    </div>
+  </div>
+</div>

@@ -75,7 +75,7 @@ Plan `docs/plans/2026-12-21-deposit-open-items.md` (N1a–N2a; user: "go N"). Fo
 | `application.yml` | `app.reminders.instalment-cron` (`INSTALMENT_REMINDER_CRON`, test profile `"-"`), `app.notifications.from` (`NOTIFICATIONS_FROM`) |
 | Tests | NEW `InstalmentReminderIT` (6: due once over reruns and the next day, paid ahead, missed + outside window, SKIPPED + FAILED retried, templates + real test send, rules), `TemplateRendererTest` (4), `InstalmentReminderServiceTest` (1); `ProductServiceTest` constructor |
 | Web | product service + detail: reminder days field and Reminders row; notifications: placeholders hint, backend messages, honest test result; `admin.service.ts` `errorMessage`, `accountId`; specs +3 |
-| Visual | RD product fixture 3 reminder days; `deposit-product-recurring` v1/v2 baselines; known list v1 selector rename (29 → 29, same findings) |
+| Visual | RD product fixture 3 reminder days; `deposit-product-recurring` v1/v2 baselines; known list v1: `deposit-product-recurring` and `deposit-product-term` selector renames (29 → 29 each, same findings — the template change gave the component a new scope hash; CI caught the second route, which shares the component) |
 | Docs | `api-reference.html` (reminders section, run endpoint, test send, template rule, product field, matrix row), Postman (Run Instalment Reminders, test send + template 400), copies; OpenAPI snapshot (one path, product field, test summary) |
 
 #### Key Patterns / Decisions

@@ -18,6 +18,9 @@ public interface DepositAccountTermRepository extends JpaRepository<DepositAccou
 
     boolean existsByAccountIdAndStatus(UUID accountId, DepositAccountTerm.Status status);
 
+    /** Whether any deposit booked its rate from this chart (deposit open items R). */
+    boolean existsByRateChartId(UUID rateChartId);
+
     /** CoB reader: accrual changes amounts, never status, so paging is stable. */
     Page<DepositAccountTerm> findByStatus(DepositAccountTerm.Status status, Pageable pageable);
 

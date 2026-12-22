@@ -900,7 +900,7 @@ Where:
     <pre>{ "customerId": "...", "productId": "...", "accountType": "SAVINGS", "currencyCode": "USD", "openingBalance": "1000.00" }</pre>
     <p><code>accountType</code> must equal the product's account type, else <code>400 ACCOUNT_TYPE_MISMATCH</code> (PR 3a — the request's type was taken as given before).</p>
     <h4>Term deposits (FIXED_DEPOSIT products — PR 3a)</h4>
-    <p>A FIXED_DEPOSIT account is a term deposit: principal and term are fixed when it opens, and the rate is booked from the product then (a later product rate change doesn't reprice it). Extra fields:</p>
+    <p>A FIXED_DEPOSIT account is a term deposit: principal and term are fixed when it opens, and the rate is booked then (a later product rate change doesn't reprice it). <em>Deposit open items R:</em> the rate is the band of the product's <strong>rate chart</strong> in force that day that matches the term and amount (a recurring deposit: instalment × instalments), else the product's <code>interestRate</code>; a chart in force with no band for the deposit refuses it — <code>400 RATE_NOT_AVAILABLE</code>. <code>term.rateChartId</code> names the chart the rate came from (null: the product's rate). See <em>Rate charts</em> under Deposit Products. Extra fields:</p>
     <table class="field-table">
       <thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Description</th></tr></thead>
       <tbody>
@@ -2130,6 +2130,84 @@ X-Gateway-Signature: sha256=&lt;hex(HMAC-SHA256(secret, timestamp + "." + rawBod
   </summary>
   <div class="endpoint-body">
     <p><strong>Roles:</strong> ADMIN. Sets <code>active=false</code>.</p>
+  </div>
+</details>
+
+<h3 id="deposit-rate-charts">Rate charts (deposit open items R)</h3>
+<p>A FIXED_DEPOSIT or RECURRING_DEPOSIT product can have rate charts — Fineract's model. A chart is in force from <code>effectiveFrom</code> to <code>effectiveTo</code> (no end when null); its slabs give an annual rate for a band of terms (in the chart's <code>termType</code>) and, optionally, a band of amounts. A band covers values <strong>over</strong> its lower figure <strong>up to and including</strong> its upper one (no limit when null), so neighbouring bands leave no gap: <code>(0, 6]</code>, <code>(6, 12]</code>, <code>(12, —)</code> months take every term from one day up, in any unit — terms are compared by the date they end (90 days from 1 January is "up to 3 months").</p>
+<p>The rate a deposit books when it opens is the matching slab of the chart in force that day; when it renews at maturity, the chart in force on the maturity date, on the renewed amount. No chart in force → the product's <code>interestRate</code>. A chart in force with no band for the deposit → opening refused <code>400 RATE_NOT_AVAILABLE</code>; a renewal falls back to HOLD (audit <code>fallbackReason: RATE_NOT_AVAILABLE</code>). A recurring deposit is matched on <strong>instalment × number of instalments</strong>. A booked rate never changes afterwards (IFRS 9 §4.2.1).</p>
+
+<details class="endpoint">
+  <summary class="endpoint-header">
+    <span class="method GET">GET</span>
+    <span class="endpoint-path">/api/v1/deposit-products/{id}/rate-charts</span>
+    <span class="endpoint-summary">List a product's rate charts, the latest first</span>
+  </summary>
+  <div class="endpoint-body">
+    <p><strong>Roles:</strong> ADMIN, TELLER, CUSTOMER. <code>inUse</code>: a deposit booked its rate from the chart.</p>
+    <pre>{ "data": [ { "id": "chart-uuid", "productId": "product-uuid", "name": "2026 rate sheet", "termType": "MONTHS",
+    "effectiveFrom": "2026-01-01", "effectiveTo": null, "inUse": true,
+    "slabs": [ { "termOver": 0, "termUpTo": 6, "amountOver": null, "amountUpTo": 10000000, "annualRate": 11.0000 },
+               { "termOver": 0, "termUpTo": 6, "amountOver": 10000000, "amountUpTo": null, "annualRate": 11.5000 },
+               { "termOver": 6, "termUpTo": null, "amountOver": null, "amountUpTo": null, "annualRate": 12.5000 } ] } ] }</pre>
+  </div>
+</details>
+
+<details class="endpoint">
+  <summary class="endpoint-header">
+    <span class="method POST">POST</span>
+    <span class="endpoint-path">/api/v1/deposit-products/{id}/rate-charts</span>
+    <span class="endpoint-summary">Add a rate chart</span>
+  </summary>
+  <div class="endpoint-body">
+    <p><strong>Roles:</strong> ADMIN. 201 with the chart.</p>
+    <table class="field-table">
+      <thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Description</th></tr></thead>
+      <tbody>
+        <tr><td><code>name</code></td><td>string ≤ 100</td><td>✓</td><td></td></tr>
+        <tr><td><code>termType</code></td><td>enum</td><td>✓</td><td><code>DAYS</code> | <code>WEEKS</code> | <code>MONTHS</code> | <code>YEARS</code> — the unit of every slab's term band</td></tr>
+        <tr><td><code>effectiveFrom</code> / <code>effectiveTo</code></td><td>date</td><td>✓ / —</td><td>When it is in force; no end when <code>effectiveTo</code> is null (<code>400 INVALID_DATES</code> when it ends before it starts)</td></tr>
+        <tr><td><code>slabs[]</code></td><td>array, 1–100</td><td>✓</td><td><code>termOver</code> (int ≥ 0, ✓), <code>termUpTo</code> (int &gt; termOver or null), <code>amountOver</code> (≥ 0 or null), <code>amountUpTo</code> (&gt; amountOver or null), <code>annualRate</code> (0–100, ✓)</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Errors:</strong> <code>400 RATE_CHART_NOT_ALLOWED</code> (not a fixed or recurring deposit product), <code>400 INVALID_RATE_SLAB</code> (a band that goes nowhere, named), <code>400 OVERLAPPING_SLABS</code> (two bands cover some of the same terms and amounts — a deposit could get either rate), <code>400 OVERLAPPING_CHARTS</code> (another chart of the product is in force on some of the same days — give it an end date first), <code>400 INVALID_DATES</code>.</p>
+  </div>
+</details>
+
+<details class="endpoint">
+  <summary class="endpoint-header">
+    <span class="method PUT">PUT</span>
+    <span class="endpoint-path">/api/v1/deposit-products/{id}/rate-charts/{chartId}</span>
+    <span class="endpoint-summary">Update a rate chart (slabs replaced)</span>
+  </summary>
+  <div class="endpoint-body">
+    <p><strong>Roles:</strong> ADMIN. Same body and rules as Add. A chart a deposit booked its rate from is the record of where that rate came from: only its <code>name</code> and <code>effectiveTo</code> can change, and it can end today at the earliest — anything else <code>409 RATE_CHART_IN_USE</code>. Add a new chart for new rates.</p>
+  </div>
+</details>
+
+<details class="endpoint">
+  <summary class="endpoint-header">
+    <span class="method DELETE">DELETE</span>
+    <span class="endpoint-path">/api/v1/deposit-products/{id}/rate-charts/{chartId}</span>
+    <span class="endpoint-summary">Delete a rate chart</span>
+  </summary>
+  <div class="endpoint-body">
+    <p><strong>Roles:</strong> ADMIN. <code>409 RATE_CHART_IN_USE</code> once a deposit booked its rate from it — give it an end date instead.</p>
+  </div>
+</details>
+
+<details class="endpoint">
+  <summary class="endpoint-header">
+    <span class="method GET">GET</span>
+    <span class="endpoint-path">/api/v1/deposit-products/{id}/rate?amount=&amp;period=&amp;periodType=&amp;date=</span>
+    <span class="endpoint-summary">The rate a deposit would book</span>
+  </summary>
+  <div class="endpoint-body">
+    <p><strong>Roles:</strong> ADMIN, TELLER, CUSTOMER. <code>amount</code> (for a recurring deposit, the instalment), <code>period</code>, <code>periodType</code> required; <code>date</code> optional (today). <code>source</code>: <code>RATE_CHART</code> or <code>PRODUCT</code>; <code>bandAmount</code>: what the bands were matched on. Errors: <code>400 RATE_NOT_AVAILABLE</code>, <code>400 INVALID_AMOUNT</code>, <code>400 TERM_OUT_OF_RANGE</code>.</p>
+    <pre>GET /api/v1/deposit-products/rd-uuid/rate?amount=100&amp;period=12&amp;periodType=MONTHS
+
+{ "data": { "rate": 6.0000, "source": "RATE_CHART", "rateChartId": "chart-uuid", "rateChartName": "RD sheet",
+            "bandAmount": 1200, "date": "2026-12-22" } }</pre>
   </div>
 </details>
 </section>
@@ -3890,6 +3968,11 @@ V59 seeds placeholders: stage 1 0–30 days 2%, stage 2 31–90 20%, stage 3 91+
 <tr><td>POST</td><td>/api/v1/deposit-products</td><td>Create deposit product (full Mifos field set)</td><td>ADMIN</td></tr>
 <tr><td>PUT</td><td>/api/v1/deposit-products/{id}</td><td>Update deposit product</td><td>ADMIN</td></tr>
 <tr><td>DELETE</td><td>/api/v1/deposit-products/{id}</td><td>Deactivate deposit product</td><td>ADMIN</td></tr>
+<tr><td>GET</td><td>/api/v1/deposit-products/{id}/rate-charts</td><td>List rate charts (term deposit products)</td><td>ADMIN, TELLER, CUSTOMER</td></tr>
+<tr><td>POST</td><td>/api/v1/deposit-products/{id}/rate-charts</td><td>Add a rate chart (rates by term and amount band)</td><td>ADMIN</td></tr>
+<tr><td>PUT</td><td>/api/v1/deposit-products/{id}/rate-charts/{chartId}</td><td>Update a rate chart (in use: name and end date only)</td><td>ADMIN</td></tr>
+<tr><td>DELETE</td><td>/api/v1/deposit-products/{id}/rate-charts/{chartId}</td><td>Delete a rate chart no deposit booked from</td><td>ADMIN</td></tr>
+<tr><td>GET</td><td>/api/v1/deposit-products/{id}/rate</td><td>The rate a deposit of this amount and term would book</td><td>ADMIN, TELLER, CUSTOMER</td></tr>
 <!-- Fixed / Recurring Deposit (old module) removed in GL posting PR 3f: term deposits are /api/v1/accounts -->
 <!-- Shares -->
 <tr><td>GET</td><td>/api/v1/shareproducts</td><td>List share products</td><td>All roles</td></tr>

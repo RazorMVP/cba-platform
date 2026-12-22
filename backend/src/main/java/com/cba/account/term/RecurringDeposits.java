@@ -85,6 +85,14 @@ public class RecurringDeposits {
         termRepository.save(term);
     }
 
+    /**
+     * How many instalments a recurring deposit from {@code start} to {@code maturity} takes — the count its schedule
+     * will have. A rate chart matches a recurring deposit's amount band on instalment × this (deposit open items R).
+     */
+    public static int instalmentCount(LocalDate start, LocalDate maturity, int frequency, LockInFrequencyType type) {
+        return dueDates(start, maturity, frequency, type).size();
+    }
+
     /** Due dates: start, then every period from the start while before maturity. */
     static List<LocalDate> dueDates(LocalDate start, LocalDate maturity, int frequency, LockInFrequencyType type) {
         List<LocalDate> dates = new ArrayList<>();

@@ -664,6 +664,9 @@
 }
 
 .term-limits { display: block; margin: 0 0 var(--cba-space-3); }
+// The rate the deposit would book (deposit open items R); text-secondary, not muted (4.5:1 on white).
+.rate-line { display: block; margin: 0 0 var(--cba-space-3); color: var(--cba-color-text-secondary); }
+.rate-line__refused { color: var(--cba-color-error-600); }
 
 .term-input {
   display: grid;

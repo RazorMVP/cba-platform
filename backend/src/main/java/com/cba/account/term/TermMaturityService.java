@@ -51,6 +51,7 @@ public class TermMaturityService {
     private final TermPayouts payouts;
     private final AuditLogService auditLogService;
     private final EntityManager entityManager;
+    private final com.cba.product.RateChartService rateCharts;
 
     /** What happened to one deposit: the instruction applied, and why it fell back to HOLD (null when it didn't). */
     public record Outcome(UUID termId, boolean matured, DepositAccountTerm.MaturityInstruction applied,
@@ -149,8 +150,11 @@ public class TermMaturityService {
         };
     }
 
-    /** A renewal is a new deposit on the product's terms today: the product must still offer it. */
-    private static String renewalRefusal(DepositAccountTerm term, DepositProduct product, BigDecimal principal) {
+    /**
+     * A renewal is a new deposit on the product's terms on the maturity date: the product must still offer it, and
+     * its rate chart in force that day must have a band for it (deposit open items R).
+     */
+    private String renewalRefusal(DepositAccountTerm term, DepositProduct product, BigDecimal principal) {
         // Refused at opening and on change (PR 3e, R5a); kept here so a recurring deposit can never renew.
         if (term.isRecurring()) return "MATURITY_INSTRUCTION_NOT_ALLOWED";
         if (!product.isActive()) return "PRODUCT_INACTIVE";
@@ -164,10 +168,14 @@ public class TermMaturityService {
         } catch (CbaException e) {
             return e.getErrorCode();
         }
-        return null;
+        return rateCharts.refusal(product, principal, term.getDepositPeriod(), term.getDepositPeriodType(),
+                term.getMaturityDate()) == null ? null : "RATE_NOT_AVAILABLE";
     }
 
-    /** The next term on the same account: same period, the product's rate on the maturity date (D1a). */
+    /**
+     * The next term on the same account: same period, the rate the product gives on the maturity date (D1a) — from
+     * its rate chart in force that day, else its rate (deposit open items R).
+     */
     private DepositAccountTerm renew(DepositAccountTerm old, BigDecimal principal, LocalDate businessDate) {
         old.setStatus(DepositAccountTerm.Status.RENEWED);
         termRepository.saveAndFlush(old);
@@ -176,7 +184,10 @@ public class TermMaturityService {
         DepositAccountTerm next = new DepositAccountTerm();
         next.setAccount(old.getAccount());
         next.setPrincipal(principal);
-        next.setBookedRate(product.getInterestRate() == null ? BigDecimal.ZERO : product.getInterestRate());
+        com.cba.product.RateChartService.BookedRate rate = rateCharts.rateFor(product, principal,
+                old.getDepositPeriod(), old.getDepositPeriodType(), start);
+        next.setBookedRate(rate.rate());
+        next.setRateChartId(rate.rateChartId());
         next.setDepositPeriod(old.getDepositPeriod());
         next.setDepositPeriodType(old.getDepositPeriodType());
         next.setStartDate(start);

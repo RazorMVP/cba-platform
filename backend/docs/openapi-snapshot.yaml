@@ -1497,6 +1497,19 @@ components:
         meta:
           $ref: "#/components/schemas/PageMeta"
       type: "object"
+    ApiResponseListRateChartResponse:
+      properties:
+        data:
+          items:
+            $ref: "#/components/schemas/RateChartResponse"
+          type: "array"
+        errors:
+          items:
+            $ref: "#/components/schemas/ApiError"
+          type: "array"
+        meta:
+          $ref: "#/components/schemas/PageMeta"
+      type: "object"
     ApiResponseListRepaymentScheduleResponse:
       properties:
         data:
@@ -2534,6 +2547,28 @@ components:
       properties:
         data:
           $ref: "#/components/schemas/QrResponse"
+        errors:
+          items:
+            $ref: "#/components/schemas/ApiError"
+          type: "array"
+        meta:
+          $ref: "#/components/schemas/PageMeta"
+      type: "object"
+    ApiResponseRateChartResponse:
+      properties:
+        data:
+          $ref: "#/components/schemas/RateChartResponse"
+        errors:
+          items:
+            $ref: "#/components/schemas/ApiError"
+          type: "array"
+        meta:
+          $ref: "#/components/schemas/PageMeta"
+      type: "object"
+    ApiResponseRateQuoteResponse:
+      properties:
+        data:
+          $ref: "#/components/schemas/RateQuoteResponse"
         errors:
           items:
             $ref: "#/components/schemas/ApiError"
@@ -10373,6 +10408,123 @@ components:
           format: "uuid"
           type: "string"
       type: "object"
+    RateChartRequest:
+      properties:
+        effectiveFrom:
+          format: "date"
+          type: "string"
+        effectiveTo:
+          format: "date"
+          type: "string"
+        name:
+          maxLength: 100
+          minLength: 0
+          type: "string"
+        slabs:
+          items:
+            $ref: "#/components/schemas/RateChartSlabRequest"
+          maxItems: 100
+          minItems: 0
+          type: "array"
+        termType:
+          enum:
+          - "DAYS"
+          - "WEEKS"
+          - "MONTHS"
+          - "YEARS"
+          type: "string"
+      required:
+      - "effectiveFrom"
+      - "name"
+      - "slabs"
+      - "termType"
+      type: "object"
+    RateChartResponse:
+      properties:
+        effectiveFrom:
+          format: "date"
+          type: "string"
+        effectiveTo:
+          format: "date"
+          type: "string"
+        id:
+          format: "uuid"
+          type: "string"
+        inUse:
+          type: "boolean"
+        name:
+          type: "string"
+        productId:
+          format: "uuid"
+          type: "string"
+        slabs:
+          items:
+            $ref: "#/components/schemas/RateChartSlab"
+          type: "array"
+        termType:
+          enum:
+          - "DAYS"
+          - "WEEKS"
+          - "MONTHS"
+          - "YEARS"
+          type: "string"
+      type: "object"
+    RateChartSlab:
+      properties:
+        amountOver:
+          type: "number"
+        amountUpTo:
+          type: "number"
+        annualRate:
+          type: "number"
+        termOver:
+          format: "int32"
+          type: "integer"
+        termUpTo:
+          format: "int32"
+          type: "integer"
+      type: "object"
+    RateChartSlabRequest:
+      properties:
+        amountOver:
+          minimum: 0
+          type: "number"
+        amountUpTo:
+          exclusiveMinimum: 0
+          type: "number"
+        annualRate:
+          maximum: 100
+          minimum: 0
+          type: "number"
+        termOver:
+          format: "int32"
+          minimum: 0
+          type: "integer"
+        termUpTo:
+          exclusiveMinimum: 0
+          format: "int32"
+          type: "integer"
+      required:
+      - "annualRate"
+      - "termOver"
+      type: "object"
+    RateQuoteResponse:
+      properties:
+        bandAmount:
+          type: "number"
+        date:
+          format: "date"
+          type: "string"
+        rate:
+          type: "number"
+        rateChartId:
+          format: "uuid"
+          type: "string"
+        rateChartName:
+          type: "string"
+        source:
+          type: "string"
+      type: "object"
     ReagingRequest:
       properties:
         frequencyNumber:
@@ -12030,6 +12182,9 @@ components:
           type: "number"
         principal:
           type: "number"
+        rateChartId:
+          format: "uuid"
+          type: "string"
         recurringFrequency:
           format: "int32"
           type: "integer"
@@ -15781,6 +15936,167 @@ paths:
       security:
       - oauth2: []
       summary: "Update an existing deposit product"
+      tags:
+      - "Products"
+  /api/v1/deposit-products/{id}/rate:
+    get:
+      operationId: "quoteRate"
+      parameters:
+      - in: "path"
+        name: "id"
+        required: true
+        schema:
+          format: "uuid"
+          type: "string"
+      - in: "query"
+        name: "amount"
+        required: true
+        schema:
+          type: "number"
+      - in: "query"
+        name: "period"
+        required: true
+        schema:
+          format: "int32"
+          type: "integer"
+      - in: "query"
+        name: "periodType"
+        required: true
+        schema:
+          enum:
+          - "DAYS"
+          - "WEEKS"
+          - "MONTHS"
+          - "YEARS"
+          type: "string"
+      - in: "query"
+        name: "date"
+        required: false
+        schema:
+          format: "date"
+          type: "string"
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseRateQuoteResponse"
+          description: "OK"
+      security:
+      - oauth2: []
+      summary: "The rate a deposit of this amount and term would book on a date (today\
+        \ by default); for a recurring deposit, amount is the instalment"
+      tags:
+      - "Products"
+  /api/v1/deposit-products/{id}/rate-charts:
+    get:
+      operationId: "listRateCharts"
+      parameters:
+      - in: "path"
+        name: "id"
+        required: true
+        schema:
+          format: "uuid"
+          type: "string"
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseListRateChartResponse"
+          description: "OK"
+      security:
+      - oauth2: []
+      summary: "List a term deposit product's rate charts, the latest first"
+      tags:
+      - "Products"
+    post:
+      operationId: "createRateChart"
+      parameters:
+      - in: "path"
+        name: "id"
+        required: true
+        schema:
+          format: "uuid"
+          type: "string"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RateChartRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseRateChartResponse"
+          description: "OK"
+      security:
+      - oauth2: []
+      summary: "Add a rate chart: rates by term and amount band, in force from a date"
+      tags:
+      - "Products"
+  /api/v1/deposit-products/{id}/rate-charts/{chartId}:
+    delete:
+      operationId: "deleteRateChart"
+      parameters:
+      - in: "path"
+        name: "id"
+        required: true
+        schema:
+          format: "uuid"
+          type: "string"
+      - in: "path"
+        name: "chartId"
+        required: true
+        schema:
+          format: "uuid"
+          type: "string"
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseVoid"
+          description: "OK"
+      security:
+      - oauth2: []
+      summary: "Delete a rate chart no deposit booked its rate from"
+      tags:
+      - "Products"
+    put:
+      operationId: "updateRateChart"
+      parameters:
+      - in: "path"
+        name: "id"
+        required: true
+        schema:
+          format: "uuid"
+          type: "string"
+      - in: "path"
+        name: "chartId"
+        required: true
+        schema:
+          format: "uuid"
+          type: "string"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RateChartRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseRateChartResponse"
+          description: "OK"
+      security:
+      - oauth2: []
+      summary: "Update a rate chart (slabs replaced); a chart deposits booked from\
+        \ can only be renamed or ended"
       tags:
       - "Products"
   /api/v1/ecl/pd-rates:

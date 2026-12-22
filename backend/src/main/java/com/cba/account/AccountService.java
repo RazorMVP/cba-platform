@@ -60,6 +60,7 @@ public class AccountService {
     private final com.cba.account.term.DepositAccountTermRepository termRepository;
     private final com.cba.account.term.RecurringDeposits recurringDeposits;
     private final com.cba.account.interest.SavingsInterestService savingsInterest;
+    private final com.cba.product.RateChartService rateCharts;
 
     @Transactional
     public AccountResponse openAccount(OpenAccountRequest request) {
@@ -116,6 +117,7 @@ public class AccountService {
                         : AuditValues.of("customerId", request.customerId(), "productId", request.productId(),
                                 "accountType", request.accountType(), "currencyCode", productCurrency,
                                 "depositAmount", term.getPrincipal(), "bookedRate", term.getBookedRate(),
+                                "rateChartId", term.getRateChartId(),
                                 "depositPeriod", term.getDepositPeriod(), "depositPeriodType", term.getDepositPeriodType(),
                                 "maturityInstruction", term.getMaturityInstruction(),
                                 "instalmentAmount", term.getInstalmentAmount(),
@@ -148,7 +150,7 @@ public class AccountService {
         term.setInterestPayout(payout);
         term.setInterestPayoutAccountId(payout.isPeriodic() ? request.interestPayoutAccountId() : null);
         term.setPrincipal(request.depositAmount());
-        term.setBookedRate(product.getInterestRate() == null ? BigDecimal.ZERO : product.getInterestRate());
+        bookRate(term, product, request.depositAmount(), request.depositPeriod(), request.depositPeriodType());
         term.setDepositPeriod(request.depositPeriod());
         term.setDepositPeriodType(request.depositPeriodType());
         term.setMaturityInstruction(request.maturityInstruction());
@@ -182,13 +184,28 @@ public class AccountService {
         term.setInstalmentAmount(request.instalmentAmount());
         term.setRecurringFrequency(product.getRecurringFrequency());
         term.setRecurringFrequencyType(product.getRecurringFrequencyType());
-        term.setBookedRate(product.getInterestRate() == null ? BigDecimal.ZERO : product.getInterestRate());
+        bookRate(term, product, request.instalmentAmount(), request.depositPeriod(), request.depositPeriodType());
         term.setDepositPeriod(request.depositPeriod());
         term.setDepositPeriodType(request.depositPeriodType());
         term.setMaturityInstruction(request.maturityInstruction());
         term.setMaturityTargetAccountId(target);
         term.setStatus(DepositAccountTerm.Status.PENDING);
         return term;
+    }
+
+    /**
+     * Books the rate on a new term (deposit open items R): the product's rate chart in force today, matched on the
+     * term and the amount (for a recurring deposit, instalment × instalments), or the product's rate with no chart in
+     * force. {@code 400 RATE_NOT_AVAILABLE} when a chart is in force and has no band for this deposit.
+     */
+    private void bookRate(DepositAccountTerm term, DepositProduct product, BigDecimal amount, Integer period,
+                          com.cba.product.LockInFrequencyType periodType) {
+        java.time.LocalDate today = BankTime.today();
+        int n = period == null ? 0 : period;
+        BigDecimal band = com.cba.product.RateChartService.bandAmount(product, amount, n, periodType, today);
+        com.cba.product.RateChartService.BookedRate rate = rateCharts.rateFor(product, band, n, periodType, today);
+        term.setBookedRate(rate.rate());
+        term.setRateChartId(rate.rateChartId());
     }
 
     /**
@@ -1305,7 +1322,8 @@ public class AccountService {
                 rd == null ? null : rd.nextDueDate(), rd == null ? null : rd.totalPaidIn(),
                 t.getInterestPayout().name(), t.getInterestPayoutAccountId(), t.getInterestPaid(),
                 t.getInterestPaidThrough(),
-                t.getStatus() == DepositAccountTerm.Status.ACTIVE ? com.cba.account.term.PayoutDates.next(t) : null);
+                t.getStatus() == DepositAccountTerm.Status.ACTIVE ? com.cba.account.term.PayoutDates.next(t) : null,
+                t.getRateChartId());
     }
 
     private AccountHoldResponse toHoldResponse(AccountHold h) {

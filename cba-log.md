@@ -57,6 +57,46 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 145) — 2026-12-22
+**Deposit open items R — rate charts by term and amount on fixed and recurring deposit products; New Account shows the rate a deposit books.**
+
+Plan `docs/plans/2026-12-21-deposit-open-items.md` (R1a–R2a; user: "go R"). Found: every term deposit booked the product's single `interestRate`, so a bank whose rate sheet pays more for a longer term or a larger amount needed one product per band.
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| NEW `V85__deposit_rate_charts.sql` | `deposit_rate_charts` (product, name, term_type, effective_from/to, check to ≥ from) and `deposit_rate_slabs` (chart ON DELETE CASCADE, position, term_over/term_up_to, amount_over/amount_up_to, annual_rate 0–100); `deposit_account_terms.rate_chart_id` (+ partial index) |
+| NEW `product.DepositRateChart`, `DepositRateSlab`, `DepositRateChartRepository` | `inForceOn`, `overlaps`, `replaceSlabs`; slab `matchesTerm` (by the date the term ends, `AccountApplicationRules.endOf`), `matchesAmount`, `overlaps`; `findInForce(product, date)` |
+| NEW `product.RateChartService` | `rateFor` (chart in force → matching slab, none → product rate, chart without a band → `400 RATE_NOT_AVAILABLE`), `refusal` (for renewal), `bandAmount` (RD: instalment × `RecurringDeposits.instalmentCount`), `quote`, CRUD with the overlap/date/band checks and the in-use freeze; audit `DEPOSIT_RATE_CHART` CREATED / UPDATED / DELETED |
+| NEW `product.RateChartController` + DTOs | `GET/POST /api/v1/deposit-products/{id}/rate-charts`, `PUT/DELETE …/rate-charts/{chartId}` (ADMIN writes), `GET /api/v1/deposit-products/{id}/rate?amount&period&periodType&date` |
+| `AccountService` | `bookRate` at opening (fixed and recurring); opening audit + `rateChartId`; `AccountResponse.Term.rateChartId` |
+| `TermMaturityService` | renewal books the chart in force on the maturity date on the renewed principal; no band → HOLD fallback `RATE_NOT_AVAILABLE` |
+| `RecurringDeposits` | `instalmentCount(start, maturity, frequency, type)` |
+| Tests | NEW `RateChartIT` (7: band rate at opening, no band refused, no chart → product rate, chart rules, chart in use, RD matched on the total, renewal on the maturity-day chart) |
+| Web `product.service.ts` | rate chart types + `listRateCharts`, `createRateChart`, `updateRateChart`, `deleteRateChart`, `quoteRate` |
+| NEW web `rate-charts` (`app-rate-charts`) | Rate Charts card on the deposit product detail of a FD/RD product: chart picks (`aria-pressed`), bands in `app-data-grid` in words, add/edit `app-dialog` (bands as rows of Material fields, `app-date-input`; an in-use chart opens locked), delete `alertdialog`; 403 in plain words |
+| `deposit-product-detail`, `deposit-products.routes.ts` | hosts the card; detail route `loadComponent` |
+| `account-detail` | New Account: the rate this deposit books (chart name or "the product's rate"), quoted on change; `RATE_NOT_AVAILABLE` blocks Open; product/type labels linked to their selects |
+| `account.service.ts` | `termError` `RATE_NOT_AVAILABLE` in plain words |
+| Visual | Commit A (`458d137`): route `account-new`, template + rate chart + rate fixtures, baselines on unchanged code. Commit B: NEW `products.spec.ts` (card, add dialog with exact POST body + screenshot + axe on the dialog, locked edit with exact PUT body), New Account rate test (quote query checked + element shot); `deposit-product-term` / `-recurring` baselines (the new card) |
+| Harness | `playwright.visual.config.ts` `--disable-quic`; `screen.ts` fails a screen whose Instrument Sans or Material Icons didn't load |
+| Docs | `api-reference.html` (rate charts section, 5 matrix rows, opening paragraph), Postman 5 requests in "05 · Products", copies via `check-doc-copies.mjs --write`; OpenAPI snapshot (3 paths, 8 schemas, `rateChartId` — additive) |
+
+#### Key Patterns / Decisions
+- **Bands are "over X, up to and including Y"** in both dimensions, so neighbouring bands share a boundary with no gap and no double match; terms are compared by the date they end, the same rule as the product's term range.
+- **A booked rate never moves** (IFRS 9 §4.2.1): a chart a deposit booked from can only be renamed or ended; a new rate sheet is a new chart. Renewal is a new booking, so it takes the chart in force on the maturity date.
+- **A chart with no band for a deposit refuses it** rather than falling back to the product rate: a gap in a rate sheet is a mistake to fix, not a silent rate.
+- **Fallback-font baselines:** Chromium's QUIC to Google failed intermittently in the container; with `--disable-quic` and the font guard a missing font now fails the run instead of being written into a baseline.
+- **`forwardRef(() => DataGridComponent)`:** in the full unit-test bundle the grid's class was still undefined when `rate-charts.ts` evaluated.
+
+#### Build Verification
+- Backend `./mvnw -o clean verify -Pfull-integration`: **1357/1357**, coverage check met, SpotBugs 0.
+- Web `ng test` **1410/1410**; lint unchanged (7 errors, 57 warnings, none in new files); production build (initial 488.17 kB; product detail lazy chunk 70.29 kB); change-detection check; tokens/colour ratchet (1,739, none added).
+- Visual: full suite **268/268** in Docker (amd64), v1 + v2.
+
+#### Gate
+- Endpoints added (gate grep: `@GetMapping/@PostMapping/@PutMapping/@DeleteMapping` on `/deposit-products/{id}/rate-charts[/{chartId}]` and `/deposit-products/{id}/rate`) → `api-reference.html`, API matrix and Postman updated; published copies re-made.
+
 ### Session 125 (cont. 144) — 2026-12-21
 **Deposit open items P-2 — periodic interest payouts on screen; the Term card stops counting interest already paid out as owed.**
 

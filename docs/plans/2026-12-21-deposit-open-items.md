@@ -1,6 +1,6 @@
 # Deposit open items: WHT on savings interest, periodic interest payout, rate charts, instalment reminders
 
-> **Status:** approved 2026-12-21 (all decisions as recommended — W1a–W5a, P1a–P3a, R1a–R2a, N1a–N2a, S1a). **W merged** (#400); **W-2 merged** (#401); **P merged** (#402); **P-2 in review** (#403). User: "deal with all the open items recorded along the way", then option 1: "Do the 4 items now, building their screens with the shared building blocks; then resume at 3a-4."
+> **Status:** approved 2026-12-21 (all decisions as recommended — W1a–W5a, P1a–P3a, R1a–R2a, N1a–N2a, S1a). **W merged** (#400); **W-2 merged** (#401); **P merged** (#402); **P-2 merged** (#403); **R in review**. User: "deal with all the open items recorded along the way", then option 1: "Do the 4 items now, building their screens with the shared building blocks; then resume at 3a-4."
 > After approval: copy to `docs/plans/2026-12-21-deposit-open-items.md`, commit it with the first PR, add a README row. The same PR corrects the stale status lines in the two restyle plans: 3a-3b merged #375; the parent plan still says "3a-2 in review".
 
 ## Context
@@ -206,6 +206,12 @@ What the code does today (read 2026-12-21):
 - **Web:**
   - product detail "Rate chart" tab: slabs in an `app-data-grid`, an edit `app-dialog` with Material fields, the effective date in `app-date-input`;
   - New Account: the live rate under the amount/term fields.
+- **As built (differences from the lines above):**
+  - A chart has a **name** and **one `termType`** for all its slabs; slabs are `termOver` < term ≤ `termUpTo` and `amountOver` < amount ≤ `amountUpTo` (null = no limit) — "over X, up to and including Y", so neighbouring bands share a boundary.
+  - **Charts of one product can't overlap in time** (`400 OVERLAPPING_CHARTS`), besides overlapping slabs; also `INVALID_RATE_SLAB`, `INVALID_DATES`, `RATE_CHART_NOT_ALLOWED` (not a term product).
+  - **A chart in use is frozen, not only undeletable:** bands, `termType` and `effectiveFrom` can't change (`409 RATE_CHART_IN_USE`); only the name and `effectiveTo` (today at the earliest). A booked rate must stay explainable from the chart it came from.
+  - The web is a **Rate Charts card** on the product detail (the page has no tabs for term products), with the charts as picks and the selected chart's bands in the grid; the product detail route became lazy so AG Grid stays out of the list.
+  - New Account quotes on `(change)`, not on every key: no debounce, so the frozen clock of the visual suite can't stall it.
 
 ### N — instalment reminders (backend + screen)
 

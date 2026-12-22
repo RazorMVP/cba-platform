@@ -70,6 +70,10 @@ public class DepositAccountTerm extends AuditableEntity {
     @Column(name = "booked_rate", nullable = false, precision = 8, scale = 4)
     private BigDecimal bookedRate;
 
+    /** The rate chart {@code bookedRate} came from; null when it is the product's rate (deposit open items R). */
+    @Column(name = "rate_chart_id")
+    private UUID rateChartId;
+
     @Column(name = "deposit_period", nullable = false)
     private int depositPeriod;
 

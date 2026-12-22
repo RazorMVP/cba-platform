@@ -9,7 +9,11 @@ export const FIXED_NOW = new Date('2026-12-15T09:00:00+01:00');
  * loading placeholders are gone, so a screenshot or axe scan sees the settled screen.
  * `theme` is the project's look (playwright.visual.config.ts metadata): v1 or v2.
  */
-export async function openScreen(page: Page, path: string, theme: string = 'v1'): Promise<MockApiLog> {
+export async function openScreen(
+  page: Page,
+  path: string,
+  theme: string = 'v1',
+): Promise<MockApiLog> {
   const log = await mockApi(page);
   // Record Content-Security-Policy violations: the server sends the real vercel.json CSP, and
   // anything it blocks (an inline script, a style, a font) fails the screen.
@@ -17,7 +21,10 @@ export async function openScreen(page: Page, path: string, theme: string = 'v1')
     const seen: string[] = [];
     (window as unknown as { __cspViolations: string[] }).__cspViolations = seen;
     document.addEventListener('securitypolicyviolation', (e) =>
-      seen.push(`${e.violatedDirective} blocked ${e.blockedURI || '(inline)'} at ${e.sourceFile || '?'}:${e.lineNumber}`));
+      seen.push(
+        `${e.violatedDirective} blocked ${e.blockedURI || '(inline)'} at ${e.sourceFile || '?'}:${e.lineNumber}`,
+      ),
+    );
   });
   await page.clock.setFixedTime(FIXED_NOW);
   // v2 (restyle 1d) through the same switch a reviewer uses: ?theme=v2 (honoured because the
@@ -38,12 +45,30 @@ export async function openScreen(page: Page, path: string, theme: string = 'v1')
     await Promise.all([...document.fonts].map((face) => face.load().catch(() => undefined)));
     await document.fonts.ready;
   });
+  // The fonts come from Google over the network and a failed load is swallowed above, so a dropped connection used
+  // to give a shot in the fallback font — icons spelled out as words — which `--update-snapshots` then wrote as the
+  // baseline (deposit open items R). Stop here instead, naming the font. Not `document.fonts.check()`: it says true
+  // when no face is declared at all, which is what a failed stylesheet load looks like.
+  const missing = await page.evaluate(() =>
+    ['Instrument Sans', 'Material Icons'].filter(
+      (family) =>
+        ![...document.fonts].some(
+          (face) => face.family.replace(/["']/g, '') === family && face.status === 'loaded',
+        ),
+    ),
+  );
+  expect(
+    missing,
+    `fonts not loaded on ${path} (network?) — the shot would use the fallback font`,
+  ).toEqual([]);
   // Skeleton loaders must settle; a screen stuck on skeletons fails here rather than as a
   // confusing pixel diff.
   await expect(page.locator('.skeleton, .skeleton-row, .spinner')).toHaveCount(0, {
-    timeout: 10_000 * (process.env["VISUAL_EMULATED"] === "1" ? 6 : 1),
+    timeout: 10_000 * (process.env['VISUAL_EMULATED'] === '1' ? 6 : 1),
   });
-  const csp = await page.evaluate(() => (window as unknown as { __cspViolations?: string[] }).__cspViolations ?? []);
+  const csp = await page.evaluate(
+    () => (window as unknown as { __cspViolations?: string[] }).__cspViolations ?? [],
+  );
   expect(csp, `Content-Security-Policy violations on ${path}`).toEqual([]);
   return log;
 }

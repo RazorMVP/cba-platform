@@ -1,0 +1,140 @@
+<section class="card rate-card" aria-labelledby="rate-charts-title">
+  <div class="card__header rate-card__header">
+    <h2 id="rate-charts-title" class="card__title">Rate Charts</h2>
+    <button type="button" class="btn-secondary rate-card__add" (click)="openNew()">
+      <span class="material-icons" aria-hidden="true">add</span> Add rate chart
+    </button>
+  </div>
+  <div class="card__body">
+    @if (loading) {
+      <p class="rate-note">Loading rate charts…</p>
+    } @else if (loadError) {
+      <p class="rate-note rate-note--error" role="alert">{{ loadError }}</p>
+    } @else if (charts.length === 0) {
+      <p class="rate-note">
+        No rate chart: every deposit books the product's rate of {{ product.interestRate | number:'1.2-2' }}% a year.
+        Add a chart to set rates by term and amount.
+      </p>
+    } @else {
+      <div class="chart-picker" role="group" aria-label="Rate charts">
+        @for (c of charts; track c.id) {
+          <button type="button" class="chart-pick" [class.chart-pick--active]="selected?.id === c.id"
+                  [attr.aria-pressed]="selected?.id === c.id" (click)="select(c)">
+            <span class="chart-pick__name">{{ c.name }}</span>
+            <span class="chart-pick__dates">{{ datesLabel(c) }}</span>
+          </button>
+        }
+      </div>
+
+      @if (selected; as c) {
+        <div class="chart-meta">
+          <div class="chart-meta__badges">
+            <span class="chart-meta__unit">Terms in {{ unitWords[c.termType] }}</span>
+            @if (inForceToday(c)) { <app-status-badge label="In force today" variant="success" /> }
+            @if (c.inUse) { <app-status-badge label="Used by deposits" variant="info" /> }
+          </div>
+          <div class="chart-meta__actions">
+            <button type="button" class="btn-secondary" (click)="openEdit(c)">
+              <span class="material-icons" aria-hidden="true">edit</span> Edit
+            </button>
+            @if (!c.inUse) {
+              <button type="button" class="btn-danger" (click)="askDelete(c)">
+                <span class="material-icons" aria-hidden="true">delete</span> Delete
+              </button>
+            }
+          </div>
+        </div>
+      }
+      <!-- The grid reads its label once, when it is created: a fixed name; the chosen chart is the pressed button. -->
+      <app-data-grid label="Rates by term and amount" [columns]="columns" [rows]="rows"
+                     [rowId]="rowId" emptyText="This chart has no bands." />
+      <p class="rate-note">
+        A band runs from just over its lower figure up to and including its upper one. A deposit books the band of the
+        chart in force the day it opens, and again when it renews; with no band for it, it is refused.
+      </p>
+    }
+  </div>
+</section>
+
+@if (dialog === 'edit') {
+  <app-dialog [heading]="editing ? 'Edit rate chart' : 'New rate chart'" icon="percent" size="wide" (dismiss)="dismiss()">
+    @if (locked) {
+      <p class="rate-note rate-note--info">
+        Deposits booked their rate from this chart, so its bands and start date can't change. You can rename it or give
+        it an end date (today at the earliest); add a new chart for new rates.
+      </p>
+    }
+    <div class="chart-form">
+      <mat-form-field class="chart-form__name">
+        <mat-label>Name</mat-label>
+        <input matInput [(ngModel)]="form.name" maxlength="100" required placeholder="e.g. 2027 rate sheet" />
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>Terms in</mat-label>
+        <mat-select [(ngModel)]="form.termType" [disabled]="locked">
+          @for (u of termUnits; track u) { <mat-option [value]="u">{{ unitWords[u] | titlecase }}</mat-option> }
+        </mat-select>
+      </mat-form-field>
+      <app-date-input #fromDate label="In force from" [(ngModel)]="form.effectiveFrom" [disabled]="locked" />
+      <app-date-input #toDate label="Until (blank: no end)" [(ngModel)]="form.effectiveTo" />
+    </div>
+
+    <fieldset class="slabs">
+      <legend class="slabs__legend">Bands — term in {{ unitWords[form.termType] }}, amount in {{ product.currencyCode }}; blank means no limit</legend>
+      @for (s of form.slabs; track $index; let i = $index) {
+        <div class="slab-row" role="group" [attr.aria-label]="'Band ' + (i + 1)">
+          <mat-form-field>
+            <mat-label>Term over</mat-label>
+            <input matInput type="number" min="0" step="1" [(ngModel)]="s.termOver" [disabled]="locked" />
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>Term up to</mat-label>
+            <input matInput type="number" min="1" step="1" [(ngModel)]="s.termUpTo" [disabled]="locked" />
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>Amount over</mat-label>
+            <input matInput type="number" min="0" step="0.01" [(ngModel)]="s.amountOver" [disabled]="locked" />
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>Amount up to</mat-label>
+            <input matInput type="number" min="0.01" step="0.01" [(ngModel)]="s.amountUpTo" [disabled]="locked" />
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>Rate % a year</mat-label>
+            <input matInput type="number" min="0" max="100" step="0.01" required [(ngModel)]="s.annualRate" [disabled]="locked" />
+          </mat-form-field>
+          <button type="button" class="slab-row__remove" [attr.aria-label]="'Remove band ' + (i + 1)"
+                  (click)="removeSlab(i)" [disabled]="locked || form.slabs.length === 1">Remove</button>
+        </div>
+      }
+      @if (!locked) {
+        <button type="button" class="btn-secondary slabs__add" (click)="addSlab()">
+          <span class="material-icons" aria-hidden="true">add</span> Add band
+        </button>
+      }
+    </fieldset>
+
+    @if (formError) { <p class="rate-note rate-note--error" role="alert">{{ formError }}</p> }
+
+    <ng-container dialogFooter>
+      <button type="button" class="btn-secondary" (click)="dismiss()" [disabled]="saving">Cancel</button>
+      <button type="button" class="btn-primary" (click)="save()"
+              [disabled]="saving || !formReady || fromDate.invalid || toDate.invalid">
+        {{ saving ? 'Saving…' : 'Save rate chart' }}
+      </button>
+    </ng-container>
+  </app-dialog>
+}
+
+@if (dialog === 'delete' && editing) {
+  <app-dialog heading="Delete rate chart" icon="delete" tone="danger" size="sm" role="alertdialog" (dismiss)="dismiss()">
+    <p>Delete <strong>{{ editing.name }}</strong>? No deposit booked its rate from it, so nothing else changes.</p>
+    @if (formError) { <p class="rate-note rate-note--error" role="alert">{{ formError }}</p> }
+    <ng-container dialogFooter>
+      <button type="button" class="btn-secondary" (click)="dismiss()" [disabled]="saving">Cancel</button>
+      <button type="button" class="btn-danger" (click)="delete()" [disabled]="saving">
+        {{ saving ? 'Deleting…' : 'Delete' }}
+      </button>
+    </ng-container>
+  </app-dialog>
+}

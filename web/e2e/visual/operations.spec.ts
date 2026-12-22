@@ -519,3 +519,28 @@ test.describe('savings interest (deposit open items W-2)', () => {
     );
   });
 });
+
+/**
+ * Deposit open items R — New Account asks the backend for the rate a term deposit would book as its amount and term
+ * are filled in: from the product's rate chart in force today (fixture: 12.5 % from "2026 rate sheet").
+ */
+const FIXED_12 = 'f2000000-0000-4000-8000-0000000000f1';
+
+test.describe('New Account rate (deposit open items R)', () => {
+  test('shows the rate the deposit would book, once amount and term are known', async ({ page }, info) => {
+    await openScreen(page, '/operations/accounts/new', theme(info));
+    await page.getByRole('combobox', { name: /Deposit Product/ }).selectOption(FIXED_12);
+    const fieldset = page.locator('.term-fieldset');
+    await expect(fieldset).toContainText('Enter the amount and term to see the rate this deposit books.');
+
+    const quote = page.waitForRequest(
+      (r) => r.method() === 'GET' && new URL(r.url()).pathname === `/api/v1/deposit-products/${FIXED_12}/rate`);
+    await page.getByRole('spinbutton', { name: /Deposit amount/ }).fill('5000000');
+    await page.getByRole('spinbutton', { name: /^Term/ }).fill('12');
+    await page.getByRole('spinbutton', { name: /^Term/ }).press('Tab');
+    expect(Object.fromEntries(new URL((await quote).url()).searchParams))
+      .toEqual({ amount: '5000000', period: '12', periodType: 'MONTHS' });
+    await expect(fieldset).toContainText('Rate booked: 12.50% a year, from rate chart “2026 rate sheet”.');
+    await expect(fieldset).toHaveScreenshot('account-new-rate.png');
+  });
+});

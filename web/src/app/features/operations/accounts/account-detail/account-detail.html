@@ -25,13 +25,13 @@
         <span class="form-hint">Find the customer ID on the Customers page.</span>
       </div>
       <div class="form-field">
-        <label class="form-label">Deposit Product <span class="required">*</span></label>
+        <label class="form-label" for="new-product">Deposit Product <span class="required">*</span></label>
         @if (templateLoading) {
           <div class="form-input form-input--loading">Loading products…</div>
         } @else if (templateProducts.length === 0) {
-          <input class="form-input" type="text" [(ngModel)]="newForm.productId" placeholder="No products found — paste UUID" />
+          <input id="new-product" class="form-input" type="text" [(ngModel)]="newForm.productId" placeholder="No products found — paste UUID" />
         } @else {
-          <select class="form-input" [(ngModel)]="newForm.productId" (ngModelChange)="onProductSelected($event)">
+          <select id="new-product" class="form-input" [(ngModel)]="newForm.productId" (ngModelChange)="onProductSelected($event)">
             <option value="">— Select a product —</option>
             @for (p of templateProducts; track p.id) {
               <option [value]="p.id">{{ p.name }} ({{ p.interestRate }}% p.a. · min {{ p.minimumBalance | number:'1.0-0' }} {{ p.currencyCode }})</option>
@@ -41,8 +41,8 @@
       </div>
       <div class="form-row">
         <div class="form-field">
-          <label class="form-label">Account Type <span class="required">*</span></label>
-          <select class="form-input" [(ngModel)]="newForm.accountType">
+          <label class="form-label" for="new-account-type">Account Type <span class="required">*</span></label>
+          <select id="new-account-type" class="form-input" [(ngModel)]="newForm.accountType">
             @for (t of templateAccountTypes; track t) {
               <option [value]="t">{{ typeLabels[t] ?? t }}</option>
             }
@@ -70,7 +70,6 @@
               @if ((selectedProduct.minDepositAmount ?? null) !== null) {
                 {{ newForm.accountType === 'RECURRING_DEPOSIT' ? 'Instalment' : 'Amount' }} from {{ selectedProduct.minDepositAmount | money:selectedProduct.currencyCode }}@if ((selectedProduct.maxDepositAmount ?? null) !== null) { to {{ selectedProduct.maxDepositAmount | money:selectedProduct.currencyCode }}}.
               }
-              Booked at {{ selectedProduct.interestRate }}% p.a.
               @if (selectedProduct.preClosureRateReduction) {
                 Closing early pays {{ selectedProduct.preClosureRateReduction }} points less.
               }
@@ -80,24 +79,37 @@
             @if (newForm.accountType === 'RECURRING_DEPOSIT') {
               <div class="form-field">
                 <label class="form-label" for="td-instalment">Instalment amount <span class="required">*</span></label>
-                <input id="td-instalment" class="form-input" type="number" min="0.01" step="0.01" [(ngModel)]="newForm.instalmentAmount" />
+                <input id="td-instalment" class="form-input" type="number" min="0.01" step="0.01" [(ngModel)]="newForm.instalmentAmount" (change)="refreshRate()" />
               </div>
             } @else {
               <div class="form-field">
                 <label class="form-label" for="td-amount">Deposit amount <span class="required">*</span></label>
-                <input id="td-amount" class="form-input" type="number" min="0.01" step="0.01" [(ngModel)]="newForm.depositAmount" />
+                <input id="td-amount" class="form-input" type="number" min="0.01" step="0.01" [(ngModel)]="newForm.depositAmount" (change)="refreshRate()" />
               </div>
             }
             <div class="form-field">
               <label class="form-label" for="td-period">Term <span class="required">*</span></label>
               <div class="term-input">
-                <input id="td-period" class="form-input" type="number" min="1" step="1" [(ngModel)]="newForm.depositPeriod" />
-                <select class="form-input" aria-label="Term unit" [(ngModel)]="newForm.depositPeriodType">
+                <input id="td-period" class="form-input" type="number" min="1" step="1" [(ngModel)]="newForm.depositPeriod" (change)="refreshRate()" />
+                <select class="form-input" aria-label="Term unit" [ngModel]="newForm.depositPeriodType"
+                        (ngModelChange)="newForm.depositPeriodType = $event; refreshRate()">
                   @for (u of termUnits; track u) { <option [value]="u">{{ termUnitLabels[u] }}</option> }
                 </select>
               </div>
             </div>
           </div>
+          @if (selectedProduct) {
+            <p class="form-hint rate-line" aria-live="polite">
+              @if (rateRefusal) {
+                <span class="rate-line__refused">{{ rateRefusal }}</span>
+              } @else if (rateQuote) {
+                Rate booked: <strong>{{ rateQuote.rate | number:'1.2-4' }}% a year</strong>,
+                @if (rateQuote.source === 'RATE_CHART') { from rate chart “{{ rateQuote.rateChartName }}”. } @else { the product's rate. }
+              } @else {
+                Enter the amount and term to see the rate this deposit books.
+              }
+            </p>
+          }
           <div class="form-row">
             <div class="form-field">
               <label class="form-label" for="td-instruction">At maturity <span class="required">*</span></label>

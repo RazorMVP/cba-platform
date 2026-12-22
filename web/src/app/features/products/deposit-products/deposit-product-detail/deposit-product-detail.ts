@@ -7,6 +7,7 @@ import { ProductService, DepositProduct, DepositProductCreateRequest } from '../
 import type { InterestPayout } from '../../../operations/accounts/account.service';
 import { MoneyPipe } from '../../../../shared/ui/money';
 import { BankCurrencyService } from '../../../../core/currency/bank-currency.service';
+import { RateChartsComponent } from '../rate-charts/rate-charts';
 
 type DetailSection = 'core' | 'interest' | 'lockin' | 'term' | 'overdraft' | 'accounting';
 
@@ -23,7 +24,7 @@ const FREQUENCY_FIELDS = ['recurringFrequency', 'recurringFrequencyType'] as con
   changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-deposit-product-detail',
   standalone: true,
-  imports: [CommonModule, RouterLink, FormsModule, StatusBadgeComponent, MoneyPipe],
+  imports: [CommonModule, RouterLink, FormsModule, StatusBadgeComponent, MoneyPipe, RateChartsComponent],
   templateUrl: './deposit-product-detail.html',
   styleUrl: './deposit-product-detail.scss',
 })

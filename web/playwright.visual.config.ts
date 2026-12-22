@@ -45,6 +45,10 @@ export default defineConfig({
     timezoneId: 'Africa/Lagos',
     colorScheme: 'light',
     trace: 'retain-on-failure',
+    // Fonts come from Google over the network, and a font that fails to load is swallowed (screen.ts): the shot
+    // silently uses the fallback font. Chromium reaches Google over HTTP/3 (QUIC, on UDP), which some networks
+    // drop — net::ERR_QUIC_PROTOCOL_ERROR on every Instrument Sans request while curl (TCP) worked. TCP only.
+    launchOptions: { args: ['--disable-quic'] },
   },
   // One project per look (restyle 1d). v1 = what production shows; its baselines and known
   // accessibility list are the ones phase 0 introduced. v2 = the restyle, opened with ?theme=v2,

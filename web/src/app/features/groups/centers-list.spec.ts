@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, provideRouter, Router } from '@angular/router';
+import { HttpErrorResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
 import { CentersListComponent } from './centers-list';
 import { GroupsService, Center } from './groups.service';
@@ -9,9 +10,9 @@ type Svc = Record<'listCenters' | 'createCenter', ReturnType<typeof vi.fn>>;
 
 function center(over: Partial<Center> = {}): Center {
   return {
-    id: 'ct1', name: 'North Center', externalId: null, officeId: 'o1', officeName: 'HQ',
+    id: 'c1', name: 'Alpha Center', externalId: null, officeId: 'o1', officeName: 'HQ',
     staffId: null, staffName: null, status: 'ACTIVE', activationDate: '2026-01-01',
-    groupCount: 3, meetingDayOfWeek: null, ...over,
+    meetingDayOfWeek: 'TUESDAY', groupCount: 2, ...over,
   };
 }
 
@@ -21,10 +22,13 @@ describe('CentersListComponent', () => {
 
   beforeEach(() => {
     svc = {
-      listCenters: vi.fn().mockReturnValue(of([center()])),
-      createCenter: vi.fn().mockReturnValue(of(center({ id: 'ct2', name: 'South Center' }))),
+      listCenters: vi.fn().mockReturnValue(of([
+        center(),
+        center({ id: 'c2', name: 'Beta Center', officeName: 'Ikeja', status: 'PENDING' }),
+      ])),
+      createCenter: vi.fn().mockReturnValue(of(center({ id: 'c3', name: 'New Center' }))),
     };
-    admin = { listOffices: vi.fn().mockReturnValue(of([{ id: 'o1', name: 'HQ' }])) };
+    admin = { listOffices: vi.fn().mockReturnValue(of([{ id: 'o1', name: 'HQ', externalId: 'HO-001' }])) };
     TestBed.configureTestingModule({
       imports: [CentersListComponent],
       providers: [
@@ -38,71 +42,78 @@ describe('CentersListComponent', () => {
   function make() {
     const fixture = TestBed.createComponent(CentersListComponent);
     fixture.detectChanges();
-    return fixture.componentInstance;
+    return { fixture, c: fixture.componentInstance };
   }
 
-  it('loads centers + offices on init', () => {
-    const c = make();
-    expect(svc.listCenters).toHaveBeenCalled();
-    expect(admin.listOffices).toHaveBeenCalled();
-    expect(c.centers).toHaveLength(1);
+  it('loads groups and offices (as combobox options) on init', () => {
+    const { c } = make();
+    expect(c.centers).toHaveLength(2);
+    expect(c.filtered).toHaveLength(2);
+    expect(c.offices).toEqual([{ value: 'o1', label: 'HQ', code: 'HO-001' }]);
     expect(c.loading).toBe(false);
   });
 
-  it('sets an error when loading fails', () => {
-    svc.listCenters.mockReturnValue(throwError(() => new Error('x')));
-    const c = make();
-    expect(c.error).toBe('Failed to load centers.');
-    expect(c.loading).toBe(false);
+  it('a failed load says so instead of showing an empty grid', () => {
+    svc.listCenters.mockReturnValue(throwError(() => new Error('boom')));
+    const { fixture, c } = make();
+    expect(c.loadFailed).toBe(true);
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain('Failed to load centers');
+    expect(el.querySelector('app-data-grid')).toBeNull();
   });
 
-  it('filtered narrows by status and name', () => {
-    const c = make();
-    c.centers = [
-      center({ id: 'a', name: 'North', status: 'ACTIVE' }),
-      center({ id: 'b', name: 'South', status: 'PENDING' }),
-    ];
-    c.statusFilter = 'ACTIVE';
-    expect(c.filtered).toHaveLength(1);
-    expect(c.filtered[0].name).toBe('North');
-    c.statusFilter = '';
-    c.searchQuery = 'sou';
-    expect(c.filtered).toHaveLength(1);
-    expect(c.filtered[0].name).toBe('South');
+  it('filters by status and by name or office', () => {
+    const { c } = make();
+    c.statusFilter = 'PENDING'; c.applyFilter();
+    expect(c.filtered.map(x => x.id)).toEqual(['c2']);
+    c.statusFilter = ''; c.searchQuery = 'ikeja'; c.applyFilter();
+    expect(c.filtered.map(x => x.id)).toEqual(['c2']);
+    expect(c.emptyText).toBe('No centers match your filter.');
   });
 
-  it('statusVariant maps status to a badge variant', () => {
-    const c = make();
-    expect(c.statusVariant('ACTIVE')).toBe('success');
-    expect(c.statusVariant('PENDING')).toBe('warning');
-    expect(c.statusVariant('CLOSED')).toBe('neutral');
+  it('opens a center under centers/:id', () => {
+    const { c } = make();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    c.open(center());
+    expect(navigate).toHaveBeenCalledWith(['c1'], { relativeTo: TestBed.inject(ActivatedRoute) });
   });
 
-  describe('create modal', () => {
-    it('submitCreate is a no-op when name/office missing', () => {
-      const c = make();
-      c.form = { name: '', officeId: '' };
-      c.submitCreate();
-      expect(svc.createCenter).not.toHaveBeenCalled();
-    });
+  it('creates a center and adds it to the list', () => {
+    const { c } = make();
+    c.openCreate();
+    expect(c.showCreate).toBe(true);
+    c.form = { name: 'New Center', officeId: 'o1' };
+    c.submitCreate();
+    expect(svc.createCenter).toHaveBeenCalledWith({ name: 'New Center', officeId: 'o1' });
+    expect(c.centers).toHaveLength(3);
+    expect(c.showCreate).toBe(false);
+  });
 
-    it('submitCreate appends the new center and closes', () => {
-      const c = make();
-      c.openCreateModal();
-      c.form = { name: 'South Center', officeId: 'o1' };
-      c.submitCreate();
-      expect(svc.createCenter).toHaveBeenCalledWith({ name: 'South Center', officeId: 'o1' });
-      expect(c.centers).toHaveLength(2);
-      expect(c.activeModal).toBeNull();
-    });
+  it('does nothing without a name and an office', () => {
+    const { c } = make();
+    c.openCreate();
+    c.submitCreate();
+    expect(svc.createCenter).not.toHaveBeenCalled();
+  });
 
-    it('submitCreate surfaces an error on failure', () => {
-      svc.createCenter.mockReturnValue(throwError(() => new Error('x')));
-      const c = make();
-      c.form = { name: 'South Center', officeId: 'o1' };
-      c.submitCreate();
-      expect(c.modalError).toBe('Failed to create center.');
-      expect(c.modalWorking).toBe(false);
-    });
+  it("shows the backend's reason when create is refused, and keeps the dialog open", () => {
+    svc.createCenter.mockReturnValue(throwError(() => new HttpErrorResponse({
+      status: 400, error: { errors: [{ code: 'X', message: 'Office not found' }] },
+    })));
+    const { c } = make();
+    c.openCreate();
+    c.form = { name: 'X', officeId: 'o1' };
+    c.submitCreate();
+    expect(c.createError).toBe('Office not found');
+    expect(c.createWorking).toBe(false);
+    expect(c.showCreate).toBe(true);
+  });
+
+  it('cannot be dismissed while saving', () => {
+    const { c } = make();
+    c.openCreate();
+    c.createWorking = true;
+    c.closeCreate();
+    expect(c.showCreate).toBe(true);
   });
 });

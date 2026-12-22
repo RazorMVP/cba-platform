@@ -1,5 +1,5 @@
 import {
-  ChangeDetectionStrategy, Component, Input, OnChanges, SimpleChanges, booleanAttribute, forwardRef,
+  ChangeDetectionStrategy, Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, booleanAttribute, forwardRef,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ControlValueAccessor, FormControl, NG_VALUE_ACCESSOR, ReactiveFormsModule } from '@angular/forms';
@@ -44,6 +44,10 @@ export class ComboboxComponent implements ControlValueAccessor, OnChanges {
   /** Shown in the list when nothing matches what was typed. */
   @Input() noMatchText = 'No matches';
   @Input({ transform: booleanAttribute }) required = false;
+  /** The screen finds the options for the typed text (`(searchText)`); they are shown unfiltered. */
+  @Input({ transform: booleanAttribute }) serverSearch = false;
+  /** What was typed, on every keystroke (debounce it in the screen). */
+  @Output() readonly searchText = new EventEmitter<string>();
 
   /**
    * The chosen option. With `requireSelection` Material writes here only when an option is
@@ -72,7 +76,7 @@ export class ComboboxComponent implements ControlValueAccessor, OnChanges {
   ngOnChanges(changes: SimpleChanges): void {
     if (!changes['options']) return;
     if (this.query) {
-      this.filtered = filterOptions(this.options, this.query); // keep the user's typing
+      this.filtered = this.matching(this.query); // keep the user's typing
     } else {
       this.resolve(); // options often arrive after the form's value (e.g. Edit on a slow load)
     }
@@ -84,9 +88,15 @@ export class ComboboxComponent implements ControlValueAccessor, OnChanges {
    */
   onInput(text: string): void {
     this.query = text;
-    this.filtered = filterOptions(this.options, text);
+    this.filtered = this.matching(text);
+    this.searchText.emit(text);
     const picked = this.control.value;
     this.emit(picked && optionText(picked) === text ? picked.value : null);
+  }
+
+  /** "No matches" waits for typing when the server searches (an empty list then means "not yet"). */
+  get noMatchVisible(): boolean {
+    return !this.serverSearch || this.query.trim().length > 0;
   }
 
   writeValue(value: string | null | undefined): void {
@@ -110,6 +120,10 @@ export class ComboboxComponent implements ControlValueAccessor, OnChanges {
     const option = this.options.find(o => o.value === this.value) ?? null;
     this.control.setValue(option, { emitEvent: false });
     this.filtered = [...this.options];
+  }
+
+  private matching(text: string): ComboOption[] {
+    return this.serverSearch ? [...this.options] : filterOptions(this.options, text);
   }
 
   private emit(value: string | null): void {

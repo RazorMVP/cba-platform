@@ -1,11 +1,14 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
+import { HttpErrorResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
 import { GroupDetailComponent } from './group-detail';
 import {
   GroupsService, Group, GroupMember, CollectionSheet, GlimShare,
 } from '../groups.service';
 import { groupByLoan } from './group-detail';
+import { AdminService } from '../../admin/admin.service';
+import { CustomerService } from '../../operations/customers/customer.service';
 
 type Svc = Record<
   'getGroup' | 'getGroupMembers' | 'getGlimShares' | 'generateCollectionSheet' | 'listCollectionSheets' |
@@ -41,6 +44,8 @@ function share(over: Partial<GlimShare> = {}): GlimShare {
 
 describe('GroupDetailComponent', () => {
   let svc: Svc;
+  let admin: Record<'listStaff', ReturnType<typeof vi.fn>>;
+  let customers: Record<'list', ReturnType<typeof vi.fn>>;
 
   beforeEach(() => {
     svc = {
@@ -55,11 +60,20 @@ describe('GroupDetailComponent', () => {
       assignStaff: vi.fn().mockReturnValue(of(group({ staffId: 's9', staffName: 'Sam' }))),
       unassignStaff: vi.fn().mockReturnValue(of(group({ staffId: null }))),
     };
+    admin = { listStaff: vi.fn().mockReturnValue(of([
+      { id: 's9', displayName: 'Sam Ade', active: true },
+      { id: 's8', displayName: 'Left Earlier', active: false },
+    ])) };
+    customers = { list: vi.fn().mockReturnValue(of({ content: [
+      { id: 'c7', firstName: 'Adaeze', lastName: 'Okonkwo', externalId: 'CUST-000101' },
+    ], totalElements: 1, totalPages: 1 })) };
     TestBed.configureTestingModule({
       imports: [GroupDetailComponent],
       providers: [
         provideRouter([]),
         { provide: GroupsService, useValue: svc },
+        { provide: AdminService, useValue: admin },
+        { provide: CustomerService, useValue: customers },
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => 'g1' } } } },
       ],
     });
@@ -143,6 +157,15 @@ describe('GroupDetailComponent', () => {
     expect(loans.map(l => [l.loanId, l.total, l.shares.length])).toEqual([['l9', 500, 2], ['l8', 50, 1]]);
   });
 
+  it('a refused activation is shown (it failed silently)', () => {
+    svc.activateGroup.mockReturnValue(throwError(() => new HttpErrorResponse({
+      status: 409, error: { errors: [{ code: 'INVALID_GROUP_STATE', message: 'Only a pending group can be activated' }] },
+    })));
+    const c = make();
+    c.activateGroup();
+    expect(c.actionError).toBe('Only a pending group can be activated');
+  });
+
   it('activateGroup replaces the loaded group', () => {
     const c = make();
     c.activateGroup();
@@ -153,7 +176,7 @@ describe('GroupDetailComponent', () => {
   describe('members', () => {
     it('submitAddMember is a no-op without a customer id', () => {
       const c = make();
-      c.newCustomerId = '';
+      c.newCustomerId = null;
       c.submitAddMember();
       expect(svc.addMember).not.toHaveBeenCalled();
     });
@@ -165,37 +188,73 @@ describe('GroupDetailComponent', () => {
       c.submitAddMember();
       expect(svc.addMember).toHaveBeenCalledWith('g1', 'c2');
       expect(svc.getGroupMembers).toHaveBeenCalledTimes(2);
-      expect(c.addMemberModal).toBe(false);
+      expect(c.addMemberOpen).toBe(false);
+      expect(c.group?.memberCount).toBe(1);
     });
 
-    it('submitAddMember surfaces an error on failure', () => {
-      svc.addMember.mockReturnValue(throwError(() => new Error('x')));
+    it("submitAddMember shows the backend's reason (e.g. already a member)", () => {
+      svc.addMember.mockReturnValue(throwError(() => new HttpErrorResponse({
+        status: 400, error: { errors: [{ code: 'MEMBER_EXISTS', message: 'Customer is already a member' }] },
+      })));
       const c = make();
       c.newCustomerId = 'c2';
       c.submitAddMember();
-      expect(c.memberError).toBe('Failed to add member.');
+      expect(c.memberError).toBe('Customer is already a member');
       expect(c.memberWorking).toBe(false);
     });
 
     it('removeMember drops the member from the list', () => {
       const c = make();
+      c.group = group({ memberCount: 2 });
       c.members = [member({ customerId: 'c1' }), member({ customerId: 'c2' })];
-      c.removeMember('c1');
+      c.removeMember(c.members[0]);
       expect(svc.removeMember).toHaveBeenCalledWith('g1', 'c1');
       expect(c.members).toHaveLength(1);
       expect(c.members[0].customerId).toBe('c2');
+      expect(c.group?.memberCount).toBe(1);
+    });
+
+    it('a failed removal says so (it failed silently)', () => {
+      svc.removeMember.mockReturnValue(throwError(() => new Error('x')));
+      const c = make();
+      c.removeMember(member({ customerName: 'Jo Bloggs' }));
+      expect(c.actionError).toBe('Failed to remove Jo Bloggs.');
+    });
+
+    it('searches customers on the server after typing stops, from 2 letters', () => {
+      vi.useFakeTimers();
+      try {
+        const c = make();
+        c.openAddMember();
+        c.searchCustomers('a');
+        vi.advanceTimersByTime(300);
+        expect(customers.list).not.toHaveBeenCalled();
+        c.searchCustomers('ada');
+        vi.advanceTimersByTime(300);
+        expect(customers.list).toHaveBeenCalledWith(0, 20, 'ada');
+        expect(c.customerOptions).toEqual([{ value: 'c7', label: 'Adaeze Okonkwo', code: 'CUST-000101' }]);
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 
   describe('staff', () => {
     it('submitAssignStaff assigns and updates the group', () => {
       const c = make();
-      c.openStaffModal();
+      c.openStaff();
       c.newStaffId = 's9';
       c.submitAssignStaff();
       expect(svc.assignStaff).toHaveBeenCalledWith('g1', 's9');
       expect(c.group?.staffId).toBe('s9');
-      expect(c.staffModal).toBe(false);
+      expect(c.staffOpen).toBe(false);
+    });
+
+    it("offers the active staff of the group's office (it took a pasted id)", () => {
+      const c = make();
+      c.openStaff();
+      expect(admin.listStaff).toHaveBeenCalledWith('o1');
+      expect(c.staffOptions).toEqual([{ value: 's9', label: 'Sam Ade' }]);
     });
 
     it('removeStaff is a no-op when no staff assigned', () => {

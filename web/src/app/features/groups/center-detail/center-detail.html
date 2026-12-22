@@ -1,101 +1,110 @@
 <div class="page">
   @if (loading) {
-    <div class="skeleton-page">
+    <div class="skeleton-page" aria-busy="true" aria-label="Loading center">
       <div class="skeleton skeleton--title"></div>
       <div class="skeleton skeleton--card"></div>
     </div>
   } @else if (error || !center) {
-    <div class="empty-state">
-      <span class="material-icons">error_outline</span>
-      <p>{{ error || 'Center not found.' }}</p>
-      <a routerLink="../../" class="btn-secondary">Back to Centers</a>
+    <div class="card empty-state">
+      <span class="material-icons" aria-hidden="true">error_outline</span>
+      <p role="alert">{{ error || 'Center not found.' }}</p>
+      <a routerLink="../.." class="btn-secondary">Back to Centers</a>
     </div>
   } @else {
+    <a routerLink="../.." class="back-link">
+      <span class="material-icons" aria-hidden="true">arrow_back</span> Centers
+    </a>
+
     <div class="page-header">
-      <div class="header-left">
-        <a routerLink="../../" class="back-link">
-          <span class="material-icons">arrow_back</span> Centers
-        </a>
-        <div class="center-title">
-          <span class="material-icons center-icon">location_city</span>
-          <div>
-            <h1 class="title">{{ center.name }}</h1>
-            <span class="sub">{{ center.officeName }}</span>
-          </div>
+      <div class="entity-title">
+        <span class="entity-icon" aria-hidden="true"><span class="material-icons">location_city</span></span>
+        <div>
+          <h1 class="title">{{ center.name }}</h1>
+          <p class="sub">{{ center.officeName }}@if (center.externalId) { · {{ center.externalId }} }</p>
         </div>
       </div>
       <div class="header-actions">
-        <app-status-badge [label]="center.status" [variant]="statusVariant(center.status)"></app-status-badge>
+        <app-status-badge [label]="statusLabel(center.status)" [variant]="statusVariant(center.status)" />
         @if (center.status === 'PENDING') {
-          <button class="btn-primary" (click)="activateCenter()">
-            <span class="material-icons">check_circle</span> Activate
+          <button type="button" class="btn-primary" (click)="activateCenter()">
+            <span class="material-icons" aria-hidden="true">check_circle</span> Activate
           </button>
         }
       </div>
     </div>
 
-    <div class="info-strip">
-      <div class="info-item"><span class="info-label">Loan Officer</span><span>{{ center.staffName || '—' }}</span></div>
-      <div class="info-item"><span class="info-label">Groups</span><span>{{ center.groupCount }}</span></div>
-      <div class="info-item"><span class="info-label">Activation Date</span><span>{{ center.activationDate || '—' }}</span></div>
-    </div>
+    @if (actionError) { <div class="alert-error" role="alert">{{ actionError }}</div> }
 
-    <div class="tabs">
-      <button class="tab" [class.tab--active]="activeTab === 'groups'" (click)="switchTab('groups')">Groups</button>
-      <button class="tab" [class.tab--active]="activeTab === 'members'" (click)="switchTab('members')">All Members</button>
+    <dl class="info-strip">
+      <div class="info-item"><dt>Loan Officer</dt><dd>{{ center.staffName || '—' }}</dd></div>
+      <div class="info-item"><dt>Meets On</dt><dd>{{ center.meetingDayOfWeek ? (center.meetingDayOfWeek | titlecase) : '—' }}</dd></div>
+      <div class="info-item"><dt>Groups</dt><dd>{{ center.groupCount }}</dd></div>
+      <div class="info-item"><dt>Activation Date</dt><dd>{{ center.activationDate ? (center.activationDate | date:'dd MMM yyyy') : '—' }}</dd></div>
+    </dl>
+
+    <div class="tab-bar" role="group" aria-label="Center sections">
+      @for (t of tabs; track t.id) {
+        <button type="button" class="tab-item" [class.tab-item--active]="activeTab === t.id"
+                [attr.aria-pressed]="activeTab === t.id" (click)="switchTab(t.id)">{{ t.label }}</button>
+      }
     </div>
 
     @if (activeTab === 'groups') {
-      <div class="card">
-        <div class="card-header"><span class="card-title">Groups in this Center</span></div>
+      <section class="card" aria-labelledby="center-groups-title">
+        <div class="card__header"><h2 class="card__title" id="center-groups-title">Groups in this Center</h2></div>
         @if (groups.length === 0) {
           <div class="empty-state">
-            <span class="material-icons">groups</span>
+            <span class="material-icons" aria-hidden="true">groups</span>
             <p>No groups assigned to this center.</p>
           </div>
         } @else {
           <table class="data-table">
-            <thead><tr><th>Group Name</th><th>Loan Officer</th><th>Members</th><th>Status</th><th></th></tr></thead>
+            <thead>
+              <tr><th scope="col">Group Name</th><th scope="col">Loan Officer</th><th scope="col" class="num">Members</th><th scope="col">Status</th></tr>
+            </thead>
             <tbody>
               @for (g of groups; track g.id) {
-                <tr class="table-row" [routerLink]="['../../groups', g.id]">
-                  <td><strong>{{ g.name }}</strong></td>
+                <tr>
+                  <td class="strong"><a class="row-link" [routerLink]="['../../groups', g.id]">{{ g.name }}</a></td>
                   <td class="muted">{{ g.staffName || '—' }}</td>
-                  <td>{{ g.memberCount }}</td>
-                  <td><app-status-badge [label]="g.status" [variant]="statusVariant(g.status)"></app-status-badge></td>
-                  <td class="action-cell"><span class="material-icons arrow-icon">chevron_right</span></td>
+                  <td class="num">{{ g.memberCount }}</td>
+                  <td><app-status-badge [label]="statusLabel(g.status)" [variant]="statusVariant(g.status)" /></td>
                 </tr>
               }
             </tbody>
           </table>
         }
-      </div>
+      </section>
     }
 
     @if (activeTab === 'members') {
-      <div class="card">
-        <div class="card-header"><span class="card-title">All Members</span></div>
-        @if (members.length === 0) {
+      <section class="card" aria-labelledby="center-members-title">
+        <div class="card__header"><h2 class="card__title" id="center-members-title">All Members</h2></div>
+        @if (!membersLoaded) {
+          <p class="tab-loading">Loading members…</p>
+        } @else if (members.length === 0) {
           <div class="empty-state">
-            <span class="material-icons">person_outline</span>
+            <span class="material-icons" aria-hidden="true">person_outline</span>
             <p>No members in this center yet.</p>
           </div>
         } @else {
           <table class="data-table">
-            <thead><tr><th>Customer</th><th>Customer No.</th><th>Group</th><th>Joined</th></tr></thead>
+            <thead>
+              <tr><th scope="col">Customer</th><th scope="col">Customer No.</th><th scope="col">Group</th><th scope="col">Joined</th></tr>
+            </thead>
             <tbody>
-              @for (m of members; track m.customerId) {
-                <tr class="table-row">
+              @for (m of members; track m.customerId + m.groupId) {
+                <tr>
                   <td>{{ m.customerName }}</td>
                   <td class="mono muted">{{ m.customerNumber }}</td>
                   <td class="muted">{{ m.groupName }}</td>
-                  <td class="muted">{{ m.joinedDate }}</td>
+                  <td class="muted">{{ m.joinedDate | date:'dd MMM yyyy' }}</td>
                 </tr>
               }
             </tbody>
           </table>
         }
-      </div>
+      </section>
     }
   }
 </div>

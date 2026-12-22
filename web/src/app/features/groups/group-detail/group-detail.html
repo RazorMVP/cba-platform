@@ -1,84 +1,83 @@
 <div class="page">
   @if (loading) {
-    <div class="skeleton-page">
+    <div class="skeleton-page" aria-busy="true" aria-label="Loading group">
       <div class="skeleton skeleton--title"></div>
       <div class="skeleton skeleton--card"></div>
     </div>
   } @else if (error || !group) {
-    <div class="empty-state">
-      <span class="material-icons">error_outline</span>
-      <p>{{ error || 'Group not found.' }}</p>
+    <div class="card empty-state">
+      <span class="material-icons" aria-hidden="true">error_outline</span>
+      <p role="alert">{{ error || 'Group not found.' }}</p>
       <a routerLink="../.." class="btn-secondary">Back to Groups</a>
     </div>
   } @else {
-    <!-- Header -->
+    <a routerLink="../.." class="back-link">
+      <span class="material-icons" aria-hidden="true">arrow_back</span> Groups
+    </a>
+
     <div class="page-header">
-      <div class="header-left">
-        <a routerLink="../.." class="back-link">
-          <span class="material-icons">arrow_back</span> Groups
-        </a>
-        <div class="group-title">
-          <span class="material-icons group-icon">groups</span>
-          <div>
-            <h1 class="title">{{ group.name }}</h1>
-            <span class="sub">{{ group.officeName }}</span>
-          </div>
+      <div class="entity-title">
+        <span class="entity-icon" aria-hidden="true"><span class="material-icons">groups</span></span>
+        <div>
+          <h1 class="title">{{ group.name }}</h1>
+          <p class="sub">{{ group.officeName }}@if (group.externalId) { · {{ group.externalId }} }</p>
         </div>
       </div>
       <div class="header-actions">
-        <app-status-badge [label]="group.status" [variant]="statusVariant(group.status)"></app-status-badge>
+        <app-status-badge [label]="statusLabel(group.status)" [variant]="statusVariant(group.status)" />
         @if (group.status === 'PENDING') {
-          <button class="btn-primary" (click)="activateGroup()">
-            <span class="material-icons">check_circle</span> Activate
+          <button type="button" class="btn-primary" (click)="activateGroup()">
+            <span class="material-icons" aria-hidden="true">check_circle</span> Activate
           </button>
         }
       </div>
     </div>
 
-    <!-- Info strip -->
-    <div class="info-strip">
-      <div class="info-item"><span class="info-label">Center</span><span>{{ group.centerName || '—' }}</span></div>
-      <div class="info-item"><span class="info-label">Loan Officer</span><span>{{ group.staffName || '—' }}</span></div>
-      <div class="info-item"><span class="info-label">Members</span><span>{{ group.memberCount }}</span></div>
-      <div class="info-item"><span class="info-label">Activation Date</span><span>{{ group.activationDate || '—' }}</span></div>
+    @if (actionError) { <div class="alert-error" role="alert">{{ actionError }}</div> }
+
+    <dl class="info-strip">
+      <div class="info-item"><dt>Center</dt><dd>{{ group.centerName || '—' }}</dd></div>
+      <div class="info-item"><dt>Loan Officer</dt><dd>{{ group.staffName || '—' }}</dd></div>
+      <div class="info-item"><dt>Members</dt><dd>{{ group.memberCount }}</dd></div>
+      <div class="info-item"><dt>Activation Date</dt><dd>{{ group.activationDate ? (group.activationDate | date:'dd MMM yyyy') : '—' }}</dd></div>
+    </dl>
+
+    <div class="tab-bar" role="group" aria-label="Group sections">
+      @for (t of tabs; track t.id) {
+        <button type="button" class="tab-item" [class.tab-item--active]="activeTab === t.id"
+                [attr.aria-pressed]="activeTab === t.id" (click)="switchTab(t.id)">{{ t.label }}</button>
+      }
     </div>
 
-    <!-- Tabs -->
-    <div class="tabs">
-      <button class="tab" [class.tab--active]="activeTab === 'members'" (click)="switchTab('members')">Members</button>
-      <button class="tab" [class.tab--active]="activeTab === 'collection-sheet'" (click)="switchTab('collection-sheet')">Collection Sheet</button>
-      <button class="tab" [class.tab--active]="activeTab === 'glim'" (click)="switchTab('glim')">GLIM Accounts</button>
-      <button class="tab" [class.tab--active]="activeTab === 'staff'" (click)="switchTab('staff')">Staff</button>
-    </div>
-
-    <!-- Members Tab -->
+    <!-- Members -->
     @if (activeTab === 'members') {
-      <div class="card">
-        <div class="card-header">
-          <span class="card-title">Group Members</span>
-          <button class="btn-primary btn--sm" (click)="openAddMember()">
-            <span class="material-icons">person_add</span> Add Member
+      <section class="card" aria-labelledby="members-title">
+        <div class="card__header">
+          <h2 class="card__title" id="members-title">Group Members</h2>
+          <button type="button" class="btn-primary btn--sm" (click)="openAddMember()">
+            <span class="material-icons" aria-hidden="true">person_add</span> Add Member
           </button>
         </div>
         @if (members.length === 0) {
           <div class="empty-state">
-            <span class="material-icons">person_outline</span>
+            <span class="material-icons" aria-hidden="true">person_outline</span>
             <p>No members yet. Add customers to this group.</p>
           </div>
         } @else {
           <table class="data-table">
             <thead>
-              <tr><th>Customer</th><th>Customer No.</th><th>Joined</th><th class="action-cell"></th></tr>
+              <tr><th scope="col">Customer</th><th scope="col">Customer No.</th><th scope="col">Joined</th><th scope="col"><span class="sr-only">Remove</span></th></tr>
             </thead>
             <tbody>
               @for (m of members; track m.customerId) {
-                <tr class="table-row">
-                  <td><strong>{{ m.customerName }}</strong></td>
+                <tr>
+                  <td class="strong">{{ m.customerName }}</td>
                   <td class="mono muted">{{ m.customerNumber }}</td>
-                  <td class="muted">{{ m.joinedDate }}</td>
+                  <td class="muted">{{ m.joinedDate | date:'dd MMM yyyy' }}</td>
                   <td class="action-cell">
-                    <button class="btn-icon btn-icon--danger" (click)="removeMember(m.customerId)" title="Remove">
-                      <span class="material-icons">person_remove</span>
+                    <button type="button" class="icon-btn icon-btn--danger" (click)="removeMember(m)"
+                            [attr.aria-label]="'Remove ' + m.customerName + ' from the group'">
+                      <span class="material-icons" aria-hidden="true">person_remove</span>
                     </button>
                   </td>
                 </tr>
@@ -86,68 +85,69 @@
             </tbody>
           </table>
         }
-      </div>
+      </section>
     }
 
-    <!-- Collection Sheet Tab -->
+    <!-- Collection sheet -->
     @if (activeTab === 'collection-sheet') {
-      <div class="card">
-        <div class="card-header">
-          <span class="card-title">Collection Sheet</span>
+      <section class="card" aria-labelledby="sheet-title">
+        <div class="card__header">
+          <h2 class="card__title" id="sheet-title">Collection Sheet</h2>
           <div class="sheet-controls">
-            <input class="form-input date-input" type="date" [(ngModel)]="sheetDate">
-            <button class="btn-primary btn--sm" (click)="generateSheet()" [disabled]="!sheetDate || sheetLoading">
+            <app-date-input #meetingOn label="Meeting date" [(ngModel)]="sheetDate" />
+            <button type="button" class="btn-primary btn--sm" (click)="generateSheet()"
+                    [disabled]="!sheetDate || meetingOn.invalid || sheetLoading">
               @if (sheetLoading) { <span class="spinner"></span> } Generate
             </button>
           </div>
         </div>
-        @if (sheetError) { <div class="modal__error" role="alert">{{ sheetError }}</div> }
+        @if (sheetError) { <div class="alert-error alert-error--inset" role="alert">{{ sheetError }}</div> }
         @if (!sheet) {
           <div class="empty-state">
-            <span class="material-icons">receipt_long</span>
-            <p>Select a meeting date and generate the collection sheet.</p>
+            <span class="material-icons" aria-hidden="true">receipt_long</span>
+            <p>Choose a meeting date and generate the collection sheet.</p>
           </div>
         } @else {
           <div class="sheet-summary">
             @for (t of sheet.totals; track t.currencyCode) {
               <div class="summary-item">
-                <span class="summary-label">Total Due</span>
+                <span class="summary-label">Total due · {{ t.currencyCode }}</span>
                 <span class="summary-value">{{ t.due | money:t.currencyCode }}</span>
               </div>
               <div class="summary-item">
-                <span class="summary-label">Total Collected</span>
-                <span class="summary-value summary-value--success">{{ t.collected | money:t.currencyCode }}</span>
+                <span class="summary-label">Total collected · {{ t.currencyCode }}</span>
+                <span class="summary-value">{{ t.collected | money:t.currencyCode }}</span>
               </div>
             }
           </div>
           <table class="data-table">
             <thead>
-              <tr><th>Customer</th><th>Loan Account</th><th>Due by meeting</th><th>Collected</th></tr>
+              <tr><th scope="col">Customer</th><th scope="col">Loan Account</th><th scope="col" class="num">Due by meeting</th><th scope="col" class="num">Collected</th></tr>
             </thead>
             <tbody>
               @for (item of sheet.items; track item.loanId) {
-                <tr class="table-row">
+                <tr>
                   <td>{{ item.customerName }}</td>
                   <td class="mono muted">{{ item.loanAccountNumber }}</td>
-                  <td>{{ item.dueAmount | money:item.currencyCode }}</td>
-                  <td class="success">{{ item.collectedAmount | money:item.currencyCode }}</td>
+                  <td class="num">{{ item.dueAmount | money:item.currencyCode }}</td>
+                  <td class="num">{{ item.collectedAmount | money:item.currencyCode }}</td>
                 </tr>
               }
             </tbody>
           </table>
         }
-      </div>
+      </section>
     }
 
-    <!-- GLIM Tab -->
+    <!-- GLIM -->
     @if (activeTab === 'glim') {
-      <div class="card">
-        <div class="card-header">
-          <span class="card-title">GLIM Accounts</span>
-        </div>
-        @if (glim.length === 0) {
+      <section class="card" aria-labelledby="glim-title">
+        <div class="card__header"><h2 class="card__title" id="glim-title">GLIM Accounts</h2></div>
+        @if (!glimLoaded) {
+          <p class="tab-loading">Loading GLIM accounts…</p>
+        } @else if (glim.length === 0) {
           <div class="empty-state">
-            <span class="material-icons">account_balance</span>
+            <span class="material-icons" aria-hidden="true">account_balance</span>
             <p>No GLIM accounts for this group.</p>
           </div>
         } @else {
@@ -155,102 +155,85 @@
             <div class="glim-card">
               <div class="glim-header">
                 <span class="mono">{{ g.loanAccountNumber }}</span>
-                <app-status-badge [label]="g.loanStatus" [variant]="statusVariant(g.loanStatus)"></app-status-badge>
-                <span class="glim-total">Total: {{ g.total | money:g.currencyCode }}</span>
+                <app-status-badge [label]="statusLabel(g.loanStatus)" [variant]="statusVariant(g.loanStatus)" />
+                <span class="glim-total">Total {{ g.total | money:g.currencyCode }}</span>
               </div>
-              <table class="data-table data-table--compact">
-                <thead>
-                  <tr><th>Member</th><th>Individual Amount</th></tr>
-                </thead>
+              <table class="data-table">
+                <thead><tr><th scope="col">Member</th><th scope="col" class="num">Share</th></tr></thead>
                 <tbody>
                   @for (m of g.shares; track m.id) {
-                    <tr><td>{{ m.customerName }}</td><td>{{ m.individualAmount | money:m.currencyCode }}</td></tr>
+                    <tr><td>{{ m.customerName }}</td><td class="num">{{ m.individualAmount | money:m.currencyCode }}</td></tr>
                   }
                 </tbody>
               </table>
             </div>
           }
         }
-      </div>
+      </section>
     }
 
-    <!-- Staff Tab -->
+    <!-- Staff -->
     @if (activeTab === 'staff') {
-      <div class="card">
-        <div class="card-header">
-          <span class="card-title">Assigned Loan Officer</span>
-          <button class="btn-primary btn--sm" (click)="openStaffModal()">
-            <span class="material-icons">assignment_ind</span> Assign Staff
+      <section class="card" aria-labelledby="staff-title">
+        <div class="card__header">
+          <h2 class="card__title" id="staff-title">Assigned Loan Officer</h2>
+          <button type="button" class="btn-primary btn--sm" (click)="openStaff()">
+            <span class="material-icons" aria-hidden="true">assignment_ind</span> Assign Staff
           </button>
         </div>
         @if (group.staffName) {
           <div class="staff-row">
-            <span class="material-icons staff-icon">person</span>
-            <div>
-              <div class="staff-name">{{ group.staffName }}</div>
-              <div class="staff-id muted">ID: {{ group.staffId }}</div>
-            </div>
-            <button class="btn-icon btn-icon--danger" title="Remove assignment" (click)="removeStaff()">
-              <span class="material-icons">person_remove</span>
+            <span class="entity-icon entity-icon--sm" aria-hidden="true"><span class="material-icons">person</span></span>
+            <div class="staff-name">{{ group.staffName }}</div>
+            <button type="button" class="icon-btn icon-btn--danger" (click)="removeStaff()"
+                    [attr.aria-label]="'Remove ' + group.staffName + ' as loan officer'">
+              <span class="material-icons" aria-hidden="true">person_remove</span>
             </button>
           </div>
         } @else {
           <div class="empty-state">
-            <span class="material-icons">person_off</span>
+            <span class="material-icons" aria-hidden="true">person_off</span>
             <p>No loan officer assigned. Use "Assign Staff" to assign one.</p>
           </div>
         }
-      </div>
+      </section>
     }
   }
 </div>
 
-<!-- Staff Modal -->
-@if (staffModal) {
-  <div class="modal-backdrop" (click)="closeStaffModal()">
-    <div class="modal modal--sm" (click)="$event.stopPropagation()">
-      <div class="modal__header">
-        <span class="material-icons modal__icon">assignment_ind</span>
-        Assign Loan Officer
-      </div>
-      <div class="modal__body">
-        <div class="form-field">
-          <label class="form-label">Staff ID <span class="required">*</span></label>
-          <input class="form-input" [(ngModel)]="newStaffId" placeholder="Paste staff member UUID">
-        </div>
-        @if (staffError) { <div class="modal__error">{{ staffError }}</div> }
-      </div>
-      <div class="modal__footer">
-        <button class="btn-secondary" (click)="closeStaffModal()" [disabled]="staffWorking">Cancel</button>
-        <button class="btn-primary" (click)="submitAssignStaff()" [disabled]="staffWorking || !newStaffId">
-          @if (staffWorking) { <span class="spinner"></span> } Assign
-        </button>
-      </div>
+<!-- ══ ASSIGN STAFF ══ -->
+@if (staffOpen) {
+  <app-dialog heading="Assign Loan Officer" icon="assignment_ind" size="sm" (dismiss)="closeStaff()">
+    <div class="dialog-stack">
+      <app-combobox label="Staff member" required [options]="staffOptions" placeholder="Type a name"
+                    noMatchText="No active staff in this office" [(ngModel)]="newStaffId" />
+      <p class="dialog-hint">Active staff of {{ group?.officeName }}.</p>
+      @if (staffError) { <div class="modal__error" role="alert">{{ staffError }}</div> }
     </div>
-  </div>
+    <ng-container dialogFooter>
+      <button type="button" class="btn-secondary" (click)="closeStaff()" [disabled]="staffWorking">Cancel</button>
+      <button type="button" class="btn-primary" (click)="submitAssignStaff()" [disabled]="staffWorking || !newStaffId">
+        @if (staffWorking) { <span class="spinner"></span> } Assign
+      </button>
+    </ng-container>
+  </app-dialog>
 }
 
-<!-- Add Member Modal -->
-@if (addMemberModal) {
-  <div class="modal-backdrop" (click)="addMemberModal = false">
-    <div class="modal modal--sm" (click)="$event.stopPropagation()">
-      <div class="modal__header">
-        <span class="material-icons modal__icon">person_add</span>
-        Add Group Member
-      </div>
-      <div class="modal__body">
-        <div class="form-field">
-          <label class="form-label">Customer ID <span class="required">*</span></label>
-          <input class="form-input" [(ngModel)]="newCustomerId" placeholder="Paste customer UUID">
-        </div>
-        @if (memberError) { <div class="modal__error">{{ memberError }}</div> }
-      </div>
-      <div class="modal__footer">
-        <button class="btn-secondary" (click)="addMemberModal = false" [disabled]="memberWorking">Cancel</button>
-        <button class="btn-primary" (click)="submitAddMember()" [disabled]="memberWorking">
-          @if (memberWorking) { <span class="spinner"></span> } Add
-        </button>
-      </div>
+<!-- ══ ADD MEMBER ══ -->
+@if (addMemberOpen) {
+  <app-dialog heading="Add Group Member" icon="person_add" size="sm" (dismiss)="closeAddMember()">
+    <div class="dialog-stack">
+      <app-combobox label="Customer" required serverSearch [options]="customerOptions"
+                    placeholder="Type a name or customer number" noMatchText="No matching customer"
+                    (searchText)="searchCustomers($event)" [(ngModel)]="newCustomerId" />
+      <p class="dialog-hint">Type at least 2 letters of a name, or the customer number.</p>
+      @if (memberError) { <div class="modal__error" role="alert">{{ memberError }}</div> }
     </div>
-  </div>
+    <ng-container dialogFooter>
+      <button type="button" class="btn-secondary" (click)="closeAddMember()" [disabled]="memberWorking">Cancel</button>
+      <button type="button" class="btn-primary" (click)="submitAddMember()" [disabled]="memberWorking || !newCustomerId">
+        @if (memberWorking) { <span class="spinner"></span> } Add
+      </button>
+    </ng-container>
+  </app-dialog>
 }

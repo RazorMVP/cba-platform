@@ -1,80 +1,124 @@
-import { Component, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, inject, OnInit, ChangeDetectionStrategy, TemplateRef, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { HttpErrorResponse } from '@angular/common/http';
+import { ActivatedRoute, Router } from '@angular/router';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge';
-import { GroupsService, Group, GroupStatus, CreateGroupRequest } from './groups.service';
+import { CbaColumn, CellContext, col, DataGridComponent } from '../../shared/ui/data-grid';
+import { DateInputComponent, provideFormFieldDefaults } from '../../shared/ui/form-field';
+import { DialogComponent } from '../../shared/ui/overlay';
+import { ComboboxComponent, ComboOption } from '../../shared/ui/combobox';
+import { GroupsService, Group, GroupStatus, CreateGroupRequest, statusLabel, statusVariant } from './groups.service';
 import { AdminService } from '../admin/admin.service';
 
-type ModalType = 'create' | null;
-
+/**
+ * Groups (restyle 3a-4b): `app-data-grid` over the whole list (`GET /groups`, sorted and filtered
+ * here); a row opens by click or Enter. Filters are labelled Material fields; "New Group" is an
+ * `app-dialog` with the office as a combobox (a bank has many branches).
+ */
 @Component({
   changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-groups-list',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, StatusBadgeComponent],
+  imports: [
+    CommonModule, FormsModule, MatFormFieldModule, MatInputModule, MatSelectModule,
+    StatusBadgeComponent, DataGridComponent, DateInputComponent, DialogComponent, ComboboxComponent,
+  ],
+  providers: [provideFormFieldDefaults()],
   templateUrl: './groups-list.html',
   styleUrl: './groups-list.scss',
 })
 export class GroupsListComponent implements OnInit {
-  private readonly svc     = inject(GroupsService);
+  private readonly svc      = inject(GroupsService);
   private readonly adminSvc = inject(AdminService);
+  private readonly router   = inject(Router);
+  private readonly route    = inject(ActivatedRoute);
 
-  groups:  Group[]   = [];
-  offices: any[]     = [];
-  loading  = true;
-  error    = '';
+  @ViewChild('nameCell', { static: true }) nameCell!: TemplateRef<CellContext<Group>>;
+  @ViewChild('statusCell', { static: true }) statusCell!: TemplateRef<CellContext<Group>>;
+  @ViewChild('openCell', { static: true }) openCell!: TemplateRef<CellContext<Group>>;
 
-  searchQuery    = '';
+  readonly rowId = (g: Group): string => g.id;
+  readonly statusLabel = statusLabel;
+  readonly statusVariant = statusVariant;
+
+  groups:   Group[] = [];
+  filtered: Group[] = [];
+  offices:  ComboOption[] = [];
+  columns:  CbaColumn<Group>[] = [];
+  loading    = true;
+  loadFailed = false;
+
+  searchQuery = '';
   statusFilter: GroupStatus | '' = '';
-  readonly statuses: Array<{ label: string; value: GroupStatus | '' }> = [
-    { label: 'All',      value: '' },
-    { label: 'Pending',  value: 'PENDING' },
-    { label: 'Active',   value: 'ACTIVE' },
-    { label: 'Closed',   value: 'CLOSED' },
-  ];
+  readonly statuses: Array<GroupStatus | ''> = ['', 'PENDING', 'ACTIVE', 'CLOSED'];
 
-  get filtered(): Group[] {
-    const q = this.searchQuery.toLowerCase();
-    return this.groups.filter(g =>
-      (!this.statusFilter || g.status === this.statusFilter) &&
-      (!q || g.name.toLowerCase().includes(q)));
-  }
-
-  // ── Modal ──────────────────────────────────────────────────────────────────
-  activeModal: ModalType = null;
-  modalWorking = false;
-  modalError   = '';
+  // New group dialog
+  showCreate    = false;
+  createWorking = false;
+  createError   = '';
   form: CreateGroupRequest = this.blankForm();
 
   ngOnInit(): void {
+    this.columns = [
+      col.template<Group>('name', 'Group Name', this.nameCell, { field: 'name', flex: 1.6, minWidth: 220, sortable: true }),
+      col.text<Group>('officeName', 'Office', { flex: 1, sortable: true, cellClass: 'groups-secondary' }),
+      col.text<Group>('centerName', 'Center', { flex: 1, sortable: true, cellClass: 'groups-secondary' }),
+      col.text<Group>('staffName', 'Loan Officer', { flex: 1, sortable: true, cellClass: 'groups-secondary' }),
+      col.count<Group>('memberCount', 'Members', { width: 120, sortable: true }),
+      col.template<Group>('status', 'Status', this.statusCell, { field: 'status', width: 130, sortable: true }),
+      col.template<Group>('open', 'Open', this.openCell, { width: 56, hideHeader: true }),
+    ];
     this.svc.listGroups().subscribe({
-      next: list => { this.groups = list; this.loading = false; },
-      error: () => { this.error = 'Failed to load groups.'; this.loading = false; },
+      next: list => { this.groups = list; this.applyFilter(); this.loading = false; },
+      error: () => { this.loadFailed = true; this.loading = false; },
     });
-    this.adminSvc.listOffices().subscribe({ next: o => this.offices = o });
+    this.adminSvc.listOffices().subscribe({
+      next: o => this.offices = o.map(x => ({ value: x.id, label: x.name, code: x.externalId })),
+    });
   }
 
-  openCreateModal(): void {
-    this.activeModal = 'create'; this.form = this.blankForm();
-    this.modalWorking = false; this.modalError = '';
+  applyFilter(): void {
+    const q = this.searchQuery.trim().toLowerCase();
+    this.filtered = this.groups.filter(g =>
+      (!this.statusFilter || g.status === this.statusFilter) &&
+      (!q || g.name.toLowerCase().includes(q) || (g.officeName ?? '').toLowerCase().includes(q)));
   }
+
+  get emptyText(): string {
+    return this.searchQuery || this.statusFilter ? 'No groups match your filter.' : 'No groups yet.';
+  }
+
+  open(g: Group): void {
+    this.router.navigate(['groups', g.id], { relativeTo: this.route });
+  }
+
+  openCreate(): void {
+    this.showCreate = true; this.form = this.blankForm();
+    this.createWorking = false; this.createError = '';
+  }
+
+  closeCreate(): void { if (!this.createWorking) this.showCreate = false; }
 
   submitCreate(): void {
     if (!this.form.name || !this.form.officeId) return;
-    this.modalWorking = true;
+    this.createWorking = true;
+    this.createError = '';
     this.svc.createGroup(this.form).subscribe({
-      next: g => { this.groups = [...this.groups, g]; this.modalWorking = false; this.activeModal = null; },
-      error: () => { this.modalError = 'Failed to create group.'; this.modalWorking = false; },
+      next: g => {
+        this.groups = [...this.groups, g];
+        this.applyFilter();
+        this.createWorking = false;
+        this.showCreate = false;
+      },
+      error: (e: HttpErrorResponse) => {
+        this.createError = e.error?.errors?.[0]?.message ?? 'Failed to create the group.';
+        this.createWorking = false;
+      },
     });
-  }
-
-  closeModal(): void { if (!this.modalWorking) this.activeModal = null; }
-
-  statusVariant(s: GroupStatus): 'success' | 'warning' | 'neutral' {
-    if (s === 'ACTIVE') return 'success';
-    if (s === 'PENDING') return 'warning';
-    return 'neutral';
   }
 
   private blankForm(): CreateGroupRequest {

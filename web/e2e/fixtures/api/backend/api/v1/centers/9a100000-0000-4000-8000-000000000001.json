@@ -1,0 +1,17 @@
+{
+  "data": {
+    "id": "9a100000-0000-4000-8000-000000000001",
+    "name": "Ajegunle Center",
+    "externalId": "CTR-001",
+    "status": "ACTIVE",
+    "officeId": "0f000000-0000-4000-8000-000000000002",
+    "officeName": "Lagos Island",
+    "staffId": "5a000000-0000-4000-8000-000000000002",
+    "staffName": "Amaka Okafor",
+    "activationDate": "2025-02-11",
+    "meetingDayOfWeek": "TUESDAY",
+    "groupCount": 2
+  },
+  "meta": {},
+  "errors": []
+}

@@ -43,6 +43,7 @@ export const VISUAL_ROUTES: VisualRoute[] = [
   { name: 'reports-cob', path: '/reports/cob' },
   { name: 'treasury-placements', path: '/treasury/placements' },
   { name: 'open-banking-consents', path: '/open-banking' },
+  { name: 'consent-detail', path: '/open-banking/obc-20261201' }, // restyle 3a-4b
   // (d) admin / system long tail
   { name: 'admin-users', path: '/admin/users' },
   { name: 'admin-audit-log', path: '/admin/audit-log' },
@@ -50,4 +51,7 @@ export const VISUAL_ROUTES: VisualRoute[] = [
   { name: 'system-config', path: '/system/config' },
   { name: 'system-exchange-rates', path: '/system/exchange-rates' },
   { name: 'groups', path: '/groups' },
+  { name: 'centers', path: '/groups/centers' }, // restyle 3a-4b
+  { name: 'group-detail', path: '/groups/groups/9a000000-0000-4000-8000-000000000001' }, // restyle 3a-4b
+  { name: 'center-detail', path: '/groups/centers/9a100000-0000-4000-8000-000000000001' }, // restyle 3a-4b
 ];

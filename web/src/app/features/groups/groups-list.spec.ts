@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, provideRouter, Router } from '@angular/router';
+import { HttpErrorResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
 import { GroupsListComponent } from './groups-list';
 import { GroupsService, Group } from './groups.service';
@@ -21,10 +22,13 @@ describe('GroupsListComponent', () => {
 
   beforeEach(() => {
     svc = {
-      listGroups: vi.fn().mockReturnValue(of([group()])),
-      createGroup: vi.fn().mockReturnValue(of(group({ id: 'g2', name: 'New Group' }))),
+      listGroups: vi.fn().mockReturnValue(of([
+        group(),
+        group({ id: 'g2', name: 'Beta Circle', officeName: 'Ikeja', status: 'PENDING' }),
+      ])),
+      createGroup: vi.fn().mockReturnValue(of(group({ id: 'g3', name: 'New Group' }))),
     };
-    admin = { listOffices: vi.fn().mockReturnValue(of([{ id: 'o1', name: 'HQ' }])) };
+    admin = { listOffices: vi.fn().mockReturnValue(of([{ id: 'o1', name: 'HQ', externalId: 'HO-001' }])) };
     TestBed.configureTestingModule({
       imports: [GroupsListComponent],
       providers: [
@@ -38,88 +42,78 @@ describe('GroupsListComponent', () => {
   function make() {
     const fixture = TestBed.createComponent(GroupsListComponent);
     fixture.detectChanges();
-    return fixture.componentInstance;
+    return { fixture, c: fixture.componentInstance };
   }
 
-  it('loads groups + offices on init', () => {
-    const c = make();
-    expect(svc.listGroups).toHaveBeenCalled();
-    expect(admin.listOffices).toHaveBeenCalled();
-    expect(c.groups).toHaveLength(1);
-    expect(c.offices).toHaveLength(1);
+  it('loads groups and offices (as combobox options) on init', () => {
+    const { c } = make();
+    expect(c.groups).toHaveLength(2);
+    expect(c.filtered).toHaveLength(2);
+    expect(c.offices).toEqual([{ value: 'o1', label: 'HQ', code: 'HO-001' }]);
     expect(c.loading).toBe(false);
   });
 
-  it('sets an error when loading fails', () => {
-    svc.listGroups.mockReturnValue(throwError(() => new Error('x')));
-    const c = make();
-    expect(c.error).toBe('Failed to load groups.');
-    expect(c.loading).toBe(false);
+  it('a failed load says so instead of showing an empty grid', () => {
+    svc.listGroups.mockReturnValue(throwError(() => new Error('boom')));
+    const { fixture, c } = make();
+    expect(c.loadFailed).toBe(true);
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain('Failed to load groups');
+    expect(el.querySelector('app-data-grid')).toBeNull();
   });
 
-  it('filtered narrows by status and name', () => {
-    const c = make();
-    c.groups = [
-      group({ id: 'a', name: 'Alpha', status: 'ACTIVE' }),
-      group({ id: 'b', name: 'Beta', status: 'PENDING' }),
-    ];
-    c.statusFilter = 'PENDING';
-    expect(c.filtered).toHaveLength(1);
-    expect(c.filtered[0].name).toBe('Beta');
-    c.statusFilter = '';
-    c.searchQuery = 'alp';
-    expect(c.filtered).toHaveLength(1);
-    expect(c.filtered[0].name).toBe('Alpha');
+  it('filters by status and by name or office', () => {
+    const { c } = make();
+    c.statusFilter = 'PENDING'; c.applyFilter();
+    expect(c.filtered.map(g => g.id)).toEqual(['g2']);
+    c.statusFilter = ''; c.searchQuery = 'ikeja'; c.applyFilter();
+    expect(c.filtered.map(g => g.id)).toEqual(['g2']);
+    expect(c.emptyText).toBe('No groups match your filter.');
   });
 
-  it('statusVariant maps status to a badge variant', () => {
-    const c = make();
-    expect(c.statusVariant('ACTIVE')).toBe('success');
-    expect(c.statusVariant('PENDING')).toBe('warning');
-    expect(c.statusVariant('CLOSED')).toBe('neutral');
+  it('opens a group under groups/:id', () => {
+    const { c } = make();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    c.open(group());
+    expect(navigate).toHaveBeenCalledWith(['groups', 'g1'], { relativeTo: TestBed.inject(ActivatedRoute) });
   });
 
-  describe('create modal', () => {
-    it('openCreateModal resets the form', () => {
-      const c = make();
-      c.form = { name: 'X', officeId: 'o9' };
-      c.openCreateModal();
-      expect(c.activeModal).toBe('create');
-      expect(c.form).toEqual({ name: '', officeId: '' });
-    });
+  it('creates a group and adds it to the list', () => {
+    const { c } = make();
+    c.openCreate();
+    expect(c.showCreate).toBe(true);
+    c.form = { name: 'New Group', officeId: 'o1' };
+    c.submitCreate();
+    expect(svc.createGroup).toHaveBeenCalledWith({ name: 'New Group', officeId: 'o1' });
+    expect(c.groups).toHaveLength(3);
+    expect(c.showCreate).toBe(false);
+  });
 
-    it('submitCreate is a no-op when name/office missing', () => {
-      const c = make();
-      c.form = { name: '', officeId: '' };
-      c.submitCreate();
-      expect(svc.createGroup).not.toHaveBeenCalled();
-    });
+  it('does nothing without a name and an office', () => {
+    const { c } = make();
+    c.openCreate();
+    c.submitCreate();
+    expect(svc.createGroup).not.toHaveBeenCalled();
+  });
 
-    it('submitCreate appends the new group and closes', () => {
-      const c = make();
-      c.openCreateModal();
-      c.form = { name: 'New Group', officeId: 'o1' };
-      c.submitCreate();
-      expect(svc.createGroup).toHaveBeenCalledWith({ name: 'New Group', officeId: 'o1' });
-      expect(c.groups).toHaveLength(2);
-      expect(c.activeModal).toBeNull();
-    });
+  it("shows the backend's reason when create is refused, and keeps the dialog open", () => {
+    svc.createGroup.mockReturnValue(throwError(() => new HttpErrorResponse({
+      status: 400, error: { errors: [{ code: 'X', message: 'Office not found' }] },
+    })));
+    const { c } = make();
+    c.openCreate();
+    c.form = { name: 'X', officeId: 'o1' };
+    c.submitCreate();
+    expect(c.createError).toBe('Office not found');
+    expect(c.createWorking).toBe(false);
+    expect(c.showCreate).toBe(true);
+  });
 
-    it('submitCreate surfaces an error on failure', () => {
-      svc.createGroup.mockReturnValue(throwError(() => new Error('x')));
-      const c = make();
-      c.form = { name: 'New Group', officeId: 'o1' };
-      c.submitCreate();
-      expect(c.modalError).toBe('Failed to create group.');
-      expect(c.modalWorking).toBe(false);
-    });
-
-    it('closeModal does nothing while working', () => {
-      const c = make();
-      c.openCreateModal();
-      c.modalWorking = true;
-      c.closeModal();
-      expect(c.activeModal).toBe('create');
-    });
+  it('cannot be dismissed while saving', () => {
+    const { c } = make();
+    c.openCreate();
+    c.createWorking = true;
+    c.closeCreate();
+    expect(c.showCreate).toBe(true);
   });
 });

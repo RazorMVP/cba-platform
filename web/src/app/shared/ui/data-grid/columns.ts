@@ -117,6 +117,20 @@ export const col = {
     };
   },
 
+  /**
+   * A whole number (members, groups): right-aligned with tabular figures and the header on the
+   * right, like `money`, without decimals or a currency (restyle 3a-4b).
+   */
+  count<T>(field: Field<T>, header: string, o: ColumnOptions = {}): CbaColumn<T> {
+    const extra = o.cellClass ? ([] as string[]).concat(o.cellClass) : [];
+    return {
+      ...base<T>(field, header, o),
+      field,
+      cellClass: ['cba-cell--num', ...extra],
+      headerClass: o.hideHeader ? ['cba-header--num', 'cba-header--hidden'] : 'cba-header--num',
+    };
+  },
+
   /** A status value shown as the shared `app-status-badge`; `variant` picks its colour. */
   status<T>(field: Field<T>, header: string, variant: (value: string, row: T) => BadgeVariant,
             o: ColumnOptions = {}): CbaColumn<T> {

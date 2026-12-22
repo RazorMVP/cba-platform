@@ -11,7 +11,7 @@
         {{ option.label }}
       </mat-option>
     } @empty {
-      <mat-option disabled>{{ noMatchText }}</mat-option>
+      @if (noMatchVisible) { <mat-option disabled>{{ noMatchText }}</mat-option> }
     }
   </mat-autocomplete>
 </mat-form-field>

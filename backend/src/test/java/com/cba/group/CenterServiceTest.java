@@ -30,6 +30,7 @@ import static org.mockito.Mockito.*;
 class CenterServiceTest {
 
     @Mock CenterRepository centerRepository;
+    @Mock GroupRepository groupRepository;
     @Mock OfficeRepository officeRepository;
     @Mock StaffRepository staffRepository;
     @Mock AuditLogService auditLogService;
@@ -52,7 +53,7 @@ class CenterServiceTest {
         center = new Center();
         center.setId(centerId);
         center.setName("Downtown Center");
-        center.setStatus(Center.Status.INACTIVE);
+        center.setStatus(Center.Status.PENDING);
         center.setOffice(office);
     }
 
@@ -153,6 +154,16 @@ class CenterServiceTest {
             var response = service.activateCenter(centerId);
             assertThat(response.name()).isEqualTo("Downtown Center");
             verify(centerRepository).save(argThat(c -> c.getStatus() == Center.Status.ACTIVE));
+        }
+
+        @Test
+        @DisplayName("activateCenter refuses a center that isn't pending (restyle 3a-4a)")
+        void activateCenter_notPending() {
+            center.setStatus(Center.Status.ACTIVE);
+            when(centerRepository.findById(centerId)).thenReturn(java.util.Optional.of(center));
+            assertThatThrownBy(() -> service.activateCenter(centerId))
+                .isInstanceOf(com.cba.common.exception.CbaException.class)
+                .hasMessageContaining("Only a pending center");
         }
 
         @Test

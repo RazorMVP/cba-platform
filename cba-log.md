@@ -57,6 +57,40 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 147) — 2026-12-22
+**Restyle 3a-4a — the groups and centers API answers what the screens ask: creating a center, collection sheets and GLIM were 500s, there was no members list, and sheets and GLIM returned entities with the customer record attached.**
+
+Plan `docs/plans/2026-12-16-restyle-phase-3-screens.md` (3a-4 split; user: "1, go 3a-4a"). `GroupsIT` written first and run on unchanged code: 5 of 5 failed (center create 500 — `Center.Status` vs the table's CHECK; sheets and GLIM 500 — lazy proxies; members 404; activate twice accepted).
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| NEW `group.dto.GroupMemberResponse`, `CollectionSheetResponse` (+ `Item`, `Total`), `GlimAccountResponse` | DTOs instead of entities; names via `CustomerRepository.findAllById`; no other personal data |
+| `GroupResponse`, `CenterResponse` | `memberCount`, `groupCount` |
+| `GroupService` | `listMembers`, `listCenterMembers`, `listCenterGroups`, member counts (one grouped query for lists); re-join on the old row; activate only from PENDING (`409 INVALID_GROUP_STATE`); collection sheet due = `dueBy` (unpaid instalments due by the meeting date, every ACTIVE / IN_ARREARS loan — it read 10 loans and took the outstanding balance), DTO with per-currency totals; sheets latest first; GLIM DTO |
+| `CenterService`, `Center` | statuses PENDING / ACTIVE / CLOSED (the table's); `groupCount`; activate only from PENDING (`409 INVALID_CENTER_STATE`) |
+| `GroupController`, `CenterController` | `GET /groups/{id}/members`, `GET /centers/{id}/groups`, `GET /centers/{id}/members`; DTO return types; unknown center command `400 UNKNOWN_COMMAND` |
+| Repositories | `findByGroupIdAndCustomerId`, `countByGroupIdAndActiveTrue`, `countActiveByGroupIds`, `countByCenterId`, `countByCenter`, `findByGroupIdOrderByMeetingDateDesc` |
+| Tests | NEW `GroupsIT` (5); `GroupServiceTest` +4 (re-join, activate guard, `dueBy`, GLIM DTO), `CenterServiceTest` +1 |
+| Web `groups.service.ts` | real types and paths (activate, members, sheets list, GLIM shares; no status params the backend ignores) |
+| Web group detail / center detail / groups list | bindings to the real fields: customer number, due by meeting in the loan's currency (`money`), totals per currency, existing sheet shown on `SHEET_EXISTS`, GLIM grouped by loan (`groupByLoan`), member's group on the center; Inactive tab removed; specs updated (+3) |
+| Visual | `groups` fixture INACTIVE → CLOSED; `groups` baselines (v1/v2) regenerated, reviewed |
+| Docs | `api-reference.html` (groups section + matrix), Postman (3 new requests, sheet + GLIM descriptions and examples), copies; OpenAPI snapshot; CLAUDE.md; plans |
+
+#### Key Patterns / Decisions
+- **Same split as 3a-3:** the restyle of the six screens (3a-4b) waits until the screens work, so its fixtures and request-body tests describe the real API.
+- **Never return an entity with a lazy `Customer`:** it fails to serialise (proxy) or, with open-in-view, writes decrypted personal data — DTOs carry the name only.
+- **A collection sheet asks for what is due by the meeting**, not the whole loan; one line per currency in the totals.
+- Found, not changed: GLIM has no creation path and the entity doesn't map `principal_share` / `outstanding_share`; recording collections against a sheet doesn't exist; Postman's "Update group" has no backend endpoint.
+
+#### Build Verification
+- Backend `./mvnw -o clean verify -Pfull-integration`: **1377/1377**, coverage check met, SpotBugs 0.
+- Web `ng test` **1416/1416**; lint unchanged (7 errors, 57 warnings); production build; change-detection check; tokens/colour ratchet (1,739, none added).
+- Visual: `groups` regenerated in Docker (amd64), reviewed; the full suite runs in CI.
+
+#### Gate
+- Endpoints added (gate grep: `@GetMapping("/api/v1/groups/{groupId}/members")`, `@GetMapping("/{id}/groups")`, `@GetMapping("/{id}/members")`) and response shapes changed → `api-reference.html`, API matrix and Postman updated; published copies re-made.
+
 ### Session 125 (cont. 146) — 2026-12-22
 **Deposit open items N — a recurring deposit's customer is reminded of an instalment by email and SMS, before it falls due and the day after it is missed.**
 

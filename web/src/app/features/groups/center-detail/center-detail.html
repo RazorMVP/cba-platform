@@ -82,12 +82,13 @@
           </div>
         } @else {
           <table class="data-table">
-            <thead><tr><th>Customer</th><th>Account No.</th><th>Joined</th></tr></thead>
+            <thead><tr><th>Customer</th><th>Customer No.</th><th>Group</th><th>Joined</th></tr></thead>
             <tbody>
               @for (m of members; track m.customerId) {
                 <tr class="table-row">
                   <td>{{ m.customerName }}</td>
-                  <td class="mono muted">{{ m.accountNo }}</td>
+                  <td class="mono muted">{{ m.customerNumber }}</td>
+                  <td class="muted">{{ m.groupName }}</td>
                   <td class="muted">{{ m.joinedDate }}</td>
                 </tr>
               }

@@ -3,47 +3,59 @@ import { Observable } from 'rxjs';
 import { ApiService } from '../../core/api/api.service';
 
 // ── Shared ─────────────────────────────────────────────────────────────────────
-export type GroupStatus = 'PENDING' | 'ACTIVE' | 'INACTIVE' | 'CLOSED';
+// Restyle 3a-4a: these types are the backend's (`group.dto`). The screens had been written against shapes the
+// backend never sent — members had no list endpoint, sheets and GLIM came back as raw entities.
+
+/** Groups and centers share the table's statuses (V7: PENDING, ACTIVE, CLOSED). */
+export type GroupStatus = 'PENDING' | 'ACTIVE' | 'CLOSED';
 
 export interface GroupMember {
   customerId: string;
-  customerName: string;
-  accountNo: string;
+  customerNumber: string | null;
+  customerName: string | null;
+  groupId: string;
+  groupName: string;
   joinedDate: string;
 }
 
 export interface CollectionSheetItem {
   customerId: string;
-  customerName: string;
+  customerName: string | null;
   loanId: string;
-  loanAccountNo: string;
+  loanAccountNumber: string | null;
+  currencyCode: string | null;
+  /** Unpaid on instalments due on or before the meeting date. */
   dueAmount: number;
-  paidAmount: number;
-  outstanding: number;
+  collectedAmount: number;
+  collected: boolean;
+}
+
+/** One line per currency — never added across currencies. */
+export interface CollectionSheetTotal {
+  currencyCode: string | null;
+  due: number;
+  collected: number;
 }
 
 export interface CollectionSheet {
   id: string;
   groupId: string;
   meetingDate: string;
+  status: 'PENDING' | 'PROCESSED';
   items: CollectionSheetItem[];
-  totalDue: number;
-  totalCollected: number;
+  totals: CollectionSheetTotal[];
 }
 
-export interface GlimAccount {
+/** One member's share of a group loan (GLIM); the screen groups the rows by loan. */
+export interface GlimShare {
   id: string;
-  groupId: string;
-  accountNo: string;
-  totalAmount: number;
-  members: GlimMember[];
-  status: string;
-}
-
-export interface GlimMember {
+  loanId: string;
+  loanAccountNumber: string | null;
+  loanStatus: string;
   customerId: string;
-  customerName: string;
+  customerName: string | null;
   individualAmount: number;
+  currencyCode: string | null;
 }
 
 // ── Groups ────────────────────────────────────────────────────────────────────
@@ -82,6 +94,7 @@ export interface Center {
   staffName: string | null;
   status: GroupStatus;
   activationDate: string | null;
+  meetingDayOfWeek: string | null;
   groupCount: number;
 }
 
@@ -98,9 +111,9 @@ export class GroupsService {
   private readonly api = inject(ApiService);
 
   // ── Groups ─────────────────────────────────────────────────────────────────
-  listGroups(status?: GroupStatus): Observable<Group[]> {
-    const params = status ? { status } : undefined;
-    return this.api.get<Group[]>('/groups', params);
+  /** Every group; the list filters by status in the browser (the endpoint filters by office only). */
+  listGroups(): Observable<Group[]> {
+    return this.api.get<Group[]>('/groups');
   }
 
   getGroup(id: string): Observable<Group> {
@@ -115,8 +128,9 @@ export class GroupsService {
     return this.api.put<Group>(`/groups/${id}`, req);
   }
 
+  /** POST /groups/{id}/activate — it sent ?command=activate to a path that doesn't exist (restyle 3a-4a). */
   activateGroup(id: string): Observable<Group> {
-    return this.api.command<Group>(`/groups/${id}`, 'activate');
+    return this.api.post<Group>(`/groups/${id}/activate`, {});
   }
 
   getGroupMembers(id: string): Observable<GroupMember[]> {
@@ -135,8 +149,12 @@ export class GroupsService {
     return this.api.post<CollectionSheet>('/collectionsheets', { groupId, meetingDate });
   }
 
-  getGlimAccounts(groupId: string): Observable<GlimAccount[]> {
-    return this.api.get<GlimAccount[]>(`/groups/${groupId}/glimaccounts`);
+  listCollectionSheets(groupId: string): Observable<CollectionSheet[]> {
+    return this.api.get<CollectionSheet[]>(`/groups/${groupId}/collectionsheets`);
+  }
+
+  getGlimShares(groupId: string): Observable<GlimShare[]> {
+    return this.api.get<GlimShare[]>(`/groups/${groupId}/glimaccounts`);
   }
 
   assignStaff(groupId: string, staffId: string): Observable<Group> {
@@ -148,9 +166,8 @@ export class GroupsService {
   }
 
   // ── Centers ────────────────────────────────────────────────────────────────
-  listCenters(status?: GroupStatus): Observable<Center[]> {
-    const params = status ? { status } : undefined;
-    return this.api.get<Center[]>('/centers', params);
+  listCenters(): Observable<Center[]> {
+    return this.api.get<Center[]>('/centers');
   }
 
   getCenter(id: string): Observable<Center> {

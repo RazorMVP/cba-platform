@@ -12593,6 +12593,174 @@
           }
         },
         {
+          "name": "List center groups",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/centers/{{centerId}}/groups",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "centers",
+                "{{centerId}}",
+                "groups"
+              ]
+            },
+            "description": "Restyle 3a-4a. The center's groups by name, each with memberCount. Roles: ADMIN, TELLER.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/centers/{{centerId}}/groups",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "centers",
+                    "{{centerId}}",
+                    "groups"
+                  ]
+                },
+                "description": "Restyle 3a-4a. The center's groups by name, each with memberCount. Roles: ADMIN, TELLER.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": [\n    {\n      \"id\": \"{{groupId}}\",\n      \"name\": \"Ajegunle Women Traders\",\n      \"externalId\": null,\n      \"status\": \"ACTIVE\",\n      \"officeId\": \"{{officeId}}\",\n      \"officeName\": \"Lagos Island\",\n      \"staffId\": null,\n      \"staffName\": null,\n      \"centerId\": \"{{centerId}}\",\n      \"centerName\": \"Ajegunle Center\",\n      \"activationDate\": \"2026-01-15\",\n      \"memberCount\": 14\n    }\n  ],\n  \"meta\": {},\n  \"errors\": []\n}"
+            }
+          ]
+        },
+        {
+          "name": "List center members",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/centers/{{centerId}}/members",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "centers",
+                "{{centerId}}",
+                "members"
+              ]
+            },
+            "description": "Restyle 3a-4a. The active members of every group in the center, group by group, then by name. Roles: ADMIN, TELLER.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/centers/{{centerId}}/members",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "centers",
+                    "{{centerId}}",
+                    "members"
+                  ]
+                },
+                "description": "Restyle 3a-4a. The active members of every group in the center, group by group, then by name. Roles: ADMIN, TELLER.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": [\n    {\n      \"customerId\": \"{{customerId}}\",\n      \"customerNumber\": \"CUST-000123\",\n      \"customerName\": \"Ada Obi\",\n      \"groupId\": \"{{groupId}}\",\n      \"groupName\": \"Ajegunle Women Traders\",\n      \"joinedDate\": \"2026-11-02\"\n    }\n  ],\n  \"meta\": {},\n  \"errors\": []\n}"
+            }
+          ]
+        },
+        {
           "name": "List groups",
           "request": {
             "method": "GET",
@@ -12875,6 +13043,90 @@
           "response": []
         },
         {
+          "name": "List group members",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/groups/{{groupId}}/members",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "groups",
+                "{{groupId}}",
+                "members"
+              ]
+            },
+            "description": "Restyle 3a-4a. The group's active members by name: customer number and name only, no other personal data. Roles: ADMIN, TELLER.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/groups/{{groupId}}/members",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "groups",
+                    "{{groupId}}",
+                    "members"
+                  ]
+                },
+                "description": "Restyle 3a-4a. The group's active members by name: customer number and name only, no other personal data. Roles: ADMIN, TELLER.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": [\n    {\n      \"customerId\": \"{{customerId}}\",\n      \"customerNumber\": \"CUST-000123\",\n      \"customerName\": \"Ada Obi\",\n      \"groupId\": \"{{groupId}}\",\n      \"groupName\": \"Ajegunle Women Traders\",\n      \"joinedDate\": \"2026-11-02\"\n    }\n  ],\n  \"meta\": {},\n  \"errors\": []\n}"
+            }
+          ]
+        },
+        {
           "name": "Generate collection sheet",
           "request": {
             "method": "POST",
@@ -12895,7 +13147,7 @@
                 "collectionsheets"
               ]
             },
-            "description": "",
+            "description": "Restyle 3a-4a. One item per member loan (ACTIVE / IN_ARREARS) with something owed by the meeting date: dueAmount = the unpaid part of every instalment due on or before it (it was the loan's whole outstanding balance), in the loan's currency; totals one line per currency. Returns DTOs, never the entities (they carried the customer record \u2014 a 500). 400 SHEET_EXISTS for a date that already has a sheet.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -12916,7 +13168,61 @@
               }
             }
           },
-          "response": []
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/collectionsheets",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "collectionsheets"
+                  ]
+                },
+                "description": "Restyle 3a-4a. One item per member loan (ACTIVE / IN_ARREARS) with something owed by the meeting date: dueAmount = the unpaid part of every instalment due on or before it (it was the loan's whole outstanding balance), in the loan's currency; totals one line per currency. Returns DTOs, never the entities (they carried the customer record \u2014 a 500). 400 SHEET_EXISTS for a date that already has a sheet.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"groupId\": \"{{groupId}}\",\n  \"transactionDate\": \"2026-04-08\",\n  \"locale\": \"en\",\n  \"dateFormat\": \"yyyy-MM-dd\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": \"{{sheetId}}\",\n    \"groupId\": \"{{groupId}}\",\n    \"meetingDate\": \"2027-01-15\",\n    \"status\": \"PENDING\",\n    \"items\": [\n      {\n        \"customerId\": \"{{customerId}}\",\n        \"customerName\": \"Ada Obi\",\n        \"loanId\": \"{{loanId}}\",\n        \"loanAccountNumber\": \"001-LN-0000123\",\n        \"currencyCode\": \"NGN\",\n        \"dueAmount\": 52500.0,\n        \"collectedAmount\": 0,\n        \"collected\": false\n      }\n    ],\n    \"totals\": [\n      {\n        \"currencyCode\": \"NGN\",\n        \"due\": 52500.0,\n        \"collected\": 0\n      }\n    ]\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
+            }
+          ]
         },
         {
           "name": "Get GLIM accounts",
@@ -12941,7 +13247,7 @@
                 "glimaccounts"
               ]
             },
-            "description": "",
+            "description": "Restyle 3a-4a. Each member's share of the group's loans, one row per share (the screen groups by loan); ids, names and amounts only \u2014 the entities with the customer and loan records are no longer returned.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -12953,7 +13259,54 @@
               ]
             }
           },
-          "response": []
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/groups/{{groupId}}/glimaccounts",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "groups",
+                    "{{groupId}}",
+                    "glimaccounts"
+                  ]
+                },
+                "description": "Restyle 3a-4a. Each member's share of the group's loans, one row per share (the screen groups by loan); ids, names and amounts only \u2014 the entities with the customer and loan records are no longer returned.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": [\n    {\n      \"id\": \"{{glimId}}\",\n      \"loanId\": \"{{loanId}}\",\n      \"loanAccountNumber\": \"001-LN-0000123\",\n      \"loanStatus\": \"ACTIVE\",\n      \"customerId\": \"{{customerId}}\",\n      \"customerName\": \"Ada Obi\",\n      \"individualAmount\": 150000.0,\n      \"currencyCode\": \"NGN\"\n    }\n  ],\n  \"meta\": {},\n  \"errors\": []\n}"
+            }
+          ]
         },
         {
           "name": "Assign Staff to Group",

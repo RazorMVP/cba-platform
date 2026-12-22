@@ -16,9 +16,11 @@ public record GroupResponse(
         String staffName,
         UUID centerId,
         String centerName,
-        LocalDate activationDate
+        LocalDate activationDate,
+        /** Active members (restyle 3a-4a). */
+        long memberCount
 ) {
-    public static GroupResponse from(Group g) {
+    public static GroupResponse from(Group g, long memberCount) {
         return new GroupResponse(
                 g.getId(), g.getName(), g.getExternalId(), g.getStatus(),
                 g.getOffice() != null ? g.getOffice().getId() : null,
@@ -27,7 +29,8 @@ public record GroupResponse(
                 g.getStaff() != null ? g.getStaff().getDisplayName() : null,
                 g.getCenter() != null ? g.getCenter().getId() : null,
                 g.getCenter() != null ? g.getCenter().getName() : null,
-                g.getActivationDate()
+                g.getActivationDate(),
+                memberCount
         );
     }
 }

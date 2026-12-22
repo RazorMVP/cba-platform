@@ -2651,11 +2651,13 @@ difference = actual_cash - closing_balance</pre>
 <h3>Centers</h3>
 <table>
 <tr><th>Method</th><th>Path</th><th>Description</th><th>Role</th></tr>
-<tr><td>POST</td><td>/api/v1/centers</td><td>Create a center</td><td>ADMIN, TELLER</td></tr>
-<tr><td>GET</td><td>/api/v1/centers</td><td>List centers (filter by <code>officeId</code>)</td><td>ADMIN, TELLER</td></tr>
+<tr><td>POST</td><td>/api/v1/centers</td><td>Create a center. Without an activation date (or a future one) it is <code>PENDING</code> — <em>restyle 3a-4a:</em> that case was a 500 (the entity's <code>INACTIVE</code> broke the table's check); statuses are <code>PENDING</code> | <code>ACTIVE</code> | <code>CLOSED</code>, as for groups</td><td>ADMIN, TELLER</td></tr>
+<tr><td>GET</td><td>/api/v1/centers</td><td>List centers (filter by <code>officeId</code>); each carries <code>groupCount</code></td><td>ADMIN, TELLER</td></tr>
 <tr><td>GET</td><td>/api/v1/centers/{id}</td><td>Get center details</td><td>ADMIN, TELLER</td></tr>
 <tr><td>PUT</td><td>/api/v1/centers/{id}</td><td>Update center</td><td>ADMIN, TELLER</td></tr>
-<tr><td>POST</td><td>/api/v1/centers/{id}?command=activate</td><td>Activate a center</td><td>ADMIN, TELLER</td></tr>
+<tr><td>POST</td><td>/api/v1/centers/{id}?command=activate</td><td>Activate a pending center (<code>409 INVALID_CENTER_STATE</code> otherwise); any other command <code>400 UNKNOWN_COMMAND</code> (was a 500)</td><td>ADMIN, TELLER</td></tr>
+<tr><td>GET</td><td>/api/v1/centers/{id}/groups</td><td><em>Restyle 3a-4a.</em> The center's groups, by name, each with <code>memberCount</code></td><td>ADMIN, TELLER</td></tr>
+<tr><td>GET</td><td>/api/v1/centers/{id}/members</td><td><em>Restyle 3a-4a.</em> The active members of every group in the center — group by group, then by name: <code>{ customerId, customerNumber, customerName, groupId, groupName, joinedDate }</code></td><td>ADMIN, TELLER</td></tr>
 <tr><td>DELETE</td><td>/api/v1/centers/{id}</td><td>Delete a center</td><td>ADMIN</td></tr>
 </table>
 
@@ -2663,10 +2665,11 @@ difference = actual_cash - closing_balance</pre>
 <table>
 <tr><th>Method</th><th>Path</th><th>Description</th><th>Role</th></tr>
 <tr><td>POST</td><td>/api/v1/groups</td><td>Create a group (optionally linked to a center)</td><td>ADMIN, TELLER</td></tr>
-<tr><td>GET</td><td>/api/v1/groups</td><td>List groups (filter by <code>officeId</code>)</td><td>ADMIN, TELLER</td></tr>
+<tr><td>GET</td><td>/api/v1/groups</td><td>List groups (filter by <code>officeId</code>); each carries <code>memberCount</code> (active members)</td><td>ADMIN, TELLER</td></tr>
 <tr><td>GET</td><td>/api/v1/groups/{id}</td><td>Get group details</td><td>ADMIN, TELLER</td></tr>
-<tr><td>POST</td><td>/api/v1/groups/{id}/activate</td><td>Activate a pending group</td><td>ADMIN, TELLER</td></tr>
-<tr><td>POST</td><td>/api/v1/groups/{groupId}/members/{customerId}</td><td>Add customer to group</td><td>ADMIN, TELLER</td></tr>
+<tr><td>POST</td><td>/api/v1/groups/{id}/activate</td><td>Activate a pending group; any other status <code>409 INVALID_GROUP_STATE</code> (it reset an active group's activation date)</td><td>ADMIN, TELLER</td></tr>
+<tr><td>GET</td><td>/api/v1/groups/{groupId}/members</td><td><em>Restyle 3a-4a.</em> Active members by name: <code>{ customerId, customerNumber, customerName, groupId, groupName, joinedDate }</code> — no other personal data</td><td>ADMIN, TELLER</td></tr>
+<tr><td>POST</td><td>/api/v1/groups/{groupId}/members/{customerId}</td><td>Add customer to group (<code>400 MEMBER_EXISTS</code> when already an active member). A removed member re-joins — it was refused for ever</td><td>ADMIN, TELLER</td></tr>
 <tr><td>DELETE</td><td>/api/v1/groups/{groupId}/members/{customerId}</td><td>Remove customer from group</td><td>ADMIN, TELLER</td></tr>
 <tr><td>POST</td><td>/api/v1/groups/{groupId}/assignstaff?staffId=&lt;uuid&gt;</td><td>Assign a loan officer to the group</td><td>ADMIN</td></tr>
 <tr><td>DELETE</td><td>/api/v1/groups/{groupId}/assignstaff</td><td>Remove the assigned staff from the group</td><td>ADMIN</td></tr>
@@ -2675,9 +2678,9 @@ difference = actual_cash - closing_balance</pre>
 <h3>Collection Sheets &amp; GLIM</h3>
 <table>
 <tr><th>Method</th><th>Path</th><th>Description</th><th>Role</th></tr>
-<tr><td>POST</td><td>/api/v1/collectionsheets</td><td>Generate collection sheet for a group meeting date</td><td>ADMIN, TELLER</td></tr>
-<tr><td>GET</td><td>/api/v1/groups/{groupId}/collectionsheets</td><td>List collection sheets for a group</td><td>ADMIN, TELLER</td></tr>
-<tr><td>GET</td><td>/api/v1/groups/{groupId}/glimaccounts</td><td>List GLIM accounts (individual loan tracking per member)</td><td>ADMIN, TELLER</td></tr>
+<tr><td>POST</td><td>/api/v1/collectionsheets</td><td>Generate a collection sheet — body <code>{ groupId, meetingDate }</code>. One item per member loan (ACTIVE / IN_ARREARS) with something owed by the meeting date: <code>dueAmount</code> = the unpaid part of every instalment due on or before it (<em>restyle 3a-4a:</em> it was the loan's whole outstanding balance), in the loan's <code>currencyCode</code>. Returns <code>{ id, groupId, meetingDate, status, items: [{ customerId, customerName, loanId, loanAccountNumber, currencyCode, dueAmount, collectedAmount, collected }], totals: [{ currencyCode, due, collected }] }</code> — totals one line per currency. <code>400 SHEET_EXISTS</code> for a date that already has one</td><td>ADMIN, TELLER</td></tr>
+<tr><td>GET</td><td>/api/v1/groups/{groupId}/collectionsheets</td><td>The group's collection sheets, latest meeting first, in the same shape</td><td>ADMIN, TELLER</td></tr>
+<tr><td>GET</td><td>/api/v1/groups/{groupId}/glimaccounts</td><td>Each member's share of the group's loans: <code>[{ id, loanId, loanAccountNumber, loanStatus, customerId, customerName, individualAmount, currencyCode }]</code>. <em>Restyle 3a-4a:</em> collection sheets and GLIM returned the entities, with the customer record attached — a 500, and a path for decrypted personal data</td><td>ADMIN, TELLER</td></tr>
 </table>
 <p><strong>Center fields:</strong> <code>name</code>, <code>officeId</code>, <code>staffId</code>, <code>activationDate</code>, <code>meetingDayOfWeek</code> (e.g. <code>MONDAY</code>) — <strong>Group fields:</strong> <code>name</code>, <code>officeId</code>, <code>staffId</code>, <code>centerId</code> (optional), <code>activationDate</code></p>
 </section>
@@ -4002,12 +4005,15 @@ V59 seeds placeholders: stage 1 0–30 days 2%, stage 2 31–90 20%, stage 3 91+
 <tr><td>GET</td><td>/api/v1/centers/{id}</td><td>Get center</td><td>ADMIN, TELLER</td></tr>
 <tr><td>PUT</td><td>/api/v1/centers/{id}</td><td>Update center</td><td>ADMIN, TELLER</td></tr>
 <tr><td>POST</td><td>/api/v1/centers/{id}?command=activate</td><td>Activate center</td><td>ADMIN, TELLER</td></tr>
+<tr><td>GET</td><td>/api/v1/centers/{id}/groups</td><td>Center's groups</td><td>ADMIN, TELLER</td></tr>
+<tr><td>GET</td><td>/api/v1/centers/{id}/members</td><td>Members of a center's groups</td><td>ADMIN, TELLER</td></tr>
 <tr><td>DELETE</td><td>/api/v1/centers/{id}</td><td>Delete center</td><td>ADMIN</td></tr>
 <!-- Groups -->
 <tr><td>POST</td><td>/api/v1/groups</td><td>Create group</td><td>ADMIN, TELLER</td></tr>
 <tr><td>GET</td><td>/api/v1/groups</td><td>List groups</td><td>ADMIN, TELLER</td></tr>
 <tr><td>GET</td><td>/api/v1/groups/{id}</td><td>Get group</td><td>ADMIN, TELLER</td></tr>
 <tr><td>POST</td><td>/api/v1/groups/{id}/activate</td><td>Activate group</td><td>ADMIN, TELLER</td></tr>
+<tr><td>GET</td><td>/api/v1/groups/{groupId}/members</td><td>List members</td><td>ADMIN, TELLER</td></tr>
 <tr><td>POST</td><td>/api/v1/groups/{groupId}/members/{customerId}</td><td>Add member</td><td>ADMIN, TELLER</td></tr>
 <tr><td>DELETE</td><td>/api/v1/groups/{groupId}/members/{customerId}</td><td>Remove member</td><td>ADMIN, TELLER</td></tr>
 <tr><td>POST</td><td>/api/v1/collectionsheets</td><td>Generate collection sheet</td><td>ADMIN, TELLER</td></tr>

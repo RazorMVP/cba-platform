@@ -14,7 +14,11 @@ import java.util.UUID;
 @Getter @Setter @NoArgsConstructor
 public class Center extends AuditableEntity {
 
-    public enum Status { ACTIVE, INACTIVE }
+    /**
+     * The statuses the table allows (V7 CHECK: PENDING, ACTIVE, CLOSED), as for groups. It was ACTIVE / INACTIVE, so a
+     * center created without an activation date (INACTIVE) was refused by the database — a 500 (restyle 3a-4a).
+     */
+    public enum Status { PENDING, ACTIVE, CLOSED }
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)

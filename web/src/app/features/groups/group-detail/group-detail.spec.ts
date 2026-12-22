@@ -3,11 +3,12 @@ import { ActivatedRoute, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { GroupDetailComponent } from './group-detail';
 import {
-  GroupsService, Group, GroupMember, CollectionSheet, GlimAccount,
+  GroupsService, Group, GroupMember, CollectionSheet, GlimShare,
 } from '../groups.service';
+import { groupByLoan } from './group-detail';
 
 type Svc = Record<
-  'getGroup' | 'getGroupMembers' | 'getGlimAccounts' | 'generateCollectionSheet' |
+  'getGroup' | 'getGroupMembers' | 'getGlimShares' | 'generateCollectionSheet' | 'listCollectionSheets' |
   'activateGroup' | 'addMember' | 'removeMember' | 'assignStaff' | 'unassignStaff',
   ReturnType<typeof vi.fn>
 >;
@@ -20,19 +21,23 @@ function group(over: Partial<Group> = {}): Group {
   };
 }
 function member(over: Partial<GroupMember> = {}): GroupMember {
-  return { customerId: 'c1', customerName: 'Jo', accountNo: 'A1', joinedDate: '2026-01-01', ...over };
+  return { customerId: 'c1', customerNumber: 'CUST-1', customerName: 'Jo', groupId: 'g1', groupName: 'Alpha',
+           joinedDate: '2026-01-01', ...over };
 }
 const sheet: CollectionSheet = {
-  id: 's1', groupId: 'g1', meetingDate: '2026-06-01',
+  id: 's1', groupId: 'g1', meetingDate: '2026-06-01', status: 'PENDING',
   items: [
-    { customerId: 'c1', customerName: 'Jo', loanId: 'l1', loanAccountNo: 'LN1', dueAmount: 100, paidAmount: 40, outstanding: 60 },
-    { customerId: 'c2', customerName: 'Al', loanId: 'l2', loanAccountNo: 'LN2', dueAmount: 50, paidAmount: 50, outstanding: 0 },
+    { customerId: 'c1', customerName: 'Jo', loanId: 'l1', loanAccountNumber: 'LN1', currencyCode: 'NGN',
+      dueAmount: 100, collectedAmount: 40, collected: false },
+    { customerId: 'c2', customerName: 'Al', loanId: 'l2', loanAccountNumber: 'LN2', currencyCode: 'NGN',
+      dueAmount: 50, collectedAmount: 50, collected: true },
   ],
-  totalDue: 150, totalCollected: 90,
+  totals: [{ currencyCode: 'NGN', due: 150, collected: 90 }],
 };
-const glim: GlimAccount = {
-  id: 'gl1', groupId: 'g1', accountNo: 'GL1', totalAmount: 500, members: [], status: 'ACTIVE',
-};
+function share(over: Partial<GlimShare> = {}): GlimShare {
+  return { id: 'sh1', loanId: 'l9', loanAccountNumber: 'LN9', loanStatus: 'ACTIVE', customerId: 'c1',
+           customerName: 'Jo', individualAmount: 300, currencyCode: 'NGN', ...over };
+}
 
 describe('GroupDetailComponent', () => {
   let svc: Svc;
@@ -41,8 +46,9 @@ describe('GroupDetailComponent', () => {
     svc = {
       getGroup: vi.fn().mockReturnValue(of(group())),
       getGroupMembers: vi.fn().mockReturnValue(of([member()])),
-      getGlimAccounts: vi.fn().mockReturnValue(of([glim])),
+      getGlimShares: vi.fn().mockReturnValue(of([share(), share({ id: 'sh2', customerId: 'c2', individualAmount: 200 })])),
       generateCollectionSheet: vi.fn().mockReturnValue(of(sheet)),
+      listCollectionSheets: vi.fn().mockReturnValue(of([sheet])),
       activateGroup: vi.fn().mockReturnValue(of(group({ status: 'ACTIVE' }))),
       addMember: vi.fn().mockReturnValue(of(void 0)),
       removeMember: vi.fn().mockReturnValue(of(void 0)),
@@ -85,11 +91,13 @@ describe('GroupDetailComponent', () => {
     it('lazy-loads GLIM accounts only once on first glim tab visit', () => {
       const c = make();
       c.switchTab('glim');
-      expect(svc.getGlimAccounts).toHaveBeenCalledWith('g1');
+      expect(svc.getGlimShares).toHaveBeenCalledWith('g1');
       expect(c.glim).toHaveLength(1);
+      expect(c.glim[0].total).toBe(500);
+      expect(c.glim[0].shares).toHaveLength(2);
       c.switchTab('members');
       c.switchTab('glim');
-      expect(svc.getGlimAccounts).toHaveBeenCalledTimes(1);
+      expect(svc.getGlimShares).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -111,12 +119,28 @@ describe('GroupDetailComponent', () => {
     });
   });
 
-  it('totalDue / totalCollected sum the sheet items', () => {
+  it('a sheet that already exists for the date is loaded and shown (it failed silently)', () => {
+    svc.generateCollectionSheet.mockReturnValue(throwError(() => ({ error: { errors: [{ code: 'SHEET_EXISTS' }] } })));
     const c = make();
-    expect(c.totalDue).toBe(0);
-    c.sheet = sheet;
-    expect(c.totalDue).toBe(150);
-    expect(c.totalCollected).toBe(90);
+    c.sheetDate = '2026-06-01';
+    c.generateSheet();
+    expect(svc.listCollectionSheets).toHaveBeenCalledWith('g1');
+    expect(c.sheet?.id).toBe('s1');
+    expect(c.sheetError).toBe('');
+  });
+
+  it('another refusal is shown in the server\'s words', () => {
+    svc.generateCollectionSheet.mockReturnValue(throwError(() => ({ error: { errors: [{ code: 'X', message: 'Group not found' }] } })));
+    const c = make();
+    c.sheetDate = '2026-06-01';
+    c.generateSheet();
+    expect(c.sheetError).toBe('Group not found');
+    expect(c.sheet).toBeNull();
+  });
+
+  it('groupByLoan builds one card per loan with its total in its currency', () => {
+    const loans = groupByLoan([share(), share({ id: 'sh2', individualAmount: 200 }), share({ id: 'sh3', loanId: 'l8', individualAmount: 50 })]);
+    expect(loans.map(l => [l.loanId, l.total, l.shares.length])).toEqual([['l9', 500, 2], ['l8', 50, 1]]);
   });
 
   it('activateGroup replaces the loaded group', () => {

@@ -4,8 +4,19 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge';
 import {
-  GroupsService, Group, GroupMember, CollectionSheet, GlimAccount,
+  GroupsService, Group, GroupMember, CollectionSheet, GlimShare,
 } from '../groups.service';
+import { MoneyPipe } from '../../../shared/ui/money';
+
+/** A group loan with its members' shares (GLIM), built from the backend's one-row-per-share list. */
+export interface GlimLoan {
+  loanId: string;
+  loanAccountNumber: string | null;
+  loanStatus: string;
+  currencyCode: string | null;
+  total: number;
+  shares: GlimShare[];
+}
 
 type Tab = 'members' | 'collection-sheet' | 'glim' | 'staff';
 
@@ -13,7 +24,7 @@ type Tab = 'members' | 'collection-sheet' | 'glim' | 'staff';
   changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-group-detail',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, StatusBadgeComponent],
+  imports: [CommonModule, FormsModule, RouterLink, StatusBadgeComponent, MoneyPipe],
   templateUrl: './group-detail.html',
   styleUrl: './group-detail.scss',
 })
@@ -24,13 +35,15 @@ export class GroupDetailComponent implements OnInit {
   group:   Group | null           = null;
   members: GroupMember[]          = [];
   sheet:   CollectionSheet | null = null;
-  glim:    GlimAccount[]          = [];
+  glim:    GlimLoan[]             = [];
+  glimLoaded = false;
 
   loading      = true;
   error        = '';
   activeTab:   Tab = 'members';
   sheetDate    = '';
   sheetLoading = false;
+  sheetError   = '';
 
   // ── Add member modal ───────────────────────────────────────────────────────
   addMemberModal = false;
@@ -59,17 +72,33 @@ export class GroupDetailComponent implements OnInit {
   switchTab(tab: Tab): void {
     this.activeTab = tab;
     if (!this.group) return;
-    if (tab === 'glim' && this.glim.length === 0) {
-      this.svc.getGlimAccounts(this.group.id).subscribe({ next: g => this.glim = g });
+    if (tab === 'glim' && !this.glimLoaded) {
+      this.svc.getGlimShares(this.group.id).subscribe({
+        next: rows => { this.glim = groupByLoan(rows); this.glimLoaded = true; },
+      });
     }
   }
 
   generateSheet(): void {
     if (!this.group || !this.sheetDate) return;
+    const groupId = this.group.id;
+    const date = this.sheetDate;
     this.sheetLoading = true;
-    this.svc.generateCollectionSheet(this.group.id, this.sheetDate).subscribe({
+    this.sheetError = '';
+    this.svc.generateCollectionSheet(groupId, date).subscribe({
       next: s => { this.sheet = s; this.sheetLoading = false; },
-      error: () => { this.sheetLoading = false; },
+      error: e => {
+        // A sheet already exists for that meeting: show it rather than nothing (it failed silently before).
+        if (e?.error?.errors?.[0]?.code === 'SHEET_EXISTS') {
+          this.svc.listCollectionSheets(groupId).subscribe({
+            next: sheets => { this.sheet = sheets.find(s => s.meetingDate === date) ?? null; this.sheetLoading = false; },
+            error: () => { this.sheetError = 'Failed to load the collection sheet.'; this.sheetLoading = false; },
+          });
+          return;
+        }
+        this.sheetError = e?.error?.errors?.[0]?.message || 'Failed to generate the collection sheet.';
+        this.sheetLoading = false;
+      },
     });
   }
 
@@ -130,12 +159,26 @@ export class GroupDetailComponent implements OnInit {
     });
   }
 
-  get totalDue(): number      { return this.sheet?.items.reduce((s, i) => s + i.dueAmount, 0) ?? 0; }
-  get totalCollected(): number { return this.sheet?.items.reduce((s, i) => s + i.paidAmount, 0) ?? 0; }
 
   statusVariant(s: string): 'success' | 'warning' | 'neutral' {
     if (s === 'ACTIVE') return 'success';
     if (s === 'PENDING') return 'warning';
     return 'neutral';
   }
+}
+
+/** One card per group loan, its shares by member name; totals in the loan's own currency. */
+export function groupByLoan(rows: GlimShare[]): GlimLoan[] {
+  const loans = new Map<string, GlimLoan>();
+  for (const r of rows) {
+    let loan = loans.get(r.loanId);
+    if (!loan) {
+      loan = { loanId: r.loanId, loanAccountNumber: r.loanAccountNumber, loanStatus: r.loanStatus,
+               currencyCode: r.currencyCode, total: 0, shares: [] };
+      loans.set(r.loanId, loan);
+    }
+    loan.shares.push(r);
+    loan.total += Number(r.individualAmount);
+  }
+  return [...loans.values()];
 }

@@ -1,0 +1,18 @@
+{
+  "data": {
+    "id": "9a000000-0000-4000-8000-000000000001",
+    "name": "Ajegunle Women Traders",
+    "externalId": "GRP-0011",
+    "centerId": "9a100000-0000-4000-8000-000000000001",
+    "centerName": "Ajegunle Center",
+    "officeId": "0f000000-0000-4000-8000-000000000002",
+    "officeName": "Lagos Island",
+    "staffId": "5a000000-0000-4000-8000-000000000002",
+    "staffName": "Amaka Okafor",
+    "status": "ACTIVE",
+    "activationDate": "2025-03-04",
+    "memberCount": 5
+  },
+  "meta": {},
+  "errors": []
+}

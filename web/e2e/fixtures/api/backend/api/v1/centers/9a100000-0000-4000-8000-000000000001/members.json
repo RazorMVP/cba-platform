@@ -1,0 +1,46 @@
+{
+  "data": [
+    {
+      "customerId": "c1000000-0000-4000-8000-000000000001",
+      "customerNumber": "CUST-000101",
+      "customerName": "Adaeze Okonkwo",
+      "groupId": "9a000000-0000-4000-8000-000000000001",
+      "groupName": "Ajegunle Women Traders",
+      "joinedDate": "2025-03-04"
+    },
+    {
+      "customerId": "c1000000-0000-4000-8000-000000000003",
+      "customerNumber": "CUST-000103",
+      "customerName": "Babatunde Adeyemi",
+      "groupId": "9a000000-0000-4000-8000-000000000001",
+      "groupName": "Ajegunle Women Traders",
+      "joinedDate": "2026-02-10"
+    },
+    {
+      "customerId": "c1000000-0000-4000-8000-000000000002",
+      "customerNumber": "CUST-000102",
+      "customerName": "Chiamaka Eze",
+      "groupId": "9a000000-0000-4000-8000-000000000001",
+      "groupName": "Ajegunle Women Traders",
+      "joinedDate": "2025-03-04"
+    },
+    {
+      "customerId": "c1000000-0000-4000-8000-000000000004",
+      "customerNumber": "CUST-000104",
+      "customerName": "Funmilayo Balogun",
+      "groupId": "9a000000-0000-4000-8000-000000000001",
+      "groupName": "Ajegunle Women Traders",
+      "joinedDate": "2025-06-18"
+    },
+    {
+      "customerId": "c1000000-0000-4000-8000-000000000006",
+      "customerNumber": "CUST-000106",
+      "customerName": "Ngozi Obi",
+      "groupId": "9a000000-0000-4000-8000-000000000001",
+      "groupName": "Ajegunle Women Traders",
+      "joinedDate": "2025-11-02"
+    }
+  ],
+  "meta": {},
+  "errors": []
+}

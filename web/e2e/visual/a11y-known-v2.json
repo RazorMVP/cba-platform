@@ -52,10 +52,13 @@
     "select-name | .card:nth-child(1) > .form-field:nth-child(2) > select",
     "select-name | .form-row > .form-field:nth-child(2) > select"
   ],
+  "center-detail": [],
+  "centers": [],
   "charges": [
     "color-contrast | .penalty-chip",
     "select-name | select"
   ],
+  "consent-detail": [],
   "customer-detail": [],
   "customer-new": [],
   "customers-list": [],
@@ -63,6 +66,7 @@
   "deposit-product-recurring": [],
   "deposit-product-term": [],
   "gl-accounts": [],
+  "group-detail": [],
   "groups": [],
   "journal-entries": [
     "color-contrast | .entry-group:nth-child(1) > table > tbody > .ledger-row--credit.ledger-row > .amount--credit.amount-col",

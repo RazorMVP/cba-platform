@@ -1,0 +1,58 @@
+{
+  "data": [
+    {
+      "id": "9a100000-0000-4000-8000-000000000001",
+      "name": "Ajegunle Center",
+      "externalId": "CTR-001",
+      "status": "ACTIVE",
+      "officeId": "0f000000-0000-4000-8000-000000000002",
+      "officeName": "Lagos Island",
+      "staffId": "5a000000-0000-4000-8000-000000000002",
+      "staffName": "Amaka Okafor",
+      "activationDate": "2025-02-11",
+      "meetingDayOfWeek": "TUESDAY",
+      "groupCount": 2
+    },
+    {
+      "id": "9a100000-0000-4000-8000-000000000002",
+      "name": "Oshodi Center",
+      "externalId": "CTR-002",
+      "status": "ACTIVE",
+      "officeId": "0f000000-0000-4000-8000-000000000003",
+      "officeName": "Ikeja",
+      "staffId": "5a000000-0000-4000-8000-000000000003",
+      "staffName": "Ngozi Eze",
+      "activationDate": "2025-06-30",
+      "meetingDayOfWeek": "THURSDAY",
+      "groupCount": 1
+    },
+    {
+      "id": "9a100000-0000-4000-8000-000000000003",
+      "name": "Nyanya Center",
+      "externalId": "CTR-003",
+      "status": "ACTIVE",
+      "officeId": "0f000000-0000-4000-8000-000000000004",
+      "officeName": "Abuja",
+      "staffId": null,
+      "staffName": null,
+      "activationDate": "2025-09-01",
+      "meetingDayOfWeek": null,
+      "groupCount": 1
+    },
+    {
+      "id": "9a100000-0000-4000-8000-000000000004",
+      "name": "Rumuokoro Center",
+      "externalId": null,
+      "status": "PENDING",
+      "officeId": "0f000000-0000-4000-8000-000000000005",
+      "officeName": "Port Harcourt",
+      "staffId": null,
+      "staffName": null,
+      "activationDate": null,
+      "meetingDayOfWeek": null,
+      "groupCount": 0
+    }
+  ],
+  "meta": {},
+  "errors": []
+}

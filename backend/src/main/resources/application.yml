@@ -93,6 +93,13 @@ app:
   # and the days of date filters. A deployment setting (read before the first connection); changing it needs a restart.
   bank:
     time-zone: ${BANK_TIME_ZONE:Africa/Lagos}
+  # Recurring-deposit instalment reminders (deposit open items N1a): 08:00 bank time, not in the 23:55 CoB —
+  # a reminder at midnight is a complaint. "-" switches the schedule off (the manual run still works).
+  reminders:
+    instalment-cron: ${INSTALMENT_REMINDER_CRON:0 0 8 * * *}
+  # Sender address of customer email (templates, reminders).
+  notifications:
+    from: ${NOTIFICATIONS_FROM:noreply@cba.com}
   # Report SQL sandbox (backlog 10): runs as this read-only role; the password is set on the role at startup.
   # Unset → reports answer 503 REPORTING_NOT_CONFIGURED. Never commit a real value.
   reports:
@@ -402,6 +409,8 @@ spring:
     type: simple
 
 app:
+  reminders:
+    instalment-cron: "-"   # tests run reminders through the endpoint, on a fixed clock
   auth-bypass: true   # DevAuthBypassFilter — injects fake ADMIN auth; no Keycloak needed
   reports:
     max-rows: 50

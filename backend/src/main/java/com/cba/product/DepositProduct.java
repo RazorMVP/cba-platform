@@ -119,6 +119,10 @@ public class DepositProduct extends AuditableEntity {
     @Column(name = "recurring_frequency_type", length = 10)
     private LockInFrequencyType recurringFrequencyType;
 
+    /** Days before an instalment falls due that its reminder goes out (deposit open items N1a); null = none. */
+    @Column(name = "instalment_reminder_days")
+    private Integer instalmentReminderDays;
+
     // ── Interest payout (FIXED_DEPOSIT products, deposit open items P1a) ──
     // What a deposit may choose; AT_MATURITY always. Stored by name (V84, varchar[]).
 

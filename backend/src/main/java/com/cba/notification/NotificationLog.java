@@ -41,4 +41,15 @@ public class NotificationLog {
 
     @Column(nullable = false)
     private OffsetDateTime sentAt = OffsetDateTime.now();
+
+    /** The account the message is about, when it is about one (deposit open items N). */
+    @Column(name = "account_id")
+    private UUID accountId;
+
+    /**
+     * What makes a message "the same one again" (account + due date + kind + channel). Set on SENT and SKIPPED
+     * rows only — unique (V86) — so a rerun never sends twice and a FAILED send is tried again.
+     */
+    @Column(name = "dedup_key", length = 200)
+    private String dedupKey;
 }

@@ -13,7 +13,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -25,6 +24,7 @@ public class NotificationController {
 
     private final NotificationTemplateRepository templateRepository;
     private final NotificationLogRepository logRepository;
+    private final NotificationDispatchService dispatchService;
 
     // ── Template management ───────────────────────────────────────────────────
 
@@ -91,22 +91,12 @@ public class NotificationController {
 
     @PostMapping("/test")
     @PreAuthorize("hasRole('ADMIN')")
-    @Operation(summary = "Send a test notification using a template (logs the attempt)")
+    @Operation(summary = "Send a test notification: the template filled with sample values, sent to the given "
+            + "email address or phone number through the configured mail server or SMS provider; the attempt is logged "
+            + "with the recipient masked")
     public ResponseEntity<ApiResponse<NotificationLog>> sendTest(@RequestBody TestRequest req) {
         NotificationTemplate t = findTemplateOrThrow(req.templateId());
-
-        NotificationLog log = new NotificationLog();
-        log.setTemplateId(t.getId());
-        log.setEventType(t.getEventType());
-        log.setDeliveryMethod(t.getDeliveryMethod());
-        log.setRecipientRef(mask(req.recipientRef(), t.getDeliveryMethod()));
-        log.setSentAt(OffsetDateTime.now());
-
-        // In production, this is where SMTP/SMS gateway is called.
-        // For dev, we log the attempt as SENT (MailHog catches the email).
-        log.setStatus(NotificationLog.Status.SENT);
-
-        return ResponseEntity.ok(ApiResponse.ok(logRepository.save(log)));
+        return ResponseEntity.ok(ApiResponse.ok(dispatchService.sendTest(t, req.recipientRef())));
     }
 
     // ── Delivery history ──────────────────────────────────────────────────────
@@ -139,20 +129,11 @@ public class NotificationController {
     }
 
     private void applyRequest(NotificationTemplate t, TemplateRequest req) {
+        TemplateRenderer.requireKnown(req.subject(), req.body());
         t.setName(req.name());
         t.setEventType(req.eventType());
         t.setDeliveryMethod(req.deliveryMethod());
         t.setSubject(req.subject());
         t.setBody(req.body());
-    }
-
-    /** Masks email to a***@domain.com or phone to ****NNNN for logging. */
-    private String mask(String ref, NotificationTemplate.DeliveryMethod method) {
-        if (ref == null) return null;
-        if (method == NotificationTemplate.DeliveryMethod.EMAIL) {
-            int at = ref.indexOf('@');
-            return at > 1 ? ref.charAt(0) + "***" + ref.substring(at) : "***";
-        }
-        return ref.length() > 4 ? "****" + ref.substring(ref.length() - 4) : "****";
     }
 }

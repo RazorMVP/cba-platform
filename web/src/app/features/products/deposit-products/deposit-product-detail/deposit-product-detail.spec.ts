@@ -330,6 +330,20 @@ describe('DepositProductDetailComponent', () => {
       expect(text).toContain('Instalment Amount');
     });
 
+    it('reminders (deposit open items N): kept on an edit, blank sent as 0 (off), shown in words', () => {
+      svc.getDepositProduct.mockReturnValue(of({ ...rd(), instalmentReminderDays: 3 }));
+      const c = make('d1');
+      expect(c.remindersSentence(3)).toBe('3 days before each instalment, and the day after one is missed');
+      expect(c.remindersSentence(1)).toBe('1 day before each instalment, and the day after one is missed');
+      expect(c.remindersSentence(null)).toBe('Off');
+      c.enterEditMode();
+      expect(c.requestBody().instalmentReminderDays).toBe(3);
+      c.form.instalmentReminderDays = null;
+      expect(c.requestBody().instalmentReminderDays).toBe(0);
+      c.form.accountType = 'FIXED_DEPOSIT';
+      expect('instalmentReminderDays' in c.requestBody()).toBe(false);
+    });
+
     it('everyLabel reads as words', () => {
       const c = make('d1');
       expect(c.everyLabel(1, 'MONTHS')).toBe('every month');

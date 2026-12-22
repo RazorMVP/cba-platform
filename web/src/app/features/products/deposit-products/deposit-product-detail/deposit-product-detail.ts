@@ -123,6 +123,7 @@ export class DepositProductDetailComponent implements OnInit {
         recurringFrequency: p.recurringFrequency,
         recurringFrequencyType: p.recurringFrequencyType,
         allowedInterestPayouts: p.allowedInterestPayouts ?? ['AT_MATURITY'],
+        instalmentReminderDays: p.instalmentReminderDays ?? null,
       };
     }
     // A recurring product needs a frequency; monthly is the common one.
@@ -168,8 +169,11 @@ export class DepositProductDetailComponent implements OnInit {
    */
   requestBody(): DepositProductCreateRequest {
     const type = this.form.accountType;
-    if (type === 'RECURRING_DEPOSIT') return this.form;
+    // Reminders (deposit open items N): a blank field is "no reminders" — sent as 0, since a left-out field keeps
+    // the product's setting.
+    if (type === 'RECURRING_DEPOSIT') return { ...this.form, instalmentReminderDays: this.form.instalmentReminderDays || 0 };
     const body = { ...this.form };
+    delete body.instalmentReminderDays;
     for (const field of FREQUENCY_FIELDS) delete body[field];
     if (type !== 'FIXED_DEPOSIT') for (const field of TERM_FIELDS) delete body[field];
     // Periodic payouts are for fixed deposits only (deposit open items P); others leave the field out.
@@ -219,6 +223,12 @@ export class DepositProductDetailComponent implements OnInit {
   }
 
   /** "every month", "every 2 weeks". */
+  /** The product's reminders in words (deposit open items N). */
+  remindersSentence(days: number | null | undefined): string {
+    if (!days) return 'Off';
+    return `${days} ${days === 1 ? 'day' : 'days'} before each instalment, and the day after one is missed`;
+  }
+
   everyLabel(n: number | null | undefined, type: string | null | undefined): string {
     const unit = (type ?? '').toLowerCase().replace(/s$/, '');
     return !n || n === 1 ? `every ${unit}` : `every ${n} ${unit}s`;

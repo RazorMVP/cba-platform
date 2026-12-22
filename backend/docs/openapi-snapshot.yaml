@@ -2620,6 +2620,17 @@ components:
         meta:
           $ref: "#/components/schemas/PageMeta"
       type: "object"
+    ApiResponseRunResult:
+      properties:
+        data:
+          $ref: "#/components/schemas/RunResult"
+        errors:
+          items:
+            $ref: "#/components/schemas/ApiError"
+          type: "array"
+        meta:
+          $ref: "#/components/schemas/PageMeta"
+      type: "object"
     ApiResponseSchedule:
       properties:
         data:
@@ -5225,6 +5236,9 @@ components:
           $ref: "#/components/schemas/GlAccount"
         incomeFromPenaltiesAccount:
           $ref: "#/components/schemas/GlAccount"
+        instalmentReminderDays:
+          format: "int32"
+          type: "integer"
         interestCompounding:
           enum:
           - "DAILY"
@@ -5379,6 +5393,11 @@ components:
         incomeFromPenaltiesAccountId:
           format: "uuid"
           type: "string"
+        instalmentReminderDays:
+          format: "int32"
+          maximum: 30
+          minimum: 0
+          type: "integer"
         interestCompounding:
           enum:
           - "DAILY"
@@ -5552,6 +5571,9 @@ components:
           $ref: "#/components/schemas/GlAccountRef"
         incomeFromPenaltiesAccount:
           $ref: "#/components/schemas/GlAccountRef"
+        instalmentReminderDays:
+          format: "int32"
+          type: "integer"
         interestCompounding:
           enum:
           - "DAILY"
@@ -8035,6 +8057,11 @@ components:
       type: "object"
     NotificationLog:
       properties:
+        accountId:
+          format: "uuid"
+          type: "string"
+        dedupKey:
+          type: "string"
         deliveryMethod:
           enum:
           - "EMAIL"
@@ -10958,6 +10985,33 @@ components:
         message:
           type: "string"
         row:
+          format: "int32"
+          type: "integer"
+      type: "object"
+    RunResult:
+      properties:
+        alreadySent:
+          format: "int32"
+          type: "integer"
+        date:
+          format: "date"
+          type: "string"
+        depositsChecked:
+          format: "int32"
+          type: "integer"
+        failed:
+          format: "int32"
+          type: "integer"
+        instalmentsDue:
+          format: "int32"
+          type: "integer"
+        instalmentsMissed:
+          format: "int32"
+          type: "integer"
+        sent:
+          format: "int32"
+          type: "integer"
+        skipped:
           format: "int32"
           type: "integer"
       type: "object"
@@ -19096,6 +19150,32 @@ paths:
       summary: "Unread notification count for the calling user"
       tags:
       - "In-App Notifications"
+  /api/v1/notifications/instalment-reminders/run:
+    post:
+      description: "Reminds of every instalment falling due between the date and the\
+        \ product's reminder days, and of every instalment missed in the 3 days before\
+        \ it, by the active RD_INSTALMENT_DUE / RD_INSTALMENT_MISSED templates. A\
+        \ message already sent or skipped is never sent again, so a rerun is safe.\
+        \ date defaults to today and can't be in the future. 409 REMINDERS_RUNNING\
+        \ while another run is sending."
+      operationId: "run"
+      parameters:
+      - in: "query"
+        name: "date"
+        required: false
+        schema:
+          format: "date"
+          type: "string"
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseRunResult"
+          description: "OK"
+      summary: "Send recurring-deposit instalment reminders now"
+      tags:
+      - "Notifications"
   /api/v1/notifications/push:
     post:
       description: "Fans out to all active devices of the target user via the active\
@@ -19235,7 +19315,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiResponseNotificationLog"
           description: "OK"
-      summary: "Send a test notification using a template (logs the attempt)"
+      summary: "Send a test notification: the template filled with sample values,\
+        \ sent to the given email address or phone number through the configured mail\
+        \ server or SMS provider; the attempt is logged with the recipient masked"
       tags:
       - "Notifications"
   /api/v1/offices:

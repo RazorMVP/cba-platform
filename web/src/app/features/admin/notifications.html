@@ -176,7 +176,9 @@
           <label class="form-label">Body <span class="required">*</span></label>
           <textarea class="form-input form-input--textarea" rows="6"
                     [(ngModel)]="form.body"
-                    placeholder="Template body. Use {customerName}, {accountNumber}, {amount} as placeholders."></textarea>
+                    placeholder="Template body, e.g. Dear {{ '{{' }}customerName{{ '}}' }}, …"
+                    aria-describedby="tpl-placeholders"></textarea>
+          <p id="tpl-placeholders" class="form-hint">Placeholders: {{ placeholders }}.</p>
         </div>
         @if (modalError) { <div class="modal__error">{{ modalError }}</div> }
       </div>
@@ -209,10 +211,15 @@
         </div>
         @if (testError) { <div class="modal__error">{{ testError }}</div> }
         @if (testResult) {
-          <div class="modal__success">
-            Sent successfully — status: <strong>{{ testResult.status }}</strong>
-            @if (testResult.recipientRef) { &nbsp;to <strong>{{ testResult.recipientRef }}</strong> }
-          </div>
+          @if (testResult.status === 'SENT') {
+            <div class="modal__success" role="status">
+              Sent@if (testResult.recipientRef) { &nbsp;to <strong>{{ testResult.recipientRef }}</strong> }, with sample values.
+            </div>
+          } @else {
+            <div class="modal__error" role="status">
+              Not sent: {{ testResult.errorMessage || testResult.status }}
+            </div>
+          }
         }
       </div>
       <div class="modal__footer">

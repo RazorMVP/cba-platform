@@ -422,7 +422,8 @@ class ProductServiceTest {
             null,
             null, null, null, null, null, null, null,
             null, null,
-            payouts
+            payouts,
+            null
         );
     }
 }

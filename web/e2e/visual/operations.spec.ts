@@ -359,6 +359,55 @@ test.describe('term deposit (GL PR 3d)', () => {
 });
 
 /**
+ * Deposit open items P-2 — a fixed deposit that pays its interest monthly to the customer's savings account
+ * (0123456781): 251,506.84 paid out by 15 November, and a pre-closure quote that takes back what was paid above the
+ * penal rate. The instruction body is checked byte for byte.
+ */
+const MONTHLY_DEPOSIT = 'a1000000-0000-4000-8000-0000000000f3';
+
+test.describe('term deposit paying interest monthly (deposit open items P-2)', () => {
+  test('the Term card counts only what is still owed, and shows the payout', async ({ page }, info) => {
+    await openScreen(page, `/operations/accounts/${MONTHLY_DEPOSIT}`, theme(info));
+    const card = page.locator('.term-card');
+    // 299,178.08 accrued, 251,506.84 paid out.
+    await expect(card).toContainText('NGN 47,671.24');
+    await expect(card).toContainText('Monthly to 0123456781');
+    await expect(card).toContainText('NGN 251,506.84');
+    await expect(card).toContainText('Dec 15, 2026');
+  });
+
+  test('Change instruction sends the payout only when it changes', async ({ page }, info) => {
+    await openScreen(page, `/operations/accounts/${MONTHLY_DEPOSIT}`, theme(info));
+    await page.getByRole('button', { name: 'Change instruction' }).click();
+    const dialog = page.getByRole('dialog', { name: 'At maturity' });
+    await dialog.getByRole('combobox', { name: 'Pay interest' }).click();
+    await page.getByRole('option', { name: 'Every 3 months' }).click();
+    await expectRequest(
+      page, 'PUT', `/api/v1/accounts/${MONTHLY_DEPOSIT}/term/maturity-instruction`,
+      () => dialog.getByRole('button', { name: 'Save' }).click(),
+      { maturityInstruction: 'HOLD', interestPayout: 'QUARTERLY', interestPayoutAccountId: SAVINGS },
+      { exact: true },
+    );
+  });
+
+  test('Close early shows what was already paid out and the tax given back; no accessibility findings', async ({ page }, info) => {
+    await openScreen(page, `/operations/accounts/${MONTHLY_DEPOSIT}`, theme(info));
+    await page.locator('.acct-header__actions').getByRole('button', { name: 'Close early' }).click();
+    const dialog = page.getByRole('alertdialog', { name: 'Close term deposit early' });
+    await expect(dialog).toContainText('Already paid out');
+    await expect(dialog).toContainText('NGN 82.20');
+    await expect(dialog).toContainText('NGN 4,999,260.29');
+    await expect(page).toHaveScreenshot('account-term-monthly-preclose-dialog.png');
+    const results = await new AxeBuilder({ page })
+      .include('.cdk-overlay-container')
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
+  });
+});
+
+
+/**
  * GL posting PR 3e-2 — a recurring deposit (0123456791): NGN 50,000 a month for 12 months from 15 Aug 2026,
  * three paid, November's missed, December's due on the suite's day. Money screen: the body is checked byte for byte.
  */

@@ -1,3 +1,4 @@
+import type { InterestPayout } from '../operations/accounts/account.service';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ApiService } from '../../core/api/api.service';
@@ -187,6 +188,8 @@ export interface DepositProduct {
   // fields above apply too, min/maxDepositAmount being the instalment range.
   recurringFrequency?: number | null;
   recurringFrequencyType?: string | null;
+  /** FIXED_DEPOSIT products (deposit open items P): what a deposit may choose; AT_MATURITY always. */
+  allowedInterestPayouts?: InterestPayout[] | null;
 }
 
 export interface DepositProductCreateRequest {
@@ -230,6 +233,11 @@ export interface DepositProductCreateRequest {
   /** RECURRING_DEPOSIT only, and required there (RECURRING_FREQUENCY_REQUIRED; DAYS, WEEKS or MONTHS). */
   recurringFrequency?: number | null;
   recurringFrequencyType?: string | null;
+  /**
+   * FIXED_DEPOSIT only (deposit open items P): AT_MATURITY is always included. Left out of an update, the product
+   * keeps its choices; MONTHLY / QUARTERLY on another type → PAYOUT_ONLY_FOR_FIXED_DEPOSIT.
+   */
+  allowedInterestPayouts?: InterestPayout[] | null;
 }
 
 // ── Share Product ─────────────────────────────────────────────────────────────

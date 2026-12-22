@@ -4,6 +4,7 @@ import { RouterLink, ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { StatusBadgeComponent } from '../../../../shared/components/status-badge/status-badge';
 import { ProductService, DepositProduct, DepositProductCreateRequest } from '../../product.service';
+import type { InterestPayout } from '../../../operations/accounts/account.service';
 import { MoneyPipe } from '../../../../shared/ui/money';
 import { BankCurrencyService } from '../../../../core/currency/bank-currency.service';
 
@@ -120,6 +121,7 @@ export class DepositProductDetailComponent implements OnInit {
         preClosureRateReduction: p.preClosureRateReduction,
         recurringFrequency: p.recurringFrequency,
         recurringFrequencyType: p.recurringFrequencyType,
+        allowedInterestPayouts: p.allowedInterestPayouts ?? ['AT_MATURITY'],
       };
     }
     // A recurring product needs a frequency; monthly is the common one.
@@ -169,8 +171,38 @@ export class DepositProductDetailComponent implements OnInit {
     const body = { ...this.form };
     for (const field of FREQUENCY_FIELDS) delete body[field];
     if (type !== 'FIXED_DEPOSIT') for (const field of TERM_FIELDS) delete body[field];
+    // Periodic payouts are for fixed deposits only (deposit open items P); others leave the field out.
+    if (type !== 'FIXED_DEPOSIT') delete body.allowedInterestPayouts;
     return body;
   }
+
+  /** Whether the product offers {@code payout} (deposit open items P-2); at maturity always. */
+  offersPayout(payout: InterestPayout): boolean {
+    return payout === 'AT_MATURITY' || (this.form?.allowedInterestPayouts ?? []).includes(payout);
+  }
+
+  togglePayout(payout: InterestPayout, offered: boolean): void {
+    const now = new Set<InterestPayout>(this.form.allowedInterestPayouts ?? []);
+    if (offered) now.add(payout); else now.delete(payout);
+    now.add('AT_MATURITY'); // always offered, whatever was toggled
+    this.form.allowedInterestPayouts = (['AT_MATURITY', 'MONTHLY', 'QUARTERLY'] as InterestPayout[]).filter(p => now.has(p));
+  }
+
+  /** "At maturity, monthly or every 3 months". */
+  payoutsLabel(payouts: InterestPayout[] | null | undefined): string {
+    const words = (payouts?.length ? payouts : ['AT_MATURITY' as InterestPayout]).map(p => this.payoutWords[p]);
+    return words.length === 1 ? words[0] : words.slice(0, -1).join(', ') + ' or ' + words[words.length - 1];
+  }
+
+  /** As {@link payoutsLabel}, with a capital first letter: "At maturity, monthly or every 3 months". */
+  payoutsSentence(payouts: InterestPayout[] | null | undefined): string {
+    const words = this.payoutsLabel(payouts);
+    return words.charAt(0).toUpperCase() + words.slice(1);
+  }
+
+  readonly payoutWords: Record<InterestPayout, string> = {
+    AT_MATURITY: 'at maturity', MONTHLY: 'monthly', QUARTERLY: 'every 3 months',
+  };
 
   private get shownType(): string | undefined {
     return this.editMode ? this.form?.accountType : this.product?.accountType;

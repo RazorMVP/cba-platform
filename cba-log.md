@@ -57,6 +57,34 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 144) — 2026-12-21
+**Deposit open items P-2 — periodic interest payouts on screen; the Term card stops counting interest already paid out as owed.**
+
+Plan `docs/plans/2026-12-21-deposit-open-items.md` (P-2; user: "go P-2"). Screens for #402: a fixed deposit can be opened paying interest monthly or every 3 months, the payout can be changed, and early closure shows interest taken back.
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `account.service.ts` | `InterestPayout`; `AccountTerm` + `interestPayout`, `interestPayoutAccountId`, `interestPaid`, `interestPaidThrough`, `nextInterestPayoutDate`; `interestOwed(term)`; open + instruction requests carry the payout; `PreclosureQuote` + `interestAlreadyPaid`, `interestRecovered`, `withholdingTaxRefunded`; `termError` for `PAYOUT_NOT_ALLOWED`, `PAYOUT_ACCOUNT_REQUIRED`, `INVALID_PAYOUT_ACCOUNT` |
+| `product.service.ts` | `allowedInterestPayouts` on the product and its request (`import type` — no runtime cycle) |
+| `account-detail` | New Account: "Pay interest" (the product's choices; shown only when it offers more than at maturity) + "Interest paid to"; a periodic choice needs the account; at maturity sends nothing new. Term card: **Interest owed = accrued − paid out**; Interest paid / Paid out / Next payout rows for a periodic deposit. Change instruction: "Pay interest" + account (`instructionProduct` loaded on open; the deposit's current payout stays a choice even if the product dropped it); `instructionBody` sends the payout only when it changed. Close early: "Already paid out", "Tax given back", and a sentence on the recovery in place of "The principal is always paid in full". `isCredit`: `WITHHOLDING_TAX_REFUND` in, `TERM_INTEREST_RECOVERY` out |
+| `deposit-product-detail` | "Interest Paid" row (sentence case); Term section "Interest can be paid" checkboxes (at maturity always, disabled); `togglePayout` re-adds at maturity whatever is unticked; only FIXED_DEPOSIT sends `allowedInterestPayouts` |
+| Specs | account-detail +7, deposit-product-detail +2; the instruction test's form gains the payout fields (bodies unchanged) |
+| Visual | Commit A (`2aedc84`): route `account-term-deposit-monthly`, fixture `accounts/…f3` (NGN 5,000,000 at 12 %, 251,506.84 paid out by 15 Nov) + its quote (recovery: 821.91 back, 82.20 tax back, payout 4,999,260.29), product fixture offers all payouts; baselines on unchanged code (Term card showed 299,178.08 owed). Commit B: 3 tests — Term card figures, the payout change `PUT` body byte for byte, the pre-close dialog shot + axe on the overlay; changed shots: the monthly route, `deposit-product-term` (v1, v2) |
+| a11y | known lists: the new route (same findings as `account-term-deposit`); `deposit-product-term` + `.detail-row:nth-child(4) > .detail-key` (the Term card's new row, the same v1 contrast finding as rows 1–3). The UPDATE_A11Y run also dropped one entry each from three unrelated screens — not committed (outside this change) |
+
+#### Key Patterns / Decisions
+- **Interest owed is accrued − paid out everywhere the screen reads it** (`interestOwed`); a deposit that pays monthly would otherwise show a year's interest as owed.
+- **Bodies stay what they were unless the user changed the new thing:** opening at maturity, and an instruction change that leaves the payout alone, send exactly the pre-P bodies (the 3d exact-body tests still pass untouched).
+- **At maturity can't be removed from a product** — the backend adds it anyway; the screen now agrees (a unit test caught the toggle dropping it).
+
+#### Build Verification
+- `ng test` **1397/1397**; lint unchanged (7 errors, 57 warnings); production build; change-detection check; tokens/colour ratchet (1,739, none added).
+- Visual: full suite **256/256** in Docker (amd64), v1 + v2.
+
+#### Gate
+- API surface unchanged — verified via gate grep; no api-reference/postman edits owed (no Java changed; the screens use #402's documented fields).
+
 ### Session 125 (cont. 143) — 2026-12-21
 **Deposit open items P — a term deposit's interest can be paid out monthly or quarterly, net of withholding tax; pre-closure takes back interest paid above the penal rate.**
 

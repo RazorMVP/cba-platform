@@ -144,6 +144,13 @@
   input[type=checkbox] { accent-color: var(--cba-color-primary-800); width: 15px; height: 15px; }
 }
 
+// ── Interest payout choices (deposit open items P-2) ────────────────────────────
+.payout-choices {
+  border: 0; padding: 0; margin: var(--cba-space-5) 0 0;
+  display: flex; flex-direction: column; gap: var(--cba-space-2);
+  legend { margin-bottom: var(--cba-space-2); }
+}
+
 // ── Modal ─────────────────────────────────────────────────────────────────────
 .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.4); display: flex; align-items: center; justify-content: center; z-index: 1000; }
 .modal {

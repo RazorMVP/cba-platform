@@ -13,7 +13,7 @@ import { MoneyPipe } from '../../../../shared/ui/money';
 import {
   AccountService, Account, Transaction, AccountCreateRequest, AccountHold, AccountHoldRequest, DepositProductSummary,
   InstalmentSchedule, InstalmentStatus, InterestCalculation, MaturityInstruction, PreclosureQuote, TermUnit, termError,
-  interestError, POSTING_PERIOD_NAMES,
+  interestError, POSTING_PERIOD_NAMES, InterestPayout, AccountTerm, MaturityInstructionRequest, interestOwed,
 } from '../account.service';
 import { ProductService, DepositProduct } from '../../../products/product.service';
 import { TellerService, Teller, TellerSession } from '../../teller/teller.service';
@@ -36,6 +36,9 @@ const RECURRING_INSTRUCTIONS: readonly MaturityInstruction[] = ['HOLD', 'TRANSFE
 const CREDIT_TYPES = new Set([
   'DEPOSIT', 'TRANSFER_CREDIT', 'LOAN_DISBURSEMENT', 'INTEREST_CREDIT', 'CARD_REFUND', 'PREPAID_CARD_UNLOAD',
   'TERM_INTEREST_CREDIT',
+  // Pre-closure of a deposit that paid interest out (deposit open items P): the tax on interest taken back is returned.
+  // TERM_INTEREST_RECOVERY, the interest taken back, is a debit like every type not listed here.
+  'WITHHOLDING_TAX_REFUND',
   // Written only by ExternalPaymentOutcomeService: a returned or failed external payment credited back to the
   // source account. Internal payment reversals post TRANSFER_CREDIT / TRANSFER_DEBIT instead.
   'REVERSAL',
@@ -92,7 +95,7 @@ export class AccountDetailComponent implements OnInit {
   saveError = '';
   newForm: AccountCreateRequest = {
     customerId: '', productId: '', accountType: 'SAVINGS',
-    depositPeriodType: 'MONTHS', maturityInstruction: 'HOLD',
+    depositPeriodType: 'MONTHS', maturityInstruction: 'HOLD', interestPayout: 'AT_MATURITY',
   };
   /** The chosen FIXED_DEPOSIT / RECURRING_DEPOSIT product, for its term, amount and frequency. */
   selectedProduct: DepositProduct | null = null;
@@ -111,8 +114,12 @@ export class AccountDetailComponent implements OnInit {
   tellerSessions: TellerSession[] = [];
   tellerSessionId = '';
   // Change the maturity instruction
-  instructionForm: { maturityInstruction: MaturityInstruction; maturityTargetAccountId: string } =
-    { maturityInstruction: 'HOLD', maturityTargetAccountId: '' };
+  instructionForm: {
+    maturityInstruction: MaturityInstruction; maturityTargetAccountId: string;
+    interestPayout: InterestPayout; interestPayoutAccountId: string;
+  } = { maturityInstruction: 'HOLD', maturityTargetAccountId: '', interestPayout: 'AT_MATURITY', interestPayoutAccountId: '' };
+  /** The deposit's product, for the payouts it offers (deposit open items P-2); loaded with the instruction dialog. */
+  instructionProduct: DepositProduct | null = null;
   // Pay an instalment (GL PR 3e-2); the source fields are the funding dialog's
   instalmentPayAmount: number | null = null;
   // Close early
@@ -130,6 +137,11 @@ export class AccountDetailComponent implements OnInit {
     RENEW_PRINCIPAL: 'Renew the principal, pay the interest out',
     RENEW_PRINCIPAL_AND_INTEREST: 'Renew principal and interest',
   };
+  readonly payoutLabels: Record<InterestPayout, string> = {
+    AT_MATURITY: 'At maturity', MONTHLY: 'Monthly', QUARTERLY: 'Every 3 months',
+  };
+  /** Interest still owed on a term: accrued less what periodic payouts paid out. */
+  readonly interestOwed = interestOwed;
 
   // Open-account template (product dropdown)
   templateProducts: DepositProductSummary[] = [];
@@ -245,6 +257,8 @@ export class AccountDetailComponent implements OnInit {
       if (!this.instructionsFor(product.accountType).includes(this.newForm.maturityInstruction!)) {
         this.newForm.maturityInstruction = 'HOLD';
       }
+      this.newForm.interestPayout = 'AT_MATURITY';
+      this.newForm.interestPayoutAccountId = '';
       this.productSvc.getDepositProduct(product.id).subscribe({ next: p => { this.selectedProduct = p; } });
     }
   }
@@ -284,8 +298,25 @@ export class AccountDetailComponent implements OnInit {
       if (f.maturityInstruction !== 'HOLD' && f.maturityTargetAccountId) {
         body.maturityTargetAccountId = f.maturityTargetAccountId;
       }
+      // Deposit open items P: only a periodic payout is sent — at maturity stays the body it was before P.
+      if (f.accountType === 'FIXED_DEPOSIT' && this.isPeriodic(f.interestPayout)) {
+        body.interestPayout = f.interestPayout;
+        body.interestPayoutAccountId = f.interestPayoutAccountId;
+      }
     }
     return body;
+  }
+
+  isPeriodic(payout: InterestPayout | null | undefined): boolean {
+    return payout === 'MONTHLY' || payout === 'QUARTERLY';
+  }
+
+  /** The payouts a fixed deposit on {@code product} may choose: at maturity always; a recurring deposit none other. */
+  payoutChoices(product: DepositProduct | null, accountType: string | null | undefined): InterestPayout[] {
+    if (accountType !== 'FIXED_DEPOSIT') return ['AT_MATURITY'];
+    const allowed = product?.allowedInterestPayouts ?? [];
+    return (['AT_MATURITY', 'MONTHLY', 'QUARTERLY'] as InterestPayout[])
+      .filter(p => p === 'AT_MATURITY' || allowed.includes(p));
   }
 
   get termFieldsReady(): boolean {
@@ -293,6 +324,7 @@ export class AccountDetailComponent implements OnInit {
     if (!this.isTermType(f.accountType)) return true;
     const amount = f.accountType === 'RECURRING_DEPOSIT' ? f.instalmentAmount : f.depositAmount;
     if (!amount || amount <= 0 || !f.depositPeriod || f.depositPeriod <= 0) return false;
+    if (f.accountType === 'FIXED_DEPOSIT' && this.isPeriodic(f.interestPayout) && !f.interestPayoutAccountId) return false;
     return !this.needsTarget(f.maturityInstruction) || !!f.maturityTargetAccountId;
   }
 
@@ -787,7 +819,17 @@ export class AccountDetailComponent implements OnInit {
     }
     if (dialog === 'instruction') {
       const t = this.account.term!;
-      this.instructionForm = { maturityInstruction: t.maturityInstruction, maturityTargetAccountId: t.maturityTargetAccountId ?? '' };
+      this.instructionForm = {
+        maturityInstruction: t.maturityInstruction, maturityTargetAccountId: t.maturityTargetAccountId ?? '',
+        interestPayout: t.interestPayout ?? 'AT_MATURITY', interestPayoutAccountId: t.interestPayoutAccountId ?? '',
+      };
+      this.instructionProduct = null;
+      if (this.account.accountType === 'FIXED_DEPOSIT') {
+        this.productSvc.getDepositProduct(this.account.productId).subscribe({
+          next: p => { this.instructionProduct = p; },
+          error: () => { this.instructionProduct = null; },
+        });
+      }
     }
     if (dialog === 'preclose') {
       this.quote = null;
@@ -872,17 +914,41 @@ export class AccountDetailComponent implements OnInit {
 
   get instructionReady(): boolean {
     const f = this.instructionForm;
+    if (this.isPeriodic(f.interestPayout) && !f.interestPayoutAccountId) return false;
     return !this.needsTarget(f.maturityInstruction) || !!f.maturityTargetAccountId;
+  }
+
+  /** The instruction dialog's payout choices: the product's, and always the deposit's current one. */
+  instructionPayoutChoices(term: AccountTerm): InterestPayout[] {
+    const choices = this.payoutChoices(this.instructionProduct, this.account?.accountType);
+    const current = term.interestPayout ?? 'AT_MATURITY';
+    return choices.includes(current) ? choices : [...choices, current];
+  }
+
+  /**
+   * The instruction dialog's body. The payout is sent only when it changed (deposit open items P-2): the backend keeps
+   * it when left out, so an instruction change alone stays the body it was before P.
+   */
+  instructionBody(term: AccountTerm): MaturityInstructionRequest {
+    const f = this.instructionForm;
+    const body: MaturityInstructionRequest = f.maturityInstruction !== 'HOLD' && f.maturityTargetAccountId
+      ? { maturityInstruction: f.maturityInstruction, maturityTargetAccountId: f.maturityTargetAccountId }
+      : { maturityInstruction: f.maturityInstruction };
+    const accountNow = this.isPeriodic(f.interestPayout) ? f.interestPayoutAccountId : '';
+    const changed = f.interestPayout !== (term.interestPayout ?? 'AT_MATURITY')
+      || accountNow !== (term.interestPayoutAccountId ?? '');
+    if (changed) {
+      body.interestPayout = f.interestPayout;
+      if (accountNow) body.interestPayoutAccountId = accountNow;
+    }
+    return body;
   }
 
   doChangeInstruction(): void {
     if (!this.account || !this.instructionReady) return;
     this.termWorking = true;
     this.termErrorText = '';
-    const f = this.instructionForm;
-    const body = f.maturityInstruction !== 'HOLD' && f.maturityTargetAccountId
-      ? { maturityInstruction: f.maturityInstruction, maturityTargetAccountId: f.maturityTargetAccountId }
-      : { maturityInstruction: f.maturityInstruction };
+    const body = this.instructionBody(this.account.term!);
     this.svc.changeMaturityInstruction(this.account.id, body).subscribe({
       next: a => { this.account = a; this.termWorking = false; this.termDialog = null; },
       error: err => { this.termErrorText = termError(err, 'The instruction could not be changed.'); this.termWorking = false; },

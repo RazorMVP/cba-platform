@@ -29,7 +29,12 @@
     "maxDepositTermType": "MONTHS",
     "minDepositAmount": 100000,
     "maxDepositAmount": null,
-    "preClosureRateReduction": 2
+    "preClosureRateReduction": 2,
+    "allowedInterestPayouts": [
+      "AT_MATURITY",
+      "MONTHLY",
+      "QUARTERLY"
+    ]
   },
   "meta": {},
   "errors": []

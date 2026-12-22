@@ -194,6 +194,12 @@
                 } @else { Any }
               </span>
             </div>
+            @if (!isRecurring) {
+              <div class="detail-row">
+                <span class="detail-key">Interest Paid</span>
+                <span class="detail-val">{{ payoutsSentence(product.allowedInterestPayouts) }}</span>
+              </div>
+            }
             <div class="detail-row">
               <span class="detail-key">Early Closure</span>
               <span class="detail-val">
@@ -545,8 +551,25 @@
           </div>
           <p class="form-hint">
             Closing early pays interest for the days held at the booked rate less this reduction (never below 0%).
-            The principal is always paid in full.
+            The principal is paid in full, less any interest already paid out above that rate.
           </p>
+          @if (!isRecurring) {
+            <fieldset class="payout-choices">
+              <legend class="form-label">Interest can be paid</legend>
+              <label class="override-toggle">
+                <input type="checkbox" checked disabled /> At maturity (always)
+              </label>
+              <label class="override-toggle">
+                <input type="checkbox" [checked]="offersPayout('MONTHLY')" (change)="togglePayout('MONTHLY', $any($event.target).checked)" />
+                Monthly
+              </label>
+              <label class="override-toggle">
+                <input type="checkbox" [checked]="offersPayout('QUARTERLY')" (change)="togglePayout('QUARTERLY', $any($event.target).checked)" />
+                Every 3 months
+              </label>
+              <p class="form-hint">A deposit that chooses monthly or every 3 months is paid its interest on each anniversary of its start date, to another account of the customer, net of withholding tax.</p>
+            </fieldset>
+          }
         </div>
       </div>
     }

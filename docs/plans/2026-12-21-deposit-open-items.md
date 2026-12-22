@@ -1,6 +1,6 @@
 # Deposit open items: WHT on savings interest, periodic interest payout, rate charts, instalment reminders
 
-> **Status:** approved 2026-12-21 (all decisions as recommended — W1a–W5a, P1a–P3a, R1a–R2a, N1a–N2a, S1a). **W merged** (#400); **W-2 merged** (#401); **P in review** (#402). User: "deal with all the open items recorded along the way", then option 1: "Do the 4 items now, building their screens with the shared building blocks; then resume at 3a-4."
+> **Status:** approved 2026-12-21 (all decisions as recommended — W1a–W5a, P1a–P3a, R1a–R2a, N1a–N2a, S1a). **W merged** (#400); **W-2 merged** (#401); **P merged** (#402); **P-2 in review** (#403). User: "deal with all the open items recorded along the way", then option 1: "Do the 4 items now, building their screens with the shared building blocks; then resume at 3a-4."
 > After approval: copy to `docs/plans/2026-12-21-deposit-open-items.md`, commit it with the first PR, add a README row. The same PR corrects the stale status lines in the two restyle plans: 3a-3b merged #375; the parent plan still says "3a-2 in review".
 
 ## Context

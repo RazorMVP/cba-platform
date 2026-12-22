@@ -57,6 +57,34 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 149) — 2026-12-22
+**Restyle 3a-4b: groups, centers and consents on the shared building blocks.** User: "Do 1, then 2, then 3" (this is 2; 1 was #407, 3 is plan G.1). Plan `docs/plans/2026-12-16-restyle-phase-3-screens.md`, "3a-4b as built".
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `web/src/app/features/groups/groups-list.*`, `centers-list.*` | `app-data-grid` over the whole list, Material search + status select, create `app-dialog` (office `app-combobox`, activation date `app-date-input`, backend reason on refusal); routes `loadComponent` |
+| `web/src/app/features/groups/group-detail/*` | `aria-pressed` tabs; Add Member = customer combobox searched on the server (was a pasted UUID); Assign Staff = combobox of the office's active staff (was a pasted UUID); meeting date `app-date-input`; activate / remove / staff failures shown |
+| `web/src/app/features/groups/center-detail/*` | group detail's layout and stylesheet (`styleUrl`), group names are links; own `.scss` deleted |
+| `web/src/app/features/open-banking/open-banking-list.*` | `app-data-grid` with `pageSource`; type `aria-pressed` buttons, status `mat-select`; type badges `app-status-badge`; scopes one line; route `loadComponent` |
+| `web/src/app/features/open-banking/consent-detail/*` | Revoke `alertdialog` with a Material reason field; amount through `money`; type badge `app-status-badge` |
+| `web/src/app/shared/ui/combobox/*` | NEW `serverSearch` + `(searchText)`: options shown as the server returns them; "no match" only after typing |
+| `web/src/app/shared/ui/data-grid/columns.ts`, `data-grid.scss` | NEW `col.count` (right-aligned whole number, header on the right); `.cba-cell--num` also `text-align: right` (plain-text cells aren't flex) |
+| `web/e2e/visual/groups.spec.ts` (NEW), `routes.ts`, fixtures, baselines, known lists | commit A: 4 routes + fixtures + baselines on unchanged code, New Group / New Center / Revoke bodies `exact`; commit B: Add Member, Assign Staff, Generate, Enter opens a group, dialog axe |
+
+#### Key Patterns / Decisions
+- **Commit A before commit B** (rule 1): the three bodies pinned on unchanged code pass unchanged after the conversion. An office-picker helper drives the native `<select>` (A) and the combobox (B), so one test serves both.
+- **Customers need a server search, not a list.** They are paged and their names are only searchable through the blind index. `app-combobox` `serverSearch` emits each keystroke on `(searchText)` (the screen debounces 250 ms and asks `GET /customers?search=`, from 2 letters) and shows the options **as returned**: a browser filter would undo the server's accent folding (`adebayo` ↔ `Adébáyọ̀`). Named `searchText` because `search` is a DOM event (`@angular-eslint/no-output-native`).
+- **Grid rule:** groups and centers are whole lists (`[rows]`, client-side), consents page on the server (`[pageSource]`; a filter change hands over a new function, which restarts at page 1). Detail-tab tables stay `.data-table`.
+- **Found in the screenshots — the consents grid didn't fit 1440 px in v1:** eight columns, the Status badge cut, the scope chips wrapped and clipped by the row height. **The Scopes column is gone from the list** (the Type badge says what kind of access it is; the full scope list is on the consent page); Consent ID is 160 px (AG Grid rendered it 20 px wider than the 140 set, which pushed the row past the card), Status 230 px (v1's upper-case "AWAITING AUTHORISATION").
+- **Found in the screenshots — every money column in every grid was left-aligned under a right-aligned header.** `.cba-cell--num` set only `justify-content: flex-end`, which does nothing on a plain-text cell; the header class (`row-reverse`) did work. Now also `text-align: right`. Pixel changes outside the six screens, all this one fix: `accounts-list`, `loans-list`, `loans-list-sheet` (the grid behind the sheet only — the sheet itself is unchanged, checked by a thresholded diff), `deposit-product-term` (rate chart bands). NEW `col.count` for whole numbers (members, groups).
+- **Silent failures fixed:** activate (group, center), remove member, assign / remove staff showed nothing when refused.
+
+#### Build Verification
+- Web: `ng test` 1422/1422; lint unchanged (7 errors, 55 warnings — 2 fewer); build initial 488.24 kB; `check:change-detection` OK; `tokens:check` + colour ratchet **1,739 → 1,585** (the six screens at 0).
+- Visual (Docker amd64, 302/302): the six routes' screenshots changed, plus the four with money columns (alignment fix above); body tests green on A and B; a11y known v1 for the six routes **157 → 91**, v2 **1 → 0** (`select-name` gone).
+- API surface unchanged — verified via gate grep; no api-reference/postman edits owed.
+
 ### Session 125 (cont. 148) — 2026-12-22
 **A group can be edited: `PUT /api/v1/groups/{id}`.** User: "Do 1, then 2, then 3" (1 = this; 2 = restyle 3a-4b; 3 = plan G.1, group collections and GLIM).
 

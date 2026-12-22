@@ -1,98 +1,74 @@
 <div class="page">
+
   <div class="page-header">
-    <div class="page-header__title">
-      <span class="material-icons">open_in_new</span>
-      Open Banking Consents
+    <div>
+      <h1 class="page-title">Open Banking Consents</h1>
+      <p class="page-subtitle">
+        @if (pageInfo) { {{ pageInfo.total | number }} consent{{ pageInfo.total === 1 ? '' : 's' }} } @else { &nbsp; }
+      </p>
     </div>
   </div>
 
-  <div class="filter-bar">
-    <div class="type-tabs">
+  <div class="toolbar">
+    <div class="type-tabs" role="group" aria-label="Consent type">
       @for (t of types; track t) {
-        <button class="type-tab" [class.type-tab--active]="typeFilter === t"
-          (click)="setType(t)">{{ t || 'All Types' }}</button>
+        <button type="button" class="type-tab" [class.type-tab--active]="typeFilter === t"
+                [attr.aria-pressed]="typeFilter === t" (click)="setType(t)">{{ t || 'All types' }}</button>
       }
     </div>
+    <mat-form-field class="status-field">
+      <mat-label>Status</mat-label>
+      <mat-select [(ngModel)]="statusFilter" (ngModelChange)="reload()">
+        @for (s of statuses; track s) {
+          <mat-option [value]="s">{{ statusLabel(s) }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
     @if (tppClientId) {
-      <span class="scope-chip">TPP {{ tppClientId }}
-        <button class="chip-clear" (click)="clearTpp()" aria-label="Clear TPP filter">×</button></span>
+      <span class="scope-filter">TPP {{ tppClientId }}
+        <button type="button" class="scope-filter__clear" (click)="clearTpp()" aria-label="Clear the TPP filter">
+          <span class="material-icons" aria-hidden="true">close</span>
+        </button>
+      </span>
     }
     @if (customerId) {
-      <span class="scope-chip">Customer {{ customerId }}
-        <button class="chip-clear" (click)="clearCustomer()" aria-label="Clear customer filter">×</button></span>
+      <span class="scope-filter">Customer {{ customerId }}
+        <button type="button" class="scope-filter__clear" (click)="clearCustomer()" aria-label="Clear the customer filter">
+          <span class="material-icons" aria-hidden="true">close</span>
+        </button>
+      </span>
     }
-    <select class="status-select" [(ngModel)]="statusFilter" (ngModelChange)="setStatus()">
-      @for (s of statuses; track s) {
-        <option [value]="s">{{ s || 'All Statuses' }}</option>
-      }
-    </select>
   </div>
 
   <div class="card">
-    @if (loading) {
-      <div class="skeleton-card">
-        @for (i of [1,2,3,4]; track i) { <div class="skeleton skeleton--row"></div> }
-      </div>
-    } @else if (error) {
-      <div class="empty-state">
-        <span class="material-icons">error_outline</span><p>{{ error }}</p>
-      </div>
-    } @else if (consents.length === 0) {
-      <div class="empty-state">
-        <span class="material-icons">open_in_new</span>
-        <p>No consents match the selected filters.</p>
-      </div>
-    } @else {
-      <table class="data-table">
-        <thead>
-          <tr>
-            <th>Consent ID</th>
-            <th>Customer</th>
-            <th>TPP</th>
-            <th>Type</th>
-            <th>Scopes</th>
-            <th>Expires</th>
-            <th>Status</th>
-            <th class="action-cell"></th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (c of consents; track c.consentId) {
-            <tr class="table-row" [routerLink]="[c.consentId]">
-              <td class="mono muted small">{{ c.consentId }}</td>
-              <td><strong>{{ c.customerName || c.customerId }}</strong></td>
-              <td class="muted">{{ c.tppName || c.tppClientId }}</td>
-              <td>
-                <span class="type-badge type-badge--{{ c.consentType.toLowerCase() }}">{{ c.consentType }}</span>
-              </td>
-              <td>
-                <div class="scope-list">
-                  @for (s of c.scopes; track s) {
-                    <span class="scope-chip">{{ s }}</span>
-                  }
-                </div>
-              </td>
-              <td class="muted small">{{ c.expiryDate ? (c.expiryDate | date:'medium') : '—' }}</td>
-              <td>
-                <app-status-badge [label]="c.status" [variant]="statusVariant(c.status)"></app-status-badge>
-              </td>
-              <td class="action-cell">
-                <span class="material-icons arrow-icon">chevron_right</span>
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
-      <div class="table-footer">
-        {{ totalElements }} consent(s)
-        @if (totalPages > 1) {
-          <span class="pager">
-            <button class="btn-secondary" (click)="prevPage()" [disabled]="page === 0">Previous</button>
-            Page {{ page + 1 }} of {{ totalPages }}
-            <button class="btn-secondary" (click)="nextPage()" [disabled]="page + 1 >= totalPages">Next</button>
-          </span>
-        }
-      </div>
-    }
+    <app-data-grid
+      label="Open Banking consents"
+      [columns]="columns"
+      [pageSource]="source"
+      [rowId]="rowId"
+      emptyIcon="open_in_new"
+      emptyText="No consents match the selected filters."
+      errorText="Failed to load consents."
+      (rowActivated)="open($event)"
+      (pageChange)="pageInfo = $event"
+    />
   </div>
+
 </div>
+
+<!-- Grid cells (outside any @if, so they exist when the columns are built). -->
+<ng-template #customerCell let-row>
+  <span class="consent-customer cell-clip">{{ row.customerName || row.customerId }}</span>
+</ng-template>
+<ng-template #tppCell let-row>
+  <span class="consent-tpp cell-clip">{{ row.tppName || row.tppClientId }}</span>
+</ng-template>
+<ng-template #typeCell let-row>
+  <app-status-badge [variant]="typeVariant(row.consentType)" [label]="row.consentType" />
+</ng-template>
+<ng-template #statusCell let-row>
+  <app-status-badge [variant]="statusVariant(row.status)" [label]="statusLabel(row.status)" />
+</ng-template>
+<ng-template #openCell>
+  <span class="material-icons open-cue" aria-hidden="true">chevron_right</span>
+</ng-template>

@@ -85,9 +85,7 @@
   ],
   "loan-products": [],
   "loans-list": [],
-  "open-banking-consents": [
-    "select-name | select"
-  ],
+  "open-banking-consents": [],
   "payments-list": [],
   "reports-cob": [],
   "reports-list": [

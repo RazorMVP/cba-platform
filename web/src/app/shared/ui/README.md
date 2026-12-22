@@ -9,7 +9,7 @@ Plan: `docs/plans/2026-12-15-restyle-phase-2-primitives.md`.
 | Data grid (`app-data-grid`) | `data-grid/` | Audit Log | 2a |
 | Side sheet + dialog (`app-sheet`, `app-dialog`) | `overlay/` | Audit Log detail, Users create/delete | 2b |
 | Form fields, select, date input (`app-date-input`) | `form-field/` | Audit Log filters | 2c |
-| Combobox (`app-combobox`) | `combobox/` | Accounting Rules GL pickers | 2d |
+| Combobox (`app-combobox`) | `combobox/` | Accounting Rules GL pickers; group member / staff / office (3a-4b, `serverSearch`) | 2d |
 | Avatar (`app-avatar`) | `avatar/` | Dashboard KYC queue, Customers list | 3a-1 |
 
 ## Avatar
@@ -46,6 +46,7 @@ ngOnInit() {
   this.columns = [
     col.text<Loan>('loanAccountNumber', 'Loan', { cellClass: 'mono' }),
     col.money<Loan>('outstandingBalance', 'Outstanding', { currency: r => r.currencyCode }),
+    col.count<Group>('memberCount', 'Members'), // a whole number, right-aligned (3a-4b)
     col.date<Loan>('disbursedOn', 'Disbursed', { sortable: true }),
     col.status<Loan>('status', 'Status', s => (s === 'ACTIVE' ? 'success' : 'neutral')),
     col.template<Loan>('actions', 'Actions', this.actionsCell, { width: 96, hideHeader: true }),
@@ -212,6 +213,20 @@ this.glOptions = accounts.map(a => ({ value: a.id, code: a.glCode, label: a.name
 - The whole Material field is inside the component (as `app-date-input`), so it takes the
   screen's `provideFormFieldDefaults()` look without the screen importing Material.
 - Inside a dialog: use `app-dialog`. The list opens in the same CDK overlay stack, above it.
+- **`serverSearch`** (restyle 3a-4b) — for lists the server must search: customers are paged and
+  their names are a blind-index search. Each keystroke goes out on `(searchText)`; debounce it in
+  the screen, ask the server, and put the answer in `options`. The options are shown **as given**
+  (not filtered again here — the server matches `adebayo` to `Adébáyọ̀`, a browser filter would
+  not), and "no match" appears only once something is typed. Picking works as above.
+
+  ```html
+  <app-combobox label="Customer" required serverSearch [options]="customerOptions"
+                (searchText)="searchCustomers($event)" [(ngModel)]="newCustomerId" />
+  ```
+  ```ts
+  this.query.pipe(debounceTime(250), distinctUntilChanged(),
+    switchMap(q => q.length < 2 ? of([]) : this.customers.list(0, 20, q).pipe(map(toOptions))))
+  ```
 
 **Why `mat-autocomplete`, not `@angular/aria`'s combobox (2d decision).** The plan's default was
 Aria. It can do this, but:

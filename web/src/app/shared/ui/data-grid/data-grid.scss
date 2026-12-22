@@ -48,6 +48,7 @@
   // Amounts: right-aligned, tabular figures, header label on the right too.
   .cba-cell--num {
     justify-content: flex-end;
+    text-align: right; // plain-text cells aren't flex containers (col.count)
     font-variant-numeric: tabular-nums;
   }
   .cba-header--num .ag-header-cell-label {

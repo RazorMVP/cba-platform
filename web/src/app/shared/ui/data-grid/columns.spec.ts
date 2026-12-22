@@ -18,6 +18,7 @@ describe('col helpers', () => {
       col.text<Row>('name', 'Name'),
       col.date<Row>('at', 'At'),
       col.money<Row>('amount', 'Amount'),
+      col.count<Row>('amount', 'Count'),
       col.status<Row>('status', 'Status', () => 'success'),
       col.template<Row>('x', 'X', tpl),
     ];
@@ -69,5 +70,14 @@ describe('col helpers', () => {
     expect(c.cellClass).toEqual(['cba-cell--num']);
     expect(c.headerClass).toBe('cba-header--num');
     expect(format(col.money<Row>('amount', 'Rate', { decimals: 4 }), 0.1)).toBe('0.1000');
+  });
+
+  it('count: right-aligned with its header on the right, value untouched', () => {
+    const c = col.count<Row>('amount', 'Members', { sortable: true, cellClass: 'x' });
+    expect(c.field).toBe('amount');
+    expect(c.valueFormatter).toBeUndefined();
+    expect(c.cellClass).toEqual(['cba-cell--num', 'x']);
+    expect(c.headerClass).toBe('cba-header--num');
+    expect(c.sortable).toBe(true);
   });
 });

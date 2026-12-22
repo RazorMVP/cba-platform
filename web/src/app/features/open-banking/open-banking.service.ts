@@ -33,6 +33,27 @@ export interface Consent {
   consumedAt: string | null;
 }
 
+/** A consent's type is a category, not a state (restyle rule 7): one neutral-ish colour each. */
+export function consentTypeVariant(t: ConsentType): 'info' | 'primary' | 'neutral' {
+  return t === 'AISP' ? 'info' : t === 'PISP' ? 'primary' : 'neutral';
+}
+
+export function consentStatusVariant(s: ConsentStatus): 'warning' | 'success' | 'info' | 'neutral' {
+  switch (s) {
+    case 'AWAITING_AUTHORISATION': return 'warning';
+    case 'AUTHORISED': return 'success';
+    case 'CONSUMED': return 'info';
+    default: return 'neutral';
+  }
+}
+
+/** "AWAITING_AUTHORISATION" → "Awaiting authorisation". */
+export function consentStatusLabel(s: ConsentStatus | ''): string {
+  if (!s) return 'All statuses';
+  const words = s.toLowerCase().split('_').join(' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 export interface ConsentFilters {
   type?: ConsentType;
   status?: ConsentStatus;

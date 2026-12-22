@@ -9,6 +9,20 @@ import { ApiService } from '../../core/api/api.service';
 /** Groups and centers share the table's statuses (V7: PENDING, ACTIVE, CLOSED). */
 export type GroupStatus = 'PENDING' | 'ACTIVE' | 'CLOSED';
 
+/** "PENDING" → "Pending" (group, center and loan statuses). */
+export function statusLabel(status: string | null | undefined): string {
+  if (!status) return '—';
+  const words = status.toLowerCase().split('_').join(' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** Badge colour: active is good, pending needs action, anything else (closed, matured) is neutral. */
+export function statusVariant(status: string | null | undefined): 'success' | 'warning' | 'neutral' {
+  if (status === 'ACTIVE') return 'success';
+  if (status === 'PENDING') return 'warning';
+  return 'neutral';
+}
+
 export interface GroupMember {
   customerId: string;
   customerNumber: string | null;

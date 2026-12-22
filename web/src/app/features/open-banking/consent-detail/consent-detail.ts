@@ -3,24 +3,40 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
 import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge';
-import { OpenBankingService, Consent, ConsentStatus } from '../open-banking.service';
+import { provideFormFieldDefaults } from '../../../shared/ui/form-field';
+import { DialogComponent } from '../../../shared/ui/overlay';
+import { MoneyPipe } from '../../../shared/ui/money';
+import {
+  OpenBankingService, Consent, consentTypeVariant, consentStatusVariant, consentStatusLabel,
+} from '../open-banking.service';
 
 /**
- * Staff view of one consent. Authorising is the customer's own step (not offered here); staff can
- * revoke an active consent on the customer's behalf, with a reason that is audited.
+ * Staff view of one consent (restyle 3a-4b). Authorising is the customer's own step (not offered
+ * here); staff can revoke an active consent on the customer's behalf, with a reason that is
+ * recorded (`DecisionReasonService`). Revoke is an `alertdialog`.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-consent-detail',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, StatusBadgeComponent],
+  imports: [
+    CommonModule, FormsModule, RouterLink, MatFormFieldModule, MatInputModule,
+    StatusBadgeComponent, DialogComponent, MoneyPipe,
+  ],
+  providers: [provideFormFieldDefaults()],
   templateUrl: './consent-detail.html',
   styleUrl: './consent-detail.scss',
 })
 export class ConsentDetailComponent implements OnInit {
   private readonly svc   = inject(OpenBankingService);
   private readonly route = inject(ActivatedRoute);
+
+  readonly typeVariant = consentTypeVariant;
+  readonly statusVariant = consentStatusVariant;
+  readonly statusLabel = consentStatusLabel;
 
   consent:  Consent | null = null;
   loading   = true;
@@ -58,14 +74,5 @@ export class ConsentDetailComponent implements OnInit {
         this.working = false;
       },
     });
-  }
-
-  statusVariant(s: ConsentStatus): 'warning' | 'success' | 'info' | 'neutral' {
-    switch (s) {
-      case 'AWAITING_AUTHORISATION': return 'warning';
-      case 'AUTHORISED': return 'success';
-      case 'CONSUMED': return 'info';
-      default: return 'neutral';
-    }
   }
 }

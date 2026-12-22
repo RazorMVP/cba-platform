@@ -107,4 +107,57 @@ describe('ComboboxComponent', () => {
     await fixture.whenStable();
     expect(input.value).toBe('');
   });
+
+  describe('serverSearch', () => {
+    @Component({
+      changeDetection: ChangeDetectionStrategy.Eager,
+      standalone: true,
+      imports: [FormsModule, ComboboxComponent],
+      template: `<app-combobox label="Customer" serverSearch noMatchText="No matching customer" [options]="options"
+                               (searchText)="typed.push($event)" [(ngModel)]="value" />`,
+    })
+    class ServerHost {
+      options: ComboOption[] = [];
+      value: string | null = null;
+      typed: string[] = [];
+    }
+
+    async function serverSetup() {
+      TestBed.configureTestingModule({ imports: [ServerHost] });
+      const fixture = TestBed.createComponent(ServerHost);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const input = (fixture.nativeElement as HTMLElement).querySelector('input')!;
+      const overlay = TestBed.inject(OverlayContainer).getContainerElement();
+      const settle = async () => { fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges(); };
+      const options = () =>
+        Array.from(overlay.querySelectorAll<HTMLElement>('mat-option')).map(o => o.textContent!.replace(/\s+/g, ' ').trim());
+      return { fixture, host: fixture.componentInstance, input, settle, options };
+    }
+
+    it('sends what is typed and shows the answer as given, without filtering it again', async () => {
+      const { fixture, host, input, settle, options } = await serverSetup();
+      input.focus();
+      input.value = 'adebayo';
+      input.dispatchEvent(new Event('input'));
+      await settle();
+      expect(host.typed).toEqual(['adebayo']);
+      expect(options()).toEqual(['No matching customer']); // nothing back yet
+
+      // The server matched an accented name the browser filter would not.
+      host.options = [{ value: 'c1', code: 'CUST-000101', label: 'Adébáyọ̀ Okafor' }];
+      await settle();
+      expect(options()).toEqual(['CUST-000101 Adébáyọ̀ Okafor']);
+      expect(host.value).toBeNull(); // typing never sets a value
+      fixture.destroy();
+    });
+
+    it('shows no "no match" line before anything is typed', async () => {
+      const { input, settle, options } = await serverSetup();
+      input.focus();
+      input.dispatchEvent(new Event('focusin'));
+      await settle();
+      expect(options()).toEqual([]);
+    });
+  });
 });

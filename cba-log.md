@@ -105,7 +105,7 @@ Why: GLIM could never have a row — `glim_accounts` modelled one "parent group 
 #### Build Verification
 - Backend: `-Pfull-integration` **1389/1389**; JaCoCo coverage met; SpotBugs 0. OpenAPI snapshot: `groupId` on `Loan`, `LoanApplicationRequest`, `LoanResponse`, `groupName` on `LoanResponse`, the `customerId` query parameter.
 - Web: `ng test` 1427/1427; lint unchanged (7 errors, 55 warnings); build OK; `check:change-detection` OK; colour ratchet 1,585 (none added).
-- Visual: see the PR (Docker amd64).
+- Visual (Docker amd64): full suite **310/310** (302 + the `loan-new` route ×2 projects, the Group Loans tab ×2, the filled New Loan ×2, the route's a11y ×2).
 - Gate grep: `@RequestParam UUID customerId` on `GET /api/v1/groups` → api-reference, matrix and Postman updated.
 
 ### Session 125 (cont. 149) — 2026-12-22

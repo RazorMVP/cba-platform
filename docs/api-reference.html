@@ -2667,7 +2667,7 @@ difference = actual_cash - closing_balance</pre>
 <tr><td>POST</td><td>/api/v1/groups</td><td>Create a group (optionally linked to a center)</td><td>ADMIN, TELLER</td></tr>
 <tr><td>GET</td><td>/api/v1/groups</td><td>List groups (filter by <code>officeId</code>); each carries <code>memberCount</code> (active members)</td><td>ADMIN, TELLER</td></tr>
 <tr><td>GET</td><td>/api/v1/groups/{id}</td><td>Get group details</td><td>ADMIN, TELLER</td></tr>
-<tr><td>PUT</td><td>/api/v1/groups/{id}</td><td><em>cont. 148.</em> Edit name, <code>externalId</code>, <code>staffId</code>, <code>centerId</code>, <code>officeId</code> (create's body; every field replaced). Never changes the status. <code>400 ACTIVATION_DATE_NOT_EDITABLE</code> when <code>activationDate</code> differs; <code>409 GROUP_HAS_MEMBERS</code> when the office changes while the group has active members; <code>409 GROUP_CLOSED</code>. Audited before/after. Postman listed it before it existed</td><td>ADMIN, TELLER</td></tr>
+<tr><td>PUT</td><td>/api/v1/groups/{id}</td><td><em>cont. 148.</em> Edit name, <code>externalId</code>, <code>staffId</code>, <code>centerId</code>, <code>officeId</code> (create's body; every field replaced). Never changes the status. <code>400 ACTIVATION_DATE_NOT_EDITABLE</code> when <code>activationDate</code> differs; <code>409 GROUP_HAS_MEMBERS</code> when the office changes while the group has active members; <code>409 GROUP_CLOSED</code>. Changing or clearing <code>staffId</code> needs ADMIN, as <code>/assignstaff</code> does (<code>403 STAFF_CHANGE_REQUIRES_ADMIN</code>; a TELLER sends the current value). Audited before/after. Postman listed it before it existed</td><td>ADMIN, TELLER</td></tr>
 <tr><td>POST</td><td>/api/v1/groups/{id}/activate</td><td>Activate a pending group; any other status <code>409 INVALID_GROUP_STATE</code> (it reset an active group's activation date)</td><td>ADMIN, TELLER</td></tr>
 <tr><td>GET</td><td>/api/v1/groups/{groupId}/members</td><td><em>Restyle 3a-4a.</em> Active members by name: <code>{ customerId, customerNumber, customerName, groupId, groupName, joinedDate }</code> — no other personal data</td><td>ADMIN, TELLER</td></tr>
 <tr><td>POST</td><td>/api/v1/groups/{groupId}/members/{customerId}</td><td>Add customer to group (<code>400 MEMBER_EXISTS</code> when already an active member). A removed member re-joins — it was refused for ever</td><td>ADMIN, TELLER</td></tr>
@@ -4026,7 +4026,7 @@ V59 seeds placeholders: stage 1 0–30 days 2%, stage 2 31–90 20%, stage 3 91+
 <tr><td>POST</td><td>/api/v1/offices</td><td>Create office</td><td>ADMIN</td></tr>
 <tr><td>PUT</td><td>/api/v1/offices/{id}</td><td>Update office</td><td>ADMIN</td></tr>
 <tr><td>GET</td><td>/api/v1/staff</td><td>List staff</td><td>ADMIN</td></tr>
-<tr><td>POST</td><td>/api/v1/staff</td><td>Create staff</td><td>ADMIN</td></tr>
+<tr><td>POST</td><td>/api/v1/staff</td><td>Create staff (a 500 on every call until cont. 148: the generated <code>display_name</code> column was written)</td><td>ADMIN</td></tr>
 <tr><td>PUT</td><td>/api/v1/staff/{id}</td><td>Update staff</td><td>ADMIN</td></tr>
 <tr><td>DELETE</td><td>/api/v1/staff/{id}</td><td>Delete staff</td><td>ADMIN</td></tr>
 <!-- Users & Roles -->

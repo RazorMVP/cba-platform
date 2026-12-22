@@ -192,6 +192,36 @@ class GroupServiceTest {
         }
 
         @Test
+        @DisplayName("updateGroup: changing the staff needs ADMIN (no authentication = not admin)")
+        void updateGroup_staffNeedsAdmin() {
+            when(groupRepository.findById(groupId)).thenReturn(Optional.of(group));
+            assertThatThrownBy(() -> groupService.updateGroup(groupId,
+                    new GroupRequest("x", null, officeId, UUID.randomUUID(), null, null)))
+                .isInstanceOf(CbaException.class).hasMessageContaining("Only an administrator");
+            verify(groupRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("updateGroup: an ADMIN changes the staff")
+        void updateGroup_adminChangesStaff() {
+            UUID staffId = UUID.randomUUID();
+            com.cba.office.Staff staff = new com.cba.office.Staff();
+            staff.setId(staffId);
+            when(groupRepository.findById(groupId)).thenReturn(Optional.of(group));
+            when(staffRepository.findById(staffId)).thenReturn(Optional.of(staff));
+            when(groupRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+            org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(
+                    new org.springframework.security.authentication.UsernamePasswordAuthenticationToken("admin", "n/a",
+                            java.util.List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_ADMIN"))));
+            try {
+                assertThat(groupService.updateGroup(groupId,
+                        new GroupRequest("x", null, officeId, staffId, null, null)).staffId()).isEqualTo(staffId);
+            } finally {
+                org.springframework.security.core.context.SecurityContextHolder.clearContext();
+            }
+        }
+
+        @Test
         @DisplayName("updateGroup refuses a changed activation date and a closed group")
         void updateGroup_refusals() {
             when(groupRepository.findById(groupId)).thenReturn(Optional.of(group));

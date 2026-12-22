@@ -22,7 +22,9 @@ public class Staff extends AuditableEntity {
     @Column(name = "last_name", nullable = false, length = 100)
     private String lastName;
 
-    @Column(name = "display_name", length = 201)
+    /** GENERATED ALWAYS in the database (V6): never written. Writing it made every staff create a 500 (cont. 148);
+     *  {@link #computeDisplayName} only fills it in memory so the response right after save has it. */
+    @Column(name = "display_name", length = 201, insertable = false, updatable = false)
     private String displayName;
 
     @Column(unique = true, length = 150)

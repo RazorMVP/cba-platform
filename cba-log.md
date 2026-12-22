@@ -67,8 +67,9 @@ Why: PR #406 (3a-4a) listed three group gaps under "Not in this PR" without fixi
 |------|--------|
 | `backend/.../group/GroupService.java` | NEW `updateGroup(id, GroupRequest)` + `auditOf(Group)` |
 | `backend/.../group/GroupController.java` | NEW `PUT /api/v1/groups/{id}` (ADMIN, TELLER) |
-| `backend/src/test/.../integration/GroupsIT.java` | NEW `update` test |
-| `backend/src/test/.../group/GroupServiceTest.java` | +3 unit tests |
+| `backend/.../office/Staff.java` | `display_name` no longer written (generated column) |
+| `backend/src/test/.../integration/GroupsIT.java` | NEW `update` and `update_staffNeedsAdmin` tests |
+| `backend/src/test/.../group/GroupServiceTest.java` | +5 unit tests |
 | `backend/docs/openapi-snapshot.yaml` | the new PUT (operationId `updateGroup_1`: the tax module has an `updateGroup`) |
 | `docs/api-reference.html` | groups table + API matrix rows |
 | `docs/cba-postman-collection-v2.json` (+ 2 copies) | "Update group": body fixed (it sent only `name`, which is a 400 since `officeId` is required), description, 200 + 409 examples |
@@ -79,12 +80,14 @@ Why: PR #406 (3a-4a) listed three group gaps under "Not in this PR" without fixi
 - **An edit never changes state.** `activationDate` must be left out or unchanged (`400 ACTIVATION_DATE_NOT_EDITABLE`); a pending group becomes active only through `/activate`. Center update still writes `activationDate` directly. Not changed here; noted for G.1.
 - **The office moves only with no active members** (`409 GROUP_HAS_MEMBERS`): members are customers of an office, so moving them is a transfer (customer `proposeTransfer`), not an edit.
 - **A closed group can't be edited** (`409 GROUP_CLOSED`). Nothing closes a group yet; the test sets it by SQL.
+- **Staff changes need ADMIN** (`403 STAFF_CHANGE_REQUIRES_ADMIN`). Found by the commit security review: `/groups/{id}/assignstaff` is ADMIN only, and the first version of this PUT let a TELLER change or clear the staff, getting around it. A TELLER now sends the current `staffId` (null when there is none); an ADMIN can change it. The check runs in `GroupService` (role read from the security context, as `TillOperator` and `ReportController` do), since a role annotation can't depend on whether a field changed. Tests: `GroupsIT.update_staffNeedsAdmin` (as a TELLER: same staff passes; null and another id refused; the stored staff unchanged) and 2 unit tests.
+- **Also fixed: `POST /api/v1/staff` was a 500 on every call.** `Staff.displayName` mapped `staff.display_name`, which V6 declares `GENERATED ALWAYS AS (first_name || ' ' || last_name) STORED`; Postgres refuses any written value. Tests created staff with SQL (`TillFixture`), so the Staff screen's create had never worked and nothing showed it. The column is now `insertable = false, updatable = false`; `@PrePersist` still fills the field in memory so the create response and audit carry the name. Found when the new IT created its officer through the API.
 - **Audited `UPDATED` with before and after** (`AuditValues`: ids, name, status, dates; no personal data).
 - **No screen change.** Neither the group nor the center screens have an edit form. Adding one is a separate item, not part of the restyle (3a-4b).
 
 #### Build Verification
-- `GroupServiceTest` 23, `CenterServiceTest` 10, `GroupsIT` 6: all pass.
-- `-Pfull-integration`: **1381/1381**, coverage met, SpotBugs 0.
+- `GroupServiceTest` 25, `CenterServiceTest` 10, `OfficeServiceTest` 15, `GroupsIT` 7: all pass.
+- `-Pfull-integration`: **1384/1384**, coverage met, SpotBugs 0.
 - API surface changed: gate grep shows `@PutMapping("/api/v1/groups/{id}")`; api-reference, Postman and the OpenAPI snapshot are updated.
 
 ### Session 125 (cont. 147) — 2026-12-22

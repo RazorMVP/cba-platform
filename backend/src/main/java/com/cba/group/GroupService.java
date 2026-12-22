@@ -22,6 +22,8 @@ import com.cba.office.StaffRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,6 +36,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.UUID;
@@ -133,14 +136,27 @@ public class GroupService {
         }
         group.setName(req.name());
         group.setExternalId(req.externalId());
-        group.setStaff(req.staffId() == null ? null : staffRepository.findById(req.staffId())
-                .orElseThrow(() -> CbaException.notFound("Staff", req.staffId().toString())));
+        UUID currentStaff = group.getStaff() == null ? null : group.getStaff().getId();
+        if (!Objects.equals(currentStaff, req.staffId())) {
+            // /assignstaff is ADMIN-only; this edit must not be a way round it (commit security review).
+            if (!callerIsAdmin()) {
+                throw CbaException.forbidden("STAFF_CHANGE_REQUIRES_ADMIN",
+                        "Only an administrator can change a group's staff; send the current staffId to keep it");
+            }
+            group.setStaff(req.staffId() == null ? null : staffRepository.findById(req.staffId())
+                    .orElseThrow(() -> CbaException.notFound("Staff", req.staffId().toString())));
+        }
         group.setCenter(req.centerId() == null ? null : centerRepository.findById(req.centerId())
                 .orElseThrow(() -> CbaException.notFound("Center", req.centerId().toString())));
 
         Group saved = groupRepository.save(group);
         auditLogService.log("GROUP", id.toString(), "UPDATED", before, auditOf(saved));
         return response(saved);
+    }
+
+    private static boolean callerIsAdmin() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        return auth != null && auth.getAuthorities().stream().anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
     }
 
     private static AuditValues auditOf(Group g) {

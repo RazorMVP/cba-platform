@@ -194,6 +194,10 @@ export interface NotificationLog {
   deliveryMethod: NotificationDeliveryMethod;
   status: NotificationLogStatus;
   sentAt: string;
+  /** Why a FAILED or SKIPPED message wasn't sent (never the address). */
+  errorMessage?: string | null;
+  /** The account a message is about (recurring-deposit reminders, deposit open items N). */
+  accountId?: string | null;
 }
 
 export interface CreateTemplateRequest {

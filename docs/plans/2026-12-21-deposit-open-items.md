@@ -1,6 +1,6 @@
 # Deposit open items: WHT on savings interest, periodic interest payout, rate charts, instalment reminders
 
-> **Status:** approved 2026-12-21 (all decisions as recommended — W1a–W5a, P1a–P3a, R1a–R2a, N1a–N2a, S1a). **W merged** (#400); **W-2 merged** (#401); **P merged** (#402); **P-2 merged** (#403); **R in review**. User: "deal with all the open items recorded along the way", then option 1: "Do the 4 items now, building their screens with the shared building blocks; then resume at 3a-4."
+> **Status:** approved 2026-12-21 (all decisions as recommended — W1a–W5a, P1a–P3a, R1a–R2a, N1a–N2a, S1a). **W merged** (#400); **W-2 merged** (#401); **P merged** (#402); **P-2 merged** (#403); **R merged** (#404); **N in review**. User: "deal with all the open items recorded along the way", then option 1: "Do the 4 items now, building their screens with the shared building blocks; then resume at 3a-4."
 > After approval: copy to `docs/plans/2026-12-21-deposit-open-items.md`, commit it with the first PR, add a README row. The same PR corrects the stale status lines in the two restyle plans: 3a-3b merged #375; the parent plan still says "3a-2 in review".
 
 ## Context
@@ -227,6 +227,13 @@ What the code does today (read 2026-12-21):
 - **Web:**
   - product detail "Reminder (days before)" field;
   - the Notifications admin History tab already lists the log.
+- **As built (differences from the lines above):**
+  - **The manual run is its own endpoint**, `POST /api/v1/notifications/instalment-reminders/run?date=` (ADMIN), not a `CobJobDefinition` entry: that enum is the nightly sequence (declaration order = run order), and this job runs at 08:00. The 08:00 run is `@Scheduled` with the bank's zone; `"-"` switches it off.
+  - **Windows, so a day the job didn't run is caught up:** due = not fully paid and falling due today … today + N days; missed = missed in the last 3 days. The dedup key (account + due date + kind + channel) keeps it to one message per channel.
+  - **A FAILED send keeps no dedup key** and is tried again on the next run while the instalment is in its window; SKIPPED (no email or phone on file) keeps it and isn't.
+  - **One run at a time** through a session advisory lock held on a connection of its own while the messages are sent outside any transaction (two backend pods both fire at 08:00) — `409 REMINDERS_RUNNING`; the unique dedup index is the backstop.
+  - **Frozen or dormant deposits aren't reminded** (they can't take a payment). `instalmentReminderDays` is `0` to switch off, left out = unchanged.
+  - The test endpoint really sends now, with sample values; a failed send's `errorMessage` is the exception type only (the mail exception's text can hold the address).
 
 ## Verification (every PR)
 

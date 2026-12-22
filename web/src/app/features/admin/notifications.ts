@@ -7,6 +7,16 @@ import { NotificationBellService, InAppNotification } from '../../layout/notific
 
 type Tab = 'templates' | 'history' | 'feed';
 
+/** Placeholders the backend fills (deposit open items N); any other name is refused on save. */
+export const TEMPLATE_PLACEHOLDERS =
+  '{{customerName}}, {{accountNumber}}, {{accountType}}, {{amount}}, {{currency}}, {{dueDate}}, {{instalmentNumber}}, {{loanNumber}}';
+
+/** The backend's own words for a refusal (e.g. UNKNOWN_PLACEHOLDER names the bad placeholder), else {@code fallback}. */
+function serverMessage(e: unknown, fallback: string): string {
+  const message = (e as { error?: { errors?: { message?: string }[] } })?.error?.errors?.[0]?.message;
+  return message || fallback;
+}
+
 @Component({
   changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-notifications',
@@ -56,6 +66,7 @@ export class NotificationsComponent implements OnInit {
   testWorking  = false;
   testResult: NotificationLog | null = null;
   testError   = '';
+  readonly placeholders = TEMPLATE_PLACEHOLDERS;
 
   ngOnInit(): void {
     this.loadTemplates();
@@ -116,7 +127,7 @@ export class NotificationsComponent implements OnInit {
 
     req$.subscribe({
       next: () => { this.working = false; this.showModal = false; this.loadTemplates(); },
-      error: () => { this.modalError = 'Save failed.'; this.working = false; },
+      error: e => { this.modalError = serverMessage(e, 'Save failed.'); this.working = false; },
     });
   }
 
@@ -158,7 +169,7 @@ export class NotificationsComponent implements OnInit {
     this.testError   = '';
     this.svc.sendTestNotification(this.testTplId, this.testRecipient).subscribe({
       next: log => { this.testResult = log; this.testWorking = false; },
-      error: ()  => { this.testError = 'Test send failed.'; this.testWorking = false; },
+      error: e  => { this.testError = serverMessage(e, 'Test send failed.'); this.testWorking = false; },
     });
   }
 

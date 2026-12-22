@@ -201,6 +201,8 @@ export interface DepositProduct {
   recurringFrequencyType?: string | null;
   /** FIXED_DEPOSIT products (deposit open items P): what a deposit may choose; AT_MATURITY always. */
   allowedInterestPayouts?: InterestPayout[] | null;
+  /** RECURRING_DEPOSIT products (deposit open items N): days before an instalment the customer is reminded; null = off. */
+  instalmentReminderDays?: number | null;
 }
 
 export interface DepositProductCreateRequest {
@@ -249,6 +251,11 @@ export interface DepositProductCreateRequest {
    * keeps its choices; MONTHLY / QUARTERLY on another type → PAYOUT_ONLY_FOR_FIXED_DEPOSIT.
    */
   allowedInterestPayouts?: InterestPayout[] | null;
+  /**
+   * RECURRING_DEPOSIT only (deposit open items N): 1–30 days before each instalment the customer is reminded; 0 = no
+   * reminders; left out of an update = unchanged. Another type with a value → REMINDER_ONLY_FOR_RECURRING_DEPOSIT.
+   */
+  instalmentReminderDays?: number | null;
 }
 
 // ── Rate charts (deposit open items R) ────────────────────────────────────────

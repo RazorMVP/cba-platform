@@ -221,6 +221,7 @@ public class ProductService {
                 || r.minDepositAmount() != null || r.maxDepositAmount() != null || r.preClosureRateReduction() != null;
         boolean recurring = r.accountType() == DepositAccountType.RECURRING_DEPOSIT;
         applyInterestPayouts(p, r);
+        applyInstalmentReminder(p, r);
         boolean anyFrequencyField = r.recurringFrequency() != null || r.recurringFrequencyType() != null;
         if (!recurring && anyFrequencyField) {
             throw CbaException.badRequest("FREQUENCY_ONLY_FOR_RECURRING_DEPOSIT",
@@ -287,6 +288,25 @@ public class ProductService {
             p.setAllowedInterestPayouts(null);
         } else if (requested != null) {
             p.setAllowedInterestPayouts(requested);
+        }
+    }
+
+    /**
+     * How many days ahead a recurring deposit's customers are reminded of an instalment (deposit open items N1a).
+     * 1–30 sets it, 0 turns reminders off, left out keeps what the product has (a client that doesn't know the field
+     * must not switch reminders off); a product that isn't a recurring deposit has none.
+     */
+    private static void applyInstalmentReminder(DepositProduct p, DepositProductRequest r) {
+        Integer days = r.instalmentReminderDays();
+        boolean recurring = r.accountType() == DepositAccountType.RECURRING_DEPOSIT;
+        if (!recurring) {
+            if (days != null && days > 0) {
+                throw CbaException.badRequest("REMINDER_ONLY_FOR_RECURRING_DEPOSIT",
+                        "Instalment reminders apply to RECURRING_DEPOSIT products only");
+            }
+            p.setInstalmentReminderDays(null);
+        } else if (days != null) {
+            p.setInstalmentReminderDays(days == 0 ? null : days);
         }
     }
 

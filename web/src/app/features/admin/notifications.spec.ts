@@ -112,6 +112,15 @@ describe('NotificationsComponent', () => {
       c.saveTemplate();
       expect(c.modalError).toBe('Save failed.');
     });
+    it("shows the backend's refusal, e.g. an unknown placeholder", () => {
+      svc.createNotificationTemplate.mockReturnValue(throwError(() => ({
+        error: { errors: [{ code: 'UNKNOWN_PLACEHOLDER', message: 'Unknown placeholder {{custmerName}}.' }] },
+      })));
+      const c = make();
+      c.openCreate();
+      c.saveTemplate();
+      expect(c.modalError).toBe('Unknown placeholder {{custmerName}}.');
+    });
   });
 
   it('applyFilter resets histLoaded and reloads', () => {
@@ -143,6 +152,19 @@ describe('NotificationsComponent', () => {
       c.testRecipient = 'jane@x.com';
       c.sendTest();
       expect(c.testError).toBe('Test send failed.');
+    });
+    it('a test the server could not deliver says why, not "sent"', () => {
+      svc.sendTestNotification.mockReturnValue(of({ id: 'log2', status: 'FAILED', errorMessage: 'Email not sent: MailSendException' }));
+      const fixture = TestBed.createComponent(NotificationsComponent);
+      fixture.detectChanges();
+      const c = fixture.componentInstance;
+      c.openTest(tpl());
+      c.testRecipient = 'jane@x.com';
+      c.sendTest();
+      fixture.detectChanges();
+      const text = (document.body.textContent ?? '') + ((fixture.nativeElement as HTMLElement).textContent ?? '');
+      expect(text).toContain('Not sent: Email not sent: MailSendException');
+      expect(text).not.toContain('Sent to');
     });
   });
 

@@ -23414,13 +23414,61 @@
                 "templates"
               ]
             },
-            "description": "",
+            "description": "Placeholders are written {{name}}: customerName, accountNumber, accountType, amount, currency, dueDate, instalmentNumber, loanNumber. Any other \u2192 400 UNKNOWN_PLACEHOLDER (deposit open items N).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Account Opened Email\",\n  \"eventType\": \"ACCOUNT_OPENED\",\n  \"deliveryMethod\": \"EMAIL\",\n  \"subject\": \"Your account is ready\",\n  \"body\": \"Dear {{customerName}}, your account {{accountNumber}} is now active.\"\n}"
             }
           },
-          "response": []
+          "response": [
+            {
+              "name": "400 Unknown placeholder",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  },
+                  {
+                    "key": "X-Tenant-ID",
+                    "value": "{{tenantId}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/notifications/templates",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "notifications",
+                    "templates"
+                  ]
+                },
+                "description": "Placeholders are written {{name}}: customerName, accountNumber, accountType, amount, currency, dueDate, instalmentNumber, loanNumber. Any other \u2192 400 UNKNOWN_PLACEHOLDER (deposit open items N).",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Account Opened Email\",\n  \"eventType\": \"ACCOUNT_OPENED\",\n  \"deliveryMethod\": \"EMAIL\",\n  \"subject\": \"Your account is ready\",\n  \"body\": \"Dear {{customerName}}, your account {{accountNumber}} is now active.\"\n}"
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": [\n    {\n      \"code\": \"UNKNOWN_PLACEHOLDER\",\n      \"message\": \"Unknown placeholder {{custmerName}}. Placeholders: {{accountNumber}}, {{accountType}}, {{amount}}, {{currency}}, {{customerName}}, {{dueDate}}, {{instalmentNumber}}, {{loanNumber}}\",\n      \"field\": null\n    }\n  ]\n}"
+            }
+          ]
         },
         {
           "name": "Update Template",
@@ -23526,13 +23574,209 @@
                 "test"
               ]
             },
-            "description": "Sends a test notification using the specified template. Recipient is masked in the log.",
+            "description": "Fills the template with sample values and sends it to recipientRef (an email address or phone number) through the configured mail server or SMS provider (deposit open items N; before, it only logged SENT). Returns the log row: SENT, FAILED with errorMessage (never the address) or SKIPPED. The recipient is masked in the log.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"templateId\": \"{{templateId}}\",\n  \"recipientRef\": \"test@example.com\"\n}"
             }
           },
-          "response": []
+          "response": [
+            {
+              "name": "200 Sent",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  },
+                  {
+                    "key": "X-Tenant-ID",
+                    "value": "{{tenantId}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/notifications/test",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "notifications",
+                    "test"
+                  ]
+                },
+                "description": "Fills the template with sample values and sends it to recipientRef (an email address or phone number) through the configured mail server or SMS provider (deposit open items N; before, it only logged SENT). Returns the log row: SENT, FAILED with errorMessage (never the address) or SKIPPED. The recipient is masked in the log.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"templateId\": \"{{templateId}}\",\n  \"recipientRef\": \"test@example.com\"\n}"
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": \"{{logId}}\",\n    \"templateId\": \"{{templateId}}\",\n    \"eventType\": \"RD_INSTALMENT_DUE\",\n    \"recipientRef\": \"t***@example.com\",\n    \"deliveryMethod\": \"EMAIL\",\n    \"status\": \"SENT\",\n    \"errorMessage\": null,\n    \"sentAt\": \"2026-12-22T09:00:00+01:00\",\n    \"accountId\": null,\n    \"dedupKey\": null\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
+            }
+          ]
+        },
+        {
+          "name": "Run Instalment Reminders",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "X-Tenant-ID",
+                "value": "{{tenantId}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/notifications/instalment-reminders/run",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "notifications",
+                "instalment-reminders",
+                "run"
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "2026-12-22",
+                  "description": "Optional; today by default; a future date \u2192 400 INVALID_DATE",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Deposit open items N. Sends recurring-deposit instalment reminders now (they also run every day at 08:00 bank time): RD_INSTALMENT_DUE for an instalment not yet fully paid falling due today or within the product's instalmentReminderDays, RD_INSTALMENT_MISSED for one missed in the last 3 days, by every active template (email and SMS). A message already sent or skipped is never sent again, so a rerun is safe. 409 REMINDERS_RUNNING while another run is sending. Role: ADMIN."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  },
+                  {
+                    "key": "X-Tenant-ID",
+                    "value": "{{tenantId}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/notifications/instalment-reminders/run",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "notifications",
+                    "instalment-reminders",
+                    "run"
+                  ],
+                  "query": [
+                    {
+                      "key": "date",
+                      "value": "2026-12-22",
+                      "description": "Optional; today by default; a future date \u2192 400 INVALID_DATE",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Deposit open items N. Sends recurring-deposit instalment reminders now (they also run every day at 08:00 bank time): RD_INSTALMENT_DUE for an instalment not yet fully paid falling due today or within the product's instalmentReminderDays, RD_INSTALMENT_MISSED for one missed in the last 3 days, by every active template (email and SMS). A message already sent or skipped is never sent again, so a rerun is safe. 409 REMINDERS_RUNNING while another run is sending. Role: ADMIN."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"date\": \"2026-12-22\",\n    \"depositsChecked\": 42,\n    \"instalmentsDue\": 5,\n    \"instalmentsMissed\": 2,\n    \"sent\": 13,\n    \"failed\": 0,\n    \"skipped\": 1,\n    \"alreadySent\": 4\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
+            },
+            {
+              "name": "409 Already running",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  },
+                  {
+                    "key": "X-Tenant-ID",
+                    "value": "{{tenantId}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/notifications/instalment-reminders/run",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "notifications",
+                    "instalment-reminders",
+                    "run"
+                  ],
+                  "query": [
+                    {
+                      "key": "date",
+                      "value": "2026-12-22",
+                      "description": "Optional; today by default; a future date \u2192 400 INVALID_DATE",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Deposit open items N. Sends recurring-deposit instalment reminders now (they also run every day at 08:00 bank time): RD_INSTALMENT_DUE for an instalment not yet fully paid falling due today or within the product's instalmentReminderDays, RD_INSTALMENT_MISSED for one missed in the last 3 days, by every active template (email and SMS). A message already sent or skipped is never sent again, so a rerun is safe. 409 REMINDERS_RUNNING while another run is sending. Role: ADMIN."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": [\n    {\n      \"code\": \"REMINDERS_RUNNING\",\n      \"message\": \"Instalment reminders are already being sent\",\n      \"field\": null\n    }\n  ]\n}"
+            }
+          ]
         },
         {
           "name": "List Delivery History",

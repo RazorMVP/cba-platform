@@ -31,7 +31,8 @@
     "maxDepositAmount": 500000,
     "preClosureRateReduction": 2,
     "recurringFrequency": 1,
-    "recurringFrequencyType": "MONTHS"
+    "recurringFrequencyType": "MONTHS",
+    "instalmentReminderDays": 3
   },
   "meta": {},
   "errors": []

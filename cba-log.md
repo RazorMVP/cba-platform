@@ -57,6 +57,42 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 146) — 2026-12-22
+**Deposit open items N — a recurring deposit's customer is reminded of an instalment by email and SMS, before it falls due and the day after it is missed.**
+
+Plan `docs/plans/2026-12-21-deposit-open-items.md` (N1a–N2a; user: "go N"). Found: nothing reminded a customer of an instalment; the notification templates' `{{placeholders}}` had been seeded since V22 and were filled by nothing; `POST /notifications/test` wrote a SENT log row without sending anything; the web's template hint showed single-brace placeholders.
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| NEW `V86__instalment_reminders.sql` | `deposit_products.instalment_reminder_days` (1–30; demo RDMP = 3); `notification_logs.dedup_key` (unique where set) + `account_id`; 4 templates `RD_INSTALMENT_DUE` / `RD_INSTALMENT_MISSED` × EMAIL / SMS |
+| NEW `notification.TemplateRenderer` | `PLACEHOLDERS`; `requireKnown` → `400 UNKNOWN_PLACEHOLDER`; `render` fails on a missing value |
+| NEW `notification.NotificationDispatchService` | `send(Message)` per active template: dedup check, contact via `CustomerRepository`, `{{customerName}}` from the record, email / SMS, masked log (SENT / FAILED without key / SKIPPED with key), duplicate-key insert = already sent; `sendTest`; `mask` moved here |
+| NEW `account.term.InstalmentReminderService`, `InstalmentReminderJob`, `InstalmentReminderController` | due window today … today + N, missed window last 3 days, ACTIVE accounts only, amount left to pay, one run at a time (session advisory lock, `409 REMINDERS_RUNNING`); 08:00 bank time; `POST /api/v1/notifications/instalment-reminders/run?date=` |
+| `NotificationController` | template save checks placeholders; test send through the dispatch service |
+| `DepositProduct` + DTOs, `ProductService` | `instalmentReminderDays` (0 = off, left out = kept, `400 REMINDER_ONLY_FOR_RECURRING_DEPOSIT`) |
+| `DepositAccountTermRepository` | `findIdsForInstalmentReminders` |
+| `application.yml` | `app.reminders.instalment-cron` (`INSTALMENT_REMINDER_CRON`, test profile `"-"`), `app.notifications.from` (`NOTIFICATIONS_FROM`) |
+| Tests | NEW `InstalmentReminderIT` (6: due once over reruns and the next day, paid ahead, missed + outside window, SKIPPED + FAILED retried, templates + real test send, rules), `TemplateRendererTest` (4), `InstalmentReminderServiceTest` (1); `ProductServiceTest` constructor |
+| Web | product service + detail: reminder days field and Reminders row; notifications: placeholders hint, backend messages, honest test result; `admin.service.ts` `errorMessage`, `accountId`; specs +3 |
+| Visual | RD product fixture 3 reminder days; `deposit-product-recurring` v1/v2 baselines; known list v1: `deposit-product-recurring` and `deposit-product-term` selector renames (29 → 29 each, same findings — the template change gave the component a new scope hash; CI caught the second route, which shares the component) |
+| Docs | `api-reference.html` (reminders section, run endpoint, test send, template rule, product field, matrix row), Postman (Run Instalment Reminders, test send + template 400), copies; OpenAPI snapshot (one path, product field, test summary) |
+
+#### Key Patterns / Decisions
+- **08:00, not the CoB**, and a window instead of an exact day, so an outage is caught up; the dedup key makes the window safe.
+- **Sending never happens in a transaction**, and the lock is a session advisory lock on a separate connection: a slow mail server holds no row lock and rolls nothing back.
+- **The log never holds an address or an exception's text** (mail exceptions can quote the recipient): masked recipient, exception type only.
+- **The demo product's setting is shared by every RD in the integration DB**, so the IT reads only its own deposit's log rows.
+- SpotBugs caught three nullable returns in the new service (`TransactionTemplate.execute`, `getTransactionManager()`): fixed by injecting the transaction manager and defaulting to empty lists.
+
+#### Build Verification
+- Backend `./mvnw -o clean verify -Pfull-integration`: **1368/1368**, coverage check met, SpotBugs 0.
+- Web `ng test` **1413/1413**; lint unchanged (7 errors, 57 warnings); production build; change-detection check; tokens/colour ratchet (1,739, none added).
+- Visual: `deposit-product-recurring` regenerated in Docker (amd64), screenshot reviewed; the full suite runs in CI.
+
+#### Gate
+- Endpoint added (gate grep: `@PostMapping("/api/v1/notifications/instalment-reminders/run")`, `@RequestParam … date`) and behaviour changed on `POST /notifications/test` and template save → `api-reference.html`, API matrix and Postman updated; published copies re-made.
+
 ### Session 125 (cont. 145) — 2026-12-22
 **Deposit open items R — rate charts by term and amount on fixed and recurring deposit products; New Account shows the rate a deposit books.**
 

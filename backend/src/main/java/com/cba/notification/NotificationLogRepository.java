@@ -10,4 +10,5 @@ public interface NotificationLogRepository extends JpaRepository<NotificationLog
     Page<NotificationLog> findByEventTypeOrderBySentAtDesc(String eventType, Pageable pageable);
     Page<NotificationLog> findByRecipientIdOrderBySentAtDesc(UUID recipientId, Pageable pageable);
     Page<NotificationLog> findAllByOrderBySentAtDesc(Pageable pageable);
+    boolean existsByDedupKey(String dedupKey);
 }

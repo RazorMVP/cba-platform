@@ -2084,6 +2084,7 @@ X-Gateway-Signature: sha256=&lt;hex(HMAC-SHA256(secret, timestamp + "." + rawBod
         <tr><td><code>recurringFrequency</code> + <code>recurringFrequencyType</code></td><td>int ≥ 1 + enum</td><td>for RECURRING_DEPOSIT</td><td>An instalment falls due every N <code>DAYS</code> | <code>WEEKS</code> | <code>MONTHS</code>. Missing, or <code>YEARS</code> → <code>400 RECURRING_FREQUENCY_REQUIRED</code>; on any other product type → <code>400 FREQUENCY_ONLY_FOR_RECURRING_DEPOSIT</code></td></tr>
         <tr><td colspan="4" style="background:#f8f9fa;font-weight:600">Interest payout (FIXED_DEPOSIT products — deposit open items P)</td></tr>
         <tr><td><code>allowedInterestPayouts</code></td><td>enum[]</td><td></td><td>What a deposit may choose: <code>AT_MATURITY</code> (always included) | <code>MONTHLY</code> | <code>QUARTERLY</code>. Left out of an update, the product keeps its current choices. <code>MONTHLY</code> / <code>QUARTERLY</code> on any other product type → <code>400 PAYOUT_ONLY_FOR_FIXED_DEPOSIT</code>. Returned on every deposit product</td></tr>
+        <tr><td><code>instalmentReminderDays</code></td><td>integer</td><td></td><td><em>Deposit open items N.</em> RECURRING_DEPOSIT products: how many days (1–30) before each instalment the customer is reminded by email and SMS, and reminded the day after one is missed; <code>0</code> = no reminders; left out of an update = unchanged. A value on another product type → <code>400 REMINDER_ONLY_FOR_RECURRING_DEPOSIT</code>. Returned on every deposit product (<code>null</code> = off). See <a href="#instalment-reminders">instalment reminders</a></td></tr>
         <tr><td colspan="4">Any term field on a SAVINGS or CHECKING product → <code>400 TERM_ONLY_FOR_FIXED_DEPOSIT</code>.</td></tr>
       </tbody>
     </table>
@@ -3973,6 +3974,7 @@ V59 seeds placeholders: stage 1 0–30 days 2%, stage 2 31–90 20%, stage 3 91+
 <tr><td>PUT</td><td>/api/v1/deposit-products/{id}/rate-charts/{chartId}</td><td>Update a rate chart (in use: name and end date only)</td><td>ADMIN</td></tr>
 <tr><td>DELETE</td><td>/api/v1/deposit-products/{id}/rate-charts/{chartId}</td><td>Delete a rate chart no deposit booked from</td><td>ADMIN</td></tr>
 <tr><td>GET</td><td>/api/v1/deposit-products/{id}/rate</td><td>The rate a deposit of this amount and term would book</td><td>ADMIN, TELLER, CUSTOMER</td></tr>
+<tr><td>POST</td><td>/api/v1/notifications/instalment-reminders/run</td><td>Send recurring-deposit instalment reminders now (also daily at 08:00 bank time)</td><td>ADMIN</td></tr>
 <!-- Fixed / Recurring Deposit (old module) removed in GL posting PR 3f: term deposits are /api/v1/accounts -->
 <!-- Shares -->
 <tr><td>GET</td><td>/api/v1/shareproducts</td><td>List share products</td><td>All roles</td></tr>
@@ -4252,18 +4254,27 @@ V59 seeds placeholders: stage 1 0–30 days 2%, stage 2 31–90 20%, stage 3 91+
 <tr><th>Method</th><th>Path</th><th>Description</th><th>Role</th></tr>
 <tr><td>GET</td><td>/api/v1/notifications/templates</td><td>List templates — optional <code>?active=true</code> filter</td><td>ADMIN</td></tr>
 <tr><td>GET</td><td>/api/v1/notifications/templates/{id}</td><td>Get single template</td><td>ADMIN</td></tr>
-<tr><td>POST</td><td>/api/v1/notifications/templates</td><td>Create template — body: <code>{ name, eventType, deliveryMethod, subject, body }</code></td><td>ADMIN</td></tr>
+<tr><td>POST</td><td>/api/v1/notifications/templates</td><td>Create template — body: <code>{ name, eventType, deliveryMethod, subject, body }</code>. Placeholders are written <code>{{name}}</code>; only <code>customerName</code>, <code>accountNumber</code>, <code>accountType</code>, <code>amount</code>, <code>currency</code>, <code>dueDate</code>, <code>instalmentNumber</code>, <code>loanNumber</code> exist — any other in the subject or body → <code>400 UNKNOWN_PLACEHOLDER</code> (naming it). Same rule on update</td><td>ADMIN</td></tr>
 <tr><td>PUT</td><td>/api/v1/notifications/templates/{id}</td><td>Update template</td><td>ADMIN</td></tr>
 <tr><td>DELETE</td><td>/api/v1/notifications/templates/{id}</td><td>Deactivate (soft-delete) template</td><td>ADMIN</td></tr>
 </table>
 <h3>Test &amp; History</h3>
 <table>
 <tr><th>Method</th><th>Path</th><th>Description</th><th>Role</th></tr>
-<tr><td>POST</td><td>/api/v1/notifications/test</td><td>Send test notification — body: <code>{ templateId, recipientRef }</code>. Recipient masked in log.</td><td>ADMIN</td></tr>
+<tr><td>POST</td><td>/api/v1/notifications/test</td><td>Send test notification — body: <code>{ templateId, recipientRef }</code> (an email address or phone number). <em>Deposit open items N:</em> the template is filled with sample values and really sent through the configured mail server or SMS provider (it only logged <code>SENT</code> before); returns the log row — <code>SENT</code>, <code>FAILED</code> with <code>errorMessage</code> (e.g. <code>Email not sent: MailSendException</code>, never the address) or <code>SKIPPED</code>. Recipient masked in log.</td><td>ADMIN</td></tr>
+<tr><td>POST</td><td>/api/v1/notifications/instalment-reminders/run</td><td><em>Deposit open items N.</em> Sends recurring-deposit instalment reminders now (they also run every day at 08:00 bank time, <code>INSTALMENT_REMINDER_CRON</code>). Optional <code>?date=YYYY-MM-DD</code> (default today; a future date → <code>400 INVALID_DATE</code>). Returns <code>{ date, depositsChecked, instalmentsDue, instalmentsMissed, sent, failed, skipped, alreadySent }</code> (message counts per channel). <code>409 REMINDERS_RUNNING</code> while another run is sending</td><td>ADMIN</td></tr>
 <tr><td>GET</td><td>/api/v1/notifications/history</td><td>Paginated delivery log — filter by <code>?eventType=</code> or <code>?recipientId=</code></td><td>ADMIN</td></tr>
 </table>
 <p><strong>Delivery methods:</strong> <code>EMAIL</code>, <code>SMS</code> — <strong>Log statuses:</strong> <code>SENT</code>, <code>FAILED</code>, <code>SKIPPED</code> — <strong>Masking:</strong> emails masked to <code>a***@domain.com</code>; phones to <code>****1234</code></p>
 <p><strong>Flyway:</strong> <code>V22__notification_admin.sql</code> — seeds 7 standard templates (ACCOUNT_OPENED, ACCOUNT_CLOSED, LOAN_APPROVED, LOAN_DISBURSED, LOAN_DUE, LARGE_TRANSACTION, LOGIN_FAILED)</p>
+
+<h3 id="instalment-reminders">Recurring-deposit instalment reminders <span style="font-size:.75rem;font-weight:400;color:#1d4ed8;background:#dbeafe;padding:.15em .5em;border-radius:4px;margin-left:.5rem">Deposit open items N</span></h3>
+<p>A recurring deposit product's <code>instalmentReminderDays</code> (1–30; see Deposit Products) switches reminders on. Every day at 08:00 bank time — not in the 23:55 Close of Business — each running recurring deposit on an <code>ACTIVE</code> account gets:</p>
+<ul>
+<li><code>RD_INSTALMENT_DUE</code> for an instalment not yet fully paid that falls due today or within <code>instalmentReminderDays</code> (so a day the job didn't run is caught up);</li>
+<li><code>RD_INSTALMENT_MISSED</code> for an instalment missed in the last 3 days (normally the day after).</li>
+</ul>
+<p>Each by every active template of that event — email and SMS are seeded (V86) and can be edited here. Values: <code>{{customerName}}</code>, <code>{{accountNumber}}</code>, <code>{{instalmentNumber}}</code>, <code>{{amount}}</code> (what is left to pay on the instalment, e.g. <code>50,000.00</code>), <code>{{currency}}</code>, <code>{{dueDate}}</code> (e.g. <code>15 Jan 2027</code>). A message is sent once: the log row's dedup key is the account, due date, kind and channel, kept on <code>SENT</code> and <code>SKIPPED</code> (no email or phone on file) rows — a <code>FAILED</code> send is tried again on the next run. The history log carries <code>accountId</code>. Instalment 1 is paid at activation, so reminders start with instalment 2. These are service messages about the customer's own product (Nigeria Data Protection Act 2023 s.25(1)(b)).</p>
 
 <h3>In-App Notification Feed <span style="font-size:.75rem;font-weight:400;color:#1d4ed8;background:#dbeafe;padding:.15em .5em;border-radius:4px;margin-left:.5rem">Session 97</span></h3>
 <p>Global notification feed using a per-user <code>lastReadAt</code> horizon. Unread count = <code>COUNT WHERE createdAt &gt; lastReadAt</code>. Mark-all-read upserts <code>lastReadAt = now()</code>. All roles can read their own count/feed; content is shared globally. Flyway: <code>V42__in_app_push_notifications.sql</code>.</p>

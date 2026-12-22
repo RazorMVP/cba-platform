@@ -97,5 +97,10 @@ public record DepositProductRequest(
 
         // ── Interest payout (FIXED_DEPOSIT products only, deposit open items P1a) ──
         /** What a deposit may choose; AT_MATURITY is always offered. Null = AT_MATURITY only. */
-        java.util.List<com.cba.product.InterestPayoutFrequency> allowedInterestPayouts
+        java.util.List<com.cba.product.InterestPayoutFrequency> allowedInterestPayouts,
+
+        // ── Instalment reminders (RECURRING_DEPOSIT products only, deposit open items N1a) ──
+        /** Days before an instalment falls due that the customer is reminded, 1–30; 0 = no reminders;
+         *  left out of an update = unchanged. */
+        @Min(0) @jakarta.validation.constraints.Max(30) Integer instalmentReminderDays
 ) {}

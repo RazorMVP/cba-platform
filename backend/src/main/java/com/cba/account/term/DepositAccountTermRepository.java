@@ -37,4 +37,17 @@ public interface DepositAccountTermRepository extends JpaRepository<DepositAccou
             + " AND t.interestPayout <> com.cba.product.InterestPayoutFrequency.AT_MATURITY"
             + " ORDER BY t.startDate, t.id")
     java.util.List<UUID> findIdsPayingPeriodically();
+
+    /**
+     * Running recurring deposits whose account is ACTIVE and whose product sends instalment reminders (deposit open
+     * items N1a): the 08:00 reminder run's work. A frozen or dormant deposit can't take a payment, so it isn't
+     * reminded to make one.
+     */
+    @org.springframework.data.jpa.repository.Query("SELECT t.id FROM DepositAccountTerm t"
+            + " WHERE t.status = com.cba.account.term.DepositAccountTerm.Status.ACTIVE"
+            + " AND t.account.accountType = com.cba.account.AccountType.RECURRING_DEPOSIT"
+            + " AND t.account.status = com.cba.account.AccountStatus.ACTIVE"
+            + " AND t.account.product.instalmentReminderDays IS NOT NULL"
+            + " ORDER BY t.startDate, t.id")
+    java.util.List<UUID> findIdsForInstalmentReminders();
 }

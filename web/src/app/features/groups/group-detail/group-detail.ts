@@ -7,16 +7,37 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Subject, debounceTime, distinctUntilChanged, map, of, switchMap, catchError } from 'rxjs';
 import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge';
 import { ComboboxComponent, ComboOption } from '../../../shared/ui/combobox';
-import { DateInputComponent, provideFormFieldDefaults } from '../../../shared/ui/form-field';
+import { DateInputComponent, provideFormFieldDefaults, toIsoDate } from '../../../shared/ui/form-field';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
 import { DialogComponent } from '../../../shared/ui/overlay';
 import { MoneyPipe } from '../../../shared/ui/money';
 import {
-  GroupsService, Group, GroupMember, CollectionSheet, GlimShare, statusLabel, statusVariant,
+  GroupsService, Group, GroupMember, CollectionSheet, CollectionSheetItem, CollectionLine, GlimShare,
+  SaveCollectionSheetRequest, statusLabel, statusVariant,
 } from '../groups.service';
+import { Account, AccountService } from '../../operations/accounts/account.service';
+import { Teller, TellerService, TellerSession } from '../../operations/teller/teller.service';
 import { AdminService } from '../../admin/admin.service';
 import { CustomerService } from '../../operations/customers/customer.service';
 
 type Tab = 'members' | 'collection-sheet' | 'glim' | 'staff';
+
+/** One member's line in the Record collections dialog (G1b-2). */
+interface RecordLine {
+  item: CollectionSheetItem;
+  /** What the member paid; prefilled with what is due, in whole minor units. */
+  amount: number | null;
+  method: 'CASH' | 'ACCOUNT';
+  /** '' = the loan's linked account (nothing is sent; the backend uses it). */
+  accountId: string;
+  accounts: Account[] | null;
+  error: string;
+}
+
+/** Collected on a saved sheet, or to be collected on the review step: one line per currency. */
+interface CurrencyTotal { currencyCode: string; cash: number; account: number; total: number; }
 
 /**
  * One group (restyle 3a-4b). Tabs are `aria-pressed` buttons; the tables stay the shared
@@ -31,6 +52,7 @@ type Tab = 'members' | 'collection-sheet' | 'glim' | 'staff';
   imports: [
     CommonModule, FormsModule, RouterLink, StatusBadgeComponent, MoneyPipe,
     ComboboxComponent, DateInputComponent, DialogComponent,
+    MatFormFieldModule, MatInputModule, MatSelectModule,
   ],
   providers: [provideFormFieldDefaults()],
   templateUrl: './group-detail.html',
@@ -40,6 +62,8 @@ export class GroupDetailComponent implements OnInit {
   private readonly svc         = inject(GroupsService);
   private readonly adminSvc    = inject(AdminService);
   private readonly customerSvc = inject(CustomerService);
+  private readonly accountSvc  = inject(AccountService);
+  private readonly tellerSvc   = inject(TellerService);
   private readonly route       = inject(ActivatedRoute);
   private readonly destroyRef  = inject(DestroyRef);
 
@@ -65,6 +89,23 @@ export class GroupDetailComponent implements OnInit {
   sheetDate: string | null = null;
   sheetLoading = false;
   sheetError   = '';
+  sheetsLoaded = false;
+
+  // ── Record collections (G1b-2) ─────────────────────────────────────────────
+  recordOpen    = false;
+  recordStep: 'edit' | 'review' = 'edit';
+  lines: RecordLine[] = [];
+  tellers: Teller[] = [];
+  tellerId      = '';
+  tillSessions: TellerSession[] = [];
+  sessionId     = '';
+  recordWorking = false;
+  recordErrors: string[] = [];
+
+  // ── Delete an unsaved sheet ────────────────────────────────────────────────
+  deleteOpen    = false;
+  deleteWorking = false;
+  deleteError   = '';
 
   // ── Add member dialog ──────────────────────────────────────────────────────
   addMemberOpen   = false;
@@ -109,6 +150,16 @@ export class GroupDetailComponent implements OnInit {
   switchTab(tab: Tab): void {
     this.activeTab = tab;
     if (!this.group) return;
+    if (tab === 'collection-sheet' && !this.sheetsLoaded) {
+      // The sheet waiting to be saved, else the latest meeting's — it was only shown after Generate.
+      this.svc.listCollectionSheets(this.group.id).subscribe({
+        next: sheets => {
+          this.sheetsLoaded = true;
+          if (!this.sheet) this.sheet = sheets.find(s => s.status === 'PENDING') ?? sheets[0] ?? null;
+        },
+        error: () => { this.sheetsLoaded = true; },
+      });
+    }
     if (tab === 'glim' && !this.glimLoaded) {
       this.svc.getGlimShares(this.group.id).subscribe({
         next: rows => { this.glim = rows; this.glimLoaded = true; },
@@ -137,6 +188,177 @@ export class GroupDetailComponent implements OnInit {
         this.sheetLoading = false;
       },
     });
+  }
+
+  /** The bank's today, the day a sheet can be saved on (it is saved on its meeting day). */
+  get today(): string { return toIsoDate(new Date()); }
+
+  get canRecord(): boolean {
+    return !!this.sheet && this.sheet.status === 'PENDING' && this.sheet.items.length > 0
+      && this.sheet.meetingDate === this.today;
+  }
+
+  // ── Record collections ─────────────────────────────────────────────────────
+  openRecord(): void {
+    if (!this.sheet) return;
+    this.lines = this.sheet.items.map(item => ({
+      item, amount: wholeUnits(item.dueAmount, item.currencyCode), method: 'CASH', accountId: '',
+      accounts: null, error: '',
+    }));
+    this.recordStep = 'edit';
+    this.recordErrors = [];
+    this.recordWorking = false;
+    this.tellerId = ''; this.tillSessions = []; this.sessionId = '';
+    this.recordOpen = true;
+    if (!this.tellers.length) {
+      this.tellerSvc.list().subscribe({ next: t => this.tellers = t.filter(x => x.status === 'ACTIVE') });
+    }
+  }
+
+  closeRecord(): void { if (!this.recordWorking) this.recordOpen = false; }
+
+  onMethodChange(line: RecordLine): void {
+    line.error = '';
+    this.onCashChange();
+    if (line.method !== 'ACCOUNT' || line.accounts) return;
+    line.accounts = [];
+    // The borrower's own active savings or current accounts in the loan's currency.
+    this.accountSvc.list(0, 100, line.item.customerId).subscribe({
+      next: p => line.accounts = p.content.filter(a => a.customerId === line.item.customerId
+        && a.status === 'ACTIVE' && (a.accountType === 'SAVINGS' || a.accountType === 'CHECKING')
+        && a.currencyCode === line.item.currencyCode),
+    });
+  }
+
+  /** Lines that move cash: CASH with something paid. */
+  get cashLines(): RecordLine[] {
+    return this.lines.filter(l => l.method === 'CASH' && (l.amount ?? 0) > 0);
+  }
+
+  /** The currency the till must be in: the cash lines' one currency, or null (none, or more than one). */
+  get cashCurrency(): string | null {
+    const codes = [...new Set(this.cashLines.map(l => l.item.currencyCode ?? ''))];
+    return codes.length === 1 ? codes[0] : null;
+  }
+
+  get mixedCashCurrencies(): boolean {
+    return new Set(this.cashLines.map(l => l.item.currencyCode ?? '')).size > 1;
+  }
+
+  onCashChange(): void {
+    if (this.tillSessions.length && this.sessionId
+        && !this.tillSessions.some(s => s.id === this.sessionId && s.currencyCode === this.cashCurrency)) {
+      this.sessionId = '';
+    }
+  }
+
+  onTellerChange(): void {
+    this.sessionId = '';
+    this.tillSessions = [];
+    if (!this.tellerId) return;
+    this.tellerSvc.getSessions(this.tellerId).subscribe({ next: s => this.tillSessions = s.filter(x => x.status === 'OPEN') });
+  }
+
+  /** Open sessions of the chosen desk in the cash lines' currency. */
+  get sessionsForCash(): TellerSession[] {
+    return this.tillSessions.filter(s => s.currencyCode === this.cashCurrency);
+  }
+
+  lineProblem(line: RecordLine): string {
+    const a = line.amount;
+    if (a === null || a === undefined || Number.isNaN(a)) return 'Enter what was paid (0 when nothing).';
+    if (a < 0) return 'The amount can\'t be negative.';
+    if (!fitsMinorUnit(a, line.item.currencyCode)) return `More decimal places than ${line.item.currencyCode} has.`;
+    return '';
+  }
+
+  get canReview(): boolean {
+    if (!this.lines.length || this.lines.some(l => this.lineProblem(l))) return false;
+    if (this.cashLines.length === 0) return true;
+    return !this.mixedCashCurrencies && !!this.sessionId;
+  }
+
+  review(): void {
+    if (!this.canReview) return;
+    this.recordErrors = [];
+    this.recordStep = 'review';
+  }
+
+  backToEdit(): void { if (!this.recordWorking) this.recordStep = 'edit'; }
+
+  /** What the meeting collected, per currency: cash, from accounts, total. */
+  get recordTotals(): CurrencyTotal[] {
+    const sums = new Map<string, CurrencyTotal>();
+    for (const l of this.lines) {
+      const code = l.item.currencyCode ?? '';
+      const t = sums.get(code) ?? { currencyCode: code, cash: 0, account: 0, total: 0 };
+      const a = l.amount ?? 0;
+      if (l.method === 'CASH') t.cash = add(t.cash, a, code); else t.account = add(t.account, a, code);
+      t.total = add(t.total, a, code);
+      sums.set(code, t);
+    }
+    return [...sums.values()].sort((x, y) => x.currencyCode.localeCompare(y.currencyCode));
+  }
+
+  get paidCount(): number { return this.lines.filter(l => (l.amount ?? 0) > 0).length; }
+
+  get selectedSession(): TellerSession | undefined { return this.tillSessions.find(s => s.id === this.sessionId); }
+
+  saveRecord(): void {
+    if (!this.sheet) return;
+    const lines = this.lines.map(l => {
+      const line: CollectionLine = { loanId: l.item.loanId, amount: l.amount ?? 0 };
+      if ((l.amount ?? 0) > 0) {
+        line.paymentMethod = l.method;
+        if (l.method === 'ACCOUNT' && l.accountId) line.sourceAccountId = l.accountId;
+      }
+      return line;
+    });
+    // The till only when cash moves (the backend refuses a cash line without one, and needs none otherwise).
+    const body: SaveCollectionSheetRequest = this.cashLines.length ? { tellerSessionId: this.sessionId, lines } : { lines };
+    this.recordWorking = true;
+    this.recordErrors = [];
+    this.lines.forEach(l => l.error = '');
+    this.svc.saveCollectionSheet(this.sheet.id, body).subscribe({
+      next: saved => { this.sheet = saved; this.recordWorking = false; this.recordOpen = false; },
+      error: (e: HttpErrorResponse) => {
+        this.recordWorking = false;
+        const errors: Array<{ code: string; message: string; field: string | null }> = e?.error?.errors ?? [];
+        if (errors[0]?.code === 'SHEET_LINES_INVALID') {
+          // Each refusal names its line (lines[i]); the rest (no till, a missing line) are listed above.
+          const general: string[] = [];
+          for (const err of errors.slice(1)) {
+            const m = /^lines\[(\d+)\]$/.exec(err.field ?? '');
+            const line = m ? this.lines[Number(m[1])] : undefined;
+            if (line) line.error = err.message; else general.push(err.message);
+          }
+          this.recordErrors = [errors[0].message, ...general];
+          this.recordStep = 'edit';
+          return;
+        }
+        this.recordErrors = [message(e, 'Failed to save the collection sheet.')];
+      },
+    });
+  }
+
+  // ── Delete an unsaved sheet ────────────────────────────────────────────────
+  openDelete(): void { this.deleteOpen = true; this.deleteWorking = false; this.deleteError = ''; }
+
+  closeDelete(): void { if (!this.deleteWorking) this.deleteOpen = false; }
+
+  confirmDelete(): void {
+    if (!this.sheet) return;
+    this.deleteWorking = true;
+    this.deleteError = '';
+    this.svc.deleteCollectionSheet(this.sheet.id).subscribe({
+      next: () => { this.sheet = null; this.deleteWorking = false; this.deleteOpen = false; },
+      error: (e: HttpErrorResponse) => { this.deleteError = message(e, 'Failed to delete the sheet.'); this.deleteWorking = false; },
+    });
+  }
+
+  /** How a saved line was paid, in words. */
+  paidBy(item: CollectionSheetItem): string {
+    return item.paymentMethod === 'CASH' ? 'Cash' : item.paymentMethod === 'ACCOUNT' ? 'Account' : '—';
   }
 
   activateGroup(): void {
@@ -222,4 +444,31 @@ export class GroupDetailComponent implements OnInit {
 
 function message(e: HttpErrorResponse, fallback: string): string {
   return e?.error?.errors?.[0]?.message ?? fallback;
+}
+
+/** The currency's minor-unit digits (NGN 2, JPY 0); 2 when unknown. */
+function digits(currency: string | null | undefined): number {
+  try {
+    return new Intl.NumberFormat('en', { style: 'currency', currency: currency ?? '' })
+      .resolvedOptions().maximumFractionDigits ?? 2;
+  } catch {
+    return 2;
+  }
+}
+
+/** An amount due as a figure the member can pay: rounded up to the currency's minor unit. */
+function wholeUnits(amount: number, currency: string | null | undefined): number {
+  const f = 10 ** digits(currency);
+  return Math.ceil(Math.round(amount * f * 1e4) / 1e4) / f;
+}
+
+function fitsMinorUnit(amount: number, currency: string | null | undefined): boolean {
+  const f = 10 ** digits(currency);
+  return Math.abs(Math.round(amount * f) - amount * f) < 1e-6;
+}
+
+/** Adds in minor units, so 0.1 + 0.2 stays 0.3. */
+function add(a: number, b: number, currency: string): number {
+  const f = 10 ** digits(currency);
+  return (Math.round(a * f) + Math.round(b * f)) / f;
 }

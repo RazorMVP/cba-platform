@@ -119,6 +119,43 @@
 .summary-label { font-size: var(--cba-text-xs); font-weight: var(--cba-font-weight-semibold); color: var(--cba-color-text-secondary); }
 .summary-value { font-size: var(--cba-text-lg); font-weight: var(--cba-font-weight-semibold); color: var(--cba-color-text-primary); font-variant-numeric: tabular-nums; }
 
+.sheet-meta {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--cba-space-3); flex-wrap: wrap;
+  padding: var(--cba-space-3) var(--cba-space-5); border-bottom: 1px solid var(--cba-color-border-default);
+  > div { display: flex; align-items: center; gap: var(--cba-space-3); }
+}
+.sheet-meta__date { font-weight: var(--cba-font-weight-semibold); color: var(--cba-color-text-primary); }
+.sheet-meta__by   { font-size: var(--cba-text-sm); color: var(--cba-color-text-secondary); }
+.sheet-meta__actions { display: flex; gap: var(--cba-space-2); }
+.sheet-hint {
+  margin: 0; padding: var(--cba-space-3) var(--cba-space-5); font-size: var(--cba-text-sm);
+  color: var(--cba-color-text-secondary); border-bottom: 1px solid var(--cba-color-border-default);
+}
+
+// Record collections dialog
+.dialog-note { margin: 0; font-size: var(--cba-text-sm); color: var(--cba-color-text-secondary); }
+.record-line, .record-till {
+  margin: 0; padding: var(--cba-space-3) var(--cba-space-4); min-width: 0;
+  border: 1px solid var(--cba-color-border-default); border-radius: var(--cba-radius-md);
+}
+.record-line--error { border-color: var(--cba-color-error-600); }
+.record-line__who, .record-till legend {
+  padding: 0 var(--cba-space-1); font-weight: var(--cba-font-weight-semibold); color: var(--cba-color-text-primary);
+}
+.record-line__who .mono {
+  margin-left: var(--cba-space-2); font-size: 12px; font-weight: var(--cba-font-weight-regular);
+  color: var(--cba-color-text-secondary);
+}
+.record-line__due { display: block; margin-bottom: var(--cba-space-3); font-size: var(--cba-text-sm); color: var(--cba-color-text-secondary); }
+.record-line__fields {
+  display: flex; flex-wrap: wrap; gap: var(--cba-space-3);
+  mat-form-field { flex: 1 1 160px; min-width: 0; }
+}
+.record-line__amount { flex: 1 1 180px; }
+.record-line__account { flex: 2 1 240px; }
+.record-line__error { margin: var(--cba-space-2) 0 0; font-size: var(--cba-text-sm); color: var(--cba-color-error-800); }
+.record-totals { margin: 0; }
+
 // GLIM
 .mono { font-family: monospace; }
 

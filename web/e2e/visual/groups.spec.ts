@@ -270,4 +270,147 @@ test.describe('collection sheet: record collections (G.1 G1b-2)', () => {
     await expect(page.getByText('001-LN-0000311')).toBeVisible();
     await expect(page).toHaveScreenshot('group-detail-sheet.png', { fullPage: true });
   });
+
+  const SAVE = `/api/v1/collectionsheets/${SHEET.id}/save`;
+  const ADAEZE_LOAN = 'd1000000-0000-4000-8000-0000000000a1';
+  const BABATUNDE_LOAN = 'd1000000-0000-4000-8000-000000000002';
+  const CHIAMAKA_LOAN = 'd1000000-0000-4000-8000-0000000000a3';
+  const TILL = '7f000000-0000-4000-8000-000000000001';
+  /** Babatunde's NGN current account (customer …03). */
+  const BABATUNDE_ACCOUNT = 'a1000000-0000-4000-8000-000000000002';
+
+  /** The sheet as the backend returns it once saved. */
+  const SAVED = {
+    ...SHEET,
+    status: 'PROCESSED',
+    processedAt: '2026-12-15T09:00:00+01:00',
+    processedBy: 'tunde.bakare',
+    tellerSessionId: TILL,
+    items: [
+      { ...SHEET.items[0], collectedAmount: 13750.0, collected: true, paymentMethod: 'CASH' },
+      { ...SHEET.items[1], collectedAmount: 50000.0, collected: false, paymentMethod: 'ACCOUNT', sourceAccountId: BABATUNDE_ACCOUNT },
+      { ...SHEET.items[2] },
+    ],
+    totals: [{ currencyCode: 'NGN', due: 130850.0, collected: 63750.0 }],
+  };
+
+  const answer = (page: Page, path: string, method: string, status: number, body: unknown) =>
+    page.route(`**${path}`, (route) =>
+      route.request().method() === method
+        ? route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
+        : route.fallback(),
+    );
+
+  /** Group detail on the Collection Sheet tab: today's sheet is shown when the tab opens. */
+  async function openSheet(page: Page, info: { project: { metadata: Record<string, unknown> } }) {
+    await openScreen(page, `/groups/groups/${GROUP}`, theme(info));
+    await page.getByRole('button', { name: 'Collection Sheet', exact: true }).click();
+    await expect(page.getByText('001-LN-0000311')).toBeVisible();
+  }
+
+  const recordDialog = (page: Page) => page.getByRole('dialog', { name: 'Record collections' });
+  const line = (page: Page, name: RegExp) => recordDialog(page).getByRole('group', { name });
+
+  async function pick(page: Page, scope: Locator, label: string | RegExp, option: string | RegExp) {
+    await scope.getByRole('combobox', { name: label }).click();
+    await page.getByRole('option', { name: option }).click();
+  }
+
+  test('Record collections saves each loan once: cash into the till, an account, nothing paid', async ({ page }, info) => {
+    await openSheet(page, info);
+    await answer(page, SAVE, 'POST', 200, { data: SAVED, meta: {}, errors: [] });
+    await page.getByRole('button', { name: /Record collections/ }).click();
+    await expect(line(page, /Adaeze Okonkwo/).getByRole('spinbutton')).toHaveValue('13750');
+
+    const babatunde = line(page, /Babatunde Adeyemi/);
+    await babatunde.getByRole('spinbutton').fill('50000');
+    await pick(page, babatunde, 'Paid by', 'Account');
+    await pick(page, babatunde, 'From account', /0123456798/);
+    await line(page, /Chiamaka Eze/).getByRole('spinbutton').fill('0');
+
+    const till = recordDialog(page).getByRole('group', { name: 'Cash goes into' });
+    await pick(page, till, 'Teller desk', 'Lagos Island Teller 1');
+    await pick(page, till, /Till session/, /tunde\.bakare/);
+    await expect(page).toHaveScreenshot('group-detail-record-dialog.png');
+
+    await recordDialog(page).getByRole('button', { name: 'Review' }).click();
+    await expect(recordDialog(page).getByText('2 of 3 members paid', { exact: false })).toBeVisible();
+    await expect(page).toHaveScreenshot('group-detail-record-review.png');
+
+    await expectRequest(
+      page,
+      'POST',
+      SAVE,
+      () => recordDialog(page).getByRole('button', { name: 'Save' }).click(),
+      {
+        tellerSessionId: TILL,
+        lines: [
+          { loanId: ADAEZE_LOAN, amount: 13750, paymentMethod: 'CASH' },
+          { loanId: BABATUNDE_LOAN, amount: 50000, paymentMethod: 'ACCOUNT', sourceAccountId: BABATUNDE_ACCOUNT },
+          { loanId: CHIAMAKA_LOAN, amount: 0 },
+        ],
+      },
+      { exact: true },
+    );
+    await expect(recordDialog(page)).toHaveCount(0);
+    await expect(page.getByRole('columnheader', { name: 'Paid by' })).toBeVisible();
+    await expect(page).toHaveScreenshot('group-detail-sheet-saved.png', { fullPage: true });
+  });
+
+  test("a refused line shows its own reason, and nothing is saved", async ({ page }, info) => {
+    await openSheet(page, info);
+    await answer(page, SAVE, 'POST', 400, {
+      data: null,
+      meta: {},
+      errors: [
+        { code: 'SHEET_LINES_INVALID', message: '1 line could not be saved; nothing was saved.', field: null },
+        { code: 'INSUFFICIENT_FUNDS', message: 'Insufficient available balance', field: 'lines[1]' },
+      ],
+    });
+    await page.getByRole('button', { name: /Record collections/ }).click();
+    await line(page, /Adaeze Okonkwo/).getByRole('spinbutton').fill('0');
+    await pick(page, line(page, /Babatunde Adeyemi/), 'Paid by', 'Account');
+    await line(page, /Chiamaka Eze/).getByRole('spinbutton').fill('0');
+    await recordDialog(page).getByRole('button', { name: 'Review' }).click();
+    await expectRequest(
+      page,
+      'POST',
+      SAVE,
+      () => recordDialog(page).getByRole('button', { name: 'Save' }).click(),
+      {
+        lines: [
+          { loanId: ADAEZE_LOAN, amount: 0 },
+          { loanId: BABATUNDE_LOAN, amount: 108000, paymentMethod: 'ACCOUNT' },
+          { loanId: CHIAMAKA_LOAN, amount: 0 },
+        ],
+      },
+      { exact: true },
+    );
+    await expect(line(page, /Babatunde Adeyemi/).getByText('Insufficient available balance')).toBeVisible();
+    await expect(recordDialog(page).getByRole('alert').filter({ hasText: 'nothing was saved' })).toBeVisible();
+    await expect(recordDialog(page).getByRole('button', { name: 'Review' })).toBeVisible();
+  });
+
+  test('Delete sheet asks first, then deletes the unsaved sheet', async ({ page }, info) => {
+    await openSheet(page, info);
+    await answer(page, `/api/v1/collectionsheets/${SHEET.id}`, 'DELETE', 200, { data: null, meta: {}, errors: [] });
+    await page.getByRole('button', { name: /Delete sheet/ }).click();
+    const confirm = page.getByRole('alertdialog', { name: 'Delete collection sheet' });
+    await expect(confirm).toBeVisible();
+    await expectRequest(page, 'DELETE', `/api/v1/collectionsheets/${SHEET.id}`, () =>
+      confirm.getByRole('button', { name: 'Delete' }).click(),
+    );
+    await expect(page.getByText('001-LN-0000311')).toHaveCount(0);
+  });
+
+  test('the record dialog has no accessibility findings', async ({ page }, info) => {
+    await openSheet(page, info);
+    await page.getByRole('button', { name: /Record collections/ }).click();
+    await pick(page, line(page, /Babatunde Adeyemi/), 'Paid by', 'Account');
+    const { violations } = await new AxeBuilder({ page })
+      .include('.cdk-overlay-container')
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(violations.flatMap((x) => x.nodes.map((n) => `${x.id} | ${n.target.join(' ')}`))).toEqual([]);
+  });
 });

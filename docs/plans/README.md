@@ -49,7 +49,7 @@ Every change that goes through plan mode has its approved plan kept here, one fi
 | 2026-12-21 | [T.2 — a till session belongs to its cashier](2026-12-21-t2-till-ownership.md) | #392 | `03f390b` |
 | 2026-12-21 | [GL posting PR 3e — recurring deposits on the deposit-account engine](2026-12-21-gl-pr3e-recurring-deposits.md) | 3e: #396, 3e-2 (R6a screens): #397 | `73d9107`, `6106ae2` |
 | 2026-12-21 | [Deposit open items — WHT on savings interest, periodic interest payout, rate charts, instalment reminders](2026-12-21-deposit-open-items.md) | W: #400 · W-2: #401 · P: #402 · P-2: #403 · R: #404 · N: #405 | `34e9104`, `b67c57c`, `48ab118`, `2995a1f`, `700ce1c`, `f7b034c` |
-| 2026-12-22 | [G.1 — group collections and GLIM](2026-12-22-g1-group-collections-glim.md) | G1a: #409 · G1b: #412 · G1b-2: next | `84743ae`, `05c1b23` |
+| 2026-12-22 | [G.1 — group collections and GLIM](2026-12-22-g1-group-collections-glim.md) | G1a: #409 · G1b: #412 · G1b-2: built | `84743ae`, `05c1b23` |
 | 2026-12-23 | [L.1 — loan instalments in whole minor units](2026-12-23-l1-schedule-whole-minor-units.md) | in review | |
 
 **Not here:** work done without an approved plan, including the overdue fix (#150, `f3f22fe`) and everything before 2026-10-13. Plans from those sessions weren't kept. `cba-log.md` is the record for them.

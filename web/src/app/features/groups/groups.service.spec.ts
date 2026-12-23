@@ -65,6 +65,14 @@ describe('GroupsService', () => {
     });
   });
 
+  it('saveCollectionSheet posts the lines to the sheet; deleteCollectionSheet deletes it (G1b-2)', () => {
+    const body = { tellerSessionId: 'ts1', lines: [{ loanId: 'l1', amount: 10, paymentMethod: 'CASH' as const }] };
+    service.saveCollectionSheet('s1', body).subscribe();
+    expect(api.post).toHaveBeenCalledWith('/collectionsheets/s1/save', body);
+    service.deleteCollectionSheet('s1').subscribe();
+    expect(api.delete).toHaveBeenCalledWith('/collectionsheets/s1');
+  });
+
   it('assignStaff embeds staffId in the URL; unassignStaff deletes', () => {
     service.assignStaff('g1', 's9').subscribe();
     expect(api.post).toHaveBeenCalledWith('/groups/g1/assignstaff?staffId=s9', {});

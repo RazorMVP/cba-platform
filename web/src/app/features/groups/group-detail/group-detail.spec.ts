@@ -8,10 +8,13 @@ import {
 } from '../groups.service';
 import { AdminService } from '../../admin/admin.service';
 import { CustomerService } from '../../operations/customers/customer.service';
+import { AccountService } from '../../operations/accounts/account.service';
+import { TellerService } from '../../operations/teller/teller.service';
 
 type Svc = Record<
   'getGroup' | 'getGroupMembers' | 'getGlimShares' | 'generateCollectionSheet' | 'listCollectionSheets' |
-  'activateGroup' | 'addMember' | 'removeMember' | 'assignStaff' | 'unassignStaff',
+  'activateGroup' | 'addMember' | 'removeMember' | 'assignStaff' | 'unassignStaff' |
+  'saveCollectionSheet' | 'deleteCollectionSheet',
   ReturnType<typeof vi.fn>
 >;
 
@@ -45,6 +48,8 @@ describe('GroupDetailComponent', () => {
   let svc: Svc;
   let admin: Record<'listStaff', ReturnType<typeof vi.fn>>;
   let customers: Record<'list', ReturnType<typeof vi.fn>>;
+  let accounts: Record<'list', ReturnType<typeof vi.fn>>;
+  let tellers: Record<'list' | 'getSessions', ReturnType<typeof vi.fn>>;
 
   beforeEach(() => {
     svc = {
@@ -58,6 +63,21 @@ describe('GroupDetailComponent', () => {
       removeMember: vi.fn().mockReturnValue(of(void 0)),
       assignStaff: vi.fn().mockReturnValue(of(group({ staffId: 's9', staffName: 'Sam' }))),
       unassignStaff: vi.fn().mockReturnValue(of(group({ staffId: null }))),
+      saveCollectionSheet: vi.fn().mockReturnValue(of({ ...sheet, status: 'PROCESSED' })),
+      deleteCollectionSheet: vi.fn().mockReturnValue(of(void 0)),
+    };
+    accounts = { list: vi.fn().mockReturnValue(of({ content: [
+      { id: 'a1', customerId: 'c2', accountNumber: '0123', accountType: 'SAVINGS', status: 'ACTIVE', currencyCode: 'NGN' },
+      { id: 'a2', customerId: 'c2', accountNumber: '0456', accountType: 'SAVINGS', status: 'ACTIVE', currencyCode: 'USD' },
+      { id: 'a3', customerId: 'c2', accountNumber: '0789', accountType: 'SAVINGS', status: 'SUBMITTED', currencyCode: 'NGN' },
+    ], totalElements: 3, totalPages: 1 })) };
+    tellers = {
+      list: vi.fn().mockReturnValue(of([{ id: 't1', name: 'Desk 1', status: 'ACTIVE' }, { id: 't2', name: 'Old', status: 'CLOSED' }])),
+      getSessions: vi.fn().mockReturnValue(of([
+        { id: 'ss1', currencyCode: 'NGN', status: 'OPEN', sessionDate: '2026-06-01' },
+        { id: 'ss2', currencyCode: 'USD', status: 'OPEN', sessionDate: '2026-06-01' },
+        { id: 'ss3', currencyCode: 'NGN', status: 'CLOSED', sessionDate: '2026-05-31' },
+      ])),
     };
     admin = { listStaff: vi.fn().mockReturnValue(of([
       { id: 's9', displayName: 'Sam Ade', active: true },
@@ -73,6 +93,8 @@ describe('GroupDetailComponent', () => {
         { provide: GroupsService, useValue: svc },
         { provide: AdminService, useValue: admin },
         { provide: CustomerService, useValue: customers },
+        { provide: AccountService, useValue: accounts },
+        { provide: TellerService, useValue: tellers },
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => 'g1' } } } },
       ],
     });
@@ -274,6 +296,159 @@ describe('GroupDetailComponent', () => {
       c.removeStaff();
       expect(svc.unassignStaff).toHaveBeenCalledWith('g1');
       expect(c.group?.staffId).toBeNull();
+    });
+  });
+
+  describe('record collections (G1b-2)', () => {
+    function withSheetToday() {
+      const c = make();
+      c.sheet = { ...sheet, meetingDate: c.today };
+      return c;
+    }
+
+    it('opening the tab shows the sheet waiting to be saved, loaded once', () => {
+      svc.listCollectionSheets.mockReturnValue(of([{ ...sheet, id: 'old', status: 'PROCESSED' }, sheet]));
+      const c = make();
+      c.switchTab('collection-sheet');
+      expect(c.sheet?.id).toBe('s1');
+      c.switchTab('members');
+      c.switchTab('collection-sheet');
+      expect(svc.listCollectionSheets).toHaveBeenCalledTimes(1);
+    });
+
+    it('a sheet is recorded only on its meeting day, while not saved', () => {
+      const c = make();
+      c.sheet = sheet;
+      expect(c.canRecord).toBe(false);
+      c.sheet = { ...sheet, meetingDate: c.today };
+      expect(c.canRecord).toBe(true);
+      c.sheet = { ...sheet, meetingDate: c.today, status: 'PROCESSED' };
+      expect(c.canRecord).toBe(false);
+    });
+
+    it('opens with each line at its due amount, paid in cash, and lists the active desks', () => {
+      const c = withSheetToday();
+      c.openRecord();
+      expect(c.lines.map(l => [l.amount, l.method])).toEqual([[100, 'CASH'], [50, 'CASH']]);
+      expect(c.tellers.map(t => t.id)).toEqual(['t1']);
+    });
+
+    it('cash needs an open till in its currency before Review', () => {
+      const c = withSheetToday();
+      c.openRecord();
+      expect(c.canReview).toBe(false);
+      c.tellerId = 't1';
+      c.onTellerChange();
+      expect(c.sessionsForCash.map(s => s.id)).toEqual(['ss1']);
+      c.sessionId = 'ss1';
+      expect(c.canReview).toBe(true);
+    });
+
+    it('an account line offers the borrower\'s active accounts in the loan currency', () => {
+      const c = withSheetToday();
+      c.openRecord();
+      const line = c.lines[1];
+      line.method = 'ACCOUNT';
+      c.onMethodChange(line);
+      expect(accounts.list).toHaveBeenCalledWith(0, 100, 'c2');
+      expect(line.accounts?.map(a => a.id)).toEqual(['a1']);
+    });
+
+    it('refuses more decimal places than the currency has', () => {
+      const c = withSheetToday();
+      c.openRecord();
+      c.lines[0].amount = 10.005;
+      expect(c.lineProblem(c.lines[0])).toContain('decimal');
+      expect(c.canReview).toBe(false);
+    });
+
+    it('saves one line per loan: cash through the till, account from the chosen account, nothing paid as 0', () => {
+      const c = withSheetToday();
+      c.openRecord();
+      c.lines[0].amount = 40;
+      c.lines[1].method = 'ACCOUNT';
+      c.onMethodChange(c.lines[1]);
+      c.lines[1].accountId = 'a1';
+      c.tellerId = 't1'; c.onTellerChange(); c.sessionId = 'ss1';
+      c.review();
+      expect(c.recordStep).toBe('review');
+      expect(c.recordTotals).toEqual([{ currencyCode: 'NGN', cash: 40, account: 50, total: 90 }]);
+      c.saveRecord();
+      expect(svc.saveCollectionSheet).toHaveBeenCalledWith('s1', {
+        lines: [
+          { loanId: 'l1', amount: 40, paymentMethod: 'CASH' },
+          { loanId: 'l2', amount: 50, paymentMethod: 'ACCOUNT', sourceAccountId: 'a1' },
+        ],
+        tellerSessionId: 'ss1',
+      });
+      expect(c.sheet?.status).toBe('PROCESSED');
+      expect(c.recordOpen).toBe(false);
+    });
+
+    it('no till is sent when nothing is paid in cash; an unpaid line carries no method', () => {
+      const c = withSheetToday();
+      c.openRecord();
+      c.lines[0].amount = 0;
+      c.lines[1].amount = 0;
+      c.review();
+      c.saveRecord();
+      expect(svc.saveCollectionSheet).toHaveBeenCalledWith('s1', { lines: [{ loanId: 'l1', amount: 0 }, { loanId: 'l2', amount: 0 }] });
+    });
+
+    it('each refused line shows its own reason and the dialog goes back to editing', () => {
+      svc.saveCollectionSheet.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 400, error: { errors: [
+        { code: 'SHEET_LINES_INVALID', message: '1 line could not be saved; nothing was saved.', field: null },
+        { code: 'INSUFFICIENT_FUNDS', message: 'Not enough money in the account', field: 'lines[1]' },
+        { code: 'SESSION_NOT_OWNED', message: 'Not your till', field: 'tellerSessionId' },
+      ] } })));
+      const c = withSheetToday();
+      c.openRecord();
+      c.tellerId = 't1'; c.onTellerChange(); c.sessionId = 'ss1';
+      c.review();
+      c.saveRecord();
+      expect(c.lines[1].error).toBe('Not enough money in the account');
+      expect(c.lines[0].error).toBe('');
+      expect(c.recordErrors).toEqual(['1 line could not be saved; nothing was saved.', 'Not your till']);
+      expect(c.recordStep).toBe('edit');
+      expect(c.recordOpen).toBe(true);
+    });
+
+    it('another refusal (the meeting day passed) is shown in the server\'s words', () => {
+      svc.saveCollectionSheet.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409, error: { errors: [
+        { code: 'SHEET_DATE_PASSED', message: 'The meeting day has passed', field: null },
+      ] } })));
+      const c = withSheetToday();
+      c.openRecord();
+      c.lines.forEach(l => l.amount = 0);
+      c.review();
+      c.saveRecord();
+      expect(c.recordErrors).toEqual(['The meeting day has passed']);
+    });
+
+    it('deletes an unsaved sheet', () => {
+      const c = withSheetToday();
+      c.openDelete();
+      c.confirmDelete();
+      expect(svc.deleteCollectionSheet).toHaveBeenCalledWith('s1');
+      expect(c.sheet).toBeNull();
+      expect(c.deleteOpen).toBe(false);
+    });
+
+    it('a refused delete says why and keeps the sheet', () => {
+      svc.deleteCollectionSheet.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409, error: { errors: [
+        { code: 'SHEET_ALREADY_PROCESSED', message: 'The sheet has been saved', field: null },
+      ] } })));
+      const c = withSheetToday();
+      c.openDelete();
+      c.confirmDelete();
+      expect(c.deleteError).toBe('The sheet has been saved');
+      expect(c.sheet?.id).toBe('s1');
+    });
+
+    it('a saved line reads how it was paid', () => {
+      const c = make();
+      expect(c.paidBy({ ...sheet.items[0], paymentMethod: 'ACCOUNT' })).toBe('Account');
+      expect(c.paidBy(sheet.items[0])).toBe('—');
     });
   });
 });

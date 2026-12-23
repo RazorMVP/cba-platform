@@ -42,6 +42,10 @@ export interface CollectionSheetItem {
   dueAmount: number;
   collectedAmount: number;
   collected: boolean;
+  /** Once the sheet is saved (G1b): CASH or ACCOUNT; null for a line saved with 0. */
+  paymentMethod?: 'CASH' | 'ACCOUNT' | null;
+  sourceAccountId?: string | null;
+  journalTransactionId?: string | null;
 }
 
 /** One line per currency — never added across currencies. */
@@ -58,6 +62,24 @@ export interface CollectionSheet {
   status: 'PENDING' | 'PROCESSED';
   items: CollectionSheetItem[];
   totals: CollectionSheetTotal[];
+  /** Set once saved (G1b): when, by whom, and the till its cash went into. */
+  processedAt?: string | null;
+  processedBy?: string | null;
+  tellerSessionId?: string | null;
+}
+
+/** One line of a sheet being saved (G1b): what the member paid at the meeting — 0 when nothing — and how. */
+export interface CollectionLine {
+  loanId: string;
+  amount: number;
+  paymentMethod?: 'CASH' | 'ACCOUNT';
+  sourceAccountId?: string;
+}
+
+/** `tellerSessionId` only when a line is CASH: the caller's own open till, in the loans' currency. */
+export interface SaveCollectionSheetRequest {
+  tellerSessionId?: string;
+  lines: CollectionLine[];
 }
 
 /** A loan a member took through the group (GLIM, G.1): each member borrows in their own name. `id` is the loan's. */
@@ -168,6 +190,16 @@ export class GroupsService {
 
   listCollectionSheets(groupId: string): Observable<CollectionSheet[]> {
     return this.api.get<CollectionSheet[]>(`/groups/${groupId}/collectionsheets`);
+  }
+
+  /** Saves a sheet (G1b): each line a repayment on the meeting date, all lines or none. */
+  saveCollectionSheet(sheetId: string, body: SaveCollectionSheetRequest): Observable<CollectionSheet> {
+    return this.api.post<CollectionSheet>(`/collectionsheets/${sheetId}/save`, body);
+  }
+
+  /** Deletes a sheet that hasn't been saved, so it can be generated again. */
+  deleteCollectionSheet(sheetId: string): Observable<void> {
+    return this.api.delete<void>(`/collectionsheets/${sheetId}`);
   }
 
   getGlimShares(groupId: string): Observable<GlimShare[]> {

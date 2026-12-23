@@ -57,6 +57,42 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 152) — 2026-12-23
+**G.1 G1b: a collection sheet can be saved — each line a loan repayment on the meeting date, all lines or none.** User: "go G1b" (PR 2 of 3 of the approved G.1 plan, `docs/plans/2026-12-22-g1-group-collections-glim.md`, decisions G3a–G6a; G1b-2, the save dialog, follows).
+
+Why: a sheet could be generated and read, but nothing recorded what the meeting collected — `CollectionSheet.status` PROCESSED and the items' `collectedAmount` / `collected` were written by nothing, so group collections had to be keyed loan by loan.
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `backend/.../db/migration/V88__collection_sheet_save.sql` (NEW) | `collection_sheets.processed_by`, `teller_session_id`; `collection_sheet_items.payment_method` (CHECK CASH/ACCOUNT), `source_account_id`, `journal_transaction_id` |
+| `backend/.../group/CollectionSheet.java`, `CollectionSheetItem.java`, `CollectionSheetRepository.java` | `processedAt`, `processedBy`, `tellerSessionId`, `@Version` (the column existed); per line method, account, journal transaction; `findByIdForUpdate` (row lock) |
+| `backend/.../group/GroupService.java`, `GroupController.java`, `dto/CollectionSheetSaveRequest.java` (NEW), `dto/CollectionSheetResponse.java` | NEW `POST /api/v1/collectionsheets/{id}/save` and `DELETE /api/v1/collectionsheets/{id}`; response gains `processedAt`, `processedBy`, `tellerSessionId`, per line `paymentMethod`, `sourceAccountId`, `journalTransactionId` |
+| `backend/.../loan/LoanService.java` | NEW `repayFromSheet` (`Propagation.MANDATORY`, running loans only); the body of `makeRepayment` moved into a private `repay` both share — outstanding check, accrual, allocation, journal, close-out, audit |
+| `backend/.../teller/TellerService.java` | NEW `requireOwnOpenTill` — exists, open, the caller's own (T.2), returns the currency; checked once per save |
+| `backend/.../common/exception/CbaException.java`, `GlobalExceptionHandler.java` | NEW `CbaException.Detail` + `badRequest(code, message, details)`: `errors[0]` the main error, then one per detail with its `field` |
+| `backend/src/test/.../integration/GroupCollectionsIT.java` (NEW) | 7 cases: cash + account lines (till count, balanced journals dated the meeting, audit, saved once), structural errors listed together, a refusal while posting undoes the lines already posted, meeting day only + delete and regenerate, a 0 line, another cashier's till / till currency, two saves at once post once |
+| `backend/docs/openapi-snapshot.yaml` | the two operations + save request / line schemas + new response fields (additions only) |
+| `docs/api-reference.html` + matrix, `docs/cba-postman-collection-v2.json` (+ 3 copies) | Save / Delete documented; Postman: **Generate's example body sent `transactionDate`**, which the backend never read (a 400 on every send) — now `meetingDate`; + List, Save (200 / 400 lines / 409 date), Delete |
+| `CLAUDE.md` | Group module (saving a sheet; several errors in one answer), backend version row |
+| `docs/plans/README.md`, plan status line | G1a #409 `84743ae`; G1b in review |
+
+#### Key Patterns / Decisions
+- **All or nothing, every error at once (G3a).** Structural checks first (each loan on the sheet exactly once, amounts 0 or more in whole minor units, a payment method, cash lines need the till, till currency = loan currency). Then posting: a `CbaException` from a line (more than owed, insufficient funds, holds, not the borrower's account) is caught, recorded with `field = lines[i]` and the remaining lines are still tried — the transaction is already marked rollback-only by the exception crossing `LoanService`'s proxy, and the save always throws `400 SHEET_LINES_INVALID` at the end, so nothing is kept. A 403 (another cashier's till) is rethrown as itself.
+- **Same path as the branch.** `repayFromSheet` and `makeRepayment` share one private `repay`; a sheet line can't post differently from a counter repayment. Written-off loans are not taken on a sheet (`INVALID_LOAN_STATE`): their recoveries post differently (IFRS 9 §5.5.8) and go through the loan's own screen.
+- **Meeting day only (G6a).** The payment date is the meeting date: `409 SHEET_DATE_PASSED` after it (use the loan's repayment screen, which takes a date), `SHEET_DATE_NOT_REACHED` before it (a future payment date is refused anyway).
+- **Saved once.** The sheet is row-locked for the save and carries `@Version`: two saves at once post once (`GroupCollectionsIT.concurrentSavesPostOnce`), the second gets `409 SHEET_ALREADY_PROCESSED`.
+- **SpotBugs:** an exception is `Serializable`, so `CbaException.details` is an `ArrayList` of a `Serializable` record (a `List` field is SE_BAD_FIELD; `transient` is SE_TRANSIENT_FIELD_NOT_RESTORED).
+
+#### Found, not fixed (raised with the user)
+- **Instalments are held to 4 decimal places** (`RepaymentScheduleEngine.SCALE = 4`, e.g. 106.6243), so no cash or account payment in whole kobo/cents settles one exactly: paying 106.62 leaves 0.0043 unpaid — the instalment stays PARTIALLY_PAID and the loan counts days past due (→ arrears, IFRS 9 staging) although the borrower paid in full; paying 106.63 prepays the next one, and on the last instalment it exceeds what is owed (`REPAYMENT_EXCEEDS_OUTSTANDING`), so a loan can't be closed with whole-cent payments. Affects every loan, branch repayments too. Fineract rounds each instalment to the currency's digits with the residue on the last. G1b refuses sub-minor-unit amounts (cash and account debits move whole minor units); the test pays the due amount rounded up.
+- `Loan` has no `@Version` and `makeRepayment` takes no lock, so two repayments of one loan at the same moment (a sheet and the counter) can overwrite each other's schedule changes — as two counter repayments always could.
+
+#### Build Verification
+- `./mvnw clean verify -Pfull-integration`: **1396/1396**, coverage check met; SpotBugs 0 after the serializable fix (then `GroupCollectionsIT`, `GroupsIT`, `GroupServiceTest`, `LoanServiceTest` rerun green).
+- The save and delete paths answered 404 before this PR (no such route).
+- Gate grep: `@PostMapping("/api/v1/collectionsheets/{id}/save")`, `@DeleteMapping("/api/v1/collectionsheets/{id}")` + their `@PathVariable`s — api-reference, matrix and Postman updated; `node scripts/check-doc-copies.mjs` — 7 copies match.
+
 ### Session 125 (cont. 151) — 2026-12-22
 **web: `domutils` 4.1.2 clears 5 high advisories that failed every web PR's Security Audit.** Found on #409 (G.1 G1a), whose required Web CI gate failed on `npm audit --audit-level=high` for a reason unrelated to it.
 

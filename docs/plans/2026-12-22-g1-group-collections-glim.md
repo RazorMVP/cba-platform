@@ -1,4 +1,4 @@
-> Status: approved 2026-12-22 (user: "Do 1, then 2, then 3", then "go G.1"; every recommendation accepted). G1a in review.
+> Status: approved 2026-12-22 (user: "Do 1, then 2, then 3", then "go G.1"; every recommendation accepted). G1a: #409, merged `84743ae`. G1b (user: "go G1b"): in review.
 
 # G.1 — Group collections and GLIM
 

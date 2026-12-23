@@ -10,32 +10,42 @@ import com.cba.customer.CustomerRepository;
 import com.cba.group.dto.CollectionSheetRequest;
 import com.cba.group.dto.GroupRequest;
 import com.cba.group.dto.CollectionSheetResponse;
+import com.cba.group.dto.CollectionSheetSaveRequest;
 import com.cba.group.dto.GlimAccountResponse;
 import com.cba.group.dto.GroupMemberResponse;
 import com.cba.group.dto.GroupResponse;
 import com.cba.loan.Loan;
+import com.cba.loan.LoanPaymentSource;
 import com.cba.loan.LoanRepaymentSchedule;
 import com.cba.loan.LoanRepository;
+import com.cba.loan.LoanService;
 import com.cba.loan.LoanStatus;
 import com.cba.office.OfficeRepository;
 import com.cba.office.StaffRepository;
+import com.cba.teller.TellerService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.AuditorAware;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.Currency;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.UUID;
@@ -60,6 +70,9 @@ public class GroupService {
     private final StaffRepository staffRepository;
     private final CustomerRepository customerRepository;
     private final LoanRepository loanRepository;
+    private final LoanService loanService;
+    private final TellerService tellerService;
+    private final AuditorAware<String> auditorAware;
     private final AuditLogService auditLogService;
 
     // ── Groups ───────────────────────────────────────────────────────────────
@@ -308,6 +321,202 @@ public class GroupService {
         return sheetRepository.findByGroupIdOrderByMeetingDateDesc(groupId).stream().map(this::sheetResponse).toList();
     }
 
+    /**
+     * Saves a sheet (G.1 G1b): each line becomes a repayment of its loan on the meeting date, through the same path as
+     * a repayment at the branch — CASH into the saver's own open till, or ACCOUNT from the borrower's own account.
+     * All or nothing (G3a): every line is checked first and every refusal is returned at once
+     * ({@code 400 SHEET_LINES_INVALID}, one error per line, {@code field = lines[i]}); a refusal while posting
+     * (funds, holds, more than the loan owes) undoes the lines already posted and is reported the same way.
+     * The meeting's cash is one bundle counted into one till, and a repayment can't be reversed, so a half-saved
+     * sheet would leave the till and the loans out of step with no way back.
+     */
+    @Transactional
+    public CollectionSheetResponse saveCollectionSheet(UUID sheetId, CollectionSheetSaveRequest req) {
+        CollectionSheet sheet = sheetRepository.findByIdForUpdate(sheetId)
+                .orElseThrow(() -> CbaException.notFound("CollectionSheet", sheetId));
+        requirePending(sheet);
+        LocalDate meeting = sheet.getMeetingDate();
+        LocalDate today = BankTime.today();
+        // G6a: the payment date is the meeting date, so the GL date, the till's day and the customer's payment day
+        // are one day. A later save would date the journal before the till session that holds the cash.
+        if (today.isAfter(meeting)) {
+            throw CbaException.conflict("SHEET_DATE_PASSED", "The meeting was on " + meeting
+                    + "; record these payments on each loan's repayment screen, which takes a payment date");
+        }
+        if (today.isBefore(meeting)) {
+            throw CbaException.conflict("SHEET_DATE_NOT_REACHED",
+                    "A collection sheet is saved on its meeting day, " + meeting);
+        }
+
+        Map<UUID, CollectionSheetItem> items = new LinkedHashMap<>();
+        sheet.getItems().forEach(i -> items.put(i.getLoanId(), i));
+        Map<UUID, Loan> loans = loanRepository.findAllById(items.keySet()).stream()
+                .collect(Collectors.toMap(Loan::getId, Function.identity()));
+
+        List<CbaException.Detail> problems = new ArrayList<>();
+        List<SheetLine> lines = new ArrayList<>();
+        Set<UUID> seen = new HashSet<>();
+        List<CollectionSheetSaveRequest.Line> requested = req.lines();
+        for (int n = 0; n < requested.size(); n++) {
+            CollectionSheetSaveRequest.Line l = requested.get(n);
+            String field = "lines[" + n + "]";
+            if (l == null || l.loanId() == null) {
+                problems.add(new CbaException.Detail("LOAN_REQUIRED", "Each line names the loan it pays", field));
+                continue;
+            }
+            CollectionSheetItem item = items.get(l.loanId());
+            if (item == null) {
+                problems.add(new CbaException.Detail("LOAN_NOT_ON_SHEET",
+                        "Loan " + l.loanId() + " is not on this collection sheet", field));
+                continue;
+            }
+            Loan loan = loans.get(l.loanId());
+            String number = loan == null ? String.valueOf(l.loanId()) : loan.getLoanAccountNumber();
+            if (!seen.add(l.loanId())) {
+                problems.add(new CbaException.Detail("DUPLICATE_LINE", "Loan " + number + " has more than one line", field));
+                continue;
+            }
+            String currency = currencyOf(loan);
+            BigDecimal amount = l.amount();
+            if (amount == null || amount.signum() < 0) {
+                problems.add(new CbaException.Detail("INVALID_AMOUNT",
+                        "Loan " + number + ": the amount paid is 0 or more (0 when nothing was paid)", field));
+                continue;
+            }
+            if (!fitsMinorUnit(amount, currency)) {
+                problems.add(new CbaException.Detail("INVALID_AMOUNT", "Loan " + number + ": " + amount
+                        + " has more decimal places than " + currency + " has", field));
+                continue;
+            }
+            if (amount.signum() == 0) {
+                lines.add(new SheetLine(item, loan, currency, field, amount, null, null));
+                continue;
+            }
+            LoanPaymentSource.Method method = paymentMethod(l.paymentMethod());
+            if (method == null) {
+                problems.add(new CbaException.Detail("INVALID_PAYMENT_METHOD",
+                        "Loan " + number + ": paymentMethod is CASH or ACCOUNT", field));
+                continue;
+            }
+            lines.add(new SheetLine(item, loan, currency, field, amount, method,
+                    method == LoanPaymentSource.Method.ACCOUNT ? l.sourceAccountId() : null));
+        }
+        for (Map.Entry<UUID, CollectionSheetItem> e : items.entrySet()) {
+            if (!seen.contains(e.getKey())) {
+                Loan loan = loans.get(e.getKey());
+                problems.add(new CbaException.Detail("MISSING_LINE", "Loan "
+                        + (loan == null ? e.getKey() : loan.getLoanAccountNumber())
+                        + " has no line; send 0 for a member who paid nothing", "lines"));
+            }
+        }
+
+        // G4a: cash lines go into one till — the saver's own (T.2), open, in the loan's currency.
+        boolean anyCash = lines.stream().anyMatch(SheetLine::cash);
+        UUID tillId = anyCash ? req.tellerSessionId() : null;
+        if (anyCash && tillId == null) {
+            problems.add(new CbaException.Detail("TELLER_SESSION_REQUIRED",
+                    "Cash lines need the open till they go into (tellerSessionId)", "tellerSessionId"));
+        } else if (anyCash) {
+            String tillCurrency = tellerService.requireOwnOpenTill(tillId); // 403 / 404 / closed: one answer
+            for (SheetLine line : lines) {
+                if (line.cash() && !tillCurrency.equalsIgnoreCase(line.currency())) {
+                    problems.add(new CbaException.Detail("CURRENCY_MISMATCH", "Loan "
+                            + line.loan().getLoanAccountNumber() + " is in " + line.currency()
+                            + "; the till is in " + tillCurrency, line.field()));
+                }
+            }
+        }
+        if (!problems.isEmpty()) throw linesInvalid(problems);
+
+        // Post each line. A refusal here (funds, holds, more than owed) marks the transaction for rollback; the
+        // remaining lines are still tried so every refusal comes back in one answer, then nothing is kept.
+        for (SheetLine line : lines) {
+            CollectionSheetItem item = line.item();
+            item.setCollectedAmount(line.amount());
+            item.setCollected(line.amount().signum() > 0);
+            if (line.method() == null) continue;
+            LoanPaymentSource source = line.cash()
+                    ? new LoanPaymentSource(LoanPaymentSource.Method.CASH, null, tillId)
+                    : new LoanPaymentSource(LoanPaymentSource.Method.ACCOUNT, line.sourceAccountId(), null);
+            try {
+                item.setJournalTransactionId(loanService.repayFromSheet(line.loan().getId(), line.amount(), source,
+                        meeting, "Collection sheet " + meeting + ", loan " + line.loan().getLoanAccountNumber()));
+                item.setPaymentMethod(line.method().name());
+                item.setSourceAccountId(line.sourceAccountId());
+            } catch (CbaException e) {
+                if (e.getHttpStatus().value() == 403) throw e;
+                problems.add(new CbaException.Detail(e.getErrorCode(),
+                        "Loan " + line.loan().getLoanAccountNumber() + ": " + e.getMessage(), line.field()));
+            }
+        }
+        if (!problems.isEmpty()) throw linesInvalid(problems);
+
+        sheet.setStatus(CollectionSheet.Status.PROCESSED);
+        sheet.setProcessedAt(Instant.now());
+        sheet.setProcessedBy(auditorAware.getCurrentAuditor().orElse("system"));
+        sheet.setTellerSessionId(tillId);
+        CollectionSheet saved = sheetRepository.save(sheet);
+        CollectionSheetResponse response = sheetResponse(saved);
+        auditLogService.log("COLLECTION_SHEET", saved.getId().toString(), "PROCESSED", null, AuditValues.of(
+                "groupId", saved.getGroup().getId(), "meetingDate", meeting, "tellerSessionId", tillId,
+                "lines", lines.size(), "paid", lines.stream().filter(l -> l.amount().signum() > 0).count(),
+                "collected", response.totals().stream().map(t -> AuditValues.of(
+                        "currencyCode", t.currencyCode(), "amount", t.collected())).toList()));
+        return response;
+    }
+
+    /** Deletes a sheet that hasn't been saved, so it can be generated again (G6a). */
+    @Transactional
+    public void deleteCollectionSheet(UUID sheetId) {
+        CollectionSheet sheet = sheetRepository.findByIdForUpdate(sheetId)
+                .orElseThrow(() -> CbaException.notFound("CollectionSheet", sheetId));
+        requirePending(sheet);
+        sheetRepository.delete(sheet);
+        auditLogService.log("COLLECTION_SHEET", sheetId.toString(), "DELETED", null, AuditValues.of(
+                "groupId", sheet.getGroup().getId(), "meetingDate", sheet.getMeetingDate()));
+    }
+
+    /** One line of a sheet being saved, checked: its item, loan, currency, amount and how it is paid. */
+    private record SheetLine(CollectionSheetItem item, Loan loan, String currency, String field, BigDecimal amount,
+                             LoanPaymentSource.Method method, UUID sourceAccountId) {
+        boolean cash() {
+            return method == LoanPaymentSource.Method.CASH;
+        }
+    }
+
+    private static void requirePending(CollectionSheet sheet) {
+        if (sheet.getStatus() != CollectionSheet.Status.PENDING) {
+            throw CbaException.conflict("SHEET_ALREADY_PROCESSED", "This collection sheet was saved"
+                    + (sheet.getProcessedAt() == null ? "" : " at " + sheet.getProcessedAt())
+                    + (sheet.getProcessedBy() == null ? "" : " by " + sheet.getProcessedBy()));
+        }
+    }
+
+    private static CbaException linesInvalid(List<CbaException.Detail> problems) {
+        return CbaException.badRequest("SHEET_LINES_INVALID", problems.size()
+                + (problems.size() == 1 ? " line can't" : " lines can't") + " be saved; nothing was saved", problems);
+    }
+
+    private static LoanPaymentSource.Method paymentMethod(String text) {
+        if (text == null) return null;
+        try {
+            return LoanPaymentSource.Method.valueOf(text.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    /** True when {@code amount} has no more decimal places than the currency's minor unit (kobo, cents). */
+    private static boolean fitsMinorUnit(BigDecimal amount, String currency) {
+        if (currency == null) return true;
+        try {
+            int digits = Currency.getInstance(currency).getDefaultFractionDigits();
+            return digits < 0 || amount.stripTrailingZeros().scale() <= digits;
+        } catch (IllegalArgumentException e) {
+            return true;
+        }
+    }
+
     /** What a loan's borrower owes by {@code date}: the unpaid part of every instalment due on or before it. */
     static BigDecimal dueBy(Loan loan, LocalDate date) {
         return loan.getRepaymentSchedule().stream()
@@ -324,7 +533,8 @@ public class GroupService {
             Loan loan = i.getLoanId() == null ? null : loans.get(i.getLoanId());
             return new CollectionSheetResponse.Item(i.getCustomer().getId(), nameOf(customers.get(i.getCustomer().getId())),
                     i.getLoanId(), loan == null ? null : loan.getLoanAccountNumber(), currencyOf(loan),
-                    i.getDueAmount(), i.getCollectedAmount() == null ? BigDecimal.ZERO : i.getCollectedAmount(), i.isCollected());
+                    i.getDueAmount(), i.getCollectedAmount() == null ? BigDecimal.ZERO : i.getCollectedAmount(), i.isCollected(),
+                    i.getPaymentMethod(), i.getSourceAccountId(), i.getJournalTransactionId());
         }).sorted(Comparator.comparing((CollectionSheetResponse.Item it) -> it.customerName() == null ? "" : it.customerName(),
                 String.CASE_INSENSITIVE_ORDER)).toList();
         // One total per currency, never added across currencies (C.2).
@@ -340,7 +550,8 @@ public class GroupService {
                 .map(e -> new CollectionSheetResponse.Total(e.getKey().isEmpty() ? null : e.getKey(), e.getValue()[0], e.getValue()[1]))
                 .toList();
         return new CollectionSheetResponse(sheet.getId(), sheet.getGroup().getId(), sheet.getMeetingDate(),
-                sheet.getStatus().name(), items, totals);
+                sheet.getStatus().name(), items, totals, sheet.getProcessedAt(), sheet.getProcessedBy(),
+                sheet.getTellerSessionId());
     }
 
     // ── GLIM ─────────────────────────────────────────────────────────────────

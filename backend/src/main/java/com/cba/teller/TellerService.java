@@ -281,6 +281,24 @@ public class TellerService {
     }
 
     /**
+     * Checks a till before cash is put through it in bulk (G1b, a collection sheet): it exists, is open and is the
+     * caller's own (T.2) — the same checks {@link #recordLoanCash} makes for each line, done once so a refusal is
+     * one answer and not one per line.
+     *
+     * @return the till's currency
+     */
+    @Transactional
+    public String requireOwnOpenTill(UUID sessionId) {
+        TellerSession session = findSessionById(sessionId);
+        tillOperator.requireCashier(session);
+        if (session.getStatus() != SessionStatus.OPEN) {
+            throw CbaException.badRequest("SESSION_NOT_OPEN",
+                    "Session " + sessionId + " is closed — cannot record transactions");
+        }
+        return session.getCurrencyCode();
+    }
+
+    /**
      * Records cash entering or leaving an open till for a loan (repayment, foreclosure,
      * charge payment), so the session's expected closing balance includes it. The caller
      * posts the journal, with Cash at Teller on one side, in the same transaction.

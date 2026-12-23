@@ -51,8 +51,14 @@
     "serialize-javascript": "^7.1.3",
     "uuid": "^11.1.1",
     "qs": "^6.16.1",
-    "postcss-selector-parser": "^7.1.6",
+    "postcss-selector-parser": "^7.1.8",
     "websocket-driver": "^0.8.3",
-    "css-what": "^8.1.0"
+    "css-what": "^8.1.0",
+    "domutils": "^4.1.0",
+    "parse5": "^8.1.1",
+    "renderkid": {
+      "css-select": "^7.0.0",
+      "htmlparser2": "^12.0.0"
+    }
   }
 }

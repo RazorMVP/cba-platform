@@ -38,6 +38,9 @@ const config: Config = {
           editUrl: 'https://github.com/RazorMVP/cba-platform/edit/main/docs-site/',
           routeBasePath: 'docs',
         },
+        // Off. package.json overrides domutils to ^4.1.0 (GHSA-42h4-gpjh-8xhf and five more);
+        // the blog plugin's feed uses cheerio-select 2.1.0, which calls DomUtils.isTag,
+        // removed in domutils 4 — turning the blog on fails the build until that changes.
         blog: false,
         theme: {
           customCss: './src/css/custom.css',

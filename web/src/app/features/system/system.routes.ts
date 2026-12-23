@@ -29,4 +29,9 @@ export const SYSTEM_ROUTES: Routes = [
   { path: 'surveys', component: SurveysComponent },
   { path: 'credit-bureau', component: CreditBureauComponent },
   { path: 'field-configuration', component: FieldConfigurationComponent },
+  // L.4b. Lazy: AG Grid loads with this screen, not with the rest of System.
+  {
+    path: 'charge-caps',
+    loadComponent: () => import('./charge-caps/charge-caps').then((m) => m.ChargeCapsComponent),
+  },
 ];

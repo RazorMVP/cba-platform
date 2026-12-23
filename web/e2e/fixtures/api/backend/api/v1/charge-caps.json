@@ -1,0 +1,102 @@
+{
+  "data": [
+    {
+      "id": "e5000000-0000-4000-8000-000000000001",
+      "category": "COMMITMENT_FEE",
+      "currencyScope": "ANY",
+      "maxPercent": 1,
+      "graceDays": null,
+      "effectiveFrom": "2020-01-01",
+      "effectiveTo": null,
+      "source": "CBN Guide to Charges 2020, §2.2.4: maximum of 1% on the undisbursed amount",
+      "inForce": true,
+      "editable": false
+    },
+    {
+      "id": "e5000000-0000-4000-8000-000000000002",
+      "category": "FACILITY_ENHANCEMENT_FEE",
+      "currencyScope": "ANY",
+      "maxPercent": 1,
+      "graceDays": null,
+      "effectiveFrom": "2020-01-01",
+      "effectiveTo": null,
+      "source": "CBN Guide to Charges 2020, §2.2.2: maximum of 1% of the additional amount disbursed",
+      "inForce": true,
+      "editable": false
+    },
+    {
+      "id": "e5000000-0000-4000-8000-000000000003",
+      "category": "MANAGEMENT_FEE",
+      "currencyScope": "ANY",
+      "maxPercent": 0.75,
+      "graceDays": null,
+      "effectiveFrom": "2027-01-01",
+      "effectiveTo": null,
+      "source": "Board credit policy BCP-2026-11: management fee below the CBN maximum",
+      "inForce": false,
+      "editable": true
+    },
+    {
+      "id": "e5000000-0000-4000-8000-000000000004",
+      "category": "MANAGEMENT_FEE",
+      "currencyScope": "ANY",
+      "maxPercent": 1,
+      "graceDays": null,
+      "effectiveFrom": "2020-01-01",
+      "effectiveTo": "2026-12-31",
+      "source": "CBN Guide to Charges 2020, §2.2.1: maximum of 1% of the principal amount disbursed",
+      "inForce": true,
+      "editable": false
+    },
+    {
+      "id": "e5000000-0000-4000-8000-000000000005",
+      "category": "PENAL_CHARGE",
+      "currencyScope": "LOCAL",
+      "maxPercent": 1,
+      "graceDays": 7,
+      "effectiveFrom": "2020-01-01",
+      "effectiveTo": null,
+      "source": "CBN Guide to Charges 2020, §2.1.9: naira, maximum of 1% flat per month of unpaid amount",
+      "inForce": true,
+      "editable": false
+    },
+    {
+      "id": "e5000000-0000-4000-8000-000000000006",
+      "category": "PENAL_CHARGE",
+      "currencyScope": "FOREIGN",
+      "maxPercent": 0.25,
+      "graceDays": 7,
+      "effectiveFrom": "2020-01-01",
+      "effectiveTo": null,
+      "source": "CBN Guide to Charges 2020, §2.1.9: foreign currency, maximum of 0.25% flat per month of unpaid amount",
+      "inForce": true,
+      "editable": false
+    },
+    {
+      "id": "e5000000-0000-4000-8000-000000000007",
+      "category": "RESTRUCTURING_FEE",
+      "currencyScope": "ANY",
+      "maxPercent": 0.5,
+      "graceDays": null,
+      "effectiveFrom": "2020-01-01",
+      "effectiveTo": null,
+      "source": "CBN Guide to Charges 2020, §2.2.3: maximum of 0.5% of the outstanding amount being restructured",
+      "inForce": true,
+      "editable": false
+    },
+    {
+      "id": "e5000000-0000-4000-8000-000000000008",
+      "category": "TOTAL_LENDING_FEES",
+      "currencyScope": "ANY",
+      "maxPercent": 2,
+      "graceDays": null,
+      "effectiveFrom": "2020-01-01",
+      "effectiveTo": null,
+      "source": "CBN Guide to Charges 2020, §2.2: total lending fees shall not exceed 2 per cent",
+      "inForce": true,
+      "editable": false
+    }
+  ],
+  "meta": {},
+  "errors": []
+}

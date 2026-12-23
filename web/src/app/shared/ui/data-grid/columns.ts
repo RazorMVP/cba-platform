@@ -30,6 +30,11 @@ export interface ColumnOptions {
   cellClass?: string | string[];
   /** Keep the header text for screen readers but don't show it (an icon or action column). */
   hideHeader?: boolean;
+  /**
+   * Wrap long text onto more lines (the row grows) instead of cutting it off with an ellipsis — for text that must be
+   * read whole, such as the source of a regulatory rule. Plain-text columns only.
+   */
+  wrap?: boolean;
 }
 
 export interface MoneyOptions<T> extends ColumnOptions {
@@ -69,7 +74,10 @@ function base<T>(colId: string, header: string, o: ColumnOptions): CbaColumn<T> 
     ...(o.width ? { width: o.width } : { flex: o.flex ?? 1 }),
     ...(o.minWidth ? { minWidth: o.minWidth } : {}),
     ...(o.initialSort ? { initialSort: o.initialSort } : {}),
-    ...(o.cellClass ? { cellClass: o.cellClass } : {}),
+    ...(o.wrap
+      ? { cellClass: ['cba-cell--wrap', ...([] as string[]).concat(o.cellClass ?? [])] }
+      : o.cellClass ? { cellClass: o.cellClass } : {}),
+    ...(o.wrap ? { wrapText: true, autoHeight: true } : {}),
     ...(o.hideHeader ? { headerClass: 'cba-header--hidden' } : {}),
   };
 }

@@ -53,6 +53,6 @@ Every change that goes through plan mode has its approved plan kept here, one fi
 | 2026-12-23 | [L.1 — loan instalments in whole minor units](2026-12-23-l1-schedule-whole-minor-units.md) | #413 | `bce1873` |
 | 2026-12-23 | [L.2 — payoff quotes and loan charges in whole minor units; percentage charges calculated](2026-12-23-l2-payoff-and-charges-whole-minor-units.md) | #415 | `3829c67` |
 | 2026-12-23 | [L.3 — lock the loan row on every money path; version the schedule rows](2026-12-23-l3-loan-row-lock.md) | #416 | `7a92402` |
-| 2026-12-23 | [L.4 — CBN loan-fee caps as configurable, dated rules](2026-12-23-l4-configurable-fee-caps.md) | in review | |
+| 2026-12-23 | [L.4 — CBN loan-fee caps as configurable, dated rules](2026-12-23-l4-configurable-fee-caps.md) | L.4a: #418 · L.4b: in review | `78afe11` |
 
 **Not here:** work done without an approved plan, including the overdue fix (#150, `f3f22fe`) and everything before 2026-10-13. Plans from those sessions weren't kept. `cba-log.md` is the record for them.

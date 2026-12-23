@@ -78,6 +78,8 @@
   tr:last-child td { border-bottom: none; }
 }
 .charge-name { font-weight: var(--cba-font-weight-medium); }
+// L.4b: the loan-fee cap a loan charge counts against.
+.charge-reg { margin-top: 2px; font-size: var(--cba-text-xs); color: var(--cba-color-text-secondary); }
 .mono        { font-family: monospace; font-size: var(--cba-text-xs); }
 .action-cell { width: 80px; text-align: right; display: flex; align-items: center; gap: var(--cba-space-1); justify-content: flex-end; }
 
@@ -173,6 +175,7 @@
   font-size: var(--cba-text-sm); font-weight: var(--cba-font-weight-medium); color: var(--cba-color-text-primary);
   .req { color: #dc2626; }
 }
+.field-help { margin: var(--cba-space-1) 0 0; font-size: var(--cba-text-xs); color: var(--cba-color-text-secondary); }
 .field-hint { font-size: var(--cba-text-xs); font-weight: var(--cba-font-weight-regular); color: var(--cba-color-text-muted); margin-left: 4px; }
 .field-input {
   height: 38px; padding: 0 var(--cba-space-3); border: 1px solid var(--cba-color-border-default);

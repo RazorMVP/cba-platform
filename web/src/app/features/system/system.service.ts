@@ -322,6 +322,62 @@ export interface CreateFieldConfigRequest {
   description?: string;
 }
 
+// ── Loan-fee caps (L.4) ───────────────────────────────────────────────────────
+/** What a loan charge is, for the regulator's caps. TOTAL_LENDING_FEES is a cap only, never a charge's kind. */
+export type RegulatoryCategory =
+  | 'MANAGEMENT_FEE'
+  | 'FACILITY_ENHANCEMENT_FEE'
+  | 'RESTRUCTURING_FEE'
+  | 'COMMITMENT_FEE'
+  | 'PENAL_CHARGE'
+  | 'TOTAL_LENDING_FEES';
+
+/** LOCAL = the bank's own (functional) currency; FOREIGN = any other; ANY = both. */
+export type CurrencyScope = 'LOCAL' | 'FOREIGN' | 'ANY';
+
+/** A dated cap rule. `inForce`: in force today. `editable`: not yet in force, so every field can change. */
+export interface ChargeCap {
+  id: string;
+  category: RegulatoryCategory;
+  currencyScope: CurrencyScope;
+  maxPercent: number;
+  graceDays: number | null;
+  effectiveFrom: string;
+  effectiveTo: string | null;
+  source: string;
+  inForce: boolean;
+  editable: boolean;
+}
+
+export interface ChargeCapRequest {
+  category: RegulatoryCategory;
+  currencyScope: CurrencyScope;
+  maxPercent: number;
+  graceDays: number | null;
+  effectiveFrom: string;
+  effectiveTo: string | null;
+  source: string;
+}
+
+export const CATEGORY_LABELS: Record<RegulatoryCategory, string> = {
+  MANAGEMENT_FEE: 'Management fee',
+  FACILITY_ENHANCEMENT_FEE: 'Facility enhancement fee',
+  RESTRUCTURING_FEE: 'Restructuring fee',
+  COMMITMENT_FEE: 'Commitment fee',
+  PENAL_CHARGE: 'Penal charge',
+  TOTAL_LENDING_FEES: 'All lending fees together',
+};
+
+/** What each cap is a percentage of, as the backend measures it (ChargeCapGuard). */
+export const CATEGORY_BASES: Record<RegulatoryCategory, string> = {
+  MANAGEMENT_FEE: 'of the principal disbursed',
+  FACILITY_ENHANCEMENT_FEE: 'of the additional amount disbursed',
+  RESTRUCTURING_FEE: 'of the outstanding amount restructured',
+  COMMITMENT_FEE: 'of the undisbursed amount',
+  PENAL_CHARGE: 'a month of the unpaid amount',
+  TOTAL_LENDING_FEES: 'of the principal',
+};
+
 @Injectable({ providedIn: 'root' })
 export class SystemService {
   private readonly api = inject(ApiService);
@@ -582,5 +638,22 @@ export class SystemService {
 
   deleteFieldConfig(id: string): Observable<void> {
     return this.api.delete<void>(`/fieldconfiguration/${id}`);
+  }
+
+  // ── Loan-fee caps (L.4) ────────────────────────────────────────────────────
+  listChargeCaps(): Observable<ChargeCap[]> {
+    return this.api.get<ChargeCap[]>('/charge-caps');
+  }
+
+  createChargeCap(req: ChargeCapRequest): Observable<ChargeCap> {
+    return this.api.post<ChargeCap>('/charge-caps', req);
+  }
+
+  updateChargeCap(id: string, req: ChargeCapRequest): Observable<ChargeCap> {
+    return this.api.put<ChargeCap>(`/charge-caps/${id}`, req);
+  }
+
+  deleteChargeCap(id: string): Observable<void> {
+    return this.api.delete<void>(`/charge-caps/${id}`);
   }
 }

@@ -93,6 +93,7 @@ export class SidebarComponent {
         { label: 'Surveys',            icon: 'quiz',              route: '/system/surveys' },
         { label: 'Credit Bureau',       icon: 'verified_user',     route: '/system/credit-bureau' },
         { label: 'Field Configuration', icon: 'tune',              route: '/system/field-configuration' },
+        { label: 'Charge Caps',         icon: 'gavel',             route: '/system/charge-caps' },
       ],
     },
     {

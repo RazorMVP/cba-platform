@@ -6,7 +6,7 @@ import { Subscription } from 'rxjs';
 import { AgGridAngular } from 'ag-grid-angular';
 import {
   CellKeyDownEvent, CellStyleModule, ClientSideRowModelModule, ColumnApiModule, FullWidthCellKeyDownEvent, GridApi, GridReadyEvent, Module,
-  RowClassRules, RowClickedEvent, RowStyleModule, ValidationModule,
+  RowAutoHeightModule, RowClassRules, RowClickedEvent, RowStyleModule, ValidationModule,
 } from 'ag-grid-community';
 import { CbaColumn, GridContext } from './columns';
 import { cbaGridTheme } from './grid-theme';
@@ -33,6 +33,7 @@ const GRID_MODULES: Module[] = [
   CellStyleModule,          // colDef.cellClass
   RowStyleModule,           // rowClassRules (active row)
   ColumnApiModule,          // api.getColumnState() — server sort
+  RowAutoHeightModule,      // colDef.autoHeight — `wrap` columns (L.4b)
   ...(typeof ngDevMode === 'undefined' || ngDevMode ? [ValidationModule] : []),
 ];
 

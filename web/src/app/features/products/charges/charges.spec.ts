@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
-import { ChargesComponent } from './charges';
+import { HttpErrorResponse } from '@angular/common/http';
+import { ChargesComponent, chargeError } from './charges';
 import { ProductService, ChargeDefinition } from '../product.service';
 import { provideBankCurrency } from '../../../core/currency/bank-currency.testing';
 
@@ -159,7 +160,7 @@ describe('ChargesComponent', () => {
       c.form = {
         name: ' New Fee ', currencyCode: 'USD', chargeAppliesTo: 'LOAN',
         chargeTimeType: 'DISBURSEMENT', chargeCalculation: 'FLAT',
-        amount: 30, penalty: false, active: true,
+        amount: 30, penalty: false, active: true, regulatoryCategory: '',
       };
       c.save();
       expect(svc.createCharge).toHaveBeenCalledWith(expect.objectContaining({ name: 'New Fee', amount: 30 }));
@@ -183,7 +184,7 @@ describe('ChargesComponent', () => {
       c.form = {
         name: 'Fee', currencyCode: 'USD', chargeAppliesTo: 'LOAN',
         chargeTimeType: 'DISBURSEMENT', chargeCalculation: 'FLAT',
-        amount: 1, penalty: false, active: true,
+        amount: 1, penalty: false, active: true, regulatoryCategory: '',
       };
       c.save();
       expect(c.saveError).toBe('Save failed. Please try again.');
@@ -247,6 +248,90 @@ describe('ChargesComponent', () => {
       c.form = { ...c.form, name: 'Fee', currencyCode: '', chargeAppliesTo: 'LOAN', chargeTimeType: 'DISBURSEMENT', amount: 10 };
       c.save();
       expect(svc.createCharge.mock.calls[0][0].currencyCode).toBeUndefined();
+    });
+  });
+
+  describe('Regulated as (L.4b)', () => {
+    function loanFee(c: ChargesComponent) {
+      c.openCreate();
+      c.form = {
+        name: 'Fee', currencyCode: 'NGN', chargeAppliesTo: 'LOAN',
+        chargeTimeType: 'SPECIFIED_DUE_DATE', chargeCalculation: 'PERCENT_OF_AMOUNT',
+        amount: 1, penalty: false, active: true, regulatoryCategory: '',
+      };
+    }
+
+    it('offers the four fees for a loan fee, only a penal charge for a penalty, nothing for other charges', () => {
+      const c = make();
+      loanFee(c);
+      expect(c.categoryOptions).toEqual([
+        'MANAGEMENT_FEE', 'COMMITMENT_FEE', 'RESTRUCTURING_FEE', 'FACILITY_ENHANCEMENT_FEE',
+      ]);
+      c.form.penalty = true;
+      expect(c.categoryOptions).toEqual(['PENAL_CHARGE']);
+      c.form.chargeAppliesTo = 'SAVINGS';
+      expect(c.categoryOptions).toEqual([]);
+    });
+
+    it('drops a tag the penalty switch made impossible, and one left on a charge no longer for loans', () => {
+      const c = make();
+      loanFee(c);
+      c.form.regulatoryCategory = 'COMMITMENT_FEE';
+      c.form.penalty = true;
+      c.onPenaltyChange();
+      expect(c.form.regulatoryCategory).toBe('');
+      c.form.regulatoryCategory = 'PENAL_CHARGE';
+      c.form.chargeAppliesTo = 'CLIENT';
+      c.onAppliesToChange();
+      expect(c.form.regulatoryCategory).toBe('');
+    });
+
+    it('names the default the backend applies', () => {
+      const c = make();
+      loanFee(c);
+      expect(c.defaultCategoryHint).toContain('all lending fees together');
+      c.form.chargeTimeType = 'DISBURSEMENT';
+      expect(c.defaultCategoryHint).toContain('management fee');
+      c.form.penalty = true;
+      expect(c.defaultCategoryHint).toContain('penal charge');
+    });
+
+    it('leaves the field out on its default, sends a tag, and sends null to clear one', () => {
+      const c = make();
+      loanFee(c);
+      c.save();
+      expect('regulatoryCategory' in svc.createCharge.mock.calls[0][0]).toBe(false);
+
+      loanFee(c);
+      c.form.regulatoryCategory = 'COMMITMENT_FEE';
+      c.save();
+      expect(svc.createCharge.mock.calls[1][0].regulatoryCategory).toBe('COMMITMENT_FEE');
+
+      c.openEdit(charge({ id: 'ch1', regulatoryCategory: 'MANAGEMENT_FEE' }), stop);
+      expect(c.form.regulatoryCategory).toBe('MANAGEMENT_FEE');
+      c.form.regulatoryCategory = '';
+      c.save();
+      expect(svc.updateCharge.mock.calls[0][1].regulatoryCategory).toBeNull();
+    });
+
+    it('says in the list which cap a loan charge counts against', () => {
+      const c = make();
+      expect(c.regulatedAs(charge({ regulatoryCategory: 'RESTRUCTURING_FEE' }))).toBe('Regulated as restructuring fee');
+      expect(c.regulatedAs(charge({ penalty: true, chargeTimeType: 'OVERDUE_INSTALLMENT' })))
+        .toBe('Regulated as penal charge (default)');
+      expect(c.regulatedAs(charge())).toBe('Regulated as management fee (default)');
+      expect(c.regulatedAs(charge({ chargeTimeType: 'INSTALLMENT_FEE' }))).toBe('Counts toward all lending fees together');
+      expect(c.regulatedAs(charge({ chargeAppliesTo: 'SAVINGS', chargeTimeType: 'MONTHLY_FEE' }))).toBe('');
+    });
+
+    it("shows the backend's refusal as it says it", () => {
+      const refusal = new HttpErrorResponse({
+        status: 400,
+        error: { errors: [{ code: 'CHARGE_EXCEEDS_CAP', message: 'Above the management fee cap.' }] },
+      });
+      expect(chargeError(refusal)).toBe('Above the management fee cap.');
+      expect(chargeError(new HttpErrorResponse({ status: 403 }))).toContain('Only administrators');
+      expect(chargeError(new HttpErrorResponse({ status: 500 }))).toBe('Save failed. Please try again.');
     });
   });
 });

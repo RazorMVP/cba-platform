@@ -80,4 +80,14 @@ describe('col helpers', () => {
     expect(c.headerClass).toBe('cba-header--num');
     expect(c.sortable).toBe(true);
   });
+
+  it('wrap: the text runs onto more lines and the row grows, other classes kept (L.4b)', () => {
+    const c = col.text<{ s: string }>('s', 'Source', { wrap: true, cellClass: 'x' });
+    expect(c.wrapText).toBe(true);
+    expect(c.autoHeight).toBe(true);
+    expect(c.cellClass).toEqual(['cba-cell--wrap', 'x']);
+    const plain = col.text<{ s: string }>('s', 'Source');
+    expect(plain.wrapText).toBeUndefined();
+    expect(plain.autoHeight).toBeUndefined();
+  });
 });

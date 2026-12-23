@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Subject, debounceTime, distinctUntilChanged } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
+import { HttpErrorResponse } from '@angular/common/http';
 import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge';
 import { BankCurrencyService } from '../../../core/currency/bank-currency.service';
 import {
@@ -13,6 +14,7 @@ import {
   ChargeTimeType,
   ChargeCalculation,
 } from '../product.service';
+import { CATEGORY_LABELS, RegulatoryCategory } from '../../system/system.service';
 
 interface ChargeForm {
   name: string;
@@ -23,12 +25,19 @@ interface ChargeForm {
   amount: number | null;
   penalty: boolean;
   active: boolean;
+  /** '' = by its type (the backend's default). */
+  regulatoryCategory: RegulatoryCategory | '';
 }
+
+/** The fees a non-penalty loan charge can be regulated as (a penalty is always a penal charge). */
+const FEE_CATEGORIES: RegulatoryCategory[] = [
+  'MANAGEMENT_FEE', 'COMMITMENT_FEE', 'RESTRUCTURING_FEE', 'FACILITY_ENHANCEMENT_FEE',
+];
 
 const BLANK_FORM = (): ChargeForm => ({
   name: '', currencyCode: '',
   chargeAppliesTo: '', chargeTimeType: '', chargeCalculation: 'FLAT',
-  amount: null, penalty: false, active: true,
+  amount: null, penalty: false, active: true, regulatoryCategory: '',
 });
 
 const TIME_TYPES_BY_APPLIES: Record<ChargeAppliesTo, ChargeTimeType[]> = {
@@ -79,6 +88,23 @@ export class ChargesComponent implements OnInit, OnDestroy {
   readonly calculationOptions: ChargeCalculation[] = [
     'FLAT', 'PERCENT_OF_AMOUNT', 'PERCENT_OF_INTEREST', 'PERCENT_OF_AMOUNT_AND_INTEREST',
   ];
+
+  readonly categoryLabels = CATEGORY_LABELS;
+
+  /** Only loan charges are regulated; a penalty can only be a penal charge, a fee never one. */
+  get categoryOptions(): RegulatoryCategory[] {
+    if (this.form.chargeAppliesTo !== 'LOAN') return [];
+    return this.form.penalty ? ['PENAL_CHARGE'] : FEE_CATEGORIES;
+  }
+
+  /** What the backend checks a loan charge against when it isn't tagged (ChargeCapGuard.categoryOf). */
+  get defaultCategoryHint(): string {
+    if (this.form.penalty) return 'Left on the default, a penalty is checked as a penal charge.';
+    if (this.form.chargeTimeType === 'DISBURSEMENT') {
+      return 'Left on the default, a disbursement charge is checked as a management fee.';
+    }
+    return 'Left on the default, it counts only toward the cap on all lending fees together.';
+  }
 
   get timeTypeOptions(): ChargeTimeType[] {
     if (!this.form.chargeAppliesTo) return [];
@@ -138,6 +164,7 @@ export class ChargesComponent implements OnInit, OnDestroy {
       amount: c.amount,
       penalty: c.penalty,
       active: c.active,
+      regulatoryCategory: c.regulatoryCategory ?? '',
     };
     this.saveError = '';
     this.showModal = true;
@@ -148,6 +175,13 @@ export class ChargesComponent implements OnInit, OnDestroy {
   onAppliesToChange(): void {
     // Reset time type when applies-to changes (options list changes)
     this.form.chargeTimeType = '';
+    if (this.form.chargeAppliesTo !== 'LOAN') this.form.regulatoryCategory = '';
+  }
+
+  /** A penalty can only be a penal charge and a fee never one: drop a tag the switch made impossible. */
+  onPenaltyChange(): void {
+    const category = this.form.regulatoryCategory;
+    if (category && !this.categoryOptions.includes(category)) this.form.regulatoryCategory = '';
   }
 
   save(): void {
@@ -169,13 +203,18 @@ export class ChargesComponent implements OnInit, OnDestroy {
       penalty:           this.form.penalty,
       active:            this.form.active,
     };
+    // Sent only when it carries something: a tag, or the removal of one the charge had. An untagged charge left on
+    // its default sends exactly what it did before L.4.
+    if (this.form.regulatoryCategory || this.editTarget?.regulatoryCategory) {
+      body.regulatoryCategory = this.form.regulatoryCategory || null;
+    }
     const op = this.editTarget
       ? this.svc.updateCharge(this.editTarget.id, body)
       : this.svc.createCharge(body);
 
     op.subscribe({
       next: () => { this.saving = false; this.showModal = false; this.load(); },
-      error: () => { this.saving = false; this.saveError = 'Save failed. Please try again.'; },
+      error: (e: HttpErrorResponse) => { this.saving = false; this.saveError = chargeError(e); },
     });
   }
 
@@ -224,10 +263,29 @@ export class ChargesComponent implements OnInit, OnDestroy {
     return map[t] ?? t;
   }
 
+  /** The cap a loan charge is checked against, in words; empty for other charges. */
+  regulatedAs(c: ChargeDefinition): string {
+    if (c.chargeAppliesTo !== 'LOAN') return '';
+    if (c.regulatoryCategory) return `Regulated as ${CATEGORY_LABELS[c.regulatoryCategory].toLowerCase()}`;
+    if (c.penalty) return 'Regulated as penal charge (default)';
+    if (c.chargeTimeType === 'DISBURSEMENT') return 'Regulated as management fee (default)';
+    return 'Counts toward all lending fees together';
+  }
+
   amountDisplay(c: ChargeDefinition): string {
     if (c.chargeCalculation === 'FLAT') {
       return `${Number(c.amount).toLocaleString('en-US', { minimumFractionDigits: 2 })} ${c.currencyCode}`;
     }
     return `${Number(c.amount).toFixed(2)}%`;
   }
+}
+
+/**
+ * The backend's refusal in plain words: a percentage above the cap in force names the rule and its source
+ * (`CHARGE_EXCEEDS_CAP`); a tag on the wrong kind of charge says why (`INVALID_CATEGORY`).
+ */
+export function chargeError(e: HttpErrorResponse): string {
+  if (e.status === 403) return 'Only administrators can change charge definitions.';
+  const message = (e.error as { errors?: { message?: string }[] } | null)?.errors?.[0]?.message;
+  return message || 'Save failed. Please try again.';
 }

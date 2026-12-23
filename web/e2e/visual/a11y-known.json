@@ -977,6 +977,25 @@
     "color-contrast | th:nth-child(5)",
     "select-name | select"
   ],
+  "system-charge-caps": [
+    "color-contrast | .nav-group[_ngcontent-ng-c1601103647=\"\"]:nth-child(1) > .nav-group__header > .nav-group__label[_ngcontent-ng-c1601103647=\"\"]",
+    "color-contrast | .nav-group[_ngcontent-ng-c1601103647=\"\"]:nth-child(10) > .nav-group__header > .nav-group__label[_ngcontent-ng-c1601103647=\"\"]",
+    "color-contrast | .nav-group[_ngcontent-ng-c1601103647=\"\"]:nth-child(2) > .nav-group__header > .nav-group__label[_ngcontent-ng-c1601103647=\"\"]",
+    "color-contrast | .nav-group[_ngcontent-ng-c1601103647=\"\"]:nth-child(3) > .nav-group__header > .nav-group__label[_ngcontent-ng-c1601103647=\"\"]",
+    "color-contrast | .nav-group[_ngcontent-ng-c1601103647=\"\"]:nth-child(4) > .nav-group__header > .nav-group__label[_ngcontent-ng-c1601103647=\"\"]",
+    "color-contrast | .nav-group[_ngcontent-ng-c1601103647=\"\"]:nth-child(5) > .nav-group__header > .nav-group__label[_ngcontent-ng-c1601103647=\"\"]",
+    "color-contrast | .nav-group[_ngcontent-ng-c1601103647=\"\"]:nth-child(6) > .nav-group__header > .nav-group__label[_ngcontent-ng-c1601103647=\"\"]",
+    "color-contrast | .nav-group[_ngcontent-ng-c1601103647=\"\"]:nth-child(7) > .nav-group__header > .nav-group__label[_ngcontent-ng-c1601103647=\"\"]",
+    "color-contrast | .nav-group[_ngcontent-ng-c1601103647=\"\"]:nth-child(8) > .nav-group__header > .nav-group__label[_ngcontent-ng-c1601103647=\"\"]",
+    "color-contrast | .nav-group[_ngcontent-ng-c1601103647=\"\"]:nth-child(9) > .nav-group__header > .nav-group__label[_ngcontent-ng-c1601103647=\"\"]",
+    "color-contrast | div[comp-id=\"33\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > app-status-badge > .badge.badge--success[_ngcontent-ng-c2291602555=\"\"]",
+    "color-contrast | div[comp-id=\"40\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > app-status-badge > .badge.badge--success[_ngcontent-ng-c2291602555=\"\"]",
+    "color-contrast | div[comp-id=\"47\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > app-status-badge > .badge.badge--success[_ngcontent-ng-c2291602555=\"\"]",
+    "color-contrast | div[comp-id=\"54\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > app-status-badge > .badge.badge--success[_ngcontent-ng-c2291602555=\"\"]",
+    "color-contrast | div[comp-id=\"61\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > app-status-badge > .badge.badge--success[_ngcontent-ng-c2291602555=\"\"]",
+    "color-contrast | div[comp-id=\"68\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > app-status-badge > .badge.badge--success[_ngcontent-ng-c2291602555=\"\"]",
+    "color-contrast | div[comp-id=\"82\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > app-status-badge > .badge.badge--success[_ngcontent-ng-c2291602555=\"\"]"
+  ],
   "system-config": [
     "color-contrast | .config-row:nth-child(1) > td:nth-child(1) > .cfg-desc",
     "color-contrast | .config-row:nth-child(2) > td:nth-child(1) > .cfg-desc",

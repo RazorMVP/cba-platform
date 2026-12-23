@@ -1,0 +1,17 @@
+{
+  "data": [
+    {
+      "id": "e6000000-0000-4000-8000-000000000001",
+      "accountId": "a1000000-0000-4000-8000-0000000000b6",
+      "amount": 150000,
+      "reason": "Court order 4471",
+      "referenceNumber": "HLD-000123",
+      "status": "ACTIVE",
+      "expiryDate": "2027-01-31",
+      "createdAt": "2026-12-10T10:00:00Z",
+      "createdBy": "teller.amaka"
+    }
+  ],
+  "meta": {},
+  "errors": []
+}

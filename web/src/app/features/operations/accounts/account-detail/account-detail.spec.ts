@@ -321,6 +321,20 @@ describe('AccountDetailComponent', () => {
     expect(c.activeTab).toBe('overview');
   });
 
+  it('marks the selected tab for assistive technology (aria-pressed, restyle 3b-1)', () => {
+    const fixture = TestBed.createComponent(AccountDetailComponent);
+    fixture.detectChanges();
+    const tabs = (): HTMLButtonElement[] =>
+      Array.from(fixture.nativeElement.querySelectorAll('.tab-bar .tab-item'));
+    expect(tabs().map((t) => t.getAttribute('aria-pressed'))[0]).toBe('true');
+    expect(tabs().slice(1).every((t) => t.getAttribute('aria-pressed') === 'false')).toBe(true);
+    fixture.componentInstance.setTab('holds');
+    fixture.detectChanges();
+    const holds = tabs().find((t) => t.textContent?.includes('Holds'));
+    expect(holds?.getAttribute('aria-pressed')).toBe('true');
+    expect(tabs()[0].getAttribute('aria-pressed')).toBe('false');
+  });
+
   it('the QR tab calls /accounts/{id}/qr under apiBaseUrl (it already ends in /api/v1)', () => {
     const c = make();
     const http = TestBed.inject(HttpTestingController);

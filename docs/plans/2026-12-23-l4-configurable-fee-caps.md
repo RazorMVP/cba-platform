@@ -1,6 +1,6 @@
 # L.4 — CBN loan-fee caps as configurable, dated rules
 
-> Status: approved 2026-12-23 (every recommendation accepted, L4-1a–L4-7a); L.4a merged #418 `78afe11`; L.4b (screen) built. User: "3. CBN fee caps (from L.2), this should be made a configurable item, because the charges are updated regularly."
+> Status: approved 2026-12-23 (every recommendation accepted, L4-1a–L4-7a); L.4a merged #418 `78afe11`; L.4b (screen) merged #419 `b137dda`. User: "3. CBN fee caps (from L.2), this should be made a configurable item, because the charges are updated regularly."
 > After approval: copy to `docs/plans/2026-12-23-l4-configurable-fee-caps.md`, add a README row, commit with the PR. Branch `l4-fee-caps`, worktree `CoreBanking-worktrees/l4`, off main `80ff8d0`.
 
 ## Context

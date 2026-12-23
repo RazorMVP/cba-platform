@@ -331,33 +331,33 @@
 
     <!-- ── Tab Bar ── -->
     <div class="tab-bar">
-      <button class="tab-item" [class.tab-item--active]="activeTab === 'overview'" (click)="setTab('overview')">
+      <button class="tab-item" [class.tab-item--active]="activeTab === 'overview'" [attr.aria-pressed]="activeTab === 'overview'" (click)="setTab('overview')">
         <span class="material-icons">info</span> Overview
       </button>
-      <button class="tab-item" [class.tab-item--active]="activeTab === 'transactions'" (click)="setTab('transactions')">
+      <button class="tab-item" [class.tab-item--active]="activeTab === 'transactions'" [attr.aria-pressed]="activeTab === 'transactions'" (click)="setTab('transactions')">
         <span class="material-icons">receipt_long</span> Transactions
       </button>
-      <button class="tab-item" [class.tab-item--active]="activeTab === 'interest'" (click)="setTab('interest')">
+      <button class="tab-item" [class.tab-item--active]="activeTab === 'interest'" [attr.aria-pressed]="activeTab === 'interest'" (click)="setTab('interest')">
         <span class="material-icons">savings</span> Interest
         @if (intTotal > 0) {
           <span class="tab-badge">{{ intTotal }}</span>
         }
       </button>
       @if (isRecurring) {
-        <button class="tab-item" [class.tab-item--active]="activeTab === 'schedule'" (click)="setTab('schedule')">
+        <button class="tab-item" [class.tab-item--active]="activeTab === 'schedule'" [attr.aria-pressed]="activeTab === 'schedule'" (click)="setTab('schedule')">
           <span class="material-icons">event_repeat</span> Schedule
           @if (account.term?.instalmentsMissed) {
             <span class="tab-badge tab-badge--alert">{{ account.term?.instalmentsMissed }} missed</span>
           }
         </button>
       }
-      <button class="tab-item" [class.tab-item--active]="activeTab === 'holds'" (click)="setTab('holds')">
+      <button class="tab-item" [class.tab-item--active]="activeTab === 'holds'" [attr.aria-pressed]="activeTab === 'holds'" (click)="setTab('holds')">
         <span class="material-icons">lock</span> Holds
         @if (holds.length > 0) {
           <span class="tab-badge">{{ holds.length }}</span>
         }
       </button>
-      <button class="tab-item" [class.tab-item--active]="activeTab === 'qr'" (click)="setTab('qr')">
+      <button class="tab-item" [class.tab-item--active]="activeTab === 'qr'" [attr.aria-pressed]="activeTab === 'qr'" (click)="setTab('qr')">
         <span class="material-icons">qr_code_2</span> QR Pay
       </button>
     </div>
@@ -775,13 +775,13 @@
         <div class="card__body qr-body">
           @if (qrLoading) {
             <div class="qr-placeholder">
-              <span class="material-icons spin" style="font-size:40px;color:#ccc">qr_code_2</span>
+              <span class="material-icons spin" style="font-size:40px;color:var(--cba-color-grey-200)">qr_code_2</span>
               <p class="muted" style="margin-top:8px">Generating QR code…</p>
             </div>
           } @else if (qrError) {
             <div class="qr-placeholder">
-              <span class="material-icons" style="color:#dc2626;font-size:36px">error_outline</span>
-              <p style="color:#dc2626;margin-top:8px">{{ qrError }}</p>
+              <span class="material-icons" style="color:var(--cba-color-error-600);font-size:36px">error_outline</span>
+              <p style="color:var(--cba-color-error-600);margin-top:8px">{{ qrError }}</p>
               <button class="btn-outline btn--sm" style="margin-top:12px" (click)="refreshQr()">Try Again</button>
             </div>
           } @else if (qrData) {

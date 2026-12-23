@@ -92,6 +92,11 @@
         "$value": "var(--cba-color-bg-card)",
         "$description": "secondary = outlined, so one filled primary per view"
       },
+      "color-button-warning-bg": {
+        "$type": "color",
+        "$value": "var(--cba-color-amber-800)",
+        "$description": "white text 7:1 (v1 #d97706 was 3.2:1)"
+      },
       "color-focus-ring": {
         "$type": "color",
         "$value": "oklch(0.55 0.19 275)",

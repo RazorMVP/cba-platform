@@ -57,6 +57,39 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 153) — 2026-12-23
+**L.1: loan instalments are whole minor units — new schedules, loans already running, and after every waiver.** User: "option 1, a separate PR that rounds new loan schedules to whole kobo and fixes the schedules of loans already running, before G1b-2"; plan `docs/plans/2026-12-23-l1-schedule-whole-minor-units.md`, every recommendation accepted (L1a–L6a). Found while building G1b (#412, cont. 152).
+
+Why: `RepaymentScheduleEngine` kept every instalment to 4 decimal places (₦106.6243). Cash and account debits move whole kobo, so paying ₦106.62 left ₦0.0043 unpaid — the instalment stayed PARTIALLY_PAID and the borrower counted days past due (→ arrears, 90-day suspense, IFRS 9 stage) although they had paid in full; paying ₦106.63 worked until the last instalment, where it exceeded what was owed, so no loan could be closed in whole kobo. Interest waivers (scope ALL leaves the accrued 4-dp interest as `interest_due`) made new fractions.
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `backend/.../loan/RepaymentScheduleEngine.java` | EMI rounded HALF_EVEN to the product's `installmentAmountInMultiplesOf` (read by nothing until now) else the currency's minor unit; each period's interest HALF_EVEN; principal = EMI − interest, never negative or above what is left; last instalment takes the rest. `SCALE = 4` gone; `minorDigits` (NGN 2, JPY 0, KWD 3), `toMinorUnit`, `isWhole` |
+| `backend/.../loan/ScheduleRounding.java` (NEW) | `reround(loan, date)` (MANDATORY), `preview`, `run(dryRun)` — one transaction per loan, loan row locked, session advisory lock (`409 ROUNDING_RUNNING`), audit `LOAN SCHEDULE_ROUNDED` |
+| `backend/.../loan/LoanGlPosting.java` | NEW `postAccrualCorrection` — CR 1101 / DR interest income (DR 2200 for a non-performing loan), `RNDA-` |
+| `backend/.../loan/LoanService.java` | waiver calls `reround`; `INVALID_AMOUNT` for a principal or repayment with more decimals than the currency |
+| `backend/.../loan/LoanController.java`, `LoanRepository.java` | NEW `POST /api/v1/loans/schedule-rounding?dryRun=` (ADMIN, `dryRun` defaults to true); `findByIdForUpdate` |
+| `backend/src/test/.../loan/RepaymentScheduleEngineTest.java` | +5: whole kobo / whole yen / ₦100 multiple / zero interest / HALF_EVEN — the first four failed on the old engine (commit A) |
+| `backend/src/test/.../integration/ScheduleRoundingIT.java` (NEW) | 7 cases, see below |
+| `LoanWaiverIT`, `LoanServiceTest`, `EffectiveInterestTest` | ACCRUED waiver: interest due now moves by under one cent; mocks/products given a currency |
+| `docs/api-reference.html` + matrix, Postman (+ 3 copies), `docs/integration-runbook.md` §9, `CLAUDE.md`, plan + README row | endpoint, `INVALID_AMOUNT`, schedule rule, the post-deploy run |
+
+#### Key Patterns / Decisions
+- **Basis:** IFRS 9 Appendix A (the effective rate discounts *contractual* cash flows — whole minor units); B5.4.6 (a revised estimate of those cash flows adjusts the carrying amount through P&L); IAS 8 §8 / §5.4.3 (immaterial: the stored effective rate is kept, no modification loss). No CBN rule on the rounding mode was found; HALF_EVEN and the multiple follow Fineract.
+- **Running loans (L3a):** sub-unit unpaid principal moves to the last instalment — the loan's principal is unchanged (still = `outstanding_balance` and GL 1100) and an instalment paid "in full" in whole kobo settles. Found while writing the test, before any code: the plan's interest-only rule would have rounded such an instalment *up* (its leftover is principal, interest being paid first) and left the borrower overdue. Then the cumulative unpaid total is rounded HALF_EVEN and each instalment's difference goes to its interest (net ≤ half a unit per loan; rounded up where there is no unpaid interest to lower).
+- **GL (L4a):** only interest accrued above the new figure is posted (RNDA); a rise is picked up by the next accrual run, which already posts positive deltas; written-off loans get no journal.
+- **Run (L5a):** ADMIN command, dry run first; a loan already whole is unchanged, so reruns are no-ops. **Keep (L6a):** after every waiver, and payments/principal refuse fractions.
+- Accrual stays 4 dp — the bank's estimate, never an amount anyone pays.
+
+#### Build Verification
+- `./mvnw clean verify -Pfull-integration`: **1401/1401**, coverage check met, SpotBugs 0 (first run: 6 `EffectiveInterestTest` errors — its loans had no product, so no currency; fixed).
+- `ScheduleRoundingIT` (7): new loans whole; legacy loans — dry run writes nothing, the run makes every unpaid total whole with principal = outstanding, the whole-cent-paid instalment settles, the over-accrued 0.0043 is taken back (RNDA, 1101 = Σ accrued − paid − waived), audit, second run a no-op, and the loan is then paid off in whole cents to CLOSED_OBLIGATIONS_MET; non-performing correction from 2200; written-off no journal; waiver (ALL) leaves whole amounts; 4-dp repayment and principal → 400; lock held → 409.
+- Gate grep: `@PostMapping("/schedule-rounding")` + `@RequestParam dryRun` — api-reference, matrix, Postman updated; `check-doc-copies` 7/7.
+
+#### Not in L.1
+- Foreclosure quote (current-period interest accrued at 4 dp) and percent-based loan charges can still carry fractions; `Loan` has no `@Version`.
+
 ### Session 125 (cont. 152) — 2026-12-23
 **G.1 G1b: a collection sheet can be saved — each line a loan repayment on the meeting date, all lines or none.** User: "go G1b" (PR 2 of 3 of the approved G.1 plan, `docs/plans/2026-12-22-g1-group-collections-glim.md`, decisions G3a–G6a; G1b-2, the save dialog, follows).
 

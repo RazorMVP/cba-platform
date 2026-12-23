@@ -2600,6 +2600,17 @@ components:
         meta:
           $ref: "#/components/schemas/PageMeta"
       type: "object"
+    ApiResponseReport:
+      properties:
+        data:
+          $ref: "#/components/schemas/Report"
+        errors:
+          items:
+            $ref: "#/components/schemas/ApiError"
+          type: "array"
+        meta:
+          $ref: "#/components/schemas/PageMeta"
+      type: "object"
     ApiResponseReportMailingJob:
       properties:
         data:
@@ -4766,6 +4777,21 @@ components:
           - "NO_HIT"
           - "UNAVAILABLE"
           type: "string"
+      type: "object"
+    CurrencyTotal:
+      properties:
+        accrualCorrection:
+          type: "number"
+        currencyCode:
+          type: "string"
+        instalments:
+          format: "int32"
+          type: "integer"
+        interestChange:
+          type: "number"
+        loans:
+          format: "int32"
+          type: "integer"
       type: "object"
     CurrencyTotals:
       properties:
@@ -10773,6 +10799,29 @@ components:
           type: "number"
         totalPaid:
           type: "number"
+      type: "object"
+    Report:
+      properties:
+        date:
+          format: "date"
+          type: "string"
+        dryRun:
+          type: "boolean"
+        failed:
+          items:
+            format: "uuid"
+            type: "string"
+          type: "array"
+        loansChanged:
+          format: "int32"
+          type: "integer"
+        loansChecked:
+          format: "int32"
+          type: "integer"
+        totals:
+          items:
+            $ref: "#/components/schemas/CurrencyTotal"
+          type: "array"
       type: "object"
     ReportMailingJob:
       properties:
@@ -18316,6 +18365,39 @@ paths:
       security:
       - oauth2: []
       summary: "Submit a loan application"
+      tags:
+      - "Loans"
+  /api/v1/loans/schedule-rounding:
+    post:
+      description: "Schedules built before L.1 hold instalments to 4 decimal places,\
+        \ which no cash or account payment can settle. For each ACTIVE / IN_ARREARS\
+        \ / WRITTEN_OFF loan the cumulative unpaid total is rounded HALF_EVEN and\
+        \ each instalment's difference (under one minor unit) goes to its interest;\
+        \ principal never changes. Interest already accrued above the new figure is\
+        \ taken back (DR interest income, or DR suspense for a non-performing loan\
+        \ / CR interest receivable); written-off loans get no journal. dryRun=true\
+        \ (the default) reports and writes nothing. One transaction per loan; a loan\
+        \ already whole is unchanged, so a second run is a no-op. 409 ROUNDING_RUNNING\
+        \ while another run holds the lock."
+      operationId: "roundSchedules"
+      parameters:
+      - in: "query"
+        name: "dryRun"
+        required: false
+        schema:
+          default: true
+          type: "boolean"
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseReport"
+          description: "OK"
+      security:
+      - oauth2: []
+      summary: "Make every running loan's unpaid instalments whole minor units (L.1,\
+        \ run once after deploy)"
       tags:
       - "Loans"
   /api/v1/loans/{id}:

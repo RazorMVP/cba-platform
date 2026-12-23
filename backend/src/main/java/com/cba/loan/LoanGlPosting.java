@@ -106,6 +106,26 @@ public class LoanGlPosting {
     }
 
     /**
+     * L.1: interest accrued above what the instalment now asks for, after its interest was re-rounded to a whole minor
+     * unit, is taken back — DR interest income / CR interest receivable, or DR suspense when the loan is
+     * non-performing (that interest never reached income, CBN §15.8). A revision of the contractual cash flows' estimate
+     * (IFRS 9 B5.4.6), under one minor unit per instalment. Returns null when there is nothing to post.
+     */
+    public String postAccrualCorrection(Loan loan, BigDecimal amount, boolean fromSuspense, LocalDate date) {
+        if (amount.signum() <= 0) return null;
+        String ccy = currency(loan);
+        List<JournalLine> lines = new ArrayList<>();
+        addCredit(lines, gl.activityAccount(FinancialActivity.ASSET_INTEREST_RECEIVABLE), amount, ccy);
+        if (fromSuspense) {
+            addDebit(lines, suspense(), amount, ccy);
+        } else {
+            accountGl.addProfitOrLoss(lines, interestIncome(loan.getProduct()), amount, JournalEntry.EntryType.DEBIT, ccy);
+        }
+        return gl.postJournal(lines, date, "Interest re-rounded to whole minor units on loan " + loan.getLoanAccountNumber(),
+                JournalEntry.EntityType.LOAN, loan.getId(), reference("RNDA", loan));
+    }
+
+    /**
      * The loan has become non-performing: income already recognised but not received
      * leaves profit or loss for suspense (CBN). DR interest income / CR suspense for the
      * interest; DR each penalty's income account / CR suspense for unpaid penalties.

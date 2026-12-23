@@ -1511,6 +1511,7 @@ Where:
   </summary>
   <div class="endpoint-body">
     <p>Returns all installments with due dates, principal, interest, fees, and current status (PENDING / PAID / OVERDUE).</p>
+    <p><em>L.1:</em> every amount on the schedule is a whole minor unit of the loan's currency (kobo, cents; none for JPY): the EMI is rounded HALF_EVEN to the product's <code>installmentAmountInMultiplesOf</code> when set, else to the minor unit; each period's interest is rounded HALF_EVEN; the last instalment takes the principal left. Schedules built before L.1 held 4 decimal places — see <code>POST /api/v1/loans/schedule-rounding</code>.</p>
   </div>
 </details>
 
@@ -1530,7 +1531,7 @@ Where:
     </ul>
     <p><strong>Journal (same transaction):</strong> DR savings control or Cash at Teller (1001) / CR loan portfolio (principal), <strong>interest receivable 1101</strong> (interest) and <strong>fees receivable 1103</strong> (fees). Loans are accrual-based: a repayment clears receivables and never touches profit or loss; income is recognised by accrual (GL posting PR 2b).</p>
     <p><strong>Response:</strong> <code>{ loanId, loanAccountNumber, amountPaid, principalPortion, interestPortion, feePortion, outstandingBalanceAfter, paymentDate, paymentMethod, referenceNumber }</code>. Paying the whole schedule closes the loan (<code>CLOSED_OBLIGATIONS_MET</code>).</p>
-    <p><strong>Errors:</strong> <code>400 REPAYMENT_EXCEEDS_OUTSTANDING</code> (more than the schedule still owes — nothing is taken), <code>400 INVALID_PAYMENT_METHOD</code>, <code>400 TELLER_SESSION_REQUIRED</code>, <code>400 SOURCE_ACCOUNT_NOT_BORROWERS</code>, <code>400 FUTURE_PAYMENT_DATE</code>, <code>400 PAYMENT_BEFORE_DISBURSEMENT</code>, <code>400 BELOW_MINIMUM_BALANCE</code>, <code>400 SESSION_NOT_OPEN</code>, <code>400 CURRENCY_MISMATCH</code>.</p>
+    <p><strong>Errors:</strong> <code>400 REPAYMENT_EXCEEDS_OUTSTANDING</code> (more than the schedule still owes — nothing is taken), <code>400 INVALID_AMOUNT</code> (<em>L.1:</em> more decimal places than the loan's currency has), <code>400 INVALID_PAYMENT_METHOD</code>, <code>400 TELLER_SESSION_REQUIRED</code>, <code>400 SOURCE_ACCOUNT_NOT_BORROWERS</code>, <code>400 FUTURE_PAYMENT_DATE</code>, <code>400 PAYMENT_BEFORE_DISBURSEMENT</code>, <code>400 BELOW_MINIMUM_BALANCE</code>, <code>400 SESSION_NOT_OPEN</code>, <code>400 CURRENCY_MISMATCH</code>.</p>
   </div>
 </details>
 
@@ -1594,6 +1595,25 @@ Where:
 <details class="endpoint">
   <summary class="endpoint-header">
     <span class="method POST">POST</span>
+    <span class="endpoint-path">/api/v1/loans/schedule-rounding</span>
+    <span class="endpoint-summary">Make running loans' unpaid instalments whole minor units (L.1 — run once after deploy)</span>
+  </summary>
+  <div class="endpoint-body">
+    <pre>POST /api/v1/loans/schedule-rounding?dryRun=true    // default: report only, nothing written
+POST /api/v1/loans/schedule-rounding?dryRun=false</pre>
+    <p>Schedules built before L.1 hold instalments to 4 decimal places (e.g. 106.6243), which no cash or account payment can settle: a borrower who paid 106.62 stayed partly paid and counted days past due, and the last instalment could not be paid off in whole kobo. For every <code>ACTIVE</code>, <code>IN_ARREARS</code> and <code>WRITTEN_OFF</code> loan, one transaction per loan, the loan row locked:</p>
+    <ul>
+      <li>a sub-unit part of an instalment's unpaid principal (left by a whole-kobo payment, interest being paid first) moves to the last instalment — the loan's principal never changes, so it still equals the outstanding balance and loan portfolio 1100; an instalment paid "in full" settles;</li>
+      <li>the cumulative unpaid total is rounded HALF_EVEN and each instalment's difference (under one minor unit) goes to its interest — the loan moves by at most half a minor unit (where an instalment has no unpaid interest to lower it is rounded up);</li>
+      <li>interest already accrued above the new figure is taken back — DR interest income (DR income in suspense, 2200, for a non-performing loan) / CR interest receivable 1101, <code>RNDA-…</code> (IFRS 9 B5.4.6; immaterial under IAS 8 §8, so the effective rate is kept); a rise is accrued by the next accrual run; a written-off loan's schedule is changed with no journal.</li>
+    </ul>
+    <p><strong>Response:</strong> <code>{ dryRun, date, loansChecked, loansChanged, totals: [{ currencyCode, loans, instalments, interestChange, accrualCorrection }], failed: [loanId] }</code> — totals one line per currency. A loan already whole is unchanged, so a second run is a no-op. Each changed loan is audited <code>LOAN SCHEDULE_ROUNDED</code>. <strong>Errors:</strong> <code>409 ROUNDING_RUNNING</code> (another run holds the lock). Requires ADMIN. Runbook: dry run → review → run, outside close of business.</p>
+  </div>
+</details>
+
+<details class="endpoint">
+  <summary class="endpoint-header">
+    <span class="method POST">POST</span>
     <span class="endpoint-path">/api/v1/loans/{id}/waive-interest</span>
     <span class="endpoint-summary">Waive interest: accrued only, or accrued and all future interest</span>
   </summary>
@@ -1606,6 +1626,7 @@ Where:
     <ul>
       <li><strong>Interest accrued and unpaid</strong> (both scopes) is derecognised — the bank releases the borrower from it (IFRS 9 §3.2.3(a); IFRS Interpretations Committee, <em>Lessor Forgiveness of Lease Payments</em>, Oct 2022, by analogy). The part held in suspense was never income (CBN Prudential Guidelines §15.8): DR <code>LIABILITY_INCOME_IN_SUSPENSE</code>. The rest is a loss: DR <code>EXPENSE_LOAN_MODIFICATION_LOSS</code> (5005). CR <code>ASSET_INTEREST_RECEIVABLE</code> for both (<code>IWV-…</code>). On the schedule it is <code>interestWaived</code>; <code>interestDue</code> keeps it, <code>totalDue</code> is net of it.</li>
       <li><strong>Interest not yet accrued</strong> (scope <code>ALL</code>) leaves the schedule (<code>interestDue</code> falls to what has accrued; the difference is <code>interestCancelled</code>). That modifies the loan's cash flows (IFRS 9 §5.4.3): the present value of the interest given up, at the loan's original effective interest rate, is a loss now — DR 5005 / CR <code>ASSET_LOAN_MODIFICATION_DISCOUNT</code> (1106, contra-asset, <code>MOD-…</code>) — and the discount unwinds into interest income over the remaining instalments (<code>MODU-…</code>, IFRS 9 IE68–70). On a non-performing loan no modification loss is booked: that interest would only ever have been income on receipt (CBN suspense), so giving it up costs nothing in the ledger.</li>
+      <li><em>L.1:</em> what the borrower still owes is then made whole minor units — the interest left is what had accrued, to 4 decimal places — as <code>POST /api/v1/loans/schedule-rounding</code> does for one loan (interest moves by under one minor unit per instalment; interest accrued above the new figure is taken back, <code>RNDA-…</code>).</li>
       <li>Arrears and non-performing status are recalculated (an instalment whose only unpaid part was interest becomes <code>WAIVED</code> and stops counting as overdue), then expected credit losses are remeasured on what is left.</li>
     </ul>
     <p><strong>Errors:</strong> <code>400 INVALID_LOAN_STATE</code> (not ACTIVE / IN_ARREARS), <code>400 FUTURE_DATE</code>, <code>400 DATE_BEFORE_DISBURSEMENT</code>, <code>400 WAIVE_DATE_BEFORE_LAST_ACCRUAL</code> (interest has accrued past the date), <code>400 NOTHING_TO_WAIVE</code>. The audit entry (<code>WAIVE_INTEREST</code>) records scope, date, accrued and future amounts, the part from suspense, both losses, the approval reference and the reason. Requires ADMIN.</p>
@@ -3923,6 +3944,7 @@ V59 seeds placeholders: stage 1 0–30 days 2%, stage 2 31–90 20%, stage 3 91+
 <tr><td>POST</td><td>/api/v1/loans/{id}?command=withdrawnByApplicant</td><td>Withdraw loan</td><td>ADMIN</td></tr>
 <tr><td>POST</td><td>/api/v1/loans/{id}/write-off</td><td>Write off a stage 3 loan against its allowance (board approval reference required)</td><td>ADMIN</td></tr>
 <tr><td>POST</td><td>/api/v1/loans/{id}/undo-write-off</td><td>Undo write-off: reversing journal on the write-off date (not after recoveries)</td><td>ADMIN</td></tr>
+<tr><td>POST</td><td>/api/v1/loans/schedule-rounding</td><td>Make running loans' unpaid instalments whole minor units (dryRun default true)</td><td>ADMIN</td></tr>
 <tr><td>POST</td><td>/api/v1/loans/{id}/waive-interest</td><td>Waive interest (scope ACCRUED or ALL): accrued interest derecognised, future interest a modification loss (IFRS 9 §3.2.3, §5.4.3)</td><td>ADMIN</td></tr>
 <tr><td>POST</td><td>/api/v1/loans/{id}/foreclose</td><td>Settle early for the foreclosure quote (ACCOUNT or CASH) — terminal FORECLOSED state</td><td>ADMIN</td></tr>
 <tr><td>GET</td><td>/api/v1/loans/{id}/repayment-schedule</td><td>Repayment schedule</td><td>ADMIN, TELLER</td></tr>

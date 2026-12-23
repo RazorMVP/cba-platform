@@ -41,6 +41,7 @@ import java.util.UUID;
 public class LoanController {
 
     private final LoanService loanService;
+    private final ScheduleRounding scheduleRounding;
 
     @PostMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'TELLER')")
@@ -154,6 +155,22 @@ public class LoanController {
     @Operation(summary = "Reverse a write-off — restores loan to IN_ARREARS with outstanding balance from schedule")
     public ResponseEntity<ApiResponse<LoanResponse>> undoWriteOff(@PathVariable UUID id) {
         return ResponseEntity.ok(ApiResponse.ok(loanService.undoWriteOff(id)));
+    }
+
+    @PostMapping("/schedule-rounding")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Make every running loan's unpaid instalments whole minor units (L.1, run once after deploy)",
+            description = "Schedules built before L.1 hold instalments to 4 decimal places, which no cash or account "
+                    + "payment can settle. For each ACTIVE / IN_ARREARS / WRITTEN_OFF loan the cumulative unpaid total "
+                    + "is rounded HALF_EVEN and each instalment's difference (under one minor unit) goes to its interest; "
+                    + "principal never changes. Interest already accrued above the new figure is taken back (DR interest "
+                    + "income, or DR suspense for a non-performing loan / CR interest receivable); written-off loans get "
+                    + "no journal. dryRun=true (the default) reports and writes nothing. One transaction per loan; a loan "
+                    + "already whole is unchanged, so a second run is a no-op. 409 ROUNDING_RUNNING while another run "
+                    + "holds the lock.")
+    public ResponseEntity<ApiResponse<ScheduleRounding.Report>> roundSchedules(
+            @RequestParam(defaultValue = "true") boolean dryRun) {
+        return ResponseEntity.ok(ApiResponse.ok(scheduleRounding.run(dryRun)));
     }
 
     @PostMapping("/{id}/waive-interest")

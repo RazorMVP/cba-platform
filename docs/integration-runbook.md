@@ -171,6 +171,12 @@ Legend for **State**:
   endpoint, and its NOT NULL share columns were never mapped), so a row there was typed in by hand. A group loan is now
   the member's own loan taken through the group: re-create each share with `POST /api/v1/loans` and `groupId`, delete
   the old rows, restart. V87 also adds `loans.group_id`; existing loans keep no group (they were never linked to one).
+- **Loan schedules in whole kobo** (L.1, cont. 153): loans disbursed before L.1 hold instalments to 4 decimal places,
+  which no cash or account payment settles exactly (a borrower who pays the instalment in whole kobo stays partly paid
+  and counts days past due). After deploying L.1, as an ADMIN and outside close of business: `POST
+  /api/v1/loans/schedule-rounding` (dry run, the default) → review `loansChanged` and the per-currency `interestChange`
+  (at most half a kobo per loan) and `accrualCorrection` → `POST /api/v1/loans/schedule-rounding?dryRun=false`. Any id
+  under `failed` is listed in the log; fix it and run again (a loan already whole is unchanged). New loans need nothing.
 - **Customer name search index** (cont. 98): `CUSTOMER_NAME_INDEX_KEY` (k8s `backend-secret`), ≥ 32 bytes, **its own
   value** — `openssl rand -base64 48`. Names are encrypted, so the backend keeps keyed hashes (HMAC-SHA256) of each name
   word and its 3–12-letter prefixes in `customers.name_index` to search them. With the key, anyone holding a database copy

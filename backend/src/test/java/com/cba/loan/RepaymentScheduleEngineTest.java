@@ -41,7 +41,7 @@ class RepaymentScheduleEngineTest {
     @Test
     @DisplayName("Schedule has exactly termMonths installments")
     void generateSchedule_correctInstallmentCount() {
-        Loan loan = new Loan();
+        Loan loan = loanIn("USD", null);
         List<LoanRepaymentSchedule> schedule = engine.generateAnnuitySchedule(
             loan,
             new BigDecimal("10000.00"),
@@ -56,7 +56,7 @@ class RepaymentScheduleEngineTest {
     @Test
     @DisplayName("Sum of all principal_due equals the original loan principal")
     void generateSchedule_principalSumsToOriginal() {
-        Loan loan = new Loan();
+        Loan loan = loanIn("USD", null);
         BigDecimal principal = new BigDecimal("10000.00");
 
         List<LoanRepaymentSchedule> schedule = engine.generateAnnuitySchedule(
@@ -75,7 +75,7 @@ class RepaymentScheduleEngineTest {
     @Test
     @DisplayName("First due date is one month from today, subsequent dates increment by month")
     void generateSchedule_dueDatesAreSequential() {
-        Loan loan = new Loan();
+        Loan loan = loanIn("USD", null);
         LocalDate firstDue = LocalDate.of(2024, 6, 5);
 
         List<LoanRepaymentSchedule> schedule = engine.generateAnnuitySchedule(
@@ -94,13 +94,13 @@ class RepaymentScheduleEngineTest {
         BigDecimal principal = new BigDecimal("6000.00");
         BigDecimal emi = engine.calculateEmi(principal, BigDecimal.ZERO, 6);
 
-        assertThat(emi).isEqualByComparingTo(new BigDecimal("1000.0000"));
+        assertThat(emi).isEqualByComparingTo(new BigDecimal("1000"));
     }
 
     @Test
     @DisplayName("All installments have non-negative interest and principal")
     void generateSchedule_allAmountsPositive() {
-        Loan loan = new Loan();
+        Loan loan = loanIn("USD", null);
         engine.generateAnnuitySchedule(
             loan, new BigDecimal("25000.00"), new BigDecimal("8.50"), 36,
             BankTime.today().plusMonths(1)
@@ -178,5 +178,13 @@ class RepaymentScheduleEngineTest {
         assertWhole(schedule, 2);
         assertThat(schedule.get(0).getTotalDue()).isEqualByComparingTo("333.33");
         assertThat(schedule.get(2).getTotalDue()).isEqualByComparingTo("333.34");
+    }
+
+    @Test
+    @DisplayName("L.1: rounding is HALF_EVEN (banker's rounding) — a half goes to the even neighbour")
+    void halfEven() {
+        assertThat(RepaymentScheduleEngine.toMinorUnit(new BigDecimal("0.125"), 2)).isEqualByComparingTo("0.12");
+        assertThat(RepaymentScheduleEngine.toMinorUnit(new BigDecimal("0.135"), 2)).isEqualByComparingTo("0.14");
+        assertThat(RepaymentScheduleEngine.toMinorUnit(new BigDecimal("2.5"), 0)).isEqualByComparingTo("2");
     }
 }

@@ -84,7 +84,8 @@ class LoanWaiverIT extends AbstractIntegrationTest {
         assertThat(netDebit(loanId, "1101")).isEqualByComparingTo("0");
         assertThat(netDebit(loanId, "5005")).isEqualByComparingTo(accrued);
         assertThat(netDebit(loanId, "1106")).isEqualByComparingTo("0");
-        assertThat(sumSchedule(loanId, "interest_due")).isEqualByComparingTo(interestDue);
+        // L.1: what is left to pay is re-rounded to whole cents, so the interest due moves by less than one cent.
+        assertThat(sumSchedule(loanId, "interest_due").subtract(interestDue).abs()).isLessThan(new BigDecimal("0.01"));
         assertThat(sumSchedule(loanId, "interest_waived")).isEqualByComparingTo(accrued);
 
         // Interest keeps accruing on the rest of the term.

@@ -3988,7 +3988,7 @@
                 "loans"
               ]
             },
-            "description": "Submit a loan application. Status starts at SUBMITTED; a loan officer approves it before disbursement. linkedAccountId (required) is the borrower's account the loan is paid into and repaid from; the rate comes from the product. G.1: groupId (optional) takes the loan through a group: the member's own loan, the group shares responsibility (CBN solidarity lending). The group must be ACTIVE (409 INVALID_GROUP_STATE) and the borrower an active member (400 NOT_A_GROUP_MEMBER). The body this request had (interestRate, repaymentType, disbursementAccountId, purpose) was never read and lacked linkedAccountId, so it was always refused.",
+            "description": "Submit a loan application. Status starts at SUBMITTED; a loan officer approves it before disbursement. linkedAccountId (required) is the borrower's account the loan is paid into and repaid from; the rate comes from the product. G.1: groupId (optional) takes the loan through a group: the member's own loan, the group shares responsibility (CBN solidarity lending). The group must be ACTIVE (409 INVALID_GROUP_STATE) and the borrower an active member (400 NOT_A_GROUP_MEMBER). The body this request had (interestRate, repaymentType, disbursementAccountId, purpose) was never read and lacked linkedAccountId, so it was always refused.\n\nL.1: principalAmount is a whole minor unit of the product's currency (400 INVALID_AMOUNT); the schedule built at disbursement is whole minor units (EMI HALF_EVEN, honouring the product's installmentAmountInMultiplesOf).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"customerId\": \"{{customerId}}\",\n  \"productId\": \"{{loanProductId}}\",\n  \"linkedAccountId\": \"{{accountId}}\",\n  \"principalAmount\": \"10000.00\",\n  \"termMonths\": 12,\n  \"notes\": \"Business working capital\",\n  \"groupId\": \"{{groupId}}\"\n}",
@@ -4341,7 +4341,7 @@
                 "repayments"
               ]
             },
-            "description": "Record a loan repayment, allocated per instalment in due-date order: fees, then interest, then principal. paymentMethod ACCOUNT (default) debits the linked account, or sourceAccountId (another account of the borrower, same currency) under withdrawal rules; CASH needs tellerSessionId and is recorded as a till CASH_IN with the loanId. Posts DR savings control or Cash at Teller (1001) / CR loan portfolio (principal), interest receivable 1101 (interest) and fees receivable 1103 (fees). Loans are accrual-based: a repayment clears receivables and never touches income. 400 REPAYMENT_EXCEEDS_OUTSTANDING (nothing is taken), INVALID_PAYMENT_METHOD, TELLER_SESSION_REQUIRED, SOURCE_ACCOUNT_NOT_BORROWERS, FUTURE_PAYMENT_DATE, PAYMENT_BEFORE_DISBURSEMENT, BELOW_MINIMUM_BALANCE, SESSION_NOT_OPEN, CURRENCY_MISMATCH.\n\nCash example: {\"amount\": \"950.00\", \"paymentMethod\": \"CASH\", \"tellerSessionId\": \"{{tellerSessionId}}\"}",
+            "description": "Record a loan repayment, allocated per instalment in due-date order: fees, then interest, then principal. paymentMethod ACCOUNT (default) debits the linked account, or sourceAccountId (another account of the borrower, same currency) under withdrawal rules; CASH needs tellerSessionId and is recorded as a till CASH_IN with the loanId. Posts DR savings control or Cash at Teller (1001) / CR loan portfolio (principal), interest receivable 1101 (interest) and fees receivable 1103 (fees). Loans are accrual-based: a repayment clears receivables and never touches income. 400 REPAYMENT_EXCEEDS_OUTSTANDING (nothing is taken), INVALID_PAYMENT_METHOD, TELLER_SESSION_REQUIRED, SOURCE_ACCOUNT_NOT_BORROWERS, FUTURE_PAYMENT_DATE, PAYMENT_BEFORE_DISBURSEMENT, BELOW_MINIMUM_BALANCE, SESSION_NOT_OPEN, CURRENCY_MISMATCH.\n\nCash example: {\"amount\": \"950.00\", \"paymentMethod\": \"CASH\", \"tellerSessionId\": \"{{tellerSessionId}}\"}\n\nL.1: amount is a whole minor unit of the loan's currency; more decimal places \u2192 400 INVALID_AMOUNT.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"amount\": \"950.00\",\n  \"paymentDate\": \"2026-05-01\",\n  \"paymentMethod\": \"ACCOUNT\",\n  \"referenceNumber\": \"TXN-2026050100123\"\n}",
@@ -4551,6 +4551,150 @@
           ]
         },
         {
+          "name": "Make running loans' schedules whole minor units (L.1)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/loans/schedule-rounding?dryRun=true",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "loans",
+                "schedule-rounding"
+              ],
+              "query": [
+                {
+                  "key": "dryRun",
+                  "value": "true",
+                  "description": "true (default): report only. false: write."
+                }
+              ]
+            },
+            "description": "L.1. Schedules built before L.1 hold instalments to 4 decimal places, which no cash or account payment can settle. For every ACTIVE / IN_ARREARS / WRITTEN_OFF loan (one transaction each, row-locked): sub-unit unpaid principal moves to the last instalment (the loan's principal never changes), the cumulative unpaid total is rounded HALF_EVEN and each instalment's difference (under one minor unit) goes to its interest; interest accrued above the new figure is taken back (DR interest income, or DR 2200 for a non-performing loan / CR 1101, RNDA-\u2026); written-off loans get no journal. dryRun defaults to true. A second run is a no-op. 409 ROUNDING_RUNNING while another run holds the lock. ADMIN. Runbook: dry run \u2192 review \u2192 run, outside close of business.",
+            "auth": null
+          },
+          "response": [
+            {
+              "name": "200 Dry run",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/loans/schedule-rounding?dryRun=true",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "loans",
+                    "schedule-rounding"
+                  ],
+                  "query": [
+                    {
+                      "key": "dryRun",
+                      "value": "true",
+                      "description": "true (default): report only. false: write."
+                    }
+                  ]
+                },
+                "description": "L.1. Schedules built before L.1 hold instalments to 4 decimal places, which no cash or account payment can settle. For every ACTIVE / IN_ARREARS / WRITTEN_OFF loan (one transaction each, row-locked): sub-unit unpaid principal moves to the last instalment (the loan's principal never changes), the cumulative unpaid total is rounded HALF_EVEN and each instalment's difference (under one minor unit) goes to its interest; interest accrued above the new figure is taken back (DR interest income, or DR 2200 for a non-performing loan / CR 1101, RNDA-\u2026); written-off loans get no journal. dryRun defaults to true. A second run is a no-op. 409 ROUNDING_RUNNING while another run holds the lock. ADMIN. Runbook: dry run \u2192 review \u2192 run, outside close of business.",
+                "auth": null
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"dryRun\": true,\n    \"date\": \"2027-01-04\",\n    \"loansChecked\": 1842,\n    \"loansChanged\": 1797,\n    \"totals\": [\n      {\n        \"currencyCode\": \"NGN\",\n        \"loans\": 1790,\n        \"instalments\": 15214,\n        \"interestChange\": -0.0031,\n        \"accrualCorrection\": 4.1187\n      },\n      {\n        \"currencyCode\": \"USD\",\n        \"loans\": 7,\n        \"instalments\": 61,\n        \"interestChange\": 0.0012,\n        \"accrualCorrection\": 0.0215\n      }\n    ],\n    \"failed\": []\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
+            },
+            {
+              "name": "200 Run",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/loans/schedule-rounding?dryRun=false",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "loans",
+                    "schedule-rounding"
+                  ],
+                  "query": [
+                    {
+                      "key": "dryRun",
+                      "value": "false",
+                      "description": "true (default): report only. false: write."
+                    }
+                  ]
+                },
+                "description": "L.1. Schedules built before L.1 hold instalments to 4 decimal places, which no cash or account payment can settle. For every ACTIVE / IN_ARREARS / WRITTEN_OFF loan (one transaction each, row-locked): sub-unit unpaid principal moves to the last instalment (the loan's principal never changes), the cumulative unpaid total is rounded HALF_EVEN and each instalment's difference (under one minor unit) goes to its interest; interest accrued above the new figure is taken back (DR interest income, or DR 2200 for a non-performing loan / CR 1101, RNDA-\u2026); written-off loans get no journal. dryRun defaults to true. A second run is a no-op. 409 ROUNDING_RUNNING while another run holds the lock. ADMIN. Runbook: dry run \u2192 review \u2192 run, outside close of business.",
+                "auth": null
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"dryRun\": false,\n    \"date\": \"2027-01-04\",\n    \"loansChecked\": 1842,\n    \"loansChanged\": 1797,\n    \"totals\": [\n      {\n        \"currencyCode\": \"NGN\",\n        \"loans\": 1790,\n        \"instalments\": 15214,\n        \"interestChange\": -0.0031,\n        \"accrualCorrection\": 4.1187\n      },\n      {\n        \"currencyCode\": \"USD\",\n        \"loans\": 7,\n        \"instalments\": 61,\n        \"interestChange\": 0.0012,\n        \"accrualCorrection\": 0.0215\n      }\n    ],\n    \"failed\": []\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
+            },
+            {
+              "name": "409 Already running",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/loans/schedule-rounding?dryRun=true",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "loans",
+                    "schedule-rounding"
+                  ],
+                  "query": [
+                    {
+                      "key": "dryRun",
+                      "value": "true",
+                      "description": "true (default): report only. false: write."
+                    }
+                  ]
+                },
+                "description": "L.1. Schedules built before L.1 hold instalments to 4 decimal places, which no cash or account payment can settle. For every ACTIVE / IN_ARREARS / WRITTEN_OFF loan (one transaction each, row-locked): sub-unit unpaid principal moves to the last instalment (the loan's principal never changes), the cumulative unpaid total is rounded HALF_EVEN and each instalment's difference (under one minor unit) goes to its interest; interest accrued above the new figure is taken back (DR interest income, or DR 2200 for a non-performing loan / CR 1101, RNDA-\u2026); written-off loans get no journal. dryRun defaults to true. A second run is a no-op. 409 ROUNDING_RUNNING while another run holds the lock. ADMIN. Runbook: dry run \u2192 review \u2192 run, outside close of business.",
+                "auth": null
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": [\n    {\n      \"code\": \"ROUNDING_RUNNING\",\n      \"message\": \"Loan schedules are already being re-rounded\",\n      \"field\": null\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
           "name": "Waive Interest on Loan",
           "request": {
             "method": "POST",
@@ -4577,7 +4721,7 @@
                 "waive-interest"
               ]
             },
-            "description": "ADMIN. Waives interest on an ACTIVE or IN_ARREARS loan. scope ACCRUED: interest accrued and unpaid only; scope ALL (default): that and all interest not yet accrued. Accrued interest is derecognised (IFRS 9 3.2.3(a)): DR suspense for the part held there (never income, CBN), DR EXPENSE_LOAN_MODIFICATION_LOSS (GL 5005) for the rest, CR interest receivable (IWV-). Future interest leaves the schedule (interestCancelled); its present value at the original effective rate is a modification loss (IFRS 9 5.4.3): DR 5005 / CR ASSET_LOAN_MODIFICATION_DISCOUNT (GL 1106, MOD-), unwound into interest income over the remaining term (MODU-). None on a non-performing loan. Arrears are recalculated and ECL remeasured. waiveDate defaults to today; approvalReference (max 100) goes to the audit log. Errors: 400 INVALID_LOAN_STATE, FUTURE_DATE, DATE_BEFORE_DISBURSEMENT, WAIVE_DATE_BEFORE_LAST_ACCRUAL, NOTHING_TO_WAIVE.",
+            "description": "ADMIN. Waives interest on an ACTIVE or IN_ARREARS loan. scope ACCRUED: interest accrued and unpaid only; scope ALL (default): that and all interest not yet accrued. Accrued interest is derecognised (IFRS 9 3.2.3(a)): DR suspense for the part held there (never income, CBN), DR EXPENSE_LOAN_MODIFICATION_LOSS (GL 5005) for the rest, CR interest receivable (IWV-). Future interest leaves the schedule (interestCancelled); its present value at the original effective rate is a modification loss (IFRS 9 5.4.3): DR 5005 / CR ASSET_LOAN_MODIFICATION_DISCOUNT (GL 1106, MOD-), unwound into interest income over the remaining term (MODU-). None on a non-performing loan. Arrears are recalculated and ECL remeasured. waiveDate defaults to today; approvalReference (max 100) goes to the audit log. Errors: 400 INVALID_LOAN_STATE, FUTURE_DATE, DATE_BEFORE_DISBURSEMENT, WAIVE_DATE_BEFORE_LAST_ACCRUAL, NOTHING_TO_WAIVE.\n\nL.1: what the borrower still owes is then made whole minor units (interest moves by under one minor unit per instalment; interest accrued above it is taken back, RNDA-\u2026).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"reason\": \"Hardship waiver approved by credit committee\",\n  \"scope\": \"ALL\",\n  \"waiveDate\": \"2026-10-14\",\n  \"approvalReference\": \"CC/2026/07\"\n}",

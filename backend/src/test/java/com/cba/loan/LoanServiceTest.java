@@ -70,6 +70,7 @@ class LoanServiceTest {
     @Mock LoanChargeRepository loanChargeRepository;
     @Mock LoanAccrualService loanAccrualService;
     @Mock LoanImpairmentService loanImpairmentService;
+    @Mock ScheduleRounding scheduleRounding;
     @Mock GlobalConfigurationRepository globalConfigRepository;
 
     /** Answers kind.format(42), e.g. CUST-000042 (2.1: references come from database sequences). */
@@ -102,6 +103,7 @@ class LoanServiceTest {
         loanProduct.setId(productId);
         loanProduct.setName("Personal Loan");
         loanProduct.setShortName("PERS");
+        loanProduct.setCurrencyCode("USD"); // L.1: amounts are checked against the currency's minor unit
         loanProduct.setMinPrincipal(new BigDecimal("1000.00"));
         loanProduct.setMaxPrincipal(new BigDecimal("50000.00"));
         loanProduct.setMinInterestRate(new BigDecimal("5.00"));

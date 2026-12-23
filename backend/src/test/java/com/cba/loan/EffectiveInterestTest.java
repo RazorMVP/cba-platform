@@ -18,7 +18,7 @@ class EffectiveInterestTest {
     /** A 12-month 24% annuity on 12,000, from the real schedule engine. */
     private List<LoanRepaymentSchedule> schedule() {
         return new RepaymentScheduleEngine().generateAnnuitySchedule(
-                new Loan(), new BigDecimal("12000.00"), new BigDecimal("24.00"), 12, START.plusMonths(1));
+                RepaymentScheduleEngineTest.loanIn("USD", null), new BigDecimal("12000.00"), new BigDecimal("24.00"), 12, START.plusMonths(1));
     }
 
     @Test
@@ -53,9 +53,9 @@ class EffectiveInterestTest {
 
     // ── Modification (IFRS 9 §5.4.3) ─────────────────────────────────────────
 
-    /** 1,000 at 24%, two monthly instalments from Jan 1 (31 and 59 days): 20.0000 and 10.0990 interest. */
+    /** 1,000 at 24%, two monthly instalments from Jan 1 (31 and 59 days): 20.00 and 10.10 interest (whole cents, L.1). */
     private Loan twoInstalmentLoan() {
-        Loan loan = new Loan();
+        Loan loan = RepaymentScheduleEngineTest.loanIn("USD", null);
         loan.setApprovedAmount(new BigDecimal("1000.00"));
         loan.setDisbursementDate(START);
         loan.setRepaymentSchedule(new java.util.ArrayList<>(new RepaymentScheduleEngine().generateAnnuitySchedule(

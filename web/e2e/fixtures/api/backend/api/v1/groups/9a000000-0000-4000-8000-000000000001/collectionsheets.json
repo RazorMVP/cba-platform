@@ -1,5 +1,63 @@
 {
-  "data": [],
+  "data": [
+    {
+      "id": "6c000000-0000-4000-8000-000000000001",
+      "groupId": "9a000000-0000-4000-8000-000000000001",
+      "meetingDate": "2026-12-15",
+      "status": "PENDING",
+      "items": [
+        {
+          "customerId": "c1000000-0000-4000-8000-000000000001",
+          "customerName": "Adaeze Okonkwo",
+          "loanId": "d1000000-0000-4000-8000-0000000000a1",
+          "loanAccountNumber": "001-LN-0000311",
+          "currencyCode": "NGN",
+          "dueAmount": 13750.0,
+          "collectedAmount": 0,
+          "collected": false,
+          "paymentMethod": null,
+          "sourceAccountId": null,
+          "journalTransactionId": null
+        },
+        {
+          "customerId": "c1000000-0000-4000-8000-000000000003",
+          "customerName": "Babatunde Adeyemi",
+          "loanId": "d1000000-0000-4000-8000-000000000002",
+          "loanAccountNumber": "LN-000102",
+          "currencyCode": "NGN",
+          "dueAmount": 108000.0,
+          "collectedAmount": 0,
+          "collected": false,
+          "paymentMethod": null,
+          "sourceAccountId": null,
+          "journalTransactionId": null
+        },
+        {
+          "customerId": "c1000000-0000-4000-8000-000000000002",
+          "customerName": "Chiamaka Eze",
+          "loanId": "d1000000-0000-4000-8000-0000000000a3",
+          "loanAccountNumber": "001-LN-0000313",
+          "currencyCode": "NGN",
+          "dueAmount": 9100.0,
+          "collectedAmount": 0,
+          "collected": false,
+          "paymentMethod": null,
+          "sourceAccountId": null,
+          "journalTransactionId": null
+        }
+      ],
+      "totals": [
+        {
+          "currencyCode": "NGN",
+          "due": 130850.0,
+          "collected": 0
+        }
+      ],
+      "processedAt": null,
+      "processedBy": null,
+      "tellerSessionId": null
+    }
+  ],
   "meta": {},
   "errors": []
 }

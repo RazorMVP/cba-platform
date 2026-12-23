@@ -1,4 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import { expect, Locator, Page, test } from '@playwright/test';
 import { expectRequest } from './request';
 import { FIXED_NOW, openScreen } from './screen';
@@ -234,5 +236,38 @@ test.describe('New Loan through a group (G.1 G1a)', () => {
       },
       { exact: true },
     );
+  });
+});
+
+test.describe('collection sheet: record collections (G.1 G1b-2)', () => {
+  const GROUP = '9a000000-0000-4000-8000-000000000001';
+  /** The PENDING sheet for the 15 Dec 2026 meeting (the fixed clock's day): three members' group loans, NGN. */
+  const SHEET = JSON.parse(
+    readFileSync(
+      join(__dirname, `../fixtures/api/backend/api/v1/groups/${GROUP}/collectionsheets.json`),
+      'utf8',
+    ),
+  ).data[0];
+
+  /** Generate answers with the fixture sheet (mockApi answers GETs only; the newest route wins). */
+  const answerGenerate = (page: Page) =>
+    page.route('**/api/v1/collectionsheets', (route) =>
+      route.request().method() === 'POST'
+        ? route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({ data: SHEET, meta: {}, errors: [] }),
+          })
+        : route.fallback(),
+    );
+
+  test('the collection sheet for the meeting', async ({ page }, info) => {
+    await openScreen(page, `/groups/groups/${GROUP}`, theme(info));
+    await answerGenerate(page);
+    await page.getByRole('button', { name: 'Collection Sheet', exact: true }).click();
+    await page.getByRole('textbox', { name: 'Meeting date' }).fill('15/12/2026');
+    await page.getByRole('button', { name: /^\s*Generate$/ }).click();
+    await expect(page.getByText('001-LN-0000311')).toBeVisible();
+    await expect(page).toHaveScreenshot('group-detail-sheet.png', { fullPage: true });
   });
 });

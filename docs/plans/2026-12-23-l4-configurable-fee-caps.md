@@ -68,10 +68,10 @@ So the next revision **removes** most of the 2020 caps. A data model that can on
 |---|---|---|
 | MANAGEMENT_FEE | principal (approved, else applied for) | product origination fee + every MANAGEMENT_FEE charge not waived |
 | COMMITMENT_FEE | undisbursed amount: the approved amount before disbursement, 0 after | COMMITMENT_FEE charges |
-| RESTRUCTURING_FEE | outstanding principal on the charge's date | RESTRUCTURING_FEE charges of the same date |
+| RESTRUCTURING_FEE | outstanding principal on the charge's date | every RESTRUCTURING_FEE charge on the loan (as built, after the commit security review: "of the same date" could be repeated under different due dates) |
 | FACILITY_ENHANCEMENT_FEE | additional amount disbursed. **The system has no top-ups, so the base is 0 and such a charge is refused** | — |
 | TOTAL_LENDING_FEES (rule only) | principal | product origination fee + every non-penalty loan charge not waived |
-| PENAL_CHARGE | Σ over overdue instalments: unpaid amount × whole months past due, counting from the end of the grace period | penalties charged since the oldest of those instalments fell due; **none allowed within the grace period** |
+| PENAL_CHARGE | Σ over overdue instalments: unpaid amount × whole months past due, counting from the end of the grace period | penalties added since the oldest of those instalments fell due (by the day added, never the due date); a penalty is checked today; **none allowed within the grace period** |
 
 - Currency scope LOCAL vs FOREIGN is decided by the loan's currency against `FunctionalCurrency`.
 - Caps are compared after HALF_EVEN rounding to the minor unit (L.1/L.2), so a fee exactly at the cap passes.

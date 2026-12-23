@@ -108,6 +108,10 @@ class ChargeCapIT extends AbstractIntegrationTest {
         UUID oneCent = definition("FLAT", "SPECIFIED_DUE_DATE", "0.01", true, null);
         assertThat(error(HttpMethod.POST, "/api/v1/loans/" + loan + "/charges", body("chargeDefinitionId", oneCent), 400))
                 .isEqualTo("CHARGE_EXCEEDS_CAP");
+        // A penalty is recognised the day it is added: a future due date doesn't move the check (commit security review).
+        assertThat(error(HttpMethod.POST, "/api/v1/loans/" + loan + "/charges",
+                body("chargeDefinitionId", oneCent, "dueDate", today().plusDays(60).toString()), 400))
+                .isEqualTo("CHARGE_EXCEEDS_CAP");
 
         moveFirstDueDate(loan, today().minusDays(8));
         BigDecimal max = unpaidFirst(loan).movePointLeft(2).setScale(2, RoundingMode.HALF_EVEN);

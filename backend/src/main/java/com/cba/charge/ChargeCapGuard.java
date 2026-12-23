@@ -72,9 +72,11 @@ public class ChargeCapGuard {
             return;
         }
         if (category != null) {
+            // Every fee of the category on the loan counts, whatever date it was given — restructuring fees too: the
+            // system records no restructuring event to tie a fee to, so a second one waits for that (commit security
+            // review: counting "the same date" let a caller repeat the fee under different due dates).
             BigDecimal already = charges.stream()
                     .filter(c -> categoryOf(c) == category)
-                    .filter(c -> category != RegulatoryCategory.RESTRUCTURING_FEE || date.equals(dateOf(c)))
                     .map(ChargeCapGuard::net).reduce(BigDecimal.ZERO, BigDecimal::add);
             if (category == RegulatoryCategory.MANAGEMENT_FEE) already = already.add(pendingProductFee(loan));
             requireWithin(category, scope, date, base(loan, category), already, amount, currency);
@@ -176,7 +178,7 @@ public class ChargeCapGuard {
         LocalDate since = oldest;
         BigDecimal already = charges.stream()
                 .filter(c -> categoryOf(c) == RegulatoryCategory.PENAL_CHARGE)
-                .filter(c -> !dateOf(c).isBefore(since))
+                .filter(c -> !chargedOn(c).isBefore(since))
                 .map(ChargeCapGuard::net).reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal max = RepaymentScheduleEngine.toMinorUnit(base.multiply(cap.getMaxPercent()).movePointLeft(2),
                 RepaymentScheduleEngine.minorDigits(currency));
@@ -224,9 +226,11 @@ public class ChargeCapGuard {
         return c.getAmount().subtract(waived).max(BigDecimal.ZERO);
     }
 
-    /** A charge's date: when it is due, else the bank day it was added. */
-    private static LocalDate dateOf(LoanCharge c) {
-        if (c.getDueForCollectionAsOfDate() != null) return c.getDueForCollectionAsOfDate();
+    /**
+     * The bank day a charge was added — the server's own record, never the due date the caller gave (commit security
+     * review: a back-dated due date took a penalty out of the count).
+     */
+    private static LocalDate chargedOn(LoanCharge c) {
         return c.getCreatedAt().atZoneSameInstant(BankTime.zone()).toLocalDate();
     }
 

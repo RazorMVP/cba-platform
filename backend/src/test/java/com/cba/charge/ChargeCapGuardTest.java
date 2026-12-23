@@ -111,17 +111,32 @@ class ChargeCapGuardTest {
     }
 
     @Test
-    @DisplayName("restructuring fee: 0.5 % of the outstanding principal, counting only restructuring fees of the same date")
+    @DisplayName("restructuring fee: 0.5 % of the outstanding principal, counting every restructuring fee on the loan whatever its due date")
     void restructuringFee() {
         loan.setStatus(LoanStatus.ACTIVE);
         loan.setOutstandingBalance(new BigDecimal("60000.00"));
         ChargeDefinition restructuring = definition(ChargeDefinition.ChargeTimeType.SPECIFIED_DUE_DATE, false,
                 RegulatoryCategory.RESTRUCTURING_FEE);
-        LoanCharge earlier = charge(ChargeDefinition.ChargeTimeType.SPECIFIED_DUE_DATE, false, "300.00", TODAY.minusMonths(6));
-        earlier.setChargeDefinition(restructuring);
-        charges.add(earlier);
         assertThatCode(() -> guard.requireWithinCaps(loan, restructuring, new BigDecimal("300.00"), TODAY)).doesNotThrowAnyException();
         assertRefused(() -> guard.requireWithinCaps(loan, restructuring, new BigDecimal("300.01"), TODAY), "Restructuring fee");
+
+        LoanCharge earlier = charge(ChargeDefinition.ChargeTimeType.SPECIFIED_DUE_DATE, false, "300.00", TODAY);
+        earlier.setChargeDefinition(restructuring);
+        earlier.setDueForCollectionAsOfDate(TODAY.plusDays(40));
+        charges.add(earlier);
+        assertRefused(() -> guard.requireWithinCaps(loan, restructuring, new BigDecimal("0.01"), TODAY), "Already charged NGN 300.00");
+    }
+
+    @Test
+    @DisplayName("a penalty given a due date before the overdue instalment still counts: penalties are counted by the day they were added")
+    void penalCountsByChargedDay() {
+        loan.setStatus(LoanStatus.IN_ARREARS);
+        loan.getRepaymentSchedule().add(instalment(TODAY.minusDays(8), "10000.00"));
+        LoanCharge backDated = charge(ChargeDefinition.ChargeTimeType.SPECIFIED_DUE_DATE, true, "100.00", TODAY);
+        backDated.setDueForCollectionAsOfDate(TODAY.minusYears(1));
+        charges.add(backDated);
+        ChargeDefinition penalty = definition(ChargeDefinition.ChargeTimeType.SPECIFIED_DUE_DATE, true, null);
+        assertRefused(() -> guard.requireWithinCaps(loan, penalty, new BigDecimal("0.01"), TODAY), "Already charged NGN 100.00");
     }
 
     @Test

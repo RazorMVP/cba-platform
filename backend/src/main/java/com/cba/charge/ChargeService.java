@@ -228,8 +228,10 @@ public class ChargeService {
         if (amount == null || amount.signum() <= 0) {
             throw CbaException.badRequest("CHARGE_AMOUNT_REQUIRED", "A positive charge amount is required");
         }
-        // L.4: within the regulator's cap in force on the charge's date (a fee due later is charged then).
-        LocalDate capDate = req.dueDate() != null && req.dueDate().isAfter(BankTime.today())
+        // L.4: within the regulator's cap in force on the charge's date. A fee due later is charged then; a penalty is
+        // recognised the day it is added, so it is always checked today (commit security review: a future due date
+        // let a penalty be measured against months that hadn't passed).
+        LocalDate capDate = !def.isPenalty() && req.dueDate() != null && req.dueDate().isAfter(BankTime.today())
             ? req.dueDate() : BankTime.today();
         chargeCapGuard.requireWithinCaps(loan, def, amount, capDate);
 

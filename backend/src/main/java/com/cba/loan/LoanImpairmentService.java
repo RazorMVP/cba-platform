@@ -60,7 +60,8 @@ public class LoanImpairmentService {
     /** The nightly measurement of one open loan, in its own transaction. */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void measure(UUID loanId, LocalDate date) {
-        Loan loan = loanRepository.findById(loanId).orElseThrow(() -> CbaException.notFound("Loan", loanId));
+        // L.3: row-locked, like every writer of a loan.
+        Loan loan = loanRepository.findByIdForUpdate(loanId).orElseThrow(() -> CbaException.notFound("Loan", loanId));
         if (loan.getStatus() != LoanStatus.ACTIVE && loan.getStatus() != LoanStatus.IN_ARREARS) return;
         remeasure(loan, date);
         loanRepository.save(loan);

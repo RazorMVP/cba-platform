@@ -25,6 +25,11 @@ public class LoanRepaymentSchedule {
         PENDING, PAID, PARTIALLY_PAID, OVERDUE, WAIVED
     }
 
+    /** L.3: a backstop to the loan row lock — a writer that forgets the lock fails instead of overwriting. */
+    @Version
+    @Column(name = "version", nullable = false)
+    private Long version;
+
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;

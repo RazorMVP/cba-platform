@@ -88,6 +88,9 @@ class LoanServiceTest {
 
     @BeforeEach
     void setUp() {
+        // L.3: writing paths take the loan row lock; it answers what findById is stubbed to answer.
+        lenient().when(loanRepository.findByIdForUpdate(any()))
+                .thenAnswer(i -> loanRepository.findById(i.getArgument(0)));
         org.mockito.Mockito.when(referenceNumbers.next(org.mockito.ArgumentMatchers.any(ReferenceKind.class)))
                 .thenAnswer(i -> i.<ReferenceKind>getArgument(0).format(42));
         customerId = UUID.randomUUID();

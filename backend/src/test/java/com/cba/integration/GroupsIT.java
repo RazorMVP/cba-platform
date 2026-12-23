@@ -203,7 +203,8 @@ class GroupsIT extends AbstractIntegrationTest {
         ResponseEntity<String> r = send(HttpMethod.POST, "/api/v1/collectionsheets",
                 body("groupId", group, "meetingDate", second.toString()));
         assertThat(r.getStatusCode().value()).as(r.getBody()).isEqualTo(200);
-        assertThat(r.getBody()).doesNotContain("collect@example.com").doesNotContain("0803").doesNotContain("\"customer\"");
+        // The phone stored is "+234 803 000 0009"; "0803" matched no phone, only the odd random UUID (L.3: a flaky failure).
+        assertThat(r.getBody()).doesNotContain("collect@example.com").doesNotContain("803 000 0009").doesNotContain("\"customer\"");
         JsonNode sheet = json.readTree(r.getBody()).get("data");
         assertThat(sheet.get("groupId").asText()).isEqualTo(group.toString());
         assertThat(sheet.get("items")).as("the group loan only, not the personal loan " + personal).hasSize(1);

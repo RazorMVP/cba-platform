@@ -57,6 +57,37 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 156) — 2026-12-23
+**L.3: one writer at a time on a loan — the loan row is locked on every money path, and the schedule rows are versioned.** User: "1. go fix the Loan @Version" (then 2. the Dependabot alerts, 3. configurable CBN fee caps); plan `docs/plans/2026-12-23-l3-loan-row-lock.md`, every recommendation accepted (L3-1a, L3-2a).
+
+**Correction:** the note carried in cont. 152, 153 and 155 — "`Loan` has no `@Version`" — was wrong. `Loan` extends `common.audit.AuditableEntity`, whose `version` is `@Version`. The real gap: `loan_repayment_schedule` had no version and no money path locked the loan, and the loan's version only sees a write that changes a `loans` column. An interest- or fee-only repayment changes none, so two at once were both debited and journalled while the second schedule write overwrote the first (and the nightly accrual writing `interest_accrued` could overwrite a repayment's `interest_paid` the same way). Seen on unchanged code: two simultaneous repayments ended with one refused by the account's version — a 409 for one teller.
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `backend/.../loan/LoanService.java` | NEW `lockedLoan(id)` (`findByIdForUpdate`) on approve, reject, disburse, repayment, `repayFromSheet`, write-off, undo, waiver, foreclosure; reads keep `findById` |
+| `backend/.../loan/LoanAccrualService.java`, `LoanImpairmentService.java` | per-loan nightly entry points lock the loan |
+| `backend/.../charge/ChargeService.java` | add / pay / waive / delete lock the loan first (`entityManager.find(Loan.class, id, PESSIMISTIC_WRITE)`) |
+| `backend/.../loan/LoanRepaymentSchedule.java` + `V89__loan_schedule_version.sql` (NEW) | `version BIGINT NOT NULL DEFAULT 0`, `@Version` |
+| `backend/src/test/.../integration/LoanConcurrencyIT.java` (NEW) | 4 cases, all failing on unchanged code (see below) |
+| `LoanServiceTest`, `ChargeServiceTest`, `LoanImpairmentServiceTest` | stubs for the locking reads |
+| `GroupsIT` | the phone-leak check looks for the stored phone (see below) |
+| `backend/docs/openapi-snapshot.yaml` | `LoanRepaymentSchedule.version` |
+| `CLAUDE.md`, plan + README row (L.2 row: #415 `3829c67`) | Loan module rule ("a new loan money path must call `lockedLoan`"), backend version row |
+
+#### Key Patterns / Decisions
+- **Pessimistic first, optimistic as backstop:** the lock makes a second writer wait (a teller or a collection sheet never sees a spurious 409); the schedule version turns any writer that forgets the lock into a failure, never a silent overwrite. Basis: CLAUDE.md money-transfer rule (`SELECT FOR UPDATE`); IAS 1 §15 / IFRS 9 §5.4.1 — GL 1101 and the schedule must agree.
+- **Lock order loan → account**, everywhere: accounts are locked inside `AccountService.debitForSubledger` / `creditForSubledger`, after the loan; nothing locks an account then a loan, so no deadlock against transfers.
+- A raw `EntityManager.flush()` raises JPA's `OptimisticLockException`; on a request the failure surfaces at commit as Spring's `ObjectOptimisticLockingFailureException` → the existing `409 CONCURRENT_UPDATE`.
+- Not changed: the arrears batch (`saveAll` per chunk) — the loan's version already makes it fail rather than overwrite.
+- **Found while verifying:** `GroupsIT.collectionSheet` asserted the response didn't contain `"0803"` to prove no phone number leaked — but the stored phone is `+234 803 000 0009`, so the check matched no phone and failed only when a random UUID contained `0803` (this run: group `…408038084958`). Now it checks `803 000 0009`.
+- OpenAPI snapshot: the `LoanRepaymentSchedule` schema (embedded in the `Loan` entity schema) gains `version`, as `Loan` already exposes its own.
+
+#### Build Verification
+- `LoanConcurrencyIT` (4): an interest-only repayment waits while another connection holds the loan's row lock and finishes on release; two at once both count (account −4.00, schedule +4.00, 1101 credited 4.00); the nightly accrual and a charge payment wait too; a schedule row changed under a loaded entity fails on flush.
+- `./mvnw clean verify -Pfull-integration`: **1425/1425**.
+- API surface unchanged — verified via gate grep; no api-reference/postman edits owed (`409 CONCURRENT_UPDATE` already documented).
+
 ### Session 125 (cont. 155) — 2026-12-23
 **L.2: the early-payoff quote and every loan charge are whole minor units, and percentage charges are calculated.** User: "go L.2"; plan `docs/plans/2026-12-23-l2-payoff-and-charges-whole-minor-units.md`, every recommendation accepted (L2-1a–L2-3a). Follows L.1 (#413), which made instalments whole.
 

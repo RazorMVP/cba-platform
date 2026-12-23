@@ -42,7 +42,7 @@
   gap: 1rem;
   color: var(--color-muted);
   text-align: center;
-  .material-icons { font-size: 3rem; color: #ef4444; }
+  .material-icons { font-size: 3rem; color: var(--cba-color-error-600); }
 }
 
 // ── Payment header band ───────────────────────────────────────────────────────
@@ -54,14 +54,14 @@
   background: var(--bg-card);
   border-radius: 12px;
   padding: 1.5rem 2rem;
-  box-shadow: 0 1px 4px rgba(0,0,0,.08);
+  box-shadow: var(--cba-shadow-raised);
   margin-bottom: 1.5rem;
   flex-wrap: wrap;
   border-left: 4px solid var(--cba-color-divider-strong);
 
   &--completed  { border-left-color: var(--cba-color-success-600); }
   &--pending,
-  &--processing { border-left-color: #d97706; }
+  &--processing { border-left-color: var(--cba-color-amber-800); }
   &--failed     { border-left-color: var(--cba-color-error-600); }
   &--reversed   { border-left-color: var(--cba-color-neutral-500); }
 }
@@ -128,8 +128,8 @@
   align-items: center;
   gap: 0.3rem;
   font-size: 0.8rem;
-  color: #6d28d9;
-  background: #f5f3ff;
+  color: var(--cba-color-fx-text);
+  background: var(--cba-color-fx-bg);
   border-radius: 6px;
   padding: 0.2rem 0.5rem;
 }
@@ -182,10 +182,10 @@
 .card {
   background: var(--bg-card);
   border-radius: 12px;
-  box-shadow: 0 1px 4px rgba(0,0,0,.08);
+  box-shadow: var(--cba-shadow-raised);
   overflow: hidden;
 
-  &--fx { border-top: 2px solid #a78bfa; }
+  &--fx { border-top: 2px solid var(--cba-color-fx-border); }
 }
 
 .card__header {
@@ -294,7 +294,7 @@
   border-radius: 14px;
   width: 100%;
   max-width: 460px;
-  box-shadow: 0 8px 32px rgba(0,0,0,.18);
+  box-shadow: var(--cba-shadow-dialog);
   overflow: hidden;
   animation: slide-up 0.2s ease;
 }
@@ -369,8 +369,8 @@
   display: inline-block;
   width: 14px;
   height: 14px;
-  border: 2px solid rgba(255,255,255,.4);
-  border-top-color: #fff;
+  border: 2px solid var(--cba-color-spinner-track);
+  border-top-color: var(--cba-color-text-inverse);
   border-radius: 50%;
   animation: spin 0.7s linear infinite;
 }
@@ -384,9 +384,9 @@
   margin: 1rem 0;
   padding: 0.875rem 1rem;
   border-radius: 8px;
-  background: #fff8e1;
-  border: 1px solid #f5d27a;
-  color: #5c4400;
+  background: var(--cba-color-notice-bg);
+  border: 1px solid var(--cba-color-notice-border);
+  color: var(--cba-color-notice-text);
   font-size: 0.875rem;
 
   &__text { flex: 1; line-height: 1.45; }

@@ -97,6 +97,16 @@
         "$value": "var(--cba-color-amber-800)",
         "$description": "white text 7:1 (v1 #d97706 was 3.2:1)"
       },
+      "color-band-text-muted": {
+        "$type": "color",
+        "$value": "rgba(255, 255, 255, 0.9)",
+        "$description": "on the indigo band, 75 % white fell under 4.5:1"
+      },
+      "color-band-link": {
+        "$type": "color",
+        "$value": "#ffffff",
+        "$description": "on the indigo band (v1's 64 % white was about 3:1)"
+      },
       "color-focus-ring": {
         "$type": "color",
         "$value": "oklch(0.55 0.19 275)",

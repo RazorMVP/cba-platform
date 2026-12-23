@@ -57,6 +57,8 @@ $overrides: (
   'color-table-header-bg': string.unquote("oklch(0.94 0.004 260)"),
   'color-button-secondary-bg': string.unquote("var(--cba-color-bg-card)"),
   'color-button-warning-bg': string.unquote("var(--cba-color-amber-800)"),
+  'color-band-text-muted': string.unquote("rgba(255, 255, 255, 0.9)"),
+  'color-band-link': string.unquote("#ffffff"),
   'color-focus-ring': string.unquote("oklch(0.55 0.19 275)"),
   'space-1': string.unquote("3px"),
   'space-2': string.unquote("6px"),

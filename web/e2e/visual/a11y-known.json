@@ -779,8 +779,7 @@
     "color-contrast | .tl-step:nth-child(1) > .tl-label",
     "color-contrast | .tl-step:nth-child(2) > .tl-label",
     "color-contrast | .tl-step:nth-child(3) > .tl-label",
-    "color-contrast | .tl-step:nth-child(4) > .tl-label",
-    "color-contrast | strong"
+    "color-contrast | .tl-step:nth-child(4) > .tl-label"
   ],
   "loan-new": [
     "color-contrast | .nav-group[_ngcontent-ng-c1601103647=\"\"]:nth-child(1) > .nav-group__header > .nav-group__label",

@@ -775,13 +775,13 @@
         <div class="card__body qr-body">
           @if (qrLoading) {
             <div class="qr-placeholder">
-              <span class="material-icons spin" style="font-size:40px;color:#ccc">qr_code_2</span>
+              <span class="material-icons spin" style="font-size:40px;color:var(--cba-color-grey-200)">qr_code_2</span>
               <p class="muted" style="margin-top:8px">Generating QR code…</p>
             </div>
           } @else if (qrError) {
             <div class="qr-placeholder">
-              <span class="material-icons" style="color:#dc2626;font-size:36px">error_outline</span>
-              <p style="color:#dc2626;margin-top:8px">{{ qrError }}</p>
+              <span class="material-icons" style="color:var(--cba-color-error-600);font-size:36px">error_outline</span>
+              <p style="color:var(--cba-color-error-600);margin-top:8px">{{ qrError }}</p>
               <button class="btn-outline btn--sm" style="margin-top:12px" (click)="refreshQr()">Try Again</button>
             </div>
           } @else if (qrData) {

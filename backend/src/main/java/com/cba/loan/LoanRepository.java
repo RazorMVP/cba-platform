@@ -2,7 +2,9 @@ package com.cba.loan;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -26,6 +28,11 @@ public interface LoanRepository extends JpaRepository<Loan, UUID> {
     /** Ids only, so a CoB job can process each loan in its own transaction. */
     @Query("SELECT l.id FROM Loan l WHERE l.status IN :statuses ORDER BY l.id")
     List<UUID> findIdsByStatusIn(java.util.Collection<LoanStatus> statuses);
+
+    /** The loan, row-locked until the transaction ends (L.1: re-rounding a running loan's schedule). */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT l FROM Loan l WHERE l.id = :id")
+    Optional<Loan> findByIdForUpdate(@Param("id") UUID id);
 
     /** Per currency and IFRS 9 stage: [currency, stage, loans, principal, loss allowance, prudential provision]. */
     @Query("SELECT l.product.currencyCode, l.eclStage, COUNT(l), SUM(l.outstandingBalance), " +

@@ -61,6 +61,7 @@ public class LoanService {
     private final LoanGlPosting loanGlPosting;
     private final LoanChargeRepository loanChargeRepository;
     private final LoanAccrualService loanAccrualService;
+    private final ScheduleRounding scheduleRounding;
     private final LoanImpairmentService loanImpairmentService;
     private final GlobalConfigurationRepository globalConfigRepository;
 
@@ -234,6 +235,7 @@ public class LoanService {
     @Transactional
     public LoanRepaymentResponse makeRepayment(UUID loanId, LoanRepaymentRequest request) {
         Loan loan = findById(loanId);
+        requireWholeMinorUnits(request.amount(), loan.getProduct().getCurrencyCode(), "Repayment");
 
         if (loan.getStatus() == LoanStatus.WRITTEN_OFF) {
             return recover(loan, request);
@@ -629,6 +631,8 @@ public class LoanService {
         if (loan.getModificationDiscountRemaining().signum() > 0) {
             EffectiveInterest.spreadModificationDiscount(loan, date, rate, loan.getModificationDiscountRemaining());
         }
+        // L.1: the interest left is what had accrued, to 4 decimal places — make what the borrower still owes whole.
+        scheduleRounding.reround(loan, date);
 
         LoanAccrualService.updateArrears(loan, date);
         loanAccrualService.classify(loan, date);
@@ -809,6 +813,7 @@ public class LoanService {
     }
 
     private void validateLoanParameters(LoanApplicationRequest req, LoanProduct product) {
+        requireWholeMinorUnits(req.principalAmount(), product.getCurrencyCode(), "Principal");
         if (req.principalAmount().compareTo(product.getMinPrincipal()) < 0 ||
             req.principalAmount().compareTo(product.getMaxPrincipal()) > 0) {
             throw CbaException.badRequest("LOAN_AMOUNT_OUT_OF_RANGE",
@@ -836,6 +841,20 @@ public class LoanService {
         if (!loanRepository.lockGroupMembership(groupId, customerId).orElse(false)) {
             throw CbaException.badRequest("NOT_A_GROUP_MEMBER",
                     "The borrower is not an active member of the group");
+        }
+    }
+
+    /**
+     * L.1: money that changes hands is a whole minor unit of the loan's currency (kobo, cents) — a schedule, a payment
+     * and the amount lent alike. A fraction can't be paid in cash or from an account, and on a schedule it leaves an
+     * instalment that can never be settled.
+     */
+    private static void requireWholeMinorUnits(BigDecimal amount, String currencyCode, String what) {
+        if (amount == null) return;
+        int digits = RepaymentScheduleEngine.minorDigits(currencyCode);
+        if (!RepaymentScheduleEngine.isWhole(amount, digits)) {
+            throw CbaException.badRequest("INVALID_AMOUNT", what + " " + amount.stripTrailingZeros().toPlainString()
+                    + " has more decimal places than " + currencyCode + " has (" + digits + ")");
         }
     }
 

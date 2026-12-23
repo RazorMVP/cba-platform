@@ -42,8 +42,12 @@ public class ChargeService {
     private final com.cba.accounting.FunctionalCurrency functionalCurrency;
     private final RepaymentScheduleEngine scheduleEngine;
     private final AuditLogService auditLogService;
+    private final ChargeCapGuard chargeCapGuard;
 
-    /** {@code incomeAccountId}: optional INCOME GL account for this charge's revenue. */
+    /**
+     * {@code incomeAccountId}: optional INCOME GL account for this charge's revenue. {@code regulatoryCategory}: the
+     * kind of regulated loan fee, for the caps (L.4; LOAN charges only, never TOTAL_LENDING_FEES).
+     */
     public record CreateChargeRequest(
         String name,
         String currencyCode,
@@ -53,13 +57,23 @@ public class ChargeService {
         java.math.BigDecimal amount,
         boolean penalty,
         boolean active,
-        UUID incomeAccountId
+        UUID incomeAccountId,
+        RegulatoryCategory regulatoryCategory
     ) {
         public CreateChargeRequest(String name, String currencyCode, ChargeDefinition.ChargeAppliesTo chargeAppliesTo,
                                    ChargeDefinition.ChargeTimeType chargeTimeType,
                                    ChargeDefinition.ChargeCalculation chargeCalculation,
                                    java.math.BigDecimal amount, boolean penalty, boolean active) {
-            this(name, currencyCode, chargeAppliesTo, chargeTimeType, chargeCalculation, amount, penalty, active, null);
+            this(name, currencyCode, chargeAppliesTo, chargeTimeType, chargeCalculation, amount, penalty, active, null,
+                null);
+        }
+
+        public CreateChargeRequest(String name, String currencyCode, ChargeDefinition.ChargeAppliesTo chargeAppliesTo,
+                                   ChargeDefinition.ChargeTimeType chargeTimeType,
+                                   ChargeDefinition.ChargeCalculation chargeCalculation,
+                                   java.math.BigDecimal amount, boolean penalty, boolean active, UUID incomeAccountId) {
+            this(name, currencyCode, chargeAppliesTo, chargeTimeType, chargeCalculation, amount, penalty, active,
+                incomeAccountId, null);
         }
     }
 
@@ -91,7 +105,9 @@ public class ChargeService {
         charge.setPenalty(req.penalty());
         charge.setActive(req.active());
         charge.setIncomeAccountId(validIncomeAccount(req.incomeAccountId()));
+        charge.setRegulatoryCategory(validCategory(req));
         requireWholeFlatAmount(charge);
+        chargeCapGuard.requireDefinitionWithinCap(charge);
         return chargeRepository.save(charge);
     }
 
@@ -105,6 +121,25 @@ public class ChargeService {
         } else {
             RepaymentScheduleEngine.requireSane(charge.getAmount(), "Charge percentage");
         }
+    }
+
+    /** A regulatory category is for loan charges, and TOTAL_LENDING_FEES is a cap, not a charge's kind (L.4). */
+    private static RegulatoryCategory validCategory(CreateChargeRequest req) {
+        RegulatoryCategory category = req.regulatoryCategory();
+        if (category == null) return null;
+        if (req.chargeAppliesTo() != ChargeDefinition.ChargeAppliesTo.LOAN) {
+            throw CbaException.badRequest("CATEGORY_ONLY_FOR_LOAN_CHARGES",
+                "A regulatory category is for loan charges, not " + req.chargeAppliesTo() + " charges");
+        }
+        if (category == RegulatoryCategory.TOTAL_LENDING_FEES) {
+            throw CbaException.badRequest("INVALID_CATEGORY",
+                "TOTAL_LENDING_FEES is the cap on all lending fees together, not a kind of charge");
+        }
+        if ((category == RegulatoryCategory.PENAL_CHARGE) != req.penalty()) {
+            throw CbaException.badRequest("INVALID_CATEGORY",
+                "A penalty is a PENAL_CHARGE, and a PENAL_CHARGE is a penalty");
+        }
+        return category;
     }
 
     /** A charge's own income account must be an enabled INCOME detail account. */
@@ -132,7 +167,9 @@ public class ChargeService {
         charge.setPenalty(req.penalty());
         charge.setActive(req.active());
         charge.setIncomeAccountId(validIncomeAccount(req.incomeAccountId()));
+        charge.setRegulatoryCategory(validCategory(req));
         requireWholeFlatAmount(charge);
+        chargeCapGuard.requireDefinitionWithinCap(charge);
         return chargeRepository.save(charge);
     }
 
@@ -191,6 +228,10 @@ public class ChargeService {
         if (amount == null || amount.signum() <= 0) {
             throw CbaException.badRequest("CHARGE_AMOUNT_REQUIRED", "A positive charge amount is required");
         }
+        // L.4: within the regulator's cap in force on the charge's date (a fee due later is charged then).
+        LocalDate capDate = req.dueDate() != null && req.dueDate().isAfter(BankTime.today())
+            ? req.dueDate() : BankTime.today();
+        chargeCapGuard.requireWithinCaps(loan, def, amount, capDate);
 
         LoanCharge lc = new LoanCharge();
         lc.setLoan(loan);

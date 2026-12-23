@@ -110,8 +110,8 @@ class LoanConcurrencyIT extends AbstractIntegrationTest {
 
         ChargeDefinition fee = chargeService.createCharge(new ChargeService.CreateChargeRequest(
                 "L3 fee " + UUID.randomUUID().toString().substring(0, 6), "USD",
-                ChargeDefinition.ChargeAppliesTo.LOAN, ChargeDefinition.ChargeTimeType.OVERDUE_INSTALLMENT,
-                ChargeDefinition.ChargeCalculation.FLAT, new BigDecimal("5.00"), true, true));
+                ChargeDefinition.ChargeAppliesTo.LOAN, ChargeDefinition.ChargeTimeType.SPECIFIED_DUE_DATE,
+                ChargeDefinition.ChargeCalculation.FLAT, new BigDecimal("5.00"), false, true));
         LoanCharge charge = chargeService.addLoanCharge(loan, new ChargeService.AddChargeRequest(fee.getId(), null, null));
         assertWaitsForLock(loan, () -> chargeService.payLoanCharge(loan, charge.getId(), null));
     }

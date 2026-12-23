@@ -536,6 +536,17 @@ components:
         meta:
           $ref: "#/components/schemas/PageMeta"
       type: "object"
+    ApiResponseChargeCapResponse:
+      properties:
+        data:
+          $ref: "#/components/schemas/ChargeCapResponse"
+        errors:
+          items:
+            $ref: "#/components/schemas/ApiError"
+          type: "array"
+        meta:
+          $ref: "#/components/schemas/PageMeta"
+      type: "object"
     ApiResponseChargeDefinition:
       properties:
         data:
@@ -1111,6 +1122,19 @@ components:
         data:
           items:
             $ref: "#/components/schemas/CenterResponse"
+          type: "array"
+        errors:
+          items:
+            $ref: "#/components/schemas/ApiError"
+          type: "array"
+        meta:
+          $ref: "#/components/schemas/PageMeta"
+      type: "object"
+    ApiResponseListChargeCapResponse:
+      properties:
+        data:
+          items:
+            $ref: "#/components/schemas/ChargeCapResponse"
           type: "array"
         errors:
           items:
@@ -3547,6 +3571,87 @@ components:
         newPassword:
           type: "string"
       type: "object"
+    ChargeCapRequest:
+      properties:
+        category:
+          enum:
+          - "MANAGEMENT_FEE"
+          - "FACILITY_ENHANCEMENT_FEE"
+          - "RESTRUCTURING_FEE"
+          - "COMMITMENT_FEE"
+          - "PENAL_CHARGE"
+          - "TOTAL_LENDING_FEES"
+          type: "string"
+        currencyScope:
+          enum:
+          - "LOCAL"
+          - "FOREIGN"
+          - "ANY"
+          type: "string"
+        effectiveFrom:
+          format: "date"
+          type: "string"
+        effectiveTo:
+          format: "date"
+          type: "string"
+        graceDays:
+          format: "int32"
+          maximum: 365
+          minimum: 0
+          type: "integer"
+        maxPercent:
+          maximum: 100
+          minimum: 0
+          type: "number"
+        source:
+          maxLength: 200
+          minLength: 0
+          type: "string"
+      required:
+      - "category"
+      - "currencyScope"
+      - "effectiveFrom"
+      - "maxPercent"
+      - "source"
+      type: "object"
+    ChargeCapResponse:
+      properties:
+        category:
+          enum:
+          - "MANAGEMENT_FEE"
+          - "FACILITY_ENHANCEMENT_FEE"
+          - "RESTRUCTURING_FEE"
+          - "COMMITMENT_FEE"
+          - "PENAL_CHARGE"
+          - "TOTAL_LENDING_FEES"
+          type: "string"
+        currencyScope:
+          enum:
+          - "LOCAL"
+          - "FOREIGN"
+          - "ANY"
+          type: "string"
+        editable:
+          type: "boolean"
+        effectiveFrom:
+          format: "date"
+          type: "string"
+        effectiveTo:
+          format: "date"
+          type: "string"
+        graceDays:
+          format: "int32"
+          type: "integer"
+        id:
+          format: "uuid"
+          type: "string"
+        inForce:
+          type: "boolean"
+        maxPercent:
+          type: "number"
+        source:
+          type: "string"
+      type: "object"
     ChargeDefinition:
       properties:
         active:
@@ -3599,6 +3704,15 @@ components:
           type: "string"
         penalty:
           type: "boolean"
+        regulatoryCategory:
+          enum:
+          - "MANAGEMENT_FEE"
+          - "FACILITY_ENHANCEMENT_FEE"
+          - "RESTRUCTURING_FEE"
+          - "COMMITMENT_FEE"
+          - "PENAL_CHARGE"
+          - "TOTAL_LENDING_FEES"
+          type: "string"
         tenantId:
           format: "uuid"
           type: "string"
@@ -4174,6 +4288,15 @@ components:
           type: "string"
         penalty:
           type: "boolean"
+        regulatoryCategory:
+          enum:
+          - "MANAGEMENT_FEE"
+          - "FACILITY_ENHANCEMENT_FEE"
+          - "RESTRUCTURING_FEE"
+          - "COMMITMENT_FEE"
+          - "PENAL_CHARGE"
+          - "TOTAL_LENDING_FEES"
+          type: "string"
       type: "object"
     CreateCodeRequest:
       properties:
@@ -14468,6 +14591,125 @@ paths:
       summary: "List the active members of every group in a center"
       tags:
       - "Groups & Centers"
+  /api/v1/charge-caps:
+    get:
+      description: "Every rule, newest first within a category, or only those in force\
+        \ on `date`."
+      operationId: "listChargeCaps"
+      parameters:
+      - in: "query"
+        name: "date"
+        required: false
+        schema:
+          format: "date"
+          type: "string"
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseListChargeCapResponse"
+          description: "OK"
+      security:
+      - oauth2: []
+      summary: "List loan-fee cap rules"
+      tags:
+      - "Charges"
+    post:
+      description: "Starts today at the earliest and may not overlap another rule\
+        \ of the same category and currency scope (400 OVERLAPPING_CAPS)."
+      operationId: "createChargeCap"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChargeCapRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseChargeCapResponse"
+          description: "OK"
+      security:
+      - oauth2: []
+      summary: "Add a loan-fee cap rule"
+      tags:
+      - "Charges"
+  /api/v1/charge-caps/{id}:
+    delete:
+      description: "A rule in force or past is ended instead (409 CHARGE_CAP_IN_FORCE)."
+      operationId: "deleteChargeCap"
+      parameters:
+      - in: "path"
+        name: "id"
+        required: true
+        schema:
+          format: "uuid"
+          type: "string"
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseVoid"
+          description: "OK"
+      security:
+      - oauth2: []
+      summary: "Delete a loan-fee cap rule not yet in force"
+      tags:
+      - "Charges"
+    get:
+      operationId: "getChargeCap"
+      parameters:
+      - in: "path"
+        name: "id"
+        required: true
+        schema:
+          format: "uuid"
+          type: "string"
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseChargeCapResponse"
+          description: "OK"
+      security:
+      - oauth2: []
+      summary: "Get a loan-fee cap rule"
+      tags:
+      - "Charges"
+    put:
+      description: "A rule not yet in force can change in full; one in force can only\
+        \ get an end date, today at the earliest (409 CHARGE_CAP_IN_FORCE)."
+      operationId: "updateChargeCap"
+      parameters:
+      - in: "path"
+        name: "id"
+        required: true
+        schema:
+          format: "uuid"
+          type: "string"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChargeCapRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseChargeCapResponse"
+          description: "OK"
+      security:
+      - oauth2: []
+      summary: "Change or end a loan-fee cap rule"
+      tags:
+      - "Charges"
   /api/v1/charges:
     get:
       operationId: "list_29"
@@ -24454,6 +24696,9 @@ tags:
 - description: "Reasons staff gave for decisions, kept out of the append-only audit\
     \ log so they can be redacted"
   name: "Decision Reasons"
+- description: "Charge definitions, loan charges and the regulator's caps on loan\
+    \ fees"
+  name: "Charges"
 - description: "Dynamic schema extension tables — register custom columns against\
     \ any core entity type"
   name: "DataTables"

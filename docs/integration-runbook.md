@@ -177,6 +177,18 @@ Legend for **State**:
   /api/v1/loans/schedule-rounding` (dry run, the default) → review `loansChanged` and the per-currency `interestChange`
   (at most half a kobo per loan) and `accrualCorrection` → `POST /api/v1/loans/schedule-rounding?dryRun=false`. Any id
   under `failed` is listed in the log; fix it and run again (a loan already whole is unchanged). New loans need nothing.
+- **Loan-fee caps** (L.4, cont. 158): V90 seeds the CBN Guide to Charges 2020 caps (management 1 %, facility
+  enhancement 1 %, restructuring 0.5 %, commitment 1 %, total lending fees 2 %, penal 1 % / 0.25 % a month, 7 days'
+  grace) and refuses any loan fee above the rule in force (`400 CHARGE_EXCEEDS_CAP`), at disbursement too. Before go-live:
+  (1) `GET /api/v1/charge-caps` and confirm the rules are the ones the bank is held to — **a microfinance bank sets
+  `graceDays` 3** (end the two penal rules today, add them again from tomorrow); (2) check every loan product's flat
+  `originationFee` against 1 % of its **minimum** principal — a larger flat fee makes small loans refuse at disbursement
+  (V90 brought the six demo products within it; a bank's own products are not changed); (3) tag loan charge definitions
+  with `regulatoryCategory` where the default is wrong (a penalty counts as `PENAL_CHARGE`, a disbursement charge as
+  `MANAGEMENT_FEE`, anything else only against the total). **When CBN revises the guide:** end each rule that changes
+  (`PUT …/charge-caps/{id}` with `effectiveTo`) and add the new one from its start date — the revised guide issued as a
+  draft in April 2026 has no separate fee caps (fees go into an APR), so if it is finalised the five fee rules end and
+  only the penal rules stay.
 - **Customer name search index** (cont. 98): `CUSTOMER_NAME_INDEX_KEY` (k8s `backend-secret`), ≥ 32 bytes, **its own
   value** — `openssl rand -base64 48`. Names are encrypted, so the backend keeps keyed hashes (HMAC-SHA256) of each name
   word and its 3–12-letter prefixes in `customers.name_index` to search them. With the key, anyone holding a database copy

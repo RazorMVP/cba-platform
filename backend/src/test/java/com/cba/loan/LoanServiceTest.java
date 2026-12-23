@@ -68,6 +68,7 @@ class LoanServiceTest {
     @Mock ApplicationEventPublisher eventPublisher;
     @Mock LoanGlPosting loanGlPosting;
     @Mock LoanChargeRepository loanChargeRepository;
+    @Mock com.cba.charge.ChargeCapGuard chargeCapGuard;
     @Mock LoanAccrualService loanAccrualService;
     @Mock LoanImpairmentService loanImpairmentService;
     @Mock ScheduleRounding scheduleRounding;

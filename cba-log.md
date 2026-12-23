@@ -57,6 +57,47 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 158) — 2026-12-23
+**L.4a — CBN loan-fee caps as configurable, dated rules.** User: "3. CBN fee caps (from L.2), this should be made a configurable item, because the charges are updated regularly." Plan `docs/plans/2026-12-23-l4-configurable-fee-caps.md`, every recommendation accepted (L4-1a–L4-7a). Since L.2 the backend calculated percentage charges but nothing limited a fee — a 10 % management fee, or a penalty the day after a due date, was booked.
+
+**Source text** (read from the CBN PDFs): Guide to Charges by Banks, Other Financial and Non-Bank Financial Institutions, effective 1 January 2020 — §2.1.9 penal rate "Maximum of 1% flat per month of unpaid amount" (naira; 0.25 % foreign currency), 7 days' grace (footnote 4; MFBs 3); §2.2 "Total lending fees shall not exceed 2 per cent"; §2.2.1 management fee 1 % of the principal disbursed; §2.2.2 facility enhancement 1 % of the additional amount; §2.2.3 restructuring 0.5 % of the outstanding amount; §2.2.4 commitment 1 % of the undisbursed amount. The revised guide (circular 21 April 2026, issued as an exposure draft; no confirmation it was finalised) has **no separate fee caps**: every fee goes into an APR (§2.1, Guidance Notes 1.4) and only the penal caps remain (§2.1.17). So caps must be able to end, not just change.
+
+#### Decisions
+- **L4-1a** caps are rows of `charge_caps` (V90): category, currency scope (`LOCAL` = functional currency, `FOREIGN`, `ANY`), `maxPercent`, penal `graceDays`, `effectiveFrom`/`effectiveTo`, `source`. A fee is checked against the rule in force on its date (its due date when later than today); no rule = not capped.
+- **L4-2a** `ChargeDefinition.regulatoryCategory`; left out, a penalty is `PENAL_CHARGE` and a `DISBURSEMENT` charge `MANAGEMENT_FEE` (the product's origination fee too), anything else is checked only against the total.
+- **L4-3a** refuse, `400 CHARGE_EXCEEDS_CAP` naming the rule, its source, the base, the maximum and what is already charged — on adding a loan charge, at disbursement (product fee + disbursement charges together) and on saving a `PERCENT_OF_AMOUNT` definition above the cap in force today.
+- **L4-4a** seeded: the seven 2020 rules from 2020-01-01. The 2026 draft is not seeded; following it = ending the five fee rules.
+- **L4-5a** measures: management / total — the loan amount; commitment — the undisbursed amount (all of it before disbursement, none after); restructuring — outstanding principal, counting that day's restructuring fees; facility enhancement — no top-ups exist, so no base; penal — none within the grace period, then each overdue instalment's unpaid amount × the 30-day months past the grace period, less penalties charged since the oldest of them fell due. Maxima rounded HALF_EVEN to the minor unit.
+- **L4-6a** a rule in force keeps its numbers and can only be ended, today at the earliest (`409 CHARGE_CAP_IN_FORCE`); a future rule can change or be deleted; never two rules on one day for overlapping scopes (`400 OVERLAPPING_CAPS`); a new rule starts today at the earliest; every change audited before/after.
+
+#### Found and fixed: an origination fee small next to the interest released more than the fee
+The demo products' flat origination fees broke the cap they now face (USD Personal Loan: 50.00 on a minimum principal of 500 = 10 %), so V90 brought the six demo products to 1 % of their minimum principal. With a 5.00 fee on 1,200 `LoanImpairmentIT` failed: **"Unbalanced journal in USD (net 0.3599): Loan … written off"**. Cause, in `EffectiveInterest.feeAmortisation` since PR 2b: a period's share is effective-interest revenue minus its interest, clamped at zero; with whole-cent interest (L.1) a small fee has periods below zero, the clamped periods inflate the earlier shares and the last share (fee − allocated) went negative — the loan released 5.3599 of a 5.00 fee, `deferred_fee_remaining` ended at −0.3599, and the write-off skipped a negative line that `gross()` still subtracted. Every fee under a 1 % cap is that small, so it would have hit most loans. Fix: the excess is taken back from the latest earlier shares (none below zero) — the shares sum exactly to the fee; a schedule whose last share was already non-negative is unchanged (every existing test identical). `EffectiveInterestTest.smallFee_neverNegative` fails on the old code.
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `backend/.../charge/ChargeCap.java`, `ChargeCapRepository`, `ChargeCapService`, `ChargeCapController`, `ChargeCapRequest`, `ChargeCapResponse`, `RegulatoryCategory` | NEW — the rules and `/api/v1/charge-caps` (GET ADMIN/TELLER; POST/PUT/DELETE ADMIN) |
+| `backend/.../charge/ChargeCapGuard.java` | NEW — `requireWithinCaps`, `requireOriginationWithinCaps`, `requireDefinitionWithinCap` |
+| `backend/.../charge/ChargeDefinition.java`, `ChargeService.java` | `regulatoryCategory` (+ request field; `400 CATEGORY_ONLY_FOR_LOAN_CHARGES` / `INVALID_CATEGORY`); guard on create/update and on adding a loan charge |
+| `backend/.../loan/LoanService.java` | guard at disbursement, before any posting |
+| `backend/.../loan/EffectiveInterest.java` | `takeBackExcess` — fee shares never negative, sum exactly to the fee |
+| `backend/src/main/resources/db/migration/V90__charge_caps.sql` | NEW — `charge_caps`, `charge_definitions.regulatory_category`, the seven 2020 rules, demo product fees within the cap |
+| `backend/src/test/.../ChargeCapIT.java` | NEW (7): seeded rules; management on adding and at disbursement; total; penal grace / 1 % / KES 0.25 %; a revision (today 1 %, tomorrow 0.5 %; in-force edit 409, overlap 400, delete rules); the 2026 shape (fee rules ended, penal still capped); refusals on save |
+| `backend/src/test/.../ChargeCapGuardTest.java` | NEW (9) — the measures |
+| `LoanGlPostingIT`, `LoanAccrualIT`, `WholePayoffAndChargesIT`, `LoanConcurrencyIT` | fixtures: the 5.00 demo fee; fees within 1 % / 2 %; the lifecycle's penalty charged 8 days after instalment 2 fell due (clock moved), 0.50; the concurrency test's charge a fee, not a penalty |
+| `ChargeServiceTest`, `LoanServiceTest` | mock guard |
+| `backend/docs/openapi-snapshot.yaml` | the charge-caps paths and schemas; `regulatoryCategory` |
+| `docs/api-reference.html` (+ copies) | NEW "Charge caps" section (endpoints, categories and measures, seeds), charge rows, matrix rows |
+| `docs/cba-postman-collection-v2.json` (+ copies) | 12 · Charges: List / Add / End or change / Delete a charge cap with examples; create definition gains `regulatoryCategory`; add charge gains a `CHARGE_EXCEEDS_CAP` example |
+| `docs/integration-runbook.md` | §9 go-live: confirm the rules (MFB grace 3), products' flat fees vs 1 % of their minimum principal, tag definitions; how to follow a CBN revision |
+| `CLAUDE.md` | backend version row; Charges module "Loan fees within the regulator's caps"; Loan accrual EIR note |
+
+#### Build Verification
+- `ChargeCapIT` 7/7, `ChargeCapGuardTest` 9/9, `EffectiveInterestTest` 7/7 (the new case fails on unchanged code).
+- First full run: 1432/1442 — 9 fixtures that broke a cap or assumed the 50.00 fee, the OpenAPI snapshot, and the write-off imbalance above; all fixed.
+- Full `./mvnw clean verify -Pfull-integration`: **1443/1443**, coverage met; SpotBugs 0 (it flagged one Integer unboxed and reboxed in `ChargeCapService.graceDays` on the first full run — fixed).
+- Gate grep: new `@GetMapping`/`@PostMapping`/`@PutMapping`/`@DeleteMapping` on `/api/v1/charge-caps` and `@RequestParam date` — api-reference, matrix and Postman updated.
+
 ### Session 125 (cont. 157) — 2026-12-23
 **The 17 open Dependabot alerts on main are cleared (7 high, 10 moderate) — docs-site, partner-docs and partner-portal lockfiles.** User: "2. then 17 Dependabot alerts on main (7 high, 10 moderate)". All npm; none in a shipped bundle except axios.
 

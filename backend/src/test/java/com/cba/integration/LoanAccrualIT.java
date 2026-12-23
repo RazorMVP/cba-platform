@@ -32,7 +32,7 @@ class LoanAccrualIT extends AbstractIntegrationTest {
 
     static final UUID DEMO_CUSTOMER = UUID.fromString("30000000-0000-0000-0000-000000000001");
     static final UUID SAVINGS_PRODUCT = UUID.fromString("10000000-0000-0000-0000-000000000001");
-    static final UUID USD_LOAN_PRODUCT = UUID.fromString("20000000-0000-0000-0000-000000000001"); // fee 50.00
+    static final UUID USD_LOAN_PRODUCT = UUID.fromString("20000000-0000-0000-0000-000000000001"); // fee 5.00 (1 % of its minimum principal since L.4)
 
     @Autowired LoanService loanService;
     @Autowired LoanAccrualService loanAccrualService;
@@ -55,10 +55,10 @@ class LoanAccrualIT extends AbstractIntegrationTest {
         BigDecimal accrued = sumSchedule(loanId, "interest_accrued");
         BigDecimal feeLeft = loanColumn(loanId, "deferred_fee_remaining");
         assertThat(accrued).isPositive();
-        assertThat(feeLeft).isLessThan(new BigDecimal("50.00"));
+        assertThat(feeLeft).isLessThan(new BigDecimal("5.00"));
         assertThat(netDebit(loanId, "1101")).isEqualByComparingTo(accrued);
         assertThat(netDebit(loanId, "1104")).isEqualByComparingTo(feeLeft.negate());
-        assertThat(netCredit(loanId, "4001")).isEqualByComparingTo(accrued.add(new BigDecimal("50.00")).subtract(feeLeft));
+        assertThat(netCredit(loanId, "4001")).isEqualByComparingTo(accrued.add(new BigDecimal("5.00")).subtract(feeLeft));
         assertThat(loanInt(loanId, "days_past_due")).isPositive(); // the first instalment is overdue
 
         // 2. 95 days past the first due date: non-performing. Accrued unpaid interest leaves
@@ -69,7 +69,7 @@ class LoanAccrualIT extends AbstractIntegrationTest {
         assertThat(suspense).isEqualByComparingTo(sumSchedule(loanId, "interest_accrued"));
         assertThat(netCredit(loanId, "2200")).isEqualByComparingTo(suspense);
         assertThat(netCredit(loanId, "4001")).as("only the fee is income while non-performing")
-                .isEqualByComparingTo(new BigDecimal("50.00").subtract(loanColumn(loanId, "deferred_fee_remaining")));
+                .isEqualByComparingTo(new BigDecimal("5.00").subtract(loanColumn(loanId, "deferred_fee_remaining")));
 
         // 3. Repay everything: interest received releases suspense to income; settlement
         //    recognises interest paid ahead of accrual and the rest of the fee.
@@ -85,7 +85,7 @@ class LoanAccrualIT extends AbstractIntegrationTest {
         assertThat(netDebit(loanId, "1104")).isEqualByComparingTo("0");
         assertThat(netCredit(loanId, "2200")).isEqualByComparingTo("0");
         assertThat(netCredit(loanId, "4001")).as("income = scheduled interest + origination fee")
-                .isEqualByComparingTo(sumSchedule(loanId, "interest_due").add(new BigDecimal("50.00")));
+                .isEqualByComparingTo(sumSchedule(loanId, "interest_due").add(new BigDecimal("5.00")));
         assertBalancedPerJournal(loanId);
     }
 

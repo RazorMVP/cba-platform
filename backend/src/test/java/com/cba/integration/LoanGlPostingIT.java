@@ -51,16 +51,17 @@ class LoanGlPostingIT extends AbstractIntegrationTest {
         UUID loanId = approvedLoan(account, "1200.00");
 
         // 1. Disbursement: DR 1100 loan portfolio / CR 2001 customer deposits, net of the demo
-        //    product's 50.00 origination fee, which is deferred (CR 1104, IFRS 9 B5.4.2).
+        //    product's 5.00 origination fee (1 % of its minimum principal since L.4), which is deferred (CR 1104,
+        //    IFRS 9 B5.4.2).
         loanService.disburseLoan(loanId);
-        assertThat(balance(account)).isEqualByComparingTo("1650.00");
+        assertThat(balance(account)).isEqualByComparingTo("1695.00");
         assertThat(lines(loanId, "DISB-%")).containsExactlyInAnyOrder(
-                "DEBIT 1100 1200.0000 USD", "CREDIT 2001 1150.0000 USD", "CREDIT 1104 50.0000 USD");
+                "DEBIT 1100 1200.0000 USD", "CREDIT 2001 1195.0000 USD", "CREDIT 1104 5.0000 USD");
 
         // 2. Repayment from the linked account clears principal and interest receivable.
         LoanRepaymentResponse r = loanService.makeRepayment(loanId,
                 new LoanRepaymentRequest(new BigDecimal("150.00"), null, null, null, null));
-        assertThat(balance(account)).isEqualByComparingTo("1500.00");
+        assertThat(balance(account)).isEqualByComparingTo("1545.00");
         List<String> repayment = lines(loanId, "RPMT-%");
         assertThat(repayment).contains("DEBIT 2001 150.0000 USD",
                 "CREDIT 1100 " + r.principalPortion().setScale(4) + " USD");
@@ -68,20 +69,27 @@ class LoanGlPostingIT extends AbstractIntegrationTest {
             assertThat(repayment).contains("CREDIT 1101 " + r.interestPortion().setScale(4) + " USD");
         }
 
-        // 3. A penalty is income when charged; paying it clears the receivable.
+        // 3. A penalty is income when charged; paying it clears the receivable. L.4: only on something overdue past
+        //    the 7-day grace period, at most 1 % a month of what is unpaid — so the rest of the loan's life happens
+        //    8 days after instalment 2 fell due (the repayment above settled instalment 1 and part of 2).
+        java.time.LocalDate due2 = jdbc.queryForObject(
+                "SELECT due_date FROM loan_repayment_schedule WHERE loan_id = ? AND installment_no = 2",
+                java.time.LocalDate.class, loanId);
+        BankTime.useClock(java.time.Clock.fixed(due2.plusDays(8).atTime(java.time.LocalTime.NOON)
+                .atZone(BankTime.zone()).toInstant(), BankTime.zone()));
         ChargeDefinition penalty = chargeService.createCharge(new ChargeService.CreateChargeRequest(
                 "IT late fee " + UUID.randomUUID().toString().substring(0, 6), "USD",
                 ChargeDefinition.ChargeAppliesTo.LOAN, ChargeDefinition.ChargeTimeType.OVERDUE_INSTALLMENT,
-                ChargeDefinition.ChargeCalculation.FLAT, new BigDecimal("25.00"), true, true));
+                ChargeDefinition.ChargeCalculation.FLAT, new BigDecimal("0.50"), true, true));
         LoanCharge charge = chargeService.addLoanCharge(loanId,
                 new ChargeService.AddChargeRequest(penalty.getId(), null, null));
         assertThat(charge.getIncomeRecognizedOn()).isEqualTo(BankTime.today());
         assertThat(lines(loanId, "CHG-%")).containsExactlyInAnyOrder(
-                "DEBIT 1103 25.0000 USD", "CREDIT 4004 25.0000 USD");
+                "DEBIT 1103 0.5000 USD", "CREDIT 4004 0.5000 USD");
         chargeService.payLoanCharge(loanId, charge.getId(), null);
-        assertThat(balance(account)).isEqualByComparingTo("1475.00");
+        assertThat(balance(account)).isEqualByComparingTo("1544.50");
         assertThat(lines(loanId, "CHGP-%")).containsExactlyInAnyOrder(
-                "DEBIT 2001 25.0000 USD", "CREDIT 1103 25.0000 USD");
+                "DEBIT 2001 0.5000 USD", "CREDIT 1103 0.5000 USD");
 
         // 4. Foreclosure in cash: the till records it and Cash at Teller takes the debit.
         UUID session = openTellerSession();
@@ -96,7 +104,7 @@ class LoanGlPostingIT extends AbstractIntegrationTest {
         assertThat(jdbc.queryForObject(
                 "SELECT amount FROM cash_transactions WHERE loan_id = ? AND session_id = ?",
                 BigDecimal.class, loanId, session)).isEqualByComparingTo(quote.total());
-        assertThat(balance(account)).as("cash foreclosure leaves the account alone").isEqualByComparingTo("1475.00");
+        assertThat(balance(account)).as("cash foreclosure leaves the account alone").isEqualByComparingTo("1544.50");
 
         // Every journal balances; the portfolio, interest receivable and deferred fee are
         // back to zero for this loan (settlement releases the unamortised fee to income).
@@ -116,7 +124,7 @@ class LoanGlPostingIT extends AbstractIntegrationTest {
         assertThatThrownBy(() -> loanService.makeRepayment(loanId,
                 new LoanRepaymentRequest(new BigDecimal("5000.00"), null, null, null, null)))
                 .isInstanceOf(CbaException.class).hasMessageContaining("exceeds");
-        assertThat(balance(account)).isEqualByComparingTo("1050.00"); // 500 + 600 − 50 fee
+        assertThat(balance(account)).isEqualByComparingTo("1095.00"); // 500 + 600 − 5 fee (1 % of the product minimum, L.4)
         assertThat(lines(loanId, "RPMT-%")).isEmpty();
     }
 
@@ -164,6 +172,7 @@ class LoanGlPostingIT extends AbstractIntegrationTest {
     @org.junit.jupiter.api.AfterEach
     void signOut() {
         org.springframework.security.core.context.SecurityContextHolder.clearContext();
+        BankTime.useSystemClock(BankTime.zone());
     }
 
     private BigDecimal balance(UUID account) {

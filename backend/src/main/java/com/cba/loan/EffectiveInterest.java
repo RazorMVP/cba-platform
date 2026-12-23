@@ -58,7 +58,27 @@ final class EffectiveInterest {
             carrying = carrying + revenue - payment(i).doubleValue();
             periodStart = i.getDueDate();
         }
+        takeBackExcess(shares);
         return shares;
+    }
+
+    /**
+     * A period whose effective-interest revenue is below its (whole-cent) interest gets no share rather than a negative
+     * one, so for a small fee the earlier shares can add up to more than the fee and leave the last one negative — the
+     * loan would release more fee than it charged (found by L.4; every fee under a 1 % cap is small). The excess is
+     * taken back from the latest earlier shares, none below zero: the shares sum exactly to the fee, and a schedule
+     * whose last share was already non-negative is unchanged.
+     */
+    private static void takeBackExcess(List<BigDecimal> shares) {
+        int last = shares.size() - 1;
+        BigDecimal excess = shares.get(last).negate();
+        if (excess.signum() <= 0) return;
+        shares.set(last, BigDecimal.ZERO);
+        for (int k = last - 1; k >= 0 && excess.signum() > 0; k--) {
+            BigDecimal taken = shares.get(k).min(excess);
+            shares.set(k, shares.get(k).subtract(taken));
+            excess = excess.subtract(taken);
+        }
     }
 
     /**

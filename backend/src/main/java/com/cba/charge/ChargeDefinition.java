@@ -46,6 +46,14 @@ public class ChargeDefinition {
     private boolean penalty = false;
 
     /**
+     * What kind of regulated loan fee this is, for the caps (L.4). Null: a penalty is PENAL_CHARGE, a DISBURSEMENT
+     * charge MANAGEMENT_FEE, any other loan charge is checked only against the total of lending fees.
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "regulatory_category", length = 30)
+    private RegulatoryCategory regulatoryCategory;
+
+    /**
      * GL income account for this charge. Empty: the loan product's fee or penalty income
      * link, then the INCOME_FEES / INCOME_PENALTIES mapping.
      */

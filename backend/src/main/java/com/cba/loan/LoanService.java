@@ -61,6 +61,7 @@ public class LoanService {
     private final ApplicationEventPublisher eventPublisher;
     private final LoanGlPosting loanGlPosting;
     private final LoanChargeRepository loanChargeRepository;
+    private final com.cba.charge.ChargeCapGuard chargeCapGuard;
     private final LoanAccrualService loanAccrualService;
     private final ScheduleRounding scheduleRounding;
     private final LoanImpairmentService loanImpairmentService;
@@ -157,6 +158,8 @@ public class LoanService {
             ? loan.getProduct().getOriginationFee() : BigDecimal.ZERO;
         BigDecimal fee = feeCharges.stream().map(LoanCharge::getAmountOutstanding)
             .reduce(productFee, BigDecimal::add);
+        // L.4: the product fee and the disbursement charges together within the management-fee and total caps.
+        chargeCapGuard.requireOriginationWithinCaps(loan, today);
         if (fee.compareTo(amount) >= 0) {
             throw CbaException.badRequest("ORIGINATION_FEE_EXCEEDS_PRINCIPAL",
                 "Origination fees " + fee + " are not less than the amount lent " + amount);

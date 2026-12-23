@@ -43,6 +43,7 @@ class ChargeServiceTest {
 
     @Mock ChargeRepository chargeRepository;
     @Mock LoanChargeRepository loanChargeRepository;
+    @Mock com.cba.charge.ChargeCapGuard chargeCapGuard;
     @Mock ClientChargeRepository clientChargeRepository;
     @Mock EntityManager entityManager;
     @Mock LoanGlPosting loanGlPosting;

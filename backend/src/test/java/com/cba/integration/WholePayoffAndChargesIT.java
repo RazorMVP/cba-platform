@@ -137,18 +137,23 @@ class WholePayoffAndChargesIT extends AbstractIntegrationTest {
     @Test
     @DisplayName("a percentage of interest uses the projected schedule before disbursement and the real one after; amount + interest adds both")
     void percentOfInterest() throws Exception {
+        // L.4: all of a loan's lending fees together stay within 2 % of the loan amount (24.00 here, the product's 5.00
+        // fee included), so the percentages are small and amount + interest is charged on a second loan.
         UUID approved = approved();
-        UUID ofInterest = definition("PERCENT_OF_INTEREST", "SPECIFIED_DUE_DATE", new BigDecimal("10"));
+        UUID ofInterest = definition("PERCENT_OF_INTEREST", "SPECIFIED_DUE_DATE", new BigDecimal("5"));
         UUID ofBoth = definition("PERCENT_OF_AMOUNT_AND_INTEREST", "SPECIFIED_DUE_DATE", new BigDecimal("1"));
         BigDecimal before = dec(addCharge(approved, ofInterest, LocalDate.now(LAGOS).plusDays(5)), "amount");
         loanService.disburseLoan(approved);
         BigDecimal interest = jdbc.queryForObject(
                 "SELECT SUM(interest_due) FROM loan_repayment_schedule WHERE loan_id = ?", BigDecimal.class, approved);
-        BigDecimal expected = interest.multiply(BigDecimal.TEN).movePointLeft(2).setScale(2, RoundingMode.HALF_EVEN);
+        BigDecimal expected = interest.multiply(new BigDecimal("5")).movePointLeft(2).setScale(2, RoundingMode.HALF_EVEN);
         assertThat(before).as("projected before disbursement").isEqualByComparingTo(expected);
         assertThat(dec(addCharge(approved, ofInterest, null), "amount")).isEqualByComparingTo(expected);
-        assertThat(dec(addCharge(approved, ofBoth, null), "amount")).isEqualByComparingTo(
-                new BigDecimal("1200.00").add(interest).movePointLeft(2).setScale(2, RoundingMode.HALF_EVEN));
+        UUID second = disbursed();
+        BigDecimal interest2 = jdbc.queryForObject(
+                "SELECT SUM(interest_due) FROM loan_repayment_schedule WHERE loan_id = ?", BigDecimal.class, second);
+        assertThat(dec(addCharge(second, ofBoth, null), "amount")).isEqualByComparingTo(
+                new BigDecimal("1200.00").add(interest2).movePointLeft(2).setScale(2, RoundingMode.HALF_EVEN));
     }
 
     @Test
@@ -158,8 +163,8 @@ class WholePayoffAndChargesIT extends AbstractIntegrationTest {
         UUID loan = loanService.applyForLoan(new LoanApplicationRequest(
                 DEMO_CUSTOMER, USD_LOAN_PRODUCT, account, new BigDecimal("1200.00"), 12, "l2-it")).id();
         loanService.approveLoan(loan, "it");
-        UUID def = definition("PERCENT_OF_AMOUNT", "DISBURSEMENT", new BigDecimal("1.5"));
-        assertThat(dec(addCharge(loan, def, null), "amount")).isEqualByComparingTo("18.00");
+        UUID def = definition("PERCENT_OF_AMOUNT", "DISBURSEMENT", new BigDecimal("0.5"));   // + the 5.00 product fee ≤ 1 % (L.4)
+        assertThat(dec(addCharge(loan, def, null), "amount")).isEqualByComparingTo("6.00");
         BigDecimal productFee = jdbc.queryForObject(
                 "SELECT origination_fee FROM loan_products WHERE id = ?", BigDecimal.class, USD_LOAN_PRODUCT);
         BigDecimal balance = accountBalance(account);
@@ -167,17 +172,17 @@ class WholePayoffAndChargesIT extends AbstractIntegrationTest {
         loanService.disburseLoan(loan);
 
         assertThat(accountBalance(account).subtract(balance))
-                .isEqualByComparingTo(new BigDecimal("1200.00").subtract(productFee).subtract(new BigDecimal("18.00")));
+                .isEqualByComparingTo(new BigDecimal("1200.00").subtract(productFee).subtract(new BigDecimal("6.00")));
     }
 
     @Test
     @DisplayName("refused: an amount typed for a percentage charge, an amount with more decimals than the currency, a fractional FLAT definition or product fee")
     void refusals() throws Exception {
         UUID loan = disbursed();
-        UUID percent = definition("PERCENT_OF_AMOUNT", "SPECIFIED_DUE_DATE", new BigDecimal("2.5"));
+        UUID percent = definition("PERCENT_OF_AMOUNT", "SPECIFIED_DUE_DATE", new BigDecimal("1.5"));
         UUID flat = definition("FLAT", "SPECIFIED_DUE_DATE", new BigDecimal("10.00"));
         assertThat(error(HttpMethod.POST, "/api/v1/loans/" + loan + "/charges",
-                body("chargeDefinitionId", percent, "amount", new BigDecimal("2.5")), 400)).isEqualTo("CHARGE_AMOUNT_CALCULATED");
+                body("chargeDefinitionId", percent, "amount", new BigDecimal("1.5")), 400)).isEqualTo("CHARGE_AMOUNT_CALCULATED");
         assertThat(error(HttpMethod.POST, "/api/v1/loans/" + loan + "/charges",
                 body("chargeDefinitionId", flat, "amount", new BigDecimal("10.005")), 400)).isEqualTo("INVALID_AMOUNT");
         assertThat(error(HttpMethod.POST, "/api/v1/charges", definitionBody("FLAT", "SPECIFIED_DUE_DATE",
@@ -192,7 +197,7 @@ class WholePayoffAndChargesIT extends AbstractIntegrationTest {
                 "minTermMonths", 1, "maxTermMonths", 12, "originationFee", new BigDecimal("0.005")), 400))
                 .isEqualTo("INVALID_AMOUNT");
         // A percentage definition's amount is a percentage: 4 decimal places are fine.
-        assertThat(definition("PERCENT_OF_AMOUNT", "SPECIFIED_DUE_DATE", new BigDecimal("2.3456"))).isNotNull();
+        assertThat(definition("PERCENT_OF_AMOUNT", "SPECIFIED_DUE_DATE", new BigDecimal("1.3456"))).isNotNull();
     }
 
     // ── helpers ──────────────────────────────────────────────────────────────

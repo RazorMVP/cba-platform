@@ -41,6 +41,22 @@ class EffectiveInterestTest {
     }
 
     @Test
+    @DisplayName("a small fee (5.00 on 1,200 at 14.99 %, within a 1 % cap): the shares still sum to the fee and none is negative")
+    void smallFee_neverNegative() {
+        // Found by L.4: the demo product's fee fell to 1 % of its minimum principal. With interest in whole cents some
+        // periods' effective-interest revenue is below their interest; those clamped at zero inflated the earlier shares,
+        // the last share went negative, the loan released more fee than it charged and a write-off couldn't balance.
+        List<LoanRepaymentSchedule> schedule = new RepaymentScheduleEngine().generateAnnuitySchedule(
+                RepaymentScheduleEngineTest.loanIn("USD", null), new BigDecimal("1200.00"), new BigDecimal("14.99"), 12,
+                START.plusMonths(1));
+        List<BigDecimal> shares = EffectiveInterest.feeAmortisation(
+                new BigDecimal("1200.00"), new BigDecimal("5.00"), START, schedule);
+
+        assertThat(shares.stream().reduce(BigDecimal.ZERO, BigDecimal::add)).isEqualByComparingTo("5.00");
+        assertThat(shares).allSatisfy(s -> assertThat(s.signum()).isGreaterThanOrEqualTo(0));
+    }
+
+    @Test
     @DisplayName("the effective rate is above the contractual rate when a fee is deducted")
     void dailyRate_aboveContractual() {
         double withFee = EffectiveInterest.dailyRate(11760, START, schedule());

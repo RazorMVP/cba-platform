@@ -10590,7 +10590,7 @@
                 "charges"
               ]
             },
-            "description": "Creates a charge definition (ADMIN). `amount` is money for `FLAT` \u2014 a whole minor unit of `currencyCode`, else `400 INVALID_AMOUNT` (on update too) \u2014 and the percentage for `PERCENT_OF_AMOUNT`, `PERCENT_OF_INTEREST` and `PERCENT_OF_AMOUNT_AND_INTEREST` (`2.5` = 2.5 %), applied when the charge is added to a loan (L.2). The field is `chargeCalculation` (this example sent `chargeCalculationType`, which the backend never read).",
+            "description": "Creates a charge definition (ADMIN). `amount` is money for `FLAT` \u2014 a whole minor unit of `currencyCode`, else `400 INVALID_AMOUNT` (on update too) \u2014 and the percentage for `PERCENT_OF_AMOUNT`, `PERCENT_OF_INTEREST` and `PERCENT_OF_AMOUNT_AND_INTEREST` (`2.5` = 2.5 %), applied when the charge is added to a loan (L.2). The field is `chargeCalculation` (this example sent `chargeCalculationType`, which the backend never read). Optional `regulatoryCategory` (L.4, loan charges only \u2014 `400 CATEGORY_ONLY_FOR_LOAN_CHARGES`): `MANAGEMENT_FEE`, `FACILITY_ENHANCEMENT_FEE`, `RESTRUCTURING_FEE`, `COMMITMENT_FEE` or `PENAL_CHARGE` (a penalty, and only a penalty). Left out, a penalty counts as `PENAL_CHARGE` and a `DISBURSEMENT` charge as `MANAGEMENT_FEE`. A `PERCENT_OF_AMOUNT` definition above the cap in force today is refused: `400 CHARGE_EXCEEDS_CAP`.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -10603,7 +10603,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Loan Processing Fee\",\n  \"currencyCode\": \"USD\",\n  \"amount\": 50.00,\n  \"chargeTimeType\": \"DISBURSEMENT\",\n  \"chargeCalculation\": \"FLAT\",\n  \"chargeAppliesTo\": \"LOAN\",\n  \"penalty\": false,\n  \"active\": true\n}",
+              "raw": "{\n  \"name\": \"Loan Processing Fee\",\n  \"currencyCode\": \"USD\",\n  \"amount\": 50.0,\n  \"chargeTimeType\": \"DISBURSEMENT\",\n  \"chargeCalculation\": \"FLAT\",\n  \"chargeAppliesTo\": \"LOAN\",\n  \"penalty\": false,\n  \"active\": true,\n  \"regulatoryCategory\": \"MANAGEMENT_FEE\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -10754,7 +10754,7 @@
                 "charges"
               ]
             },
-            "description": "Applies a charge definition to a loan. Body `{chargeDefinitionId, amount?, dueDate?}`.\n\n**FLAT**: `amount` (default the definition's) must be a whole minor unit of the loan's currency, else `400 INVALID_AMOUNT`.\n\n**Percentage charges are calculated by the backend (L.2)** \u2014 send no `amount`: the definition's percentage of the loan amount (`PERCENT_OF_AMOUNT`: approved, else applied for), of the contract's scheduled interest (`PERCENT_OF_INTEREST`; projected on the disbursement terms before disbursement) or of both (`PERCENT_OF_AMOUNT_AND_INTEREST`), rounded half-to-even to the minor unit. Sending `amount` \u2192 `400 CHARGE_AMOUNT_CALCULATED`.\n\nA penalty is income when charged, a fee when due; a `DISBURSEMENT` charge is deducted from the proceeds. ADMIN, TELLER.",
+            "description": "Applies a charge definition to a loan. Body `{chargeDefinitionId, amount?, dueDate?}`.\n\n**FLAT**: `amount` (default the definition's) must be a whole minor unit of the loan's currency, else `400 INVALID_AMOUNT`.\n\n**Percentage charges are calculated by the backend (L.2)** \u2014 send no `amount`: the definition's percentage of the loan amount (`PERCENT_OF_AMOUNT`: approved, else applied for), of the contract's scheduled interest (`PERCENT_OF_INTEREST`; projected on the disbursement terms before disbursement) or of both (`PERCENT_OF_AMOUNT_AND_INTEREST`), rounded half-to-even to the minor unit. Sending `amount` \u2192 `400 CHARGE_AMOUNT_CALCULATED`.\n\nA penalty is income when charged, a fee when due; a `DISBURSEMENT` charge is deducted from the proceeds. ADMIN, TELLER. L.4: refused above the regulator's cap in force on the charge's date (its due date when later than today) \u2014 `400 CHARGE_EXCEEDS_CAP` naming the rule, its source, the base, the maximum and what is already charged.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -10955,6 +10955,61 @@
                 }
               ],
               "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": [\n    {\n      \"code\": \"INVALID_AMOUNT\",\n      \"message\": \"Charge amount 10.005 has more decimal places than USD has (2)\",\n      \"field\": null\n    }\n  ]\n}"
+            },
+            {
+              "name": "400 \u2014 above the management-fee cap",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/loans/{{loanId}}/charges",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "loans",
+                    "{{loanId}}",
+                    "charges"
+                  ]
+                },
+                "description": "Applies a charge definition to a loan. Body `{chargeDefinitionId, amount?, dueDate?}`.\n\n**FLAT**: `amount` (default the definition's) must be a whole minor unit of the loan's currency, else `400 INVALID_AMOUNT`.\n\n**Percentage charges are calculated by the backend (L.2)** \u2014 send no `amount`: the definition's percentage of the loan amount (`PERCENT_OF_AMOUNT`: approved, else applied for), of the contract's scheduled interest (`PERCENT_OF_INTEREST`; projected on the disbursement terms before disbursement) or of both (`PERCENT_OF_AMOUNT_AND_INTEREST`), rounded half-to-even to the minor unit. Sending `amount` \u2192 `400 CHARGE_AMOUNT_CALCULATED`.\n\nA penalty is income when charged, a fee when due; a `DISBURSEMENT` charge is deducted from the proceeds. ADMIN, TELLER. L.4: refused above the regulator's cap in force on the charge's date (its due date when later than today) \u2014 `400 CHARGE_EXCEEDS_CAP` naming the rule, its source, the base, the maximum and what is already charged.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"chargeDefinitionId\": \"{{chargeDefinitionId}}\",\n  \"amount\": 50.00,\n  \"dueDate\": \"2026-06-01\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": [\n    {\n      \"code\": \"CHARGE_EXCEEDS_CAP\",\n      \"message\": \"Management fee: at most USD 12.00 (1% of USD 1200.00; CBN Guide to Charges 2020, \\u00a72.2.1: maximum of 1% of the principal amount disbursed). Already charged USD 5.00; this charge USD 7.01\",\n      \"field\": null\n    }\n  ]\n}"
             }
           ]
         },
@@ -11073,6 +11128,519 @@
             }
           },
           "response": []
+        },
+        {
+          "name": "List charge caps",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/charge-caps?date=2026-12-23",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "charge-caps"
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "2026-12-23",
+                  "description": "Only the rules in force on this date (ISO)",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Loan-fee cap rules (L.4; ADMIN, TELLER): every rule, newest first within a category, or only those in force on `date`. `inForce` = in force today; `editable` = not yet in force (every field can change), otherwise only `effectiveTo`.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 \u2014 rules in force",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/charge-caps?date=2026-12-23",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "charge-caps"
+                  ],
+                  "query": [
+                    {
+                      "key": "date",
+                      "value": "2026-12-23",
+                      "description": "Only the rules in force on this date (ISO)",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Loan-fee cap rules (L.4; ADMIN, TELLER): every rule, newest first within a category, or only those in force on `date`. `inForce` = in force today; `editable` = not yet in force (every field can change), otherwise only `effectiveTo`.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": [\n    {\n      \"id\": \"5f1d3c2a-8b7e-4c1d-9a2b-3e4f5a6b7c8d\",\n      \"category\": \"MANAGEMENT_FEE\",\n      \"currencyScope\": \"ANY\",\n      \"maxPercent\": 1.0,\n      \"graceDays\": null,\n      \"effectiveFrom\": \"2020-01-01\",\n      \"effectiveTo\": null,\n      \"source\": \"CBN Guide to Charges 2020, \\u00a72.2.1: maximum of 1% of the principal amount disbursed\",\n      \"inForce\": true,\n      \"editable\": false\n    },\n    {\n      \"id\": \"7a2b9c4d-1e3f-4a5b-8c6d-9e0f1a2b3c4d\",\n      \"category\": \"PENAL_CHARGE\",\n      \"currencyScope\": \"LOCAL\",\n      \"maxPercent\": 1.0,\n      \"graceDays\": 7,\n      \"effectiveFrom\": \"2020-01-01\",\n      \"effectiveTo\": null,\n      \"source\": \"CBN Guide to Charges 2020, \\u00a72.1.9: naira, maximum of 1% flat per month of unpaid amount\",\n      \"inForce\": true,\n      \"editable\": false\n    }\n  ],\n  \"meta\": {},\n  \"errors\": []\n}"
+            }
+          ]
+        },
+        {
+          "name": "Add a charge cap",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/charge-caps",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "charge-caps"
+              ]
+            },
+            "description": "Adds a rule (ADMIN). Starts today at the earliest (`400 INVALID_DATES`), and never on a day another rule of the same category covers for an overlapping currency scope (`400 OVERLAPPING_CAPS`; `ANY` overlaps `LOCAL` and `FOREIGN`): end the old rule first. `graceDays` is for `PENAL_CHARGE` only (left out = 0). `maxPercent` is a per cent of the category's base \u2014 for `PENAL_CHARGE` per month of the unpaid amount. Audited.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"category\": \"MANAGEMENT_FEE\",\n  \"currencyScope\": \"ANY\",\n  \"maxPercent\": 0.5,\n  \"effectiveFrom\": \"2027-01-01\",\n  \"effectiveTo\": null,\n  \"source\": \"CBN Guide to Charges 2027 (example), section on lending fees\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "201 \u2014 rule added",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/charge-caps",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "charge-caps"
+                  ]
+                },
+                "description": "Adds a rule (ADMIN). Starts today at the earliest (`400 INVALID_DATES`), and never on a day another rule of the same category covers for an overlapping currency scope (`400 OVERLAPPING_CAPS`; `ANY` overlaps `LOCAL` and `FOREIGN`): end the old rule first. `graceDays` is for `PENAL_CHARGE` only (left out = 0). `maxPercent` is a per cent of the category's base \u2014 for `PENAL_CHARGE` per month of the unpaid amount. Audited.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"category\": \"MANAGEMENT_FEE\",\n  \"currencyScope\": \"ANY\",\n  \"maxPercent\": 0.5,\n  \"effectiveFrom\": \"2027-01-01\",\n  \"effectiveTo\": null,\n  \"source\": \"CBN Guide to Charges 2027 (example), section on lending fees\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": \"9c8b7a6d-5e4f-4321-8a9b-0c1d2e3f4a5b\",\n    \"category\": \"MANAGEMENT_FEE\",\n    \"currencyScope\": \"ANY\",\n    \"maxPercent\": 0.5,\n    \"graceDays\": null,\n    \"effectiveFrom\": \"2027-01-01\",\n    \"effectiveTo\": null,\n    \"source\": \"CBN Guide to Charges 2027 (example), section on lending fees\",\n    \"inForce\": false,\n    \"editable\": true\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
+            },
+            {
+              "name": "400 \u2014 overlaps a rule in force",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/charge-caps",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "charge-caps"
+                  ]
+                },
+                "description": "Adds a rule (ADMIN). Starts today at the earliest (`400 INVALID_DATES`), and never on a day another rule of the same category covers for an overlapping currency scope (`400 OVERLAPPING_CAPS`; `ANY` overlaps `LOCAL` and `FOREIGN`): end the old rule first. `graceDays` is for `PENAL_CHARGE` only (left out = 0). `maxPercent` is a per cent of the category's base \u2014 for `PENAL_CHARGE` per month of the unpaid amount. Audited.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"category\": \"MANAGEMENT_FEE\",\n  \"currencyScope\": \"ANY\",\n  \"maxPercent\": 0.5,\n  \"effectiveFrom\": \"2027-01-01\",\n  \"effectiveTo\": null,\n  \"source\": \"CBN Guide to Charges 2027 (example), section on lending fees\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": [\n    {\n      \"code\": \"OVERLAPPING_CAPS\",\n      \"message\": \"A MANAGEMENT_FEE rule for ANY loans is in force on some of the same days (from 2020-01-01, no end): give it an end date first\",\n      \"field\": null\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "End or change a charge cap",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/charge-caps/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "charge-caps",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "5f1d3c2a-8b7e-4c1d-9a2b-3e4f5a6b7c8d"
+                }
+              ]
+            },
+            "description": "Same body as add (ADMIN). A rule not yet in force can change in full; one in force can only get an end date, today at the earliest; a past rule can't change (`409 CHARGE_CAP_IN_FORCE`). This example ends the 2020 management-fee rule on 31 December 2026 so a revised rule can start on 1 January 2027.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"category\": \"MANAGEMENT_FEE\",\n  \"currencyScope\": \"ANY\",\n  \"maxPercent\": 1.0,\n  \"effectiveFrom\": \"2020-01-01\",\n  \"effectiveTo\": \"2026-12-31\",\n  \"source\": \"CBN Guide to Charges 2020, \\u00a72.2.1: maximum of 1% of the principal amount disbursed\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "200 \u2014 rule ended",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/charge-caps/:id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "charge-caps",
+                    ":id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "5f1d3c2a-8b7e-4c1d-9a2b-3e4f5a6b7c8d"
+                    }
+                  ]
+                },
+                "description": "Same body as add (ADMIN). A rule not yet in force can change in full; one in force can only get an end date, today at the earliest; a past rule can't change (`409 CHARGE_CAP_IN_FORCE`). This example ends the 2020 management-fee rule on 31 December 2026 so a revised rule can start on 1 January 2027.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"category\": \"MANAGEMENT_FEE\",\n  \"currencyScope\": \"ANY\",\n  \"maxPercent\": 1.0,\n  \"effectiveFrom\": \"2020-01-01\",\n  \"effectiveTo\": \"2026-12-31\",\n  \"source\": \"CBN Guide to Charges 2020, \\u00a72.2.1: maximum of 1% of the principal amount disbursed\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": \"5f1d3c2a-8b7e-4c1d-9a2b-3e4f5a6b7c8d\",\n    \"category\": \"MANAGEMENT_FEE\",\n    \"currencyScope\": \"ANY\",\n    \"maxPercent\": 1.0,\n    \"graceDays\": null,\n    \"effectiveFrom\": \"2020-01-01\",\n    \"effectiveTo\": \"2026-12-31\",\n    \"source\": \"CBN Guide to Charges 2020, \\u00a72.2.1: maximum of 1% of the principal amount disbursed\",\n    \"inForce\": true,\n    \"editable\": false\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
+            },
+            {
+              "name": "409 \u2014 a rule in force keeps its numbers",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/charge-caps/:id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "charge-caps",
+                    ":id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "5f1d3c2a-8b7e-4c1d-9a2b-3e4f5a6b7c8d"
+                    }
+                  ]
+                },
+                "description": "Same body as add (ADMIN). A rule not yet in force can change in full; one in force can only get an end date, today at the earliest; a past rule can't change (`409 CHARGE_CAP_IN_FORCE`). This example ends the 2020 management-fee rule on 31 December 2026 so a revised rule can start on 1 January 2027.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"category\": \"MANAGEMENT_FEE\",\n  \"currencyScope\": \"ANY\",\n  \"maxPercent\": 1.0,\n  \"effectiveFrom\": \"2020-01-01\",\n  \"effectiveTo\": \"2026-12-31\",\n  \"source\": \"CBN Guide to Charges 2020, \\u00a72.2.1: maximum of 1% of the principal amount disbursed\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": [\n    {\n      \"code\": \"CHARGE_CAP_IN_FORCE\",\n      \"message\": \"This rule has been in force since 2020-01-01: only its end date can change. End it and add the next rule\",\n      \"field\": null\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "Delete a charge cap",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/charge-caps/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "charge-caps",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "9c8b7a6d-5e4f-4321-8a9b-0c1d2e3f4a5b"
+                }
+              ]
+            },
+            "description": "Deletes a rule not yet in force (ADMIN); one in force or past \u2192 `409 CHARGE_CAP_IN_FORCE` (end it instead).",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 \u2014 deleted",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/charge-caps/:id",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "charge-caps",
+                    ":id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "9c8b7a6d-5e4f-4321-8a9b-0c1d2e3f4a5b"
+                    }
+                  ]
+                },
+                "description": "Deletes a rule not yet in force (ADMIN); one in force or past \u2192 `409 CHARGE_CAP_IN_FORCE` (end it instead).",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": []\n}"
+            }
+          ]
         }
       ]
     },

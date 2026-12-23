@@ -31,7 +31,7 @@
 
       <div class="payment-header__amount">
         <div class="amount-display">
-          {{ payment.amount | number:'1.2-2' }}
+          {{ payment.amount | number:digits(payment.currencyCode) }}
           <span class="amount-ccy">{{ payment.currencyCode }}</span>
         </div>
         @if (payment.crossCurrency) {
@@ -121,7 +121,7 @@
 
           <dt>Amount</dt>
           <dd class="amount-dd">
-            {{ payment.amount | number:'1.2-2' }} {{ payment.currencyCode }}
+            {{ payment.amount | money:payment.currencyCode }}
           </dd>
 
           @if (payment.description) {
@@ -251,7 +251,7 @@
           <p>Record that <strong>{{ payment?.referenceNumber }}</strong> was paid out of the nostro.</p>
         } @else {
           <p>Record that <strong>{{ payment?.referenceNumber }}</strong> came back: the source account is credited
-            {{ payment?.amount | number:'1.2-2' }} {{ payment?.currencyCode }}.</p>
+            {{ payment?.amount | money:payment?.currencyCode }}.</p>
         }
         <p class="modal__hint">Use this only when the gateway hasn't reported the outcome. It must be done by someone other than the user who sent the payment.</p>
 

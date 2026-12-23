@@ -57,6 +57,36 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 163) — 2026-12-24
+**Amounts in their currency's own decimals — the `money` pipe and the grid's money column read the ISO 4217 minor unit.** User: "go money digits, then 3b-4". Plan `docs/plans/2026-12-23-restyle-wave-3b-money-screens.md`, decision 3b-D4 (found blocked in 3b-1).
+
+#### What changed
+- **NEW `web/src/app/shared/ui/money/currency-digits.ts`:** `currencyDigits(code)` — the currency's minor unit from the platform's `Intl.NumberFormat` data (the same CLDR table as the backend's `java.util.Currency`): NGN, USD, GBP, KES 2; JPY, XOF 0; KWD, BHD 3; no code or a code that isn't ISO 4217 → 2 (cached per code; this runs once per grid cell). `currencyFormat(code)` gives the `number` pipe format (`'1.0-0'` for JPY). Angular 22 no longer exports `getCurrencyDigits`.
+- **`money` pipe:** without a format, `JPY 15,000`, `KWD 1,250.500`, `NGN 3,000,000.00` (it was two decimals for every currency, so yen showed `.00` and dinars lost a digit); a format given (`money:code:'1.0-0'`, used by the dashboard and loans list) still wins; no code stays two.
+- **`col.money`:** `decimals` now defaults to the row currency's minor unit (2 without a currency); `decimals: 4` for rates and accruals still wins. List, sheet and detail keep agreeing (tested for JPY and KWD).
+- **Payments list and payment detail** (3b-D4): `number:'1.2-2'` + code → `money:code` where the code follows in text (detail card, Reverse dialog text, transfer confirm, account chip and balance warning — so `NGN 1,550,000.00`, like every other screen) and `number:digits(code)` where the code sits in its own styled element after the number (list rows, the detail header). The FX amounts keep `number:'1.2-4'`: a converted amount can carry more precision than the currency's minor unit and rounding it on screen would hide that.
+
+#### Tests
+- NEW `currency-digits.spec.ts`; `money.pipe.spec.ts` + yen / dinar / format-wins / grid-agrees; `columns.spec.ts` + row-currency decimals; `payment-detail.spec.ts` + JPY / KWD / NGN rendered in header and card. 1466 → 1473.
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `web/src/app/shared/ui/money/currency-digits.ts`, `index.ts` | NEW helpers, exported |
+| `web/src/app/shared/ui/money/money.pipe.ts` | currency's decimals by default |
+| `web/src/app/shared/ui/data-grid/columns.ts` | `col.money` decimals default from the row currency |
+| `web/src/app/features/operations/payments/payments-list.{html,ts}`, `payment-detail/payment-detail.{html,ts}` | amounts via `money` / `number:digits(code)` |
+| `*.spec.ts` (4) | +7 tests |
+| `web/e2e/visual/__screenshots__/…` | payment detail and the transfer confirm step (code before the amount) |
+| `docs/plans/2026-12-23-restyle-wave-3b-money-screens.md` | 3b-D4 unblocked |
+| `CLAUDE.md` | web Last-commit row; the money rule (decimals) |
+
+API surface unchanged — verified via gate grep; no api-reference/postman edits owed.
+
+#### Build Verification
+- `ng test` 1473/1473; lint 7 errors (main's); `npm run build` initial 488.97 kB; `tokens:check`, `check:change-detection` 102 Eager.
+- Visual suite (Docker, amd64): 410/410; payment detail (both payments), its Reverse dialog and the transfer confirm step regenerated — the code now before the amount.
+
 ### Session 125 (cont. 162) — 2026-12-23
 **Restyle 3b-3 — payments list and payment detail skinned; every money write pinned byte for byte.** User: "go 3b-3". Plan `docs/plans/2026-12-23-restyle-wave-3b-money-screens.md` (third of four PRs; skin only, phase 3 rule 2).
 

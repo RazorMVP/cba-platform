@@ -4,16 +4,20 @@ import { RouterLink, ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { StatusBadgeComponent } from '../../../../shared/components/status-badge/status-badge';
 import { PaymentService, Payment, ExternalOutcome } from '../payment.service';
+import { MoneyPipe, currencyFormat } from '../../../../shared/ui/money';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-payment-detail',
   standalone: true,
-  imports: [CommonModule, RouterLink, FormsModule, StatusBadgeComponent],
+  imports: [CommonModule, RouterLink, FormsModule, StatusBadgeComponent, MoneyPipe],
   templateUrl: './payment-detail.html',
   styleUrl: './payment-detail.scss',
 })
 export class PaymentDetailComponent implements OnInit {
+  /** `number` format for an amount in its currency's own decimals (JPY 0, KWD 3) — 3b-D4. */
+  readonly digits = currencyFormat;
+
   private readonly route      = inject(ActivatedRoute);
   private readonly svc        = inject(PaymentService);
 

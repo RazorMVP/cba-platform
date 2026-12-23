@@ -4,6 +4,7 @@ import { ColDef, ColDefField, ValueFormatterParams } from 'ag-grid-community';
 import { BadgeVariant } from '../../components/status-badge/status-badge';
 import { CellContext, TemplateCellComponent } from './template-cell';
 import { StatusCellComponent } from './status-cell';
+import { currencyDigits } from '../money/currency-digits';
 
 /** A grid column. Build them with {@link col}, not by hand, so the rules below always hold. */
 export type CbaColumn<T> = ColDef<T>;
@@ -38,8 +39,11 @@ export interface ColumnOptions {
 }
 
 export interface MoneyOptions<T> extends ColumnOptions {
-  /** Decimal places: 2 by default; 4 for rates or interest accruals. */
-  decimals?: 2 | 4;
+  /**
+   * Decimal places. Default: the row currency's own (ISO 4217 minor unit — JPY 0, KWD 3, NGN 2), or 2 without a
+   * currency; 4 for rates or interest accruals.
+   */
+  decimals?: 0 | 2 | 3 | 4;
   /** Currency code shown before the amount, read from the row (e.g. `r => r.currencyCode`). */
   currency?: (row: T) => string | undefined;
 }
@@ -104,7 +108,6 @@ export const col = {
 
   /** An amount: right-aligned, tabular figures, fixed decimals, optional currency code. */
   money<T>(field: Field<T>, header: string, o: MoneyOptions<T> = {}): CbaColumn<T> {
-    const decimals = o.decimals ?? 2;
     const extra = o.cellClass ? ([] as string[]).concat(o.cellClass) : [];
     return {
       ...base<T>(field, header, o),
@@ -115,11 +118,12 @@ export const col = {
         if (p.value == null || p.value === '') return '';
         const amount = Number(p.value);
         if (Number.isNaN(amount)) return String(p.value);
+        const ccy = p.data && o.currency ? o.currency(p.data) : undefined;
+        const decimals = o.decimals ?? currencyDigits(ccy);
         const text = new Intl.NumberFormat(locale(p), {
           minimumFractionDigits: decimals,
           maximumFractionDigits: decimals,
         }).format(amount);
-        const ccy = p.data && o.currency ? o.currency(p.data) : undefined;
         return ccy ? `${ccy} ${text}` : text;
       },
     };

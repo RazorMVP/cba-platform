@@ -2,6 +2,7 @@ package com.cba.loan;
 
 
 import com.cba.common.time.BankTime;
+import com.cba.product.LoanProduct;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -108,5 +109,74 @@ class RepaymentScheduleEngineTest {
             assertThat(s.getInterestDue()).isGreaterThanOrEqualTo(BigDecimal.ZERO);
             assertThat(s.getTotalDue()).isGreaterThan(BigDecimal.ZERO);
         });
+    }
+
+    // ── L.1: every amount a borrower pays is a whole minor unit of the loan's currency ──
+
+    static Loan loanIn(String currency, Integer multiple) {
+        LoanProduct product = new LoanProduct();
+        product.setCurrencyCode(currency);
+        product.setInstallmentAmountInMultiplesOf(multiple);
+        Loan loan = new Loan();
+        loan.setProduct(product);
+        return loan;
+    }
+
+    static void assertWhole(List<LoanRepaymentSchedule> schedule, int digits) {
+        for (LoanRepaymentSchedule s : schedule) {
+            assertThat(s.getPrincipalDue().stripTrailingZeros().scale()).as("principal %s", s.getPrincipalDue()).isLessThanOrEqualTo(digits);
+            assertThat(s.getInterestDue().stripTrailingZeros().scale()).as("interest %s", s.getInterestDue()).isLessThanOrEqualTo(digits);
+            assertThat(s.getTotalDue().stripTrailingZeros().scale()).as("total %s", s.getTotalDue()).isLessThanOrEqualTo(digits);
+            assertThat(s.getTotalDue()).isEqualByComparingTo(s.getPrincipalDue().add(s.getInterestDue()));
+        }
+    }
+
+    @Test
+    @DisplayName("L.1: an NGN schedule is whole kobo — every principal, interest and total — and the principal adds up exactly")
+    void wholeKobo() {
+        BigDecimal principal = new BigDecimal("1200.00");
+        List<LoanRepaymentSchedule> schedule = engine.generateAnnuitySchedule(
+                loanIn("NGN", null), principal, new BigDecimal("14.99"), 12, LocalDate.of(2027, 1, 15));
+        assertWhole(schedule, 2);
+        assertThat(schedule.stream().map(LoanRepaymentSchedule::getPrincipalDue).reduce(BigDecimal.ZERO, BigDecimal::add))
+                .isEqualByComparingTo(principal); // exactly, not after rounding the sum
+        // Every instalment but the last is the same EMI; the last takes the residue.
+        BigDecimal emi = schedule.get(0).getTotalDue();
+        schedule.subList(0, 11).forEach(s -> assertThat(s.getTotalDue()).isEqualByComparingTo(emi));
+        assertThat(emi).isEqualByComparingTo("108.30");
+    }
+
+    @Test
+    @DisplayName("L.1: a currency with no minor unit (JPY) gets whole yen")
+    void wholeYen() {
+        List<LoanRepaymentSchedule> schedule = engine.generateAnnuitySchedule(
+                loanIn("JPY", null), new BigDecimal("100000"), new BigDecimal("9.5"), 10, LocalDate.of(2027, 1, 15));
+        assertWhole(schedule, 0);
+        assertThat(schedule.stream().map(LoanRepaymentSchedule::getPrincipalDue).reduce(BigDecimal.ZERO, BigDecimal::add))
+                .isEqualByComparingTo("100000");
+    }
+
+    @Test
+    @DisplayName("L.1: the product's installmentAmountInMultiplesOf rounds the instalment (₦100), the last takes the residue")
+    void multipleOf100() {
+        BigDecimal principal = new BigDecimal("500000.00");
+        List<LoanRepaymentSchedule> schedule = engine.generateAnnuitySchedule(
+                loanIn("NGN", 100), principal, new BigDecimal("24"), 12, LocalDate.of(2027, 1, 15));
+        assertWhole(schedule, 2);
+        schedule.subList(0, 11).forEach(s ->
+                assertThat(s.getTotalDue().remainder(new BigDecimal("100"))).isEqualByComparingTo("0"));
+        assertThat(schedule.get(0).getTotalDue()).isEqualByComparingTo("47300"); // EMI 47,279.80 → nearest ₦100
+        assertThat(schedule.stream().map(LoanRepaymentSchedule::getPrincipalDue).reduce(BigDecimal.ZERO, BigDecimal::add))
+                .isEqualByComparingTo(principal);
+    }
+
+    @Test
+    @DisplayName("L.1: a zero-interest loan splits the principal in whole kobo, the remainder on the last instalment")
+    void zeroInterestWholeKobo() {
+        List<LoanRepaymentSchedule> schedule = engine.generateAnnuitySchedule(
+                loanIn("NGN", null), new BigDecimal("1000.00"), BigDecimal.ZERO, 3, LocalDate.of(2027, 1, 15));
+        assertWhole(schedule, 2);
+        assertThat(schedule.get(0).getTotalDue()).isEqualByComparingTo("333.33");
+        assertThat(schedule.get(2).getTotalDue()).isEqualByComparingTo("333.34");
     }
 }

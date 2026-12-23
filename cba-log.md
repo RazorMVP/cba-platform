@@ -57,6 +57,46 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 161) — 2026-12-23
+**Restyle 3b-2 — loan detail skinned; every money write pinned byte for byte; the screenshot harness keeps the app's width.** User: "go 3b-2". Plan `docs/plans/2026-12-23-restyle-wave-3b-money-screens.md` (second of four PRs; skin only, phase 3 rule 2).
+
+#### What changed
+- **Commit A (unchanged screen):** NEW `web/e2e/visual/money-loans.spec.ts` — 11 tests. Exact request bodies (byte for byte, query included): Record Repayment in cash (`{amount, paymentDate, paymentMethod: "CASH", tellerSessionId}`, the session trimmed), Write Off (`{reason, approvalReference, writeOffDate}`, trimmed), Waive Interest (`{reason, scope}` alone, and `{…, waiveDate, approvalReference}` when given), Foreclose from the linked account and in cash (after the quote shows `NGN 1,589,007.13`), pay a charge (`{paymentMethod: "ACCOUNT"}`), waive a charge (`{}`), delete a charge (no body, no query), Approve (`{}`), Reject (`{reason}`), Disburse (`{}`), Record Recovery (like a repayment), Undo Write-Off (`{}`). Matched on fields (they record a decision, 3b-D1a): reschedule request, approve / reject by `?command=`, re-aging, re-amortize, note. Fixtures: submitted, approved and written-off loans; a charge, a foreclosure quote and a pending reschedule request on LN-000102. Record Repayment dialog screenshot (v1 + v2). **Whole visual suite 386/386 on this commit** (Docker, amd64).
+- **Visual harness:** `e2e/visual/screenshot.css` adds `min-width: 0` to the shell (below).
+- **Commit B1:** codemod, 17 colours, `--check` same v1 colours. **B2:** the other 21. NEW role tokens `color-band-pending` / `-approved` / `-foreclosed` (today's values) and `color-band-text-muted` / `color-band-link` (v1 = today's effective 75 % / 64 % white; v2 90 % / white). Contrast (v1 too): arrears heading error-600 → error-800, Undo Write-Off `#b45309` → amber-800 (white 7:1), paid amounts success-700. Same pixels: the band's translucent whites and the timeline shadow as `color-mix` of tokens, overlay, error tints, warning box, spinner. Rule 6: paid amounts and muted cells win over the shared table colour. Tabs `aria-pressed` (+1 unit test).
+
+#### Found and fixed: the screenshots were wider than the app
+- The plan's 3b-D3 ("the loan header buttons don't wrap, the page is wider than 1440 px") was measured wrong: the header already has `flex-wrap`, and **in the app the page is 1,180 px and fits** — only the tab bar scrolls, on its own. In the screenshots it was 1,524 px, topbar name cut, because `screenshot.css` turns `.shell__main` / `.shell__content` from scroll containers into clipped boxes (so a full-page shot can grow down), and a clipped flex item's automatic minimum width is its widest content, not 0. `min-width: 0 !important` keeps the app's width. Measured on the page before and after.
+- Three screens' screenshots changed with it, each now what the user sees: loan detail, the Record Repayment dialog, and **loan products and treasury placements — their last action column runs past the card at 1440 px**, a real defect the wider page had hidden. Left for their waves (3c/3d).
+
+#### Found and fixed: the in-arrears band rule never matched
+- The band's class is `'status-band--' + status.toLowerCase().replace('_','-')` — only the first underscore is replaced, giving `in-arrears` and `closed-obligations_met`; the stylesheet styled `--in_arrears` and `--closed_obligations_met`. Removed, not fixed: red action buttons (Write Off, Foreclose) on a red band would be hard to tell apart, and the arrears banner says it in words. No pixel changes.
+
+#### Found, not fixed
+- **Screenshot comparison uses Playwright's default per-pixel tolerance (0.2):** the arrears heading moving from error-600 to error-800 passed the v1 comparison unchanged. The loan baselines were rewritten with `--update-snapshots=all` so they record what ships. A colour change that "changes no screenshot" may still have changed the screen.
+- A Docker run lost Google Fonts partway (52 tests refused to shoot in the fallback font — the guard from cont. 145 worked) and a later one lost npm; both reruns were clean.
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `web/e2e/visual/money-loans.spec.ts` | NEW — 11 request tests + Record Repayment dialog screenshot |
+| `web/e2e/fixtures/api/backend/api/v1/loans/d1000000-…-0000000000b1…b3.json`, `…002/charges.json`, `…002/foreclosure-quote.json`, `loanreschedule.json` | NEW — loan states and sub-resources for the writes |
+| `web/e2e/visual/screenshot.css` | `min-width: 0` on the clipped shell |
+| `web/src/app/features/operations/loans/loan-detail/loan-detail.{scss,html,spec.ts}` | colours → tokens, rule-6 rows, `aria-pressed`, + 1 test |
+| `web/design-tokens/color.tokens.json`, `themes/v2.tokens.json`, `src/assets/styles/_tokens*.scss` | 5 band role tokens |
+| `web/design-tokens/colour-baseline.json` | 1,530 → 1,492 |
+| `web/e2e/visual/__screenshots__/…` | NEW `loan-repayment-modal.png`; loan detail, loan products, treasury placements (v1 + v2) |
+| `web/e2e/visual/a11y-known*.json` | v2 loan-detail 3 → 0; v1 −1 (removals only) |
+| `docs/plans/2026-12-23-restyle-wave-3b-money-screens.md`, `README.md`, `2026-12-16-restyle-phase-3-screens.md` | 3b-1 merged; 3b-2 as built |
+| `CLAUDE.md` | web Last-commit row; Loan detail component-map row |
+
+API surface unchanged — verified via gate grep; no api-reference/postman edits owed.
+
+#### Build Verification
+- Request tests: green on commit A and after B2, v1 and v2 (28/28 incl. the 3a-3b and L.2 loan pins; no edit between).
+- `ng test` 1466/1466; lint 7 errors (main's); `npm run build` initial 488.75 kB; `tokens:check` (ratchet 1,492, none added); `check:change-detection` 102 Eager; `test:scripts` 14/14.
+- Visual suite (Docker, amd64): 386/386 on A and on the harness commit; B's run 334 + 52 rerun after a font outage; loan baselines rewritten.
+
 ### Session 125 (cont. 160) — 2026-12-23
 **Restyle 3b-1 — account detail skinned; every money write pinned byte for byte.** User: "plan wave 3b". Plan `docs/plans/2026-12-23-restyle-wave-3b-money-screens.md` (decisions 3b-D1–D5 taken as recommended). Wave 3b is the eight screens where a click posts a journal or moves money: account detail, loan detail, payments list and detail, teller detail, journal entries, card settlement, standing instructions. Phase 3 rule 2 freezes them to **skin only** — colours, typography, spacing, contrast; never structure, bindings, control types or modal mechanics. Four PRs; this is the first.
 

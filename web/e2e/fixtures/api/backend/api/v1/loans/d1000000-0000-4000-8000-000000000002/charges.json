@@ -1,0 +1,27 @@
+{
+  "data": {
+    "content": [
+      {
+        "id": "c5000000-0000-4000-8000-000000000001",
+        "name": "Late Payment Penalty",
+        "chargeTimeType": "SPECIFIED_DUE_DATE",
+        "chargeCalculation": "FLAT",
+        "currencyCode": "NGN",
+        "amount": 5000,
+        "amountPaid": 0,
+        "amountWaived": 0,
+        "amountOutstanding": 5000,
+        "paid": false,
+        "waived": false,
+        "dueForCollectionAsOfDate": "2026-12-01",
+        "incomeRecognizedOn": "2026-12-01"
+      }
+    ],
+    "totalElements": 1,
+    "totalPages": 1,
+    "size": 100,
+    "number": 0
+  },
+  "meta": {},
+  "errors": []
+}

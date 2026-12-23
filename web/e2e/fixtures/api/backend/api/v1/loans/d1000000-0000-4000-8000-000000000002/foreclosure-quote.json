@@ -1,0 +1,15 @@
+{
+  "data": {
+    "loanId": "d1000000-0000-4000-8000-000000000002",
+    "loanAccountNumber": "LN-000102",
+    "date": "2026-12-15",
+    "currencyCode": "NGN",
+    "principal": 1500000,
+    "interest": 84007.13,
+    "fees": 0,
+    "charges": 5000,
+    "total": 1589007.13
+  },
+  "meta": {},
+  "errors": []
+}

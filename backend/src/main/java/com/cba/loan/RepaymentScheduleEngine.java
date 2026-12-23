@@ -130,10 +130,27 @@ public class RepaymentScheduleEngine {
      */
     public static void requireWhole(BigDecimal amount, String currencyCode, String what) {
         if (amount == null) return;
+        requireSane(amount, what);
         int digits = minorDigits(currencyCode);
         if (!isWhole(amount, digits)) {
-            throw CbaException.badRequest("INVALID_AMOUNT", what + " " + amount.stripTrailingZeros().toPlainString()
+            throw CbaException.badRequest("INVALID_AMOUNT", what + " " + amount.stripTrailingZeros()
                     + " has more decimal places than " + currencyCode + " has (" + digits + ")");
+        }
+    }
+
+    /**
+     * A number a person could have meant: at most 30 significant digits and an exponent within ±20. JSON accepts
+     * {@code 1e-999999999} in 12 characters; printed in plain form, or rounded to a currency's digits, its exponent is
+     * expanded into a billion digits (commit security review, L.2). The value is never echoed.
+     */
+    public static boolean isSane(BigDecimal amount) {
+        return amount == null || (Math.abs((long) amount.scale()) <= 20 && amount.precision() <= 30);
+    }
+
+    /** {@code 400 INVALID_AMOUNT} for a number outside {@link #isSane}. */
+    public static void requireSane(BigDecimal amount, String what) {
+        if (!isSane(amount)) {
+            throw CbaException.badRequest("INVALID_AMOUNT", what + " is not a valid amount");
         }
     }
 }

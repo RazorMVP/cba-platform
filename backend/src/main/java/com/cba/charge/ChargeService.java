@@ -101,6 +101,8 @@ public class ChargeService {
     private static void requireWholeFlatAmount(ChargeDefinition charge) {
         if (charge.getChargeCalculation() == ChargeDefinition.ChargeCalculation.FLAT) {
             RepaymentScheduleEngine.requireWhole(charge.getAmount(), charge.getCurrencyCode(), "Charge amount");
+        } else {
+            RepaymentScheduleEngine.requireSane(charge.getAmount(), "Charge percentage");
         }
     }
 

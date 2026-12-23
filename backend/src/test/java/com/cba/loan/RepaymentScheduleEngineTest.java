@@ -13,6 +13,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 @DisplayName("RepaymentScheduleEngine — annuity EMI calculation")
 class RepaymentScheduleEngineTest {
@@ -186,5 +187,22 @@ class RepaymentScheduleEngineTest {
         assertThat(RepaymentScheduleEngine.toMinorUnit(new BigDecimal("0.125"), 2)).isEqualByComparingTo("0.12");
         assertThat(RepaymentScheduleEngine.toMinorUnit(new BigDecimal("0.135"), 2)).isEqualByComparingTo("0.14");
         assertThat(RepaymentScheduleEngine.toMinorUnit(new BigDecimal("2.5"), 0)).isEqualByComparingTo("2");
+    }
+
+    @Test
+    @DisplayName("L.2 security review: an amount with a huge exponent is refused at once and never printed in plain form")
+    void hugeExponentsRefused() {
+        assertTimeoutPreemptively(java.time.Duration.ofSeconds(2), () -> {
+            for (String text : new String[] {"1E-999999999", "1E+999999999", "1E-21", "1E+21"}) {
+                BigDecimal amount = new BigDecimal(text);
+                assertThat(RepaymentScheduleEngine.isSane(amount)).as(text).isFalse();
+                assertThatThrownBy(() -> RepaymentScheduleEngine.requireWhole(amount, "USD", "Charge amount"))
+                    .isInstanceOf(com.cba.common.exception.CbaException.class)
+                    .hasMessage("Charge amount is not a valid amount");
+            }
+        });
+        assertThat(RepaymentScheduleEngine.isSane(new BigDecimal("12345678901234.5678"))).isTrue();
+        assertThatThrownBy(() -> RepaymentScheduleEngine.requireWhole(new BigDecimal("10.005"), "USD", "Charge amount"))
+            .hasMessage("Charge amount 10.005 has more decimal places than USD has (2)");
     }
 }

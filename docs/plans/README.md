@@ -34,7 +34,7 @@ Every change that goes through plan mode has its approved plan kept here, one fi
 | 2026-11-17 | [Backlog 9 — drop SonarCloud, enforce the 70% backend coverage rule with JaCoCo](2026-11-17-backlog-9-coverage-gate.md) | #260 | `2342f4b` |
 | 2026-12-15 | [Back-office restyle — Angular Material 3 + CDK + Aria, AG Grid Community, own tokens (phases 0–4)](2026-12-15-back-office-restyle.md) | 0a #301 · 0b #302 (spike not merged) · 0c #303 · 1a #304 · 1b #306 · 1c #307 · 1d #308 · 1e + v2 direction #309 | `df45bf3` · `4010f66` · `9f3d929` · `b323d06` · `d1ed747` · `d3672f7` · `c11e9d7` · `4de1823` |
 | 2026-12-15 | [Restyle phase 2 — shared primitives: data grid, side sheet + dialog, form fields + datepicker, combobox](2026-12-15-restyle-phase-2-primitives.md) | 2a #310 · 2b #311 · 2c #312 · 2d #313 | `5046c81` · `c30c9bb` · `883a58b` · `9eeb4ef` |
-| 2026-12-16 | [Restyle phase 3 — screens by risk: skin every screen, convert the non-money ones to the phase 2 building blocks](2026-12-16-restyle-phase-3-screens.md) | 3.0 #314 · 3a-1 #317 · 3a-2 #318 · 3a-3a #320 · 3a-3b #375 · 3a-4a #406 · 3a-4b in review | `7e8460b` · `311709e` · `3a40b2e` · `0dcbe68` · `09f1309` · `eff3988` |
+| 2026-12-16 | [Restyle phase 3 — screens by risk: skin every screen, convert the non-money ones to the phase 2 building blocks](2026-12-16-restyle-phase-3-screens.md) | 3.0 #314 · 3a-1 #317 · 3a-2 #318 · 3a-3a #320 · 3a-3b #375 · 3a-4a #406 · 3a-4b #408 | `7e8460b` · `311709e` · `3a40b2e` · `0dcbe68` · `09f1309` · `eff3988` · `1fd4ac9` |
 | 2026-12-16 | [Customer name search through a blind index (HMAC tokens, separate key, global search too)](2026-12-16-customer-name-blind-index.md) | #323 | `987df0e` |
 | 2026-12-17 | [Audit log: record facts, never entities (no personal data or secrets)](2026-12-16-audit-log-personal-data.md) | #324 | `5ec8c55` |
 | 2026-12-17 | [Decision reasons out of the audit log — erasable records (R.1)](2026-12-17-decision-reasons.md) | #328 | `2be7884` |
@@ -53,6 +53,7 @@ Every change that goes through plan mode has its approved plan kept here, one fi
 | 2026-12-23 | [L.1 — loan instalments in whole minor units](2026-12-23-l1-schedule-whole-minor-units.md) | #413 | `bce1873` |
 | 2026-12-23 | [L.2 — payoff quotes and loan charges in whole minor units; percentage charges calculated](2026-12-23-l2-payoff-and-charges-whole-minor-units.md) | #415 | `3829c67` |
 | 2026-12-23 | [L.3 — lock the loan row on every money path; version the schedule rows](2026-12-23-l3-loan-row-lock.md) | #416 | `7a92402` |
-| 2026-12-23 | [L.4 — CBN loan-fee caps as configurable, dated rules](2026-12-23-l4-configurable-fee-caps.md) | L.4a: #418 · L.4b: in review | `78afe11` |
+| 2026-12-23 | [L.4 — CBN loan-fee caps as configurable, dated rules](2026-12-23-l4-configurable-fee-caps.md) | L.4a: #418 · L.4b: #419 | `78afe11` · `b137dda` |
+| 2026-12-23 | [Restyle wave 3b — money screens, skin only](2026-12-23-restyle-wave-3b-money-screens.md) | 3b-1: in review | |
 
 **Not here:** work done without an approved plan, including the overdue fix (#150, `f3f22fe`) and everything before 2026-10-13. Plans from those sessions weren't kept. `cba-log.md` is the record for them.

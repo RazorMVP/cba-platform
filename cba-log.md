@@ -57,6 +57,44 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 160) — 2026-12-23
+**Restyle 3b-1 — account detail skinned; every money write pinned byte for byte.** User: "plan wave 3b". Plan `docs/plans/2026-12-23-restyle-wave-3b-money-screens.md` (decisions 3b-D1–D5 taken as recommended). Wave 3b is the eight screens where a click posts a journal or moves money: account detail, loan detail, payments list and detail, teller detail, journal entries, card settlement, standing instructions. Phase 3 rule 2 freezes them to **skin only** — colours, typography, spacing, contrast; never structure, bindings, control types or modal mechanics. Four PRs; this is the first.
+
+#### What changed
+- **Commit A (unchanged screen):** NEW `web/e2e/visual/money-accounts.spec.ts` — 8 tests, each checking the request byte for byte, query included: deposit and withdraw (amount and description in the query, `{}` body), freeze / close / unfreeze (status in the query), place hold (`{amount, reason, expiryDate}`), release hold (DELETE, no body, no query), activate (`{}`), fund a fixed deposit (`{fundingAccountId}` alone), approve / reject / reactivate. Six new account fixtures by state (submitted, approved, frozen, dormant, an unfunded fixed deposit, an active account with one hold). A Deposit-modal screenshot (v1 + v2). **The whole visual suite passed on this commit: 362/362** (Docker, amd64) — the before-evidence.
+- **`expectRequest` with `exact`:** the query must now equal the one given (`toEqual`), not merely contain it — an extra parameter on a money request would change what it does. The existing exact tests pass under it.
+- **Commit B1:** `colour-to-token.mjs --write` replaced 43 colours; `--check` against main: same colours in v1.
+- **Commit B2:** the other 12. Same pixels: error icon, card and dialog shadows (`--cba-shadow-raised` / `--cba-shadow-dialog`, exact values), spinner. v1 changes, all for contrast: lock-in text and the tab count badges `#f59e0b` (2.1:1) → amber-800; info text `#3b82f6` → info-700; warning modal icon → amber-800; credit chip text → success-700. The undefined `--color-warning` / `--color-info` (read with fallbacks) are gone.
+- **NEW role token `color-button-warning-bg`:** v1 `#d97706` (unchanged), v2 amber-800, white text 7:1 (3.2:1 before) — the only v2 accessibility finding on the four account routes. Loan detail, payments and teller detail use the same button.
+- **Overridden-style rows (rule 6):** amount headers right-aligned (`.data-table th.col-amount`), muted cells muted (`.data-table td.muted`). The disabled-cursor rows are left alone: the shared rule already wins, and the own declaration also styles enabled buttons.
+- **Tab buttons carry `aria-pressed`** (attribute only, 3b-D2), with a unit test.
+
+#### Found, not fixed here
+- **The `money` pipe defaults to two decimals** (`digitsInfo = '1.2-2'`), exactly like `number:'1.2-2'` — the plan assumed it used the currency's minor-unit digits. Swapping pipes would add the code but still show JPY with `.00` and KWD with one digit too few. Decision 3b-D4 waits for a small fix to the pipe and the grid's `col.money` (read `getCurrencyDigits` unless a format is given).
+- Account creation and the image upload get no pin yet: creation moves no money and the upload is multipart. They belong to the post-cut-over conversion of that flow.
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `web/e2e/visual/money-accounts.spec.ts` | NEW — 8 exact request-body tests + Deposit-modal screenshot |
+| `web/e2e/visual/request.ts` | `exact` also compares the whole query |
+| `web/e2e/fixtures/api/backend/api/v1/accounts/a1000000-…-0000000000b1…b6(.json, /holds.json)` | NEW — account states for the writes |
+| `web/src/app/features/operations/accounts/account-detail/account-detail.{scss,html,spec.ts}` | colours → tokens, rule-6 rows, `aria-pressed`, + 1 test |
+| `web/design-tokens/color.tokens.json`, `themes/v2.tokens.json`, `src/assets/styles/_tokens*.scss` | `color-button-warning-bg` |
+| `web/design-tokens/colour-baseline.json` | 1,585 → 1,530 |
+| `web/e2e/visual/__screenshots__/…` | NEW `account-deposit-modal.png`; account screens regenerated (v1 + v2) |
+| `web/e2e/visual/a11y-known*.json` | v2: account `.btn-warning` entries removed; v1 selector renames only |
+| `docs/plans/2026-12-23-restyle-wave-3b-money-screens.md` | NEW — the plan, status line, 3b-1 as built |
+| `docs/plans/README.md`, `2026-12-16-restyle-phase-3-screens.md`, `2026-12-23-l4-configurable-fee-caps.md` | status lines (3a-4b #408 and L.4b #419 merged; 3b planned) |
+| `CLAUDE.md` | web Last-commit row; Account detail component-map row |
+
+API surface unchanged — verified via gate grep; no api-reference/postman edits owed.
+
+#### Build Verification
+- Request-body tests: green on commit A and on commit B, v1 and v2 (no edit between).
+- `ng test` 1465/1465; lint 7 errors (main's, unchanged); `npm run build` initial 488 kB; `tokens:check` (ratchet 1,530, none added); `check:change-detection` 102 Eager; `test:scripts` 14/14.
+- Visual suite (Docker, amd64): see the PR.
+
 ### Session 125 (cont. 159) — 2026-12-23
 **L.4b — loan-fee caps on screen.** User: "go L.4b". Plan `docs/plans/2026-12-23-l4-configurable-fee-caps.md`, decision L4-7a. L.4a (#418) put the regulator's caps in a table of dated rules, but only the API could see or change them, and the Charges form couldn't say what a loan charge is for the caps. There is now a **System › Charge Caps** screen and a **Regulated as** field on the Charges form.
 

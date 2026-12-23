@@ -57,6 +57,54 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 159) — 2026-12-23
+**L.4b — loan-fee caps on screen.** User: "go L.4b". Plan `docs/plans/2026-12-23-l4-configurable-fee-caps.md`, decision L4-7a. L.4a (#418) put the regulator's caps in a table of dated rules, but only the API could see or change them, and the Charges form couldn't say what a loan charge is for the caps. There is now a **System › Charge Caps** screen and a **Regulated as** field on the Charges form.
+
+#### What changed
+- **Charge Caps** (NEW `features/system/charge-caps`, lazy route `system/charge-caps`, sidebar entry under System):
+  - An `app-data-grid` over `GET /api/v1/charge-caps`, showing either the rules in force today or all of them (`aria-pressed` buttons with counts).
+  - Each row shows the fee and its currency scope ("Bank currency (NGN)" from `BankCurrencyService`), the maximum in words, the dates (no-break spaces), a status (In force / Starts later / Ended) and the source.
+  - A row opens by click or Enter:
+    - a rule in force → **End**: one date, today at the earliest; `PUT` with the rule unchanged except `effectiveTo`;
+    - a rule not yet in force → **Edit**: every field, with **Delete** (`alertdialog`) in its footer.
+  - **Add rule**: `app-dialog` with Material fields and `app-date-input`. Grace days only for a penal rule (7 by default); the source is required.
+  - The backend's refusals (`OVERLAPPING_CAPS`, `CHARGE_CAP_IN_FORCE`, `INVALID_DATES`) are shown as sent; a 403 reads "Only administrators can change fee caps."
+- **Charges form:**
+  - **Regulated as** appears for loan charges only. A fee offers management / commitment / restructuring / facility enhancement; a penalty offers only a penal charge. A hint names the default the backend applies when nothing is chosen.
+  - The field is **sent only when it holds a tag, or as `null` to clear one**. So an untagged charge sends exactly the body it sent before.
+  - Because the backend stores whatever it is sent, an edit from the screen used to drop a tag set through the API. It now keeps it.
+  - The list shows a "Regulated as …" line under each loan charge.
+  - A refused save shows the backend's reason (it said "Save failed. Please try again." whatever the refusal, `CHARGE_EXCEEDS_CAP` included).
+- **`app-data-grid` `wrap` columns:** `col.text(…, { wrap: true })` sets `wrapText` + `autoHeight` and `cba-cell--wrap`, so long text runs onto more lines and the row grows.
+  - Needs `RowAutoHeightModule`; without it the text wrapped but rows kept their height and overlapped.
+  - Every other cell keeps one line with an ellipsis (unit test: a column without `wrap` is unchanged).
+
+#### Key decisions
+- **Row opens, no buttons in cells.** The shared grid rule is one tab stop per row and Enter opens it; AG Grid gives a cell's contents no tab stops, so in-cell Edit/End/Delete buttons would not be reachable by keyboard. One dialog per kind of rule offers its actions instead. A visual test opens a rule from the keyboard.
+- **The Regulated-as field sits below Amount.** Above Calculation, it would have shifted the native selects' indexes that the commit-A test (and `currency.spec.ts`) use.
+- Charges keeps its pre-restyle look (native selects); restyling it is phase 3 work, not this PR.
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `web/src/app/features/system/charge-caps/charge-caps.{ts,html,scss,spec.ts}` | NEW screen + 12 unit tests |
+| `web/src/app/features/system/system.service.ts` (+ spec) | `RegulatoryCategory`, `CurrencyScope`, `ChargeCap`, `ChargeCapRequest`, `CATEGORY_LABELS`, `CATEGORY_BASES`; list / create / update / delete calls |
+| `web/src/app/features/system/system.routes.ts`, `layout/sidebar/sidebar.ts` | lazy route, sidebar entry |
+| `web/src/app/features/products/product.service.ts` | `regulatoryCategory` on `ChargeDefinition` / `ChargeCreateRequest` |
+| `web/src/app/features/products/charges/charges.{ts,html,scss,spec.ts}` | Regulated as, list line, `chargeError`; +6 unit tests |
+| `web/src/app/shared/ui/data-grid/{columns.ts,data-grid.ts,data-grid.scss,columns.spec.ts}`, `shared/ui/README.md` | `wrap` columns, `RowAutoHeightModule` |
+| `web/e2e/visual/charges.spec.ts` | NEW: commit A (New Charge + Edit bodies `exact` on unchanged code), then Regulated as, Charge Caps list / add / end / edit / delete, axe on both dialogs |
+| `web/e2e/visual/routes.ts`, fixtures `charge-caps.json`, `charges.json` | route `system-charge-caps`; the seven 2020 rules (management fee ending 31 Dec 2026) + a bank rule from 2027; Loan Processing Fee tagged `MANAGEMENT_FEE` |
+| `web/e2e/visual/__screenshots__/` (v1 + v2) | `system-charge-caps`, `system-charge-caps-all`, `system-charge-caps-add-dialog` new; `charges` regenerated (the Regulated-as lines) |
+| `CLAUDE.md`, `docs/plans/…l4…md`, `docs/plans/README.md` | rows, plan status + as-built note |
+
+API surface unchanged — verified via gate grep; no api-reference/postman edits owed (web only; it uses the L.4a endpoints as documented).
+
+#### Build Verification
+- Commit A, unchanged code: `charges.spec.ts` 4/4 (v1 + v2).
+- Unit: 1464/1464; lint 7 errors, all pre-existing (none in these files); `tokens:check` colour ratchet 1,585, none added; change detection 102 components Eager; production build OK; excluded-packages check clean.
+- Visual, amd64 Docker image (`-g charge` over visual / charges / currency / a11y): 27/28 passed; the one failure was the new route's v1 accessibility check — 17 findings, all app-wide v1 findings every route has: the 10 sidebar group labels and 7 success badges. They were added to `a11y-known.json` under `system-charge-caps`, additions only; v2 had none. New baselines: `system-charge-caps` (+ `-all`, `-add-dialog`), v1 and v2; `charges` regenerated, the only change being the Regulated-as lines. CI runs the full suite three times on the head SHA (see the PR).
+
 ### Session 125 (cont. 158) — 2026-12-23
 **L.4a — CBN loan-fee caps as configurable, dated rules.** User: "3. CBN fee caps (from L.2), this should be made a configurable item, because the charges are updated regularly." Plan `docs/plans/2026-12-23-l4-configurable-fee-caps.md`, every recommendation accepted (L4-1a–L4-7a). Since L.2 the backend calculated percentage charges but nothing limited a fee — a 10 % management fee, or a penalty the day after a due date, was booked.
 

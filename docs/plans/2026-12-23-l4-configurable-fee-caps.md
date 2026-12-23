@@ -1,6 +1,6 @@
 # L.4 — CBN loan-fee caps as configurable, dated rules
 
-> Status: approved 2026-12-23 (every recommendation accepted, L4-1a–L4-7a); L.4a built — L.4b screen to follow. User: "3. CBN fee caps (from L.2), this should be made a configurable item, because the charges are updated regularly."
+> Status: approved 2026-12-23 (every recommendation accepted, L4-1a–L4-7a); L.4a merged #418 `78afe11`; L.4b (screen) built. User: "3. CBN fee caps (from L.2), this should be made a configurable item, because the charges are updated regularly."
 > After approval: copy to `docs/plans/2026-12-23-l4-configurable-fee-caps.md`, add a README row, commit with the PR. Branch `l4-fee-caps`, worktree `CoreBanking-worktrees/l4`, off main `80ff8d0`.
 
 ## Context
@@ -116,3 +116,11 @@ So the next revision **removes** most of the 2020 caps. A data model that can on
 - Caps on deposit-account and card charges (other sections of the guide).
 - `LoanProduct.latePaymentFee` is still read by nothing; out of scope.
 - No repair of charges already booked: no deployed backend holds real loans.
+
+## L.4b as built (cont. 159)
+
+- **System › Charge Caps** (`features/system/charge-caps`, lazy route): the rules in force today, or all of them, each in words — "1% a month of the unpaid amount, after 7 days' grace", "Bank currency (NGN)", its dates and its source.
+- **No buttons inside grid cells.** The grid gives each row one tab stop, and Enter or a click opens it (shared `app-data-grid` rule). So a row opens to **End** when the rule is in force, or to **Edit** — with **Delete** in the dialog — when it hasn't started; the last column shows the word as a cue. End sends the whole rule back with only `effectiveTo` changed, because the backend refuses any other change to a started rule.
+- **Long text wraps.** Sources and limits are read whole, so `app-data-grid` gained `wrap` columns (`wrapText` + `autoHeight`, which needs `RowAutoHeightModule`).
+- **Charges form: "Regulated as"**, for loan charges only. A penalty can only be a penal charge, and a fee never one. The field is sent only when it holds a tag, or as `null` to clear one, so an untagged charge sends exactly the body it sent before (pinned in commit A). The backend stores whatever it is sent, so before L.4b an edit from the screen would have dropped a tag.
+

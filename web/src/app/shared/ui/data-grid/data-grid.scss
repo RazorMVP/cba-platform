@@ -37,6 +37,19 @@
     white-space: nowrap;
   }
 
+  // `wrap` columns: the text runs onto more lines and the row grows (AG Grid's autoHeight), with room above and below
+  // so a tall row doesn't look cramped. Overrides the one-line rule just above.
+  .cba-cell--wrap,
+  .cba-cell--wrap .ag-cell-value {
+    white-space: normal;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
+  }
+  .cba-cell--wrap {
+    padding-top: var(--cba-space-2);
+    padding-bottom: var(--cba-space-2);
+  }
+
   // Template/status cells lay out their own content; plain text keeps AG Grid's ellipsis.
   app-template-cell,
   app-status-cell {

@@ -76,15 +76,21 @@ ngOnInit() {
   encapsulation: classes given with `cellClass` are styled in the screen's stylesheet under
   `:host ::ng-deep { .my-cell { … } }`. Template cells are the screen's own markup and need no
   `::ng-deep`.
+- **Long text that must be read whole** (a rule's source, a limit in words): `wrap: true` on a
+  `col.text` (or a `col.template` whose markup allows wrapping) — the text runs onto more lines
+  and the row grows (AG Grid `wrapText` + `autoHeight`, class `cba-cell--wrap`). Every other cell
+  stays one line with an ellipsis. First used by System › Charge Caps (L.4b).
 - **Rows open by click or Enter** (`rowActivated`). Put the "open" affordance in the row, not
-  in a second button per row (one tab stop per row is the grid's keyboard model).
+  in a second button per row (one tab stop per row is the grid's keyboard model). Several
+  actions per row: open a dialog that offers them (Charge Caps: a rule opens to Edit — with
+  Delete inside — or to End), and show a plain-text cue in the last column.
 - `pageChange` reports `{ page, size, total, totalPages, from, to }` after each load, for a
   "21–40 of 45" chip. It arrives just after the check that loaded the page (a synchronous source
   would otherwise trip NG0100).
 - Tests: target `[row-index]` and ARIA roles (`grid`, `gridcell`, `columnheader`), never AG
   Grid's internal classes (they change between majors).
 - Modules: the grid registers only `ClientSideRowModelModule`, `CellStyleModule`,
-  `RowStyleModule` (plus `ValidationModule` in development builds, for readable errors). A
+  `RowStyleModule`, `ColumnApiModule`, `RowAutoHeightModule` (for `wrap`) (plus `ValidationModule` in development builds, for readable errors). A
   feature that needs another module adds it in `data-grid.ts` — a missing one fails quietly as
   "AG Grid: error #NNN".
 

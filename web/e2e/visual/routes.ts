@@ -51,6 +51,7 @@ export const VISUAL_ROUTES: VisualRoute[] = [
   { name: 'admin-fraud-alerts', path: '/admin/fraud-alerts' },
   { name: 'system-config', path: '/system/config' },
   { name: 'system-exchange-rates', path: '/system/exchange-rates' },
+  { name: 'system-charge-caps', path: '/system/charge-caps' }, // L.4b
   { name: 'groups', path: '/groups' },
   { name: 'centers', path: '/groups/centers' }, // restyle 3a-4b
   { name: 'group-detail', path: '/groups/groups/9a000000-0000-4000-8000-000000000001' }, // restyle 3a-4b

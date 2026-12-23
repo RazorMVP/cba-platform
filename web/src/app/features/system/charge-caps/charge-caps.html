@@ -1,0 +1,156 @@
+<div class="page">
+
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">Charge Caps</h1>
+      <p class="page-subtitle">The regulator's limits on loan fees. A loan charge above the limit in force is refused.</p>
+    </div>
+    <button type="button" class="btn-primary" (click)="openNew()">
+      <span class="material-icons" aria-hidden="true">add</span> Add rule
+    </button>
+  </div>
+
+  <div class="toolbar" role="group" aria-label="Rules shown">
+    <button type="button" class="view-pick" [class.view-pick--active]="view === 'inForce'"
+            [attr.aria-pressed]="view === 'inForce'" (click)="setView('inForce')">
+      In force today <span class="view-pick__count">{{ inForceCount }}</span>
+    </button>
+    <button type="button" class="view-pick" [class.view-pick--active]="view === 'all'"
+            [attr.aria-pressed]="view === 'all'" (click)="setView('all')">
+      All rules <span class="view-pick__count">{{ caps.length }}</span>
+    </button>
+  </div>
+
+  <div class="card">
+    @if (loading) {
+      <div class="skeleton-card" aria-busy="true" aria-label="Loading fee caps">
+        @for (i of [1,2,3,4]; track i) { <div class="skeleton skeleton--row"></div> }
+      </div>
+    } @else if (loadError) {
+      <p class="load-error" role="alert">{{ loadError }}</p>
+    } @else {
+      <app-data-grid label="Loan-fee caps" [columns]="columns" [rows]="rows" [rowId]="rowId"
+                     (rowActivated)="openRow($event.cap)" emptyIcon="gavel"
+                     [emptyText]="view === 'inForce' ? 'No rule is in force today: loan fees are not capped.' : 'No rules.'" />
+    }
+  </div>
+
+  <p class="caps-note">
+    Open a rule to end it, or — while it hasn't started — to edit or delete it. A charge is checked against the rule in force on the day it is charged. A rule in force keeps its numbers: when the
+    regulator revises a cap, end the rule and add the next one from the following day, so what earlier charges were
+    checked against stays on record.
+  </p>
+</div>
+
+<!-- Grid cells (outside any @if, so they exist when the columns are built). -->
+<ng-template #feeCell let-row>
+  <span class="fee-cell">
+    <span class="fee-cell__name">{{ row.feeType }}</span>
+    <span class="fee-cell__scope">{{ row.currency }}</span>
+  </span>
+</ng-template>
+<ng-template #statusCell let-row>
+  <app-status-badge [label]="statusOf(row.cap).label" [variant]="statusOf(row.cap).variant" />
+</ng-template>
+<ng-template #actionsCell let-row>
+  <!-- A cue only: the row itself opens (click or Enter) — one tab stop per row, the grid's keyboard model. -->
+  @if (actionWord(row.cap); as word) {
+    <span class="row-cue">{{ word }} <span class="material-icons" aria-hidden="true">chevron_right</span></span>
+  }
+</ng-template>
+
+@if (dialog === 'rule') {
+  <app-dialog [heading]="target ? 'Edit rule' : 'New rule'" icon="gavel" (dismiss)="dismiss()">
+    <div class="rule-form">
+      <mat-form-field>
+        <mat-label>Fee</mat-label>
+        <mat-select [(ngModel)]="form.category" (ngModelChange)="onCategoryChange()">
+          @for (c of categories; track c) { <mat-option [value]="c">{{ categoryLabels[c] }}</mat-option> }
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>Loans in</mat-label>
+        <mat-select [(ngModel)]="form.currencyScope">
+          @for (s of scopes; track s) { <mat-option [value]="s">{{ scopeLabel(s) }}</mat-option> }
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>Maximum %</mat-label>
+        <input matInput type="number" min="0" max="100" step="0.0001" required [(ngModel)]="form.maxPercent" />
+        @if (form.maxPercent !== null && form.maxPercent !== undefined) {
+          <mat-hint>{{ maximumLabel({ category: form.category, maxPercent: form.maxPercent }) }}</mat-hint>
+        }
+      </mat-form-field>
+      @if (isPenal) {
+        <mat-form-field>
+          <mat-label>Grace days</mat-label>
+          <input matInput type="number" min="0" max="365" step="1" required [(ngModel)]="form.graceDays" />
+          <mat-hint>No penalty within this many days of a due date</mat-hint>
+        </mat-form-field>
+      } @else {
+        <span></span>
+      }
+      <app-date-input #fromDate label="In force from" [(ngModel)]="form.effectiveFrom" />
+      <app-date-input #toDate label="Until (blank: no end)" [(ngModel)]="form.effectiveTo" />
+      <mat-form-field class="rule-form__wide">
+        <mat-label>Source</mat-label>
+        <input matInput maxlength="200" required [(ngModel)]="form.source"
+               placeholder="e.g. CBN Guide to Charges 2026, §2.1.17" />
+        <mat-hint>The circular and section the limit comes from</mat-hint>
+      </mat-form-field>
+    </div>
+    <p class="dialog-note">A rule starts today at the earliest and may not overlap another rule for the same fee and currency.</p>
+
+    @if (formError) { <p class="dialog-error" role="alert">{{ formError }}</p> }
+
+    <ng-container dialogFooter>
+      @if (target) {
+        <button type="button" class="btn-danger rule-delete" (click)="askDelete(target)" [disabled]="saving">Delete rule</button>
+      }
+      <button type="button" class="btn-secondary" (click)="dismiss()" [disabled]="saving">Cancel</button>
+      <button type="button" class="btn-primary" (click)="saveRule()"
+              [disabled]="saving || !formReady || fromDate.invalid || toDate.invalid">
+        {{ saving ? 'Saving…' : 'Save rule' }}
+      </button>
+    </ng-container>
+  </app-dialog>
+}
+
+@if (dialog === 'end' && target) {
+  <app-dialog heading="End rule" icon="event_busy" size="sm" (dismiss)="dismiss()">
+    <p class="dialog-lead">
+      <strong>{{ categoryLabels[target.category] }}</strong>, {{ scopeLabel(target.currencyScope).toLowerCase() }}:
+      {{ maximumLabel(target) }}, in force since {{ target.effectiveFrom | date:'d MMM yyyy' }}.
+    </p>
+    <app-date-input #endInput class="end-date" label="Last day in force" [(ngModel)]="endDate" />
+    <p class="dialog-note">
+      Today at the earliest. Its numbers stay as they are; add the next rule from the following day to change the cap.
+    </p>
+
+    @if (formError) { <p class="dialog-error" role="alert">{{ formError }}</p> }
+
+    <ng-container dialogFooter>
+      <button type="button" class="btn-secondary" (click)="dismiss()" [disabled]="saving">Cancel</button>
+      <button type="button" class="btn-primary" (click)="saveEnd()"
+              [disabled]="saving || !endDate || endInput.invalid">
+        {{ saving ? 'Saving…' : 'End rule' }}
+      </button>
+    </ng-container>
+  </app-dialog>
+}
+
+@if (dialog === 'delete' && target) {
+  <app-dialog heading="Delete rule" icon="delete" tone="danger" size="sm" role="alertdialog" (dismiss)="dismiss()">
+    <p>
+      Delete the <strong>{{ categoryLabels[target.category] | lowercase }}</strong> rule that would start on
+      {{ target.effectiveFrom | date:'d MMM yyyy' }}? It isn't in force yet, so no charge was checked against it.
+    </p>
+    @if (formError) { <p class="dialog-error" role="alert">{{ formError }}</p> }
+    <ng-container dialogFooter>
+      <button type="button" class="btn-secondary" (click)="dismiss()" [disabled]="saving">Cancel</button>
+      <button type="button" class="btn-danger" (click)="delete()" [disabled]="saving">
+        {{ saving ? 'Deleting…' : 'Delete' }}
+      </button>
+    </ng-container>
+  </app-dialog>
+}

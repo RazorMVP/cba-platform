@@ -2,6 +2,7 @@ import type { InterestPayout } from '../operations/accounts/account.service';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ApiService } from '../../core/api/api.service';
+import type { RegulatoryCategory } from '../system/system.service';
 
 // ── Shared refs ──────────────────────────────────────────────────────────────
 
@@ -370,6 +371,8 @@ export interface ChargeDefinition {
   amount: number;
   active: boolean;
   penalty: boolean;
+  /** Loan charges only: which of the regulator's caps it counts against (L.4); null = by its type. */
+  regulatoryCategory?: RegulatoryCategory | null;
   createdAt: string;
 }
 
@@ -383,6 +386,11 @@ export interface ChargeCreateRequest {
   amount: number;
   penalty: boolean;
   active: boolean;
+  /**
+   * Loan charges only (L.4). Left out when the charge stays on its default, so an untagged charge sends what it
+   * always did; null clears a tag (the backend stores what it is sent, so an edit must send it to keep it).
+   */
+  regulatoryCategory?: RegulatoryCategory | null;
 }
 
 // ── Service ───────────────────────────────────────────────────────────────────

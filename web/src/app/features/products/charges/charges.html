@@ -70,6 +70,7 @@
             <tr>
               <td>
                 <div class="charge-name">{{ c.name }}</div>
+                @if (regulatedAs(c); as reg) { <div class="charge-reg">{{ reg }}</div> }
               </td>
               <td>
                 <span class="applies-badge applies-badge--{{ c.chargeAppliesTo.toLowerCase() }}">
@@ -195,10 +196,28 @@
           </div>
         </div>
 
+        <!-- Regulated as: loan charges only (L.4 caps) -->
+        @if (form.chargeAppliesTo === 'LOAN') {
+          <div class="field">
+            <label class="field-label" for="charge-regulated-as">Regulated as</label>
+            <select id="charge-regulated-as" class="field-input" [(ngModel)]="form.regulatoryCategory"
+                    aria-describedby="charge-regulated-as-hint">
+              <option value="">Default (by charge type)</option>
+              @for (r of categoryOptions; track r) {
+                <option [value]="r">{{ categoryLabels[r] }}</option>
+              }
+            </select>
+            <p id="charge-regulated-as-hint" class="field-help">
+              Which of the regulator's caps this charge counts against (System › Charge Caps).
+              {{ form.regulatoryCategory ? '' : defaultCategoryHint }}
+            </p>
+          </div>
+        }
+
         <!-- Toggles -->
         <div class="field-row field-toggles">
           <label class="toggle-label">
-            <input type="checkbox" [(ngModel)]="form.penalty" />
+            <input type="checkbox" [(ngModel)]="form.penalty" (ngModelChange)="onPenaltyChange()" />
             <span>Penalty charge</span>
           </label>
           <label class="toggle-label">

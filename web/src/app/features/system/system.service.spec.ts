@@ -101,4 +101,19 @@ describe('SystemService', () => {
     service.listTaxGroups().subscribe();
     expect(api.get).toHaveBeenCalledWith('/taxes/groups');
   });
+
+  it('loan-fee caps: list, add, change or end, delete (L.4b)', () => {
+    const body = {
+      category: 'MANAGEMENT_FEE' as const, currencyScope: 'ANY' as const, maxPercent: 1, graceDays: null,
+      effectiveFrom: '2027-01-01', effectiveTo: null, source: 'CBN',
+    };
+    service.listChargeCaps().subscribe();
+    expect(api.get).toHaveBeenCalledWith('/charge-caps');
+    service.createChargeCap(body).subscribe();
+    expect(api.post).toHaveBeenCalledWith('/charge-caps', body);
+    service.updateChargeCap('cc1', body).subscribe();
+    expect(api.put).toHaveBeenCalledWith('/charge-caps/cc1', body);
+    service.deleteChargeCap('cc1').subscribe();
+    expect(api.delete).toHaveBeenCalledWith('/charge-caps/cc1');
+  });
 });

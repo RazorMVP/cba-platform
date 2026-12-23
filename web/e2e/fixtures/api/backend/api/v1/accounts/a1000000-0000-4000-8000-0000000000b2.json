@@ -1,0 +1,26 @@
+{
+  "data": {
+    "id": "a1000000-0000-4000-8000-0000000000b2",
+    "accountNumber": "0123456794",
+    "customerId": "c1000000-0000-4000-8000-000000000001",
+    "customerName": "Adaeze Okonkwo",
+    "accountType": "SAVINGS",
+    "status": "APPROVED",
+    "balance": 0,
+    "availableBalance": 0,
+    "onHoldAmount": 0,
+    "currencyCode": "NGN",
+    "productId": "f2000000-0000-4000-8000-000000000001",
+    "productName": "Nubeero Savings Plus",
+    "openedDate": null,
+    "lastTransactionDate": null,
+    "updatedAt": "2026-12-14T17:00:00Z",
+    "allowOverdraft": false,
+    "overdraftLimit": 0,
+    "minimumBalance": 1000,
+    "term": null,
+    "savingsInterest": null
+  },
+  "meta": {},
+  "errors": []
+}

@@ -14,7 +14,10 @@ import { expect, type Page, type Request } from '@playwright/test';
 export interface ExpectRequestOptions {
   /** Compare the raw body with JSON.stringify(body), byte for byte (money screens). */
   exact?: boolean;
-  /** Query parameters the URL must carry, e.g. { command: 'approve' }. */
+  /**
+   * Query parameters the URL must carry, e.g. { command: 'approve' }. With `exact` they must be all of
+   * them (deposit, withdraw and status changes send their values in the query, not the body).
+   */
   query?: Record<string, string>;
 }
 
@@ -31,7 +34,8 @@ export async function expectRequest(
   const request = await sent;
   if (options.query) {
     const params = Object.fromEntries(new URL(request.url()).searchParams);
-    expect(params, `${method} ${path} query`).toMatchObject(options.query);
+    if (options.exact) expect(params, `${method} ${path} query (all of it)`).toEqual(options.query);
+    else expect(params, `${method} ${path} query`).toMatchObject(options.query);
   }
   if (body !== undefined) {
     if (options.exact) expect(request.postData(), `${method} ${path} body (byte for byte)`).toBe(JSON.stringify(body));

@@ -1,0 +1,40 @@
+{
+  "data": {
+    "id": "a1000000-0000-4000-8000-0000000000b5",
+    "accountNumber": "0123456797",
+    "customerId": "c1000000-0000-4000-8000-000000000001",
+    "customerName": "Adaeze Okonkwo",
+    "accountType": "FIXED_DEPOSIT",
+    "status": "APPROVED",
+    "balance": 0,
+    "availableBalance": 0,
+    "onHoldAmount": 0,
+    "currencyCode": "NGN",
+    "productId": "f2000000-0000-4000-8000-0000000000f1",
+    "productName": "Nubeero Fixed 12",
+    "openedDate": null,
+    "lastTransactionDate": null,
+    "updatedAt": "2026-12-14T23:55:00Z",
+    "allowOverdraft": false,
+    "overdraftLimit": 0,
+    "minimumBalance": 0,
+    "term": {
+      "status": "PENDING",
+      "principal": 5000000,
+      "bookedRate": 12,
+      "depositPeriod": 12,
+      "depositPeriodType": "MONTHS",
+      "startDate": null,
+      "maturityDate": null,
+      "maturityInstruction": "HOLD",
+      "maturityTargetAccountId": null,
+      "interestAccrued": 0,
+      "interestAccruedThrough": null,
+      "renewalCount": 0,
+      "closedOn": null,
+      "paidRate": null
+    }
+  },
+  "meta": {},
+  "errors": []
+}

@@ -14,6 +14,7 @@ import com.cba.loan.RepaymentScheduleEngine;
 import com.cba.audit.AuditLogService;
 import com.cba.product.LoanProduct;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -202,6 +203,8 @@ class ChargeServiceTest {
             loan.setStatus(LoanStatus.ACTIVE);
 
             chargeDef.setChargeTimeType(ChargeDefinition.ChargeTimeType.SPECIFIED_DUE_DATE);
+            // L.3: paying, waiving or deleting a charge locks its loan first.
+            lenient().when(entityManager.find(Loan.class, loanId, LockModeType.PESSIMISTIC_WRITE)).thenReturn(loan);
 
             loanCharge = new LoanCharge();
             loanCharge.setId(loanChargeId);
@@ -216,7 +219,7 @@ class ChargeServiceTest {
         }
 
         private LoanCharge add(BigDecimal amount, LocalDate dueDate) {
-            when(entityManager.find(Loan.class, loanId)).thenReturn(loan);
+            when(entityManager.find(Loan.class, loanId, LockModeType.PESSIMISTIC_WRITE)).thenReturn(loan);
             when(chargeRepository.findById(chargeDefId)).thenReturn(Optional.of(chargeDef));
             return chargeService.addLoanCharge(loanId, new ChargeService.AddChargeRequest(chargeDefId, amount, dueDate));
         }
@@ -342,7 +345,7 @@ class ChargeServiceTest {
         @Test
         @DisplayName("addLoanCharge throws when loan not found")
         void addLoanCharge_loanNotFound_throws() {
-            when(entityManager.find(Loan.class, loanId)).thenReturn(null);
+            when(entityManager.find(Loan.class, loanId, LockModeType.PESSIMISTIC_WRITE)).thenReturn(null);
 
             ChargeService.AddChargeRequest req = new ChargeService.AddChargeRequest(chargeDefId, FIFTY, BankTime.today());
             assertThatThrownBy(() -> chargeService.addLoanCharge(loanId, req))
@@ -465,6 +468,7 @@ class ChargeServiceTest {
         @DisplayName("payLoanCharge throws when charge not found for loan")
         void payLoanCharge_notFound_throws() {
             UUID wrongLoanId = UUID.randomUUID();
+            when(entityManager.find(Loan.class, wrongLoanId, LockModeType.PESSIMISTIC_WRITE)).thenReturn(new Loan());
             when(loanChargeRepository.findById(loanChargeId)).thenReturn(Optional.of(loanCharge));
 
             assertThatThrownBy(() -> chargeService.payLoanCharge(wrongLoanId, loanChargeId, null))

@@ -7817,6 +7817,9 @@ components:
           type: "number"
         totalPaid:
           type: "number"
+        version:
+          format: "int64"
+          type: "integer"
       type: "object"
     LoanRescheduleRequest:
       properties:

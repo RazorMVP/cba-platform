@@ -21,6 +21,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.EnumSet;
@@ -153,7 +154,8 @@ public class ChargeService {
      */
     @Transactional
     public LoanCharge addLoanCharge(UUID loanId, AddChargeRequest req) {
-        Loan loan = entityManager.find(Loan.class, loanId);
+        // L.3: the loan row-locked first, like every path that moves money on a loan.
+        Loan loan = entityManager.find(Loan.class, loanId, LockModeType.PESSIMISTIC_WRITE);
         if (loan == null) throw CbaException.notFound("Loan", loanId.toString());
         if (!OPEN_LOAN.contains(loan.getStatus()) && !PRE_DISBURSEMENT.contains(loan.getStatus())) {
             throw CbaException.badRequest("LOAN_NOT_OPEN", "Charges cannot be added to a " + loan.getStatus() + " loan");
@@ -349,7 +351,11 @@ public class ChargeService {
         loanChargeRepository.delete(lc);
     }
 
+    /** The loan's charge — its loan row-locked first (L.3): paying, waiving or deleting a charge moves money on the loan. */
     private LoanCharge findLoanCharge(UUID loanId, UUID chargeId) {
+        if (entityManager.find(Loan.class, loanId, LockModeType.PESSIMISTIC_WRITE) == null) {
+            throw CbaException.notFound("Loan", loanId.toString());
+        }
         return loanChargeRepository.findById(chargeId)
             .filter(c -> c.getLoan().getId().equals(loanId))
             .orElseThrow(() -> CbaException.notFound("LoanCharge", chargeId.toString()));

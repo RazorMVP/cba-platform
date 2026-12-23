@@ -199,7 +199,7 @@ class LoanImpairmentServiceTest {
     @DisplayName("the nightly measurement skips loans that aren't open")
     void measure_skipsClosedLoans() {
         loan.setStatus(LoanStatus.WRITTEN_OFF);
-        when(loanRepository.findById(loan.getId())).thenReturn(java.util.Optional.of(loan));
+        when(loanRepository.findByIdForUpdate(loan.getId())).thenReturn(java.util.Optional.of(loan));
 
         service.measure(loan.getId(), TODAY);
 

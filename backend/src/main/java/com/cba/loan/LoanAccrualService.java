@@ -46,7 +46,8 @@ public class LoanAccrualService {
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void runCloseOfBusiness(UUID loanId, LocalDate date) {
-        Loan loan = loanRepository.findById(loanId).orElseThrow(() -> CbaException.notFound("Loan", loanId));
+        // L.3: row-locked, like every writer of a loan's schedule (a repayment at 23:55 waits, never overwrites).
+        Loan loan = loanRepository.findByIdForUpdate(loanId).orElseThrow(() -> CbaException.notFound("Loan", loanId));
         if (loan.getStatus() != LoanStatus.ACTIVE && loan.getStatus() != LoanStatus.IN_ARREARS) return;
         bringCurrent(loan, date);
         loanRepository.save(loan);

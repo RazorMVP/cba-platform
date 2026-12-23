@@ -114,7 +114,7 @@ public class LoanService {
 
     @Transactional
     public LoanResponse approveLoan(UUID id, String approvedBy) {
-        Loan loan = findById(id);
+        Loan loan = lockedLoan(id);
 
         if (loan.getStatus() != LoanStatus.SUBMITTED && loan.getStatus() != LoanStatus.UNDER_REVIEW) {
             throw CbaException.badRequest("INVALID_LOAN_STATE",
@@ -137,7 +137,7 @@ public class LoanService {
 
     @Transactional
     public LoanResponse disburseLoan(UUID id) {
-        Loan loan = findById(id);
+        Loan loan = lockedLoan(id);
 
         if (loan.getStatus() != LoanStatus.APPROVED) {
             throw CbaException.badRequest("INVALID_LOAN_STATE", "Loan must be APPROVED before disbursement");
@@ -235,7 +235,7 @@ public class LoanService {
 
     @Transactional
     public LoanRepaymentResponse makeRepayment(UUID loanId, LoanRepaymentRequest request) {
-        Loan loan = findById(loanId);
+        Loan loan = lockedLoan(loanId);
         requireWholeMinorUnits(request.amount(), loan.getProduct().getCurrencyCode(), "Repayment");
 
         if (loan.getStatus() == LoanStatus.WRITTEN_OFF) {
@@ -270,7 +270,7 @@ public class LoanService {
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
     public String repayFromSheet(UUID loanId, BigDecimal amount, LoanPaymentSource source, LocalDate date,
                                  String description) {
-        Loan loan = findById(loanId);
+        Loan loan = lockedLoan(loanId);
         requireOpen(loan, "be repaid from a collection sheet");
         return repay(loan, amount, source, paymentDate(loan, date), description).journalTransactionId();
     }
@@ -431,7 +431,7 @@ public class LoanService {
 
     @Transactional
     public LoanResponse rejectLoan(UUID loanId, String reason) {
-        Loan loan = findById(loanId);
+        Loan loan = lockedLoan(loanId);
         if (loan.getStatus() != LoanStatus.SUBMITTED && loan.getStatus() != LoanStatus.UNDER_REVIEW
                 && loan.getStatus() != LoanStatus.APPROVED) {
             throw CbaException.badRequest("INVALID_LOAN_STATE",
@@ -455,7 +455,7 @@ public class LoanService {
      */
     @Transactional
     public LoanResponse writeOffLoan(UUID loanId, WriteOffRequest request) {
-        Loan loan = findById(loanId);
+        Loan loan = lockedLoan(loanId);
         requireOpen(loan, "be written off");
         if (request.approvalReference() == null || request.approvalReference().isBlank()) {
             throw CbaException.badRequest("WRITE_OFF_APPROVAL_REQUIRED",
@@ -536,7 +536,7 @@ public class LoanService {
      */
     @Transactional
     public LoanResponse undoWriteOff(UUID loanId) {
-        Loan loan = findById(loanId);
+        Loan loan = lockedLoan(loanId);
 
         if (loan.getStatus() != LoanStatus.WRITTEN_OFF) {
             throw CbaException.badRequest("INVALID_LOAN_STATE", "Only WRITTEN_OFF loans can be un-written-off");
@@ -594,7 +594,7 @@ public class LoanService {
      */
     @Transactional
     public LoanResponse waiveInterest(UUID loanId, WaiveInterestRequest request) {
-        Loan loan = findById(loanId);
+        Loan loan = lockedLoan(loanId);
         requireOpen(loan, "have interest waived");
         LocalDate date = eventDate(loan, request.waiveDate(), "Waiver");
         if (loan.getInterestAccruedThrough() != null && date.isBefore(loan.getInterestAccruedThrough())) {
@@ -676,7 +676,7 @@ public class LoanService {
 
     @Transactional
     public LoanResponse forecloseLoan(UUID loanId, ForecloseRequest request) {
-        Loan loan = findById(loanId);
+        Loan loan = lockedLoan(loanId);
 
         requireOpen(loan, "be foreclosed");
         LocalDate date = paymentDate(loan, request.foreclosureDate());
@@ -908,6 +908,16 @@ public class LoanService {
     private Loan findById(UUID id) {
         return loanRepository.findById(id)
             .orElseThrow(() -> CbaException.notFound("Loan", id));
+    }
+
+    /**
+     * L.3: the loan, row-locked ({@code SELECT … FOR UPDATE}) for the rest of the transaction. Every path that moves
+     * money on a loan or writes its schedule starts here, so writers on one loan run one at a time — a repayment that
+     * pays only interest changes no {@code loans} column, so the loan's own version can't see a second one. Order:
+     * the loan, then any account ({@code AccountService} locks it inside the posting).
+     */
+    private Loan lockedLoan(UUID loanId) {
+        return loanRepository.findByIdForUpdate(loanId).orElseThrow(() -> CbaException.notFound("Loan", loanId.toString()));
     }
 
     LoanResponse toResponse(Loan l) {

@@ -117,6 +117,13 @@ $color-input-border: #e5e7eb; // form input border
 $color-table-header-bg: #f9fafb; // data table header row
 $color-button-secondary-bg: #f1f5f9; // secondary button fill
 $color-button-warning-bg: #d97706; // warning button fill (freeze, withdraw, place hold) — white text on it is 3.2:1 in v1
+$color-fx-text: #6d28d9; // foreign-exchange marks: FX chip, rate hints, the FX card icon — 7:1 on white
+$color-fx-bg: #f5f3ff; // foreign-exchange hint and panel background
+$color-fx-bg-strong: #ede9fe; // FX chip background
+$color-fx-border: #a78bfa; // FX card top border
+$color-notice-bg: #fff8e1; // an action notice (e.g. external payment sent, awaiting settlement) — background
+$color-notice-border: #f5d27a; // notice border
+$color-notice-text: #5c4400; // notice text — 9:1 on its background
 $color-band-pending: #1e3a5f; // loan detail status band, submitted or under review — white text 11:1
 $color-band-approved: #14532d; // loan detail status band, approved — white text 9.6:1
 $color-band-foreclosed: #4c1d95; // loan detail status band, foreclosed — white text 11:1

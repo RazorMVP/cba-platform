@@ -1,0 +1,28 @@
+{
+  "data": {
+    "id": "9b000000-0000-4000-8000-000000000002",
+    "referenceNumber": "EXT-000000027",
+    "paymentType": "EXTERNAL_PAYMENT",
+    "sourceAccountId": "a1000000-0000-4000-8000-000000000004",
+    "sourceAccountNumber": "0123456811",
+    "destinationAccountId": null,
+    "destinationAccountNumber": null,
+    "amount": 2500,
+    "currencyCode": "USD",
+    "description": "Supplier invoice",
+    "status": "PROCESSING",
+    "createdAt": "2026-12-15T08:40:00+01:00",
+    "crossCurrency": false,
+    "externalNetwork": "SWIFT",
+    "beneficiaryName": "Example Components Ltd",
+    "beneficiaryIban": "GB29NWBK60161331926819",
+    "beneficiaryBic": "NWBKGB2L",
+    "beneficiaryBankName": "Example Bank plc",
+    "beneficiaryCountryCode": "GBR",
+    "externalReference": "INV-55120",
+    "chargeType": "SHA",
+    "submitOutcome": "UNKNOWN"
+  },
+  "meta": {},
+  "errors": []
+}

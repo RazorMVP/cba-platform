@@ -57,6 +57,39 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 162) — 2026-12-23
+**Restyle 3b-3 — payments list and payment detail skinned; every money write pinned byte for byte.** User: "go 3b-3". Plan `docs/plans/2026-12-23-restyle-wave-3b-money-screens.md` (third of four PRs; skin only, phase 3 rule 2).
+
+#### What changed
+- **Commit A (unchanged screens):** NEW `web/e2e/visual/money-payments.spec.ts`. Exact request bodies: New Transfer (`{sourceAccountId, destinationAccountId, amount, description}`, and without the description), Standing Order (`{…, frequency: "MONTHLY", startDate}`, and `{…, endDate, description}` with a QUARTERLY schedule), Send Abroad (`{sourceAccountId, amount, currencyCode: "USD", network, beneficiaryName, chargeType}` — the currency is the source account's — and with every optional field), Reverse (`{reason}`, trimmed), Mark settled / Mark returned (`{outcome, reason}`). Payment detail joins the visual suite: routes `payment-detail` (a completed NGN → USD transfer, FX card) and `payment-detail-external` (SWIFT, awaiting settlement, submit outcome unknown); a page of three payments for 0123456781. Screenshots (v1 + v2): the list with an account chosen, New Transfer on its confirm step (FX notice), the Reverse dialog. **Whole suite 408 passed on this commit**; the other 2 were the new routes' v1 accessibility checks, then recorded (additions only — the v1 muted-grey and badge findings phase 4 handles; v2 none).
+- **The account pickers debounce on `Date.now()`**, which `openScreen` freezes: each search moves the frozen clock one second further than the last (`pickAccount` in the spec).
+- **Commit B1:** codemod, 73 colours, `--check` same v1 colours. **B2:** the other 30. NEW role tokens at today's values: `color-fx-text` / `-bg` / `-bg-strong` / `-border` (FX chip, rate hints, Cross-Currency card) and `color-notice-bg` / `-border` / `-text` (the "sent, awaiting settlement" notice and settlement banner). Contrast (v1 too): amber warning text and modal icon `#d97706` (3.2:1) → amber-800, the processing edge to match, credit amounts success-700. Same pixels: card / dialog shadows, spinner, the FX icon's inline colour. Rule 6: account-number and muted cells muted, the Amount header right-aligned.
+
+#### Not changed
+- Amounts keep `number:'1.2-2'` + the currency code (3b-D4 waits for the `money` pipe to use the currency's digits).
+- The modals stay hand-written; the payments list keeps its own paging (structure, after cut-over).
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `web/e2e/visual/money-payments.spec.ts` | NEW — request tests + 3 screenshots |
+| `web/e2e/fixtures/api/backend/api/v1/payments/9b000000-…-000000000001.json`, `…-000000000002.json`, `payments/accounts/a1000000-…-000000000001.json` | NEW — two payments and an account's payments page |
+| `web/e2e/visual/routes.ts` | NEW routes `payment-detail`, `payment-detail-external` |
+| `web/src/app/features/operations/payments/payments-list.{scss,html}`, `payment-detail/payment-detail.{scss,html}` | colours → tokens, rule-6 rows |
+| `web/design-tokens/color.tokens.json`, `src/assets/styles/_tokens.scss` | 7 role tokens |
+| `web/design-tokens/colour-baseline.json` | 1,492 → 1,389 |
+| `web/e2e/visual/__screenshots__/…` | NEW payment screenshots; payment screens regenerated |
+| `web/e2e/visual/a11y-known*.json` | entries for the two new routes |
+| `docs/plans/2026-12-23-restyle-wave-3b-money-screens.md`, `README.md`, `2026-12-16-restyle-phase-3-screens.md` | 3b-2 merged; 3b-3 as built |
+| `CLAUDE.md` | web Last-commit row; Payments list / Payment detail component-map rows |
+
+API surface unchanged — verified via gate grep; no api-reference/postman edits owed.
+
+#### Build Verification
+- Request tests: green on commit A and after B2, v1 and v2 (10/10, no edit between).
+- `ng test` 1466/1466; lint 7 errors (main's); `npm run build` initial 488.97 kB; `tokens:check` (ratchet 1,389, none added); `check:change-detection` 102 Eager; `test:scripts` 14/14.
+- Visual suite (Docker, amd64): 408 + 2 recorded on A; 410/410 after B2; payment baselines rewritten with `--update-snapshots=all`.
+
 ### Session 125 (cont. 161) — 2026-12-23
 **Restyle 3b-2 — loan detail skinned; every money write pinned byte for byte; the screenshot harness keeps the app's width.** User: "go 3b-2". Plan `docs/plans/2026-12-23-restyle-wave-3b-money-screens.md` (second of four PRs; skin only, phase 3 rule 2).
 

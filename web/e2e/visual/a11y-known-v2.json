@@ -76,6 +76,8 @@
   "loan-products": [],
   "loans-list": [],
   "open-banking-consents": [],
+  "payment-detail": [],
+  "payment-detail-external": [],
   "payments-list": [],
   "reports-cob": [],
   "reports-list": [

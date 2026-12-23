@@ -1,0 +1,25 @@
+{
+  "data": {
+    "id": "9b000000-0000-4000-8000-000000000001",
+    "referenceNumber": "PAY-000000418",
+    "paymentType": "INTERNAL_TRANSFER",
+    "sourceAccountId": "a1000000-0000-4000-8000-000000000001",
+    "sourceAccountNumber": "0123456781",
+    "destinationAccountId": "a1000000-0000-4000-8000-000000000004",
+    "destinationAccountNumber": "0123456811",
+    "amount": 1550000,
+    "currencyCode": "NGN",
+    "description": "School fees \u2014 Spring term",
+    "status": "COMPLETED",
+    "executedDate": "2026-12-14T11:20:00+01:00",
+    "createdAt": "2026-12-14T11:20:00+01:00",
+    "crossCurrency": true,
+    "sourceCurrency": "NGN",
+    "sourceAmount": 1550000,
+    "destinationCurrency": "USD",
+    "destinationAmount": 1000,
+    "exchangeRateUsed": 0.00064516
+  },
+  "meta": {},
+  "errors": []
+}

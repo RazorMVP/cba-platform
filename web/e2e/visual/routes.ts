@@ -25,6 +25,8 @@ export const VISUAL_ROUTES: VisualRoute[] = [
   { name: 'account-new', path: '/operations/accounts/new' }, // deposit open items R
   // (b) money flows — skin only during the restyle
   { name: 'payments-list', path: '/operations/payments' },
+  { name: 'payment-detail', path: '/operations/payments/9b000000-0000-4000-8000-000000000001' }, // 3b-3: completed, cross-currency
+  { name: 'payment-detail-external', path: '/operations/payments/9b000000-0000-4000-8000-000000000002' }, // 3b-3: SWIFT, awaiting settlement
   { name: 'teller-list', path: '/operations/teller' },
   { name: 'cards-terminal', path: '/cards/terminal' },
   // products

@@ -57,6 +57,35 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 157) — 2026-12-23
+**The 17 open Dependabot alerts on main are cleared (7 high, 10 moderate) — docs-site, partner-docs and partner-portal lockfiles.** User: "2. then 17 Dependabot alerts on main (7 high, 10 moderate)". All npm; none in a shipped bundle except axios.
+
+| Alert | Where | Fix |
+|-------|-------|-----|
+| `domutils` ≤ 4.0.2 — 2 high (GHSA-42h4-gpjh-8xhf, GHSA-67qx-9g9r-35qr), 4 moderate (GHSA-5pwf-qwq7-cwxj, -f3vc-4w2g-4762, -pvqx-4ghw-x6gp, -qx47-vpjg-465w) | docs-site, partner-docs (×6 each) | override `^4.1.0` → 4.1.2 |
+| `parse5` < 8.1.1 — high (GHSA-wp8c-jm64-5g84) | docs-site, partner-docs | override `^8.1.1`; `hast-util-raw` 9.1.0 → 9.2.2 (in range, written for parse5 8) |
+| `postcss-selector-parser` < 7.1.8 — moderate (GHSA-67xj-gfww-g738) | docs-site, partner-docs | existing override floor `^7.1.6` → `^7.1.8` (7.2.1) |
+| `axios` < 1.21.0 — high (GHSA-6746-99mh-37fc) | partner-portal | 1.20.0 → 1.23.0, floor `^1.23.0`; also `parse5` 8.0.1 → 8.1.1 in range (dev, jsdom) |
+
+#### Why overrides, and what they cost
+- Every fix in the docs sites is a **major** jump of a package Docusaurus pulls in indirectly, and every parent pins the old major — cheerio 1.0.0-rc.12 (even cheerio 1.2.0, the latest, asks `domutils ^3` / `parse5 ^7`), cheerio-select 2.1.0 (no newer release), css-select 5, htmlparser2 8. No parent bump fixes it; overrides are the only route (as for `css-what` 8 in cont. 76).
+- **domutils 4 and parse5 8 are ESM-only** (their only other breaking changes: domutils 4 removed its deprecated domhandler re-exports — `isTag`, `isText`, `hasChildren`… — and `findOneChild`). Older packages load them with `require()`, which works on Node ≥ 22.12 — the floor both sites already declare (`engines`, both Dockerfiles `node:22-alpine`, CI `'22'`).
+- **css-select 4/5 call `adapter.isTag`**, and their default adapter is domutils. Callers checked: svgo passes its own adapter (safe); renderkid (pretty-error, formats build errors) uses the default → given **css-select 7 + htmlparser2 12** by a nested override (`"renderkid": {…}`) — it only calls `CSSSelect.compile`/`is` and `htmlparser.Parser`/`DomHandler`, all still there; checked: `new PrettyError().render(err)` works. **cheerio-select 2.1.0 calls `DomUtils.isTag` directly** and throws `adapter.isTag is not a function` — it runs only in the blog plugin's feed, and **both sites have `blog: false`** (now commented in `docusaurus.config.ts`: turning the blog on fails the build loudly until cheerio moves). The vulnerable code only ever parsed our own markdown at build time; the point of the change is clearing the alerts without leaving a vulnerable copy in the lockfile.
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `docs-site/package.json`, `partner-docs/package.json` | overrides: `domutils ^4.1.0`, `parse5 ^8.1.1`, `renderkid: {css-select ^7.0.0, htmlparser2 ^12.0.0}`, `postcss-selector-parser ^7.1.8` |
+| `docs-site/package-lock.json`, `partner-docs/package-lock.json` | domutils 3.2.2 → 4.1.2 (renderkid's nested 2.8.0 gone), parse5 7.3.0 → 8.1.1, postcss-selector-parser 7.1.6 → 7.2.1 (`cssesc` no longer needed), hast-util-raw 9.1.0 → 9.2.2, renderkid's css-select 4.3.0 → 7.0.0 / htmlparser2 6.1.0 → 12.0.0 / domhandler 4 → 6 |
+| `docs-site/docusaurus.config.ts`, `partner-docs/docusaurus.config.ts` | comment above `blog: false` |
+| `partner-portal/package.json`, `package-lock.json` | axios `^1.23.0` (1.20.0 → 1.23.0, `proxy-from-env` no longer needed), parse5 8.0.1 → 8.1.1, entities 8 → 9 |
+| `CLAUDE.md` | Partner Docs (Docusaurus row + last commit), Partner Portal last commit |
+
+#### Build Verification
+- **docs-site / partner-docs:** `npm ci` clean; `npm audit` 0; `docusaurus build` with no warnings; output compared with a build of main's lockfile — **same file sets (62 / 48), CSS byte-identical, HTML and JS identical once bundle hashes are normalised**.
+- **partner-portal:** `npm ci` clean; 81/81 tests; `npm run build`; lint unchanged (0 errors, 13 warnings); `npm audit` 0.
+- API surface unchanged — verified via gate grep; no api-reference/postman edits owed.
+
 ### Session 125 (cont. 156) — 2026-12-23
 **L.3: one writer at a time on a loan — the loan row is locked on every money path, and the schedule rows are versioned.** User: "1. go fix the Loan @Version" (then 2. the Dependabot alerts, 3. configurable CBN fee caps); plan `docs/plans/2026-12-23-l3-loan-row-lock.md`, every recommendation accepted (L3-1a, L3-2a).
 

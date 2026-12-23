@@ -1019,10 +1019,13 @@ class LoanServiceTest {
             loanService.forecloseLoan(loanId, new ForecloseRequest(BankTime.today(), "early settlement"));
 
             verify(loanGlPosting).postRepayment(eq(activeLoan), any(),
-                    // Interest: 100.00 overdue + 5 of 30 days of the current period's 50.00 (earned, accrued).
-                    eq(new LoanGlPosting.Allocation(new BigDecimal("1700.00"), new BigDecimal("108.3333"),
+                    // Interest: 100.00 overdue + 5 of 30 days of the current period's 50.00 (8.3333 earned, accrued);
+                    // the payoff is whole (L.2), so 108.3333 is collected as 108.33.
+                    eq(new LoanGlPosting.Allocation(new BigDecimal("1700.00"), new BigDecimal("108.33"),
                             new BigDecimal("20.00"))),
                     eq(BankTime.today()), eq("FCLS"), anyString());
+            // The 0.0033 accrued above what is collected is taken back from income (IFRS 9 §3.2.12).
+            verify(loanGlPosting).postAccrualCorrection(activeLoan, new BigDecimal("0.0033"), false, BankTime.today());
             verify(loanAccrualService).accrueThrough(activeLoan, BankTime.today());
             verify(loanAccrualService).closeOut(activeLoan, BankTime.today());
             verify(loanImpairmentService).release(activeLoan, BankTime.today());

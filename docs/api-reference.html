@@ -1546,6 +1546,7 @@ Where:
     <pre>{ "loanId": "...", "loanAccountNumber": "001-LN-0001234", "date": "2026-06-01", "currencyCode": "USD",
   "principal": 1050.00, "interest": 12.50, "fees": 0.00, "charges": 25.00, "total": 1087.50 }</pre>
     <p>Outstanding principal + interest and scheduled fees on instalments due by <code>date</code> + recognised unpaid charges. Interest on instalments not yet due has not been earned and is not charged.</p>
+    <p><strong>Whole minor units (L.2):</strong> <code>total</code> is a whole kobo/cent of the loan's currency — rounded half-to-even, the difference carried by <code>interest</code> (the interest earned so far in the current period is accrued to 4 decimal places), so principal, fees and charges are collected exactly. <code>POST …/foreclose</code> collects this total: interest accrued above what is collected is taken back (journal <code>RNDA-…</code>, from suspense for a non-performing loan); interest collected above it is income on settlement.</p>
   </div>
 </details>
 
@@ -1939,7 +1940,7 @@ X-Gateway-Signature: sha256=&lt;hex(HMAC-SHA256(secret, timestamp + "." + rawBod
         <tr><td><code>graceOnArrearsAgeing</code></td><td>integer</td><td></td><td>Days before arrears classification triggers</td></tr>
         <tr><td><code>inArrearsTolerance</code></td><td>decimal</td><td></td><td>Amount tolerance before arrears flag</td></tr>
         <tr><td colspan="4" style="background:#f8f9fa;font-weight:600">Fees</td></tr>
-        <tr><td><code>originationFee</code></td><td>decimal</td><td></td><td>One-time upfront fee (default 0)</td></tr>
+        <tr><td><code>originationFee</code></td><td>decimal</td><td></td><td>One-time upfront fee (default 0), deducted from the proceeds; a whole minor unit of the product's currency (<code>400 INVALID_AMOUNT</code>, L.2 — so is <code>latePaymentFee</code>)</td></tr>
         <tr><td><code>latePaymentFee</code></td><td>decimal</td><td></td><td>Per-occurrence late payment fee (default 0)</td></tr>
         <tr><td colspan="4" style="background:#f8f9fa;font-weight:600">Attribute Overrides</td></tr>
         <tr><td><code>allowAttributeOverrides.amortizationType</code></td><td>boolean</td><td></td><td>Loan officer may override amortization type (default true)</td></tr>
@@ -2804,17 +2805,17 @@ difference = actual_cash - closing_balance</pre>
 <table>
 <tr><th>Method</th><th>Path</th><th>Description</th><th>Role</th></tr>
 <tr><td>GET</td><td>/api/v1/charges</td><td>List charge definitions</td><td>Authenticated</td></tr>
-<tr><td>POST</td><td>/api/v1/charges</td><td>Create charge definition</td><td>ADMIN</td></tr>
+<tr><td>POST</td><td>/api/v1/charges</td><td>Create charge definition. <code>amount</code> is money for <code>FLAT</code> (a whole minor unit of <code>currencyCode</code>, else <code>400 INVALID_AMOUNT</code>, on update too) and the percentage for the <code>PERCENT_OF_*</code> types (e.g. <code>2.5</code> = 2.5 %)</td><td>ADMIN</td></tr>
 <tr><td>GET</td><td>/api/v1/charges/{id}</td><td>Get charge definition</td><td>Authenticated</td></tr>
 <tr><td>PUT</td><td>/api/v1/charges/{id}</td><td>Update charge definition</td><td>ADMIN</td></tr>
 <tr><td>DELETE</td><td>/api/v1/charges/{id}</td><td>Delete charge definition</td><td>ADMIN</td></tr>
 <tr><td>GET</td><td>/api/v1/loans/{loanId}/charges</td><td>List loan charges</td><td>Authenticated</td></tr>
-<tr><td>POST</td><td>/api/v1/loans/{loanId}/charges</td><td>Add charge to loan</td><td>ADMIN, TELLER</td></tr>
+<tr><td>POST</td><td>/api/v1/loans/{loanId}/charges</td><td>Add charge to loan. Body <code>{chargeDefinitionId, amount?, dueDate?}</code>. <code>FLAT</code>: <code>amount</code> (default the definition's), a whole minor unit of the loan's currency (<code>400 INVALID_AMOUNT</code>). <strong>Percentage charges are calculated (L.2)</strong>: the definition's percentage of the loan amount (approved, else applied for), of the contract's scheduled interest (projected before disbursement) or of both, rounded half-to-even; sending <code>amount</code> → <code>400 CHARGE_AMOUNT_CALCULATED</code>. A <code>DISBURSEMENT</code> charge is deducted from the proceeds</td><td>ADMIN, TELLER</td></tr>
 <tr><td>POST</td><td>/api/v1/loans/{loanId}/charges/{id}/pay</td><td>Pay the outstanding amount. Optional body <code>{paymentMethod: ACCOUNT|CASH, sourceAccountId?, tellerSessionId?}</code>; no body = the linked account. DR source / CR fees receivable. <code>400 CHARGE_NOT_DUE</code> before a fee's due date, <code>400 CHARGE_SETTLED</code></td><td>ADMIN, TELLER</td></tr>
 <tr><td>POST</td><td>/api/v1/loans/{loanId}/charges/{id}/waive</td><td>Waive the outstanding amount; reverses income already recognised (DR income / CR fees receivable)</td><td>ADMIN, TELLER</td></tr>
 <tr><td>DELETE</td><td>/api/v1/loans/{loanId}/charges/{id}</td><td>Delete a charge with nothing posted; <code>400 CHARGE_HAS_POSTINGS</code> otherwise (waive it)</td><td>ADMIN</td></tr>
 <tr><td>GET</td><td>/api/v1/clients/{customerId}/charges</td><td>List client charges</td><td>Authenticated</td></tr>
-<tr><td>POST</td><td>/api/v1/clients/{customerId}/charges</td><td>Add charge to client</td><td>ADMIN, TELLER</td></tr>
+<tr><td>POST</td><td>/api/v1/clients/{customerId}/charges</td><td>Add charge to client. <code>amount</code> (default a FLAT definition's) must be a whole minor unit of the definition's currency (<code>400 INVALID_AMOUNT</code>; none → <code>400 CHARGE_AMOUNT_REQUIRED</code>)</td><td>ADMIN, TELLER</td></tr>
 <tr><td>POST</td><td>/api/v1/clients/{customerId}/charges/{id}/waive</td><td>Waive client charge</td><td>ADMIN, TELLER</td></tr>
 </table>
 <p><strong>Loan charges and the GL.</strong> Adding a charge to an <code>ACTIVE</code>/<code>IN_ARREARS</code> loan recognises it as income at once when it is a penalty, or a fee with no due date or one already due: DR fees receivable (1103) / CR its income account (<code>incomeRecognizedOn</code> is set). A fee due later is recorded but not yet income, and cannot be paid before its due date. Rules: the charge must be in the loan's currency (<code>400 CHARGE_CURRENCY_MISMATCH</code>); <code>DISBURSEMENT</code> charges may be added only before disbursement (<code>400 ORIGINATION_FEE_AFTER_DISBURSEMENT</code>): they are deducted from the proceeds and spread through the effective interest rate (IFRS 9 B5.4.2); a penalty on a non-performing loan is held in suspense, not income, and is released when paid; <code>amount</code> may be omitted for a FLAT charge. The income account is the charge definition's <code>incomeAccountId</code> (create/update body; must be an enabled INCOME detail account, else <code>400 INVALID_INCOME_ACCOUNT</code>), then the loan product's fee or penalty income link, then <code>INCOME_FEES</code> (4002) / <code>INCOME_PENALTIES</code> (4004).</p>
@@ -3939,7 +3940,7 @@ V59 seeds placeholders: stage 1 0–30 days 2%, stage 2 31–90 20%, stage 3 91+
 <tr><td>PUT</td><td>/api/v1/loans/{id}/approve</td><td>Approve loan</td><td>ADMIN</td></tr>
 <tr><td>PUT</td><td>/api/v1/loans/{id}/disburse</td><td>Disburse loan (DR 1100 / CR 2001)</td><td>ADMIN, TELLER</td></tr>
 <tr><td>PUT</td><td>/api/v1/loans/{id}/reject</td><td>Reject loan application</td><td>ADMIN, TELLER</td></tr>
-<tr><td>GET</td><td>/api/v1/loans/{id}/foreclosure-quote</td><td>Amount to settle the loan on a date</td><td>ADMIN, TELLER</td></tr>
+<tr><td>GET</td><td>/api/v1/loans/{id}/foreclosure-quote</td><td>Amount to settle the loan on a date — a whole minor unit (L.2)</td><td>ADMIN, TELLER</td></tr>
 <tr><td>POST</td><td>/api/v1/loans/{id}?command=reject</td><td>Reject loan</td><td>ADMIN</td></tr>
 <tr><td>POST</td><td>/api/v1/loans/{id}?command=withdrawnByApplicant</td><td>Withdraw loan</td><td>ADMIN</td></tr>
 <tr><td>POST</td><td>/api/v1/loans/{id}/write-off</td><td>Write off a stage 3 loan against its allowance (board approval reference required)</td><td>ADMIN</td></tr>
@@ -3955,7 +3956,7 @@ V59 seeds placeholders: stage 1 0–30 days 2%, stage 2 31–90 20%, stage 3 91+
 <tr><td>PUT</td><td>/api/v1/charges/{id}</td><td>Update charge</td><td>ADMIN</td></tr>
 <tr><td>DELETE</td><td>/api/v1/charges/{id}</td><td>Delete charge</td><td>ADMIN</td></tr>
 <tr><td>GET</td><td>/api/v1/loans/{id}/charges</td><td>List loan charges</td><td>ADMIN, TELLER</td></tr>
-<tr><td>POST</td><td>/api/v1/loans/{id}/charges</td><td>Add loan charge</td><td>ADMIN</td></tr>
+<tr><td>POST</td><td>/api/v1/loans/{id}/charges</td><td>Add loan charge (percentage charges calculated, L.2; whole minor units)</td><td>ADMIN</td></tr>
 <tr><td>POST</td><td>/api/v1/loans/{id}/charges/{cId}/pay</td><td>Pay charge (linked account or teller cash; posts to GL)</td><td>ADMIN, TELLER</td></tr>
 <tr><td>DELETE</td><td>/api/v1/loans/{id}/charges/{cId}</td><td>Remove charge</td><td>ADMIN</td></tr>
 <!-- Loan Guarantors & Collateral -->

@@ -122,4 +122,18 @@ public class RepaymentScheduleEngine {
     public static boolean isWhole(BigDecimal amount, int digits) {
         return amount.stripTrailingZeros().scale() <= digits;
     }
+
+    /**
+     * L.1/L.2: money that changes hands is a whole minor unit of its currency (kobo, cents) — a payment, a charge, a
+     * fee, the amount lent. A fraction can't be paid in cash or from an account. {@code 400 INVALID_AMOUNT} otherwise;
+     * a null amount is left to the caller.
+     */
+    public static void requireWhole(BigDecimal amount, String currencyCode, String what) {
+        if (amount == null) return;
+        int digits = minorDigits(currencyCode);
+        if (!isWhole(amount, digits)) {
+            throw CbaException.badRequest("INVALID_AMOUNT", what + " " + amount.stripTrailingZeros().toPlainString()
+                    + " has more decimal places than " + currencyCode + " has (" + digits + ")");
+        }
+    }
 }

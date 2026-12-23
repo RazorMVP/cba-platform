@@ -1,5 +1,6 @@
 package com.cba.product;
 
+import com.cba.loan.RepaymentScheduleEngine;
 import com.cba.accounting.GlAccount;
 import com.cba.accounting.GlAccountRepository;
 import com.cba.audit.AuditLogService;
@@ -53,6 +54,7 @@ public class ProductService {
         validateLoanProductRanges(request);
         LoanProduct product = new LoanProduct();
         applyLoanProductFields(product, request);
+        requireWholeFees(product);
         LoanProduct saved = loanProductRepository.save(product);
         auditLogService.log("LoanProduct", saved.getId().toString(), "CREATE", null, auditOf(saved));
         return LoanProductResponse.from(saved);
@@ -63,9 +65,19 @@ public class ProductService {
         validateLoanProductRanges(request);
         LoanProduct product = findLoanProductById(id);
         applyLoanProductFields(product, request);
+        requireWholeFees(product);
         LoanProduct saved = loanProductRepository.save(product);
         auditLogService.log("LoanProduct", id.toString(), "UPDATE", null, auditOf(saved));
         return LoanProductResponse.from(saved);
+    }
+
+    /**
+     * L.2: the origination fee is deducted from the proceeds and the late payment fee charged to the borrower — money,
+     * so whole minor units of the product's currency ({@code 400 INVALID_AMOUNT}).
+     */
+    private static void requireWholeFees(LoanProduct product) {
+        RepaymentScheduleEngine.requireWhole(product.getOriginationFee(), product.getCurrencyCode(), "Origination fee");
+        RepaymentScheduleEngine.requireWhole(product.getLatePaymentFee(), product.getCurrencyCode(), "Late payment fee");
     }
 
     @Transactional

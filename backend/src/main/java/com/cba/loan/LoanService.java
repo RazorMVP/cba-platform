@@ -37,6 +37,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -381,11 +382,21 @@ public class LoanService {
         return quote(loan, date != null ? date : BankTime.today());
     }
 
+    private ForeclosureQuote quote(Loan loan, LocalDate date) {
+        return payoff(loan, date).quote();
+    }
+
+    /** The quote the borrower pays, and the interest earned to date it was rounded from. */
+    private record Payoff(ForeclosureQuote quote, BigDecimal earnedInterest) {}
+
     /**
      * Interest and scheduled fees due by {@code date}, plus the interest earned so far in
      * the current period (already accrued as income) — but not interest of later days.
+     * The total is a whole minor unit of the loan's currency (L.2): rounded HALF_EVEN, the
+     * difference in interest, so principal, fees and charges are paid exactly. Where that
+     * would leave interest below zero, the total is rounded up instead.
      */
-    private ForeclosureQuote quote(Loan loan, LocalDate date) {
+    private Payoff payoff(Loan loan, LocalDate date) {
         BigDecimal interest = BigDecimal.ZERO, fees = BigDecimal.ZERO;
         LocalDate periodStart = loan.getDisbursementDate();
         for (LoanRepaymentSchedule i : loan.getRepaymentSchedule()) {
@@ -408,8 +419,14 @@ public class LoanService {
                 .map(LoanCharge::getAmountOutstanding)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal principal = loan.getOutstandingBalance();
-        return new ForeclosureQuote(loan.getId(), loan.getLoanAccountNumber(), date, LoanGlPosting.currency(loan),
-                principal, interest, fees, charges, principal.add(interest).add(fees).add(charges));
+        String currency = LoanGlPosting.currency(loan);
+        int digits = RepaymentScheduleEngine.minorDigits(currency);
+        BigDecimal others = principal.add(fees).add(charges);
+        BigDecimal total = RepaymentScheduleEngine.toMinorUnit(others.add(interest), digits);
+        if (total.compareTo(others) < 0) total = others.add(interest).setScale(digits, RoundingMode.CEILING);
+        BigDecimal payable = total.subtract(others);
+        return new Payoff(new ForeclosureQuote(loan.getId(), loan.getLoanAccountNumber(), date, currency,
+                principal, payable, fees, charges, total), interest);
     }
 
     @Transactional
@@ -667,7 +684,29 @@ public class LoanService {
                 request.paymentMethod(), request.sourceAccountId(), request.tellerSessionId());
         // Income up to the foreclosure date first: the quote collects interest earned so far.
         loanAccrualService.accrueThrough(loan, date);
-        ForeclosureQuote q = quote(loan, date);
+        Payoff payoff = payoff(loan, date);
+        ForeclosureQuote q = payoff.quote();
+
+        // L.2: the payoff is a whole minor unit, so the interest collected differs from the
+        // interest receivable by under one unit. The difference is settled on the instalment
+        // it belongs to (the current period's, else the last one open). Collected less: the
+        // accrual above it is taken back now — the difference between carrying amount and
+        // consideration on derecognition goes to P&L (IFRS 9 §3.2.12), from suspense for a
+        // non-performing loan (CBN: never to income), and before closeOut, which releases
+        // whatever suspense is left. Collected more: closeOut books it as interest received
+        // ahead of accrual.
+        BigDecimal roundingDelta = q.interest().subtract(payoff.earnedInterest());
+        LoanRepaymentSchedule roundingTarget = roundingTarget(loan, date);
+        if (roundingDelta.signum() < 0) {
+            BigDecimal shortfall = roundingDelta.negate();
+            loanGlPosting.postAccrualCorrection(loan, shortfall, loan.isNonPerforming(), date);
+            if (loan.isNonPerforming()) {
+                loan.setInterestInSuspense(loan.getInterestInSuspense().subtract(shortfall).max(BigDecimal.ZERO));
+            }
+            if (roundingTarget != null) {
+                roundingTarget.setInterestAccrued(roundingTarget.getInterestAccrued().subtract(shortfall).max(BigDecimal.ZERO));
+            }
+        }
 
         // The borrower pays the quote; it clears the portfolio, the receivables for
         // interest (due and accrued) and fees already due, and recognised charges.
@@ -682,13 +721,15 @@ public class LoanService {
         BigDecimal cancelledInterest = BigDecimal.ZERO;
         for (LoanRepaymentSchedule i : loan.getRepaymentSchedule()) {
             if (i.isSettled()) continue;
+            BigDecimal extra = i == roundingTarget ? roundingDelta.max(BigDecimal.ZERO) : BigDecimal.ZERO;
             if (i.getDueDate().isAfter(date)) {
-                BigDecimal kept = i.getInterestAccrued().max(i.getInterestPaid().add(i.getInterestWaived()));
+                BigDecimal kept = i.getInterestAccrued().max(i.getInterestPaid().add(i.getInterestWaived())).add(extra);
                 cancelledInterest = cancelledInterest.add(i.getInterestDue().subtract(kept).max(BigDecimal.ZERO));
                 i.setInterestDue(kept);
                 i.setInterestPaid(kept.subtract(i.getInterestWaived()));
                 i.setFeesDue(i.getFeesPaid());
             } else {
+                if (i == roundingTarget) i.setInterestDue(i.getInterestDue().add(roundingDelta));
                 i.setInterestPaid(i.getInterestDue().subtract(i.getInterestWaived()));
                 i.setFeesPaid(i.getFeesDue());
             }
@@ -724,6 +765,17 @@ public class LoanService {
                 "cancelledFutureInterest", cancelledInterest, "reasonId", reasonId));
         log.info("Loan foreclosed: {} — paid {}", saved.getLoanAccountNumber(), q.total());
         return toResponse(saved);
+    }
+
+    /** The instalment a payoff's rounding difference belongs to: the current period's, else the last one still open. */
+    private static LoanRepaymentSchedule roundingTarget(Loan loan, LocalDate date) {
+        LoanRepaymentSchedule last = null;
+        for (LoanRepaymentSchedule i : loan.getRepaymentSchedule()) {
+            if (i.isSettled()) continue;
+            if (i.getDueDate().isAfter(date)) return i;
+            last = i;
+        }
+        return last;
     }
 
     /**
@@ -850,12 +902,7 @@ public class LoanService {
      * instalment that can never be settled.
      */
     private static void requireWholeMinorUnits(BigDecimal amount, String currencyCode, String what) {
-        if (amount == null) return;
-        int digits = RepaymentScheduleEngine.minorDigits(currencyCode);
-        if (!RepaymentScheduleEngine.isWhole(amount, digits)) {
-            throw CbaException.badRequest("INVALID_AMOUNT", what + " " + amount.stripTrailingZeros().toPlainString()
-                    + " has more decimal places than " + currencyCode + " has (" + digits + ")");
-        }
+        RepaymentScheduleEngine.requireWhole(amount, currencyCode, what);
     }
 
     private Loan findById(UUID id) {

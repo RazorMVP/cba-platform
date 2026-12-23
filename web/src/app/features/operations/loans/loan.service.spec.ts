@@ -133,6 +133,11 @@ describe('LoanService', () => {
       });
     });
 
+    it('addCharge() sends no amount for a percentage charge — the backend calculates it (L.2)', () => {
+      service.addCharge('l1', 'def2', null).subscribe();
+      expect(api.post).toHaveBeenCalledWith('/loans/l1/charges', { chargeDefinitionId: 'def2', dueDate: null });
+    });
+
     it('payCharge / waiveCharge / deleteCharge route correctly', () => {
       service.payCharge('l1', 'lc1').subscribe();
       expect(api.post).toHaveBeenCalledWith('/loans/l1/charges/lc1/pay', { paymentMethod: 'ACCOUNT' });

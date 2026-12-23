@@ -4890,7 +4890,7 @@
                 }
               ]
             },
-            "description": "Amount to settle the loan on a date: outstanding principal + interest and scheduled fees on instalments due by the date + recognised unpaid charges. Interest on later instalments is not charged. ADMIN, TELLER."
+            "description": "Amount to settle the loan on a date: outstanding principal + interest and scheduled fees on instalments due by the date + recognised unpaid charges. Interest on later instalments is not charged. ADMIN, TELLER. The total is a whole minor unit of the loan's currency (L.2): rounded half-to-even, the difference in `interest`, so principal, fees and charges are collected exactly; foreclosing collects it, taking back interest accrued above it (RNDA)."
           },
           "x-code-samples": [
             {
@@ -10590,7 +10590,7 @@
                 "charges"
               ]
             },
-            "description": "",
+            "description": "Creates a charge definition (ADMIN). `amount` is money for `FLAT` \u2014 a whole minor unit of `currencyCode`, else `400 INVALID_AMOUNT` (on update too) \u2014 and the percentage for `PERCENT_OF_AMOUNT`, `PERCENT_OF_INTEREST` and `PERCENT_OF_AMOUNT_AND_INTEREST` (`2.5` = 2.5 %), applied when the charge is added to a loan (L.2). The field is `chargeCalculation` (this example sent `chargeCalculationType`, which the backend never read).",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -10603,7 +10603,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Loan Processing Fee\",\n  \"currencyCode\": \"USD\",\n  \"amount\": 50.0,\n  \"chargeTimeType\": \"DISBURSEMENT\",\n  \"chargeCalculationType\": \"FLAT\",\n  \"chargeAppliesTo\": \"LOAN\",\n  \"active\": true\n}",
+              "raw": "{\n  \"name\": \"Loan Processing Fee\",\n  \"currencyCode\": \"USD\",\n  \"amount\": 50.00,\n  \"chargeTimeType\": \"DISBURSEMENT\",\n  \"chargeCalculation\": \"FLAT\",\n  \"chargeAppliesTo\": \"LOAN\",\n  \"penalty\": false,\n  \"active\": true\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -10754,7 +10754,7 @@
                 "charges"
               ]
             },
-            "description": "",
+            "description": "Applies a charge definition to a loan. Body `{chargeDefinitionId, amount?, dueDate?}`.\n\n**FLAT**: `amount` (default the definition's) must be a whole minor unit of the loan's currency, else `400 INVALID_AMOUNT`.\n\n**Percentage charges are calculated by the backend (L.2)** \u2014 send no `amount`: the definition's percentage of the loan amount (`PERCENT_OF_AMOUNT`: approved, else applied for), of the contract's scheduled interest (`PERCENT_OF_INTEREST`; projected on the disbursement terms before disbursement) or of both (`PERCENT_OF_AMOUNT_AND_INTEREST`), rounded half-to-even to the minor unit. Sending `amount` \u2192 `400 CHARGE_AMOUNT_CALCULATED`.\n\nA penalty is income when charged, a fee when due; a `DISBURSEMENT` charge is deducted from the proceeds. ADMIN, TELLER.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -10767,7 +10767,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"chargeId\": \"{{chargeId}}\",\n  \"amount\": 50.0,\n  \"dueDate\": \"2026-06-01\"\n}",
+              "raw": "{\n  \"chargeDefinitionId\": \"{{chargeDefinitionId}}\",\n  \"amount\": 50.00,\n  \"dueDate\": \"2026-06-01\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -10775,7 +10775,188 @@
               }
             }
           },
-          "response": []
+          "response": [
+            {
+              "name": "200 \u2014 flat charge",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/loans/{{loanId}}/charges",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "loans",
+                    "{{loanId}}",
+                    "charges"
+                  ]
+                },
+                "description": "Applies a charge definition to a loan. Body `{chargeDefinitionId, amount?, dueDate?}`.\n\n**FLAT**: `amount` (default the definition's) must be a whole minor unit of the loan's currency, else `400 INVALID_AMOUNT`.\n\n**Percentage charges are calculated by the backend (L.2)** \u2014 send no `amount`: the definition's percentage of the loan amount (`PERCENT_OF_AMOUNT`: approved, else applied for), of the contract's scheduled interest (`PERCENT_OF_INTEREST`; projected on the disbursement terms before disbursement) or of both (`PERCENT_OF_AMOUNT_AND_INTEREST`), rounded half-to-even to the minor unit. Sending `amount` \u2192 `400 CHARGE_AMOUNT_CALCULATED`.\n\nA penalty is income when charged, a fee when due; a `DISBURSEMENT` charge is deducted from the proceeds. ADMIN, TELLER.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"chargeDefinitionId\": \"{{chargeDefinitionId}}\",\n  \"amount\": 50.00,\n  \"dueDate\": \"2026-06-01\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": \"{{loanChargeId}}\",\n    \"name\": \"Loan Processing Fee\",\n    \"currencyCode\": \"USD\",\n    \"chargeTimeType\": \"SPECIFIED_DUE_DATE\",\n    \"chargeCalculation\": \"FLAT\",\n    \"amount\": 50.0,\n    \"amountPaid\": 0,\n    \"amountWaived\": 0,\n    \"amountOutstanding\": 50.0,\n    \"penalty\": false,\n    \"paid\": false,\n    \"waived\": false,\n    \"dueForCollectionAsOfDate\": \"2026-06-01\",\n    \"incomeRecognizedOn\": null,\n    \"suspended\": false\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
+            },
+            {
+              "name": "200 \u2014 percentage charge, calculated (1.2345% of 1,200.00 = 14.81)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/loans/{{loanId}}/charges",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "loans",
+                    "{{loanId}}",
+                    "charges"
+                  ]
+                },
+                "description": "Applies a charge definition to a loan. Body `{chargeDefinitionId, amount?, dueDate?}`.\n\n**FLAT**: `amount` (default the definition's) must be a whole minor unit of the loan's currency, else `400 INVALID_AMOUNT`.\n\n**Percentage charges are calculated by the backend (L.2)** \u2014 send no `amount`: the definition's percentage of the loan amount (`PERCENT_OF_AMOUNT`: approved, else applied for), of the contract's scheduled interest (`PERCENT_OF_INTEREST`; projected on the disbursement terms before disbursement) or of both (`PERCENT_OF_AMOUNT_AND_INTEREST`), rounded half-to-even to the minor unit. Sending `amount` \u2192 `400 CHARGE_AMOUNT_CALCULATED`.\n\nA penalty is income when charged, a fee when due; a `DISBURSEMENT` charge is deducted from the proceeds. ADMIN, TELLER.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"chargeDefinitionId\": \"{{percentChargeDefinitionId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": \"{{loanChargeId}}\",\n    \"name\": \"Management Fee (1.2345%)\",\n    \"currencyCode\": \"USD\",\n    \"chargeTimeType\": \"SPECIFIED_DUE_DATE\",\n    \"chargeCalculation\": \"PERCENT_OF_AMOUNT\",\n    \"amount\": 14.81,\n    \"amountPaid\": 0,\n    \"amountWaived\": 0,\n    \"amountOutstanding\": 14.81,\n    \"penalty\": false,\n    \"paid\": false,\n    \"waived\": false,\n    \"dueForCollectionAsOfDate\": null,\n    \"incomeRecognizedOn\": \"2026-06-01\",\n    \"suspended\": false\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
+            },
+            {
+              "name": "400 \u2014 amount sent for a percentage charge",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/loans/{{loanId}}/charges",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "loans",
+                    "{{loanId}}",
+                    "charges"
+                  ]
+                },
+                "description": "Applies a charge definition to a loan. Body `{chargeDefinitionId, amount?, dueDate?}`.\n\n**FLAT**: `amount` (default the definition's) must be a whole minor unit of the loan's currency, else `400 INVALID_AMOUNT`.\n\n**Percentage charges are calculated by the backend (L.2)** \u2014 send no `amount`: the definition's percentage of the loan amount (`PERCENT_OF_AMOUNT`: approved, else applied for), of the contract's scheduled interest (`PERCENT_OF_INTEREST`; projected on the disbursement terms before disbursement) or of both (`PERCENT_OF_AMOUNT_AND_INTEREST`), rounded half-to-even to the minor unit. Sending `amount` \u2192 `400 CHARGE_AMOUNT_CALCULATED`.\n\nA penalty is income when charged, a fee when due; a `DISBURSEMENT` charge is deducted from the proceeds. ADMIN, TELLER.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"chargeDefinitionId\": \"{{percentChargeDefinitionId}}\",\n  \"amount\": 2.5\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": [\n    {\n      \"code\": \"CHARGE_AMOUNT_CALCULATED\",\n      \"message\": \"Management Fee is 2.5% of the loan amount; it is calculated, not typed\",\n      \"field\": null\n    }\n  ]\n}"
+            },
+            {
+              "name": "400 \u2014 more decimals than the currency",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/loans/{{loanId}}/charges",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "loans",
+                    "{{loanId}}",
+                    "charges"
+                  ]
+                },
+                "description": "Applies a charge definition to a loan. Body `{chargeDefinitionId, amount?, dueDate?}`.\n\n**FLAT**: `amount` (default the definition's) must be a whole minor unit of the loan's currency, else `400 INVALID_AMOUNT`.\n\n**Percentage charges are calculated by the backend (L.2)** \u2014 send no `amount`: the definition's percentage of the loan amount (`PERCENT_OF_AMOUNT`: approved, else applied for), of the contract's scheduled interest (`PERCENT_OF_INTEREST`; projected on the disbursement terms before disbursement) or of both (`PERCENT_OF_AMOUNT_AND_INTEREST`), rounded half-to-even to the minor unit. Sending `amount` \u2192 `400 CHARGE_AMOUNT_CALCULATED`.\n\nA penalty is income when charged, a fee when due; a `DISBURSEMENT` charge is deducted from the proceeds. ADMIN, TELLER.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"chargeDefinitionId\": \"{{chargeDefinitionId}}\",\n  \"amount\": 10.005\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": [\n    {\n      \"code\": \"INVALID_AMOUNT\",\n      \"message\": \"Charge amount 10.005 has more decimal places than USD has (2)\",\n      \"field\": null\n    }\n  ]\n}"
+            }
+          ]
         },
         {
           "name": "Pay loan charge",

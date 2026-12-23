@@ -10,6 +10,10 @@ import com.cba.loan.Loan;
 import com.cba.loan.LoanGlPosting;
 import com.cba.loan.LoanPaymentSource;
 import com.cba.loan.LoanStatus;
+import com.cba.loan.LoanRepaymentSchedule;
+import com.cba.loan.RepaymentScheduleEngine;
+import com.cba.audit.AuditLogService;
+import com.cba.audit.AuditValues;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -20,6 +24,7 @@ import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -34,6 +39,8 @@ public class ChargeService {
     private final LoanGlPosting loanGlPosting;
     private final GlAccountRepository glAccountRepository;
     private final com.cba.accounting.FunctionalCurrency functionalCurrency;
+    private final RepaymentScheduleEngine scheduleEngine;
+    private final AuditLogService auditLogService;
 
     /** {@code incomeAccountId}: optional INCOME GL account for this charge's revenue. */
     public record CreateChargeRequest(
@@ -83,7 +90,20 @@ public class ChargeService {
         charge.setPenalty(req.penalty());
         charge.setActive(req.active());
         charge.setIncomeAccountId(validIncomeAccount(req.incomeAccountId()));
+        requireWholeFlatAmount(charge);
         return chargeRepository.save(charge);
+    }
+
+    /**
+     * A FLAT charge's amount is money, so a whole minor unit of its currency (L.2, {@code 400 INVALID_AMOUNT}); a
+     * percentage charge's amount is the percentage and keeps its decimals.
+     */
+    private static void requireWholeFlatAmount(ChargeDefinition charge) {
+        if (charge.getChargeCalculation() == ChargeDefinition.ChargeCalculation.FLAT) {
+            RepaymentScheduleEngine.requireWhole(charge.getAmount(), charge.getCurrencyCode(), "Charge amount");
+        } else {
+            RepaymentScheduleEngine.requireSane(charge.getAmount(), "Charge percentage");
+        }
     }
 
     /** A charge's own income account must be an enabled INCOME detail account. */
@@ -111,6 +131,7 @@ public class ChargeService {
         charge.setPenalty(req.penalty());
         charge.setActive(req.active());
         charge.setIncomeAccountId(validIncomeAccount(req.incomeAccountId()));
+        requireWholeFlatAmount(charge);
         return chargeRepository.save(charge);
     }
 
@@ -150,8 +171,21 @@ public class ChargeService {
             throw CbaException.badRequest("CHARGE_CURRENCY_MISMATCH",
                 "Charge " + def.getName() + " is in " + def.getCurrencyCode() + "; the loan is in " + loanCurrency);
         }
-        BigDecimal amount = req.amount() != null ? req.amount()
-            : def.getChargeCalculation() == ChargeDefinition.ChargeCalculation.FLAT ? def.getAmount() : null;
+        // L.2: a percentage charge is the percentage of its base, calculated here — until L.2 it took whatever was
+        // typed, and the web typed the percentage itself (a 2.5 % fee booked as 2.50). Money is a whole minor unit.
+        BigDecimal amount;
+        Calculation calculation = null;
+        if (def.getChargeCalculation() != ChargeDefinition.ChargeCalculation.FLAT) {
+            if (req.amount() != null) {
+                throw CbaException.badRequest("CHARGE_AMOUNT_CALCULATED", def.getName() + " is "
+                    + percentText(def) + "% of " + baseText(def.getChargeCalculation()) + "; it is calculated, not typed");
+            }
+            calculation = calculate(def, loan, loanCurrency);
+            amount = calculation.amount();
+        } else {
+            amount = req.amount() != null ? req.amount() : def.getAmount();
+            RepaymentScheduleEngine.requireWhole(amount, loanCurrency, "Charge amount");
+        }
         if (amount == null || amount.signum() <= 0) {
             throw CbaException.badRequest("CHARGE_AMOUNT_REQUIRED", "A positive charge amount is required");
         }
@@ -181,7 +215,60 @@ public class ChargeService {
             }
             lc.setIncomeRecognizedOn(today);
         }
-        return loanChargeRepository.save(lc);
+        LoanCharge saved = loanChargeRepository.save(lc);
+        if (calculation != null) {
+            auditLogService.log("LOAN_CHARGE", saved.getId().toString(), "CALCULATED", (AuditValues) null, AuditValues.of(
+                "loanId", loanId, "chargeDefinitionId", def.getId(), "calculation", def.getChargeCalculation().name(),
+                "percentage", def.getAmount(), "base", calculation.base(), "amount", amount));
+        }
+        return saved;
+    }
+
+    /** A percentage charge: its base and the amount, HALF_EVEN to the loan currency's minor unit. */
+    record Calculation(BigDecimal base, BigDecimal amount) {}
+
+    /**
+     * The base of a percentage charge (Fineract's charge calculation types): the loan amount (approved, else applied
+     * for); the contract's scheduled interest — projected on the same terms as disbursement uses until the loan has a
+     * schedule; or both.
+     */
+    Calculation calculate(ChargeDefinition def, Loan loan, String currency) {
+        BigDecimal percent = def.getAmount();
+        if (percent == null || percent.signum() <= 0) {
+            throw CbaException.badRequest("CHARGE_AMOUNT_REQUIRED", "Charge " + def.getName() + " has no percentage");
+        }
+        BigDecimal principal = loan.getApprovedAmount() != null ? loan.getApprovedAmount() : loan.getPrincipalAmount();
+        BigDecimal base = switch (def.getChargeCalculation()) {
+            case PERCENT_OF_AMOUNT -> principal;
+            case PERCENT_OF_INTEREST -> scheduledInterest(loan, principal);
+            case PERCENT_OF_AMOUNT_AND_INTEREST -> principal.add(scheduledInterest(loan, principal));
+            case FLAT -> throw new IllegalStateException("a FLAT charge has no base");
+        };
+        BigDecimal amount = RepaymentScheduleEngine.toMinorUnit(base.multiply(percent).movePointLeft(2),
+            RepaymentScheduleEngine.minorDigits(currency));
+        return new Calculation(base, amount);
+    }
+
+    private BigDecimal scheduledInterest(Loan loan, BigDecimal principal) {
+        List<LoanRepaymentSchedule> schedule = loan.getRepaymentSchedule();
+        if (schedule == null || schedule.isEmpty()) {
+            schedule = scheduleEngine.generateAnnuitySchedule(loan, principal, loan.getInterestRate(),
+                loan.getTermMonths(), BankTime.today().plusMonths(1));
+        }
+        return schedule.stream().map(LoanRepaymentSchedule::getInterestDue).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    private static String percentText(ChargeDefinition def) {
+        return def.getAmount() == null ? "a percentage" : def.getAmount().stripTrailingZeros().toPlainString();
+    }
+
+    private static String baseText(ChargeDefinition.ChargeCalculation calculation) {
+        return switch (calculation) {
+            case PERCENT_OF_AMOUNT -> "the loan amount";
+            case PERCENT_OF_INTEREST -> "the loan's interest";
+            case PERCENT_OF_AMOUNT_AND_INTEREST -> "the loan amount and interest";
+            case FLAT -> "nothing";
+        };
     }
 
     /** What pays a loan charge: the borrower's account (default) or teller cash. */
@@ -282,6 +369,12 @@ public class ChargeService {
         Customer customer = entityManager.find(Customer.class, customerId);
         if (customer == null) throw CbaException.notFound("Customer", customerId.toString());
         ChargeDefinition def = getCharge(req.chargeDefinitionId());
+        BigDecimal amount = req.amount() != null ? req.amount()
+            : def.getChargeCalculation() == ChargeDefinition.ChargeCalculation.FLAT ? def.getAmount() : null;
+        if (amount == null || amount.signum() <= 0) {
+            throw CbaException.badRequest("CHARGE_AMOUNT_REQUIRED", "A positive charge amount is required");
+        }
+        RepaymentScheduleEngine.requireWhole(amount, def.getCurrencyCode(), "Charge amount");
         ClientCharge cc = new ClientCharge();
         cc.setCustomer(customer);
         cc.setChargeDefinition(def);
@@ -289,8 +382,8 @@ public class ChargeService {
         cc.setCurrencyCode(def.getCurrencyCode());
         cc.setChargeTimeType(def.getChargeTimeType());
         cc.setChargeCalculation(def.getChargeCalculation());
-        cc.setAmount(req.amount());
-        cc.setAmountOutstanding(req.amount());
+        cc.setAmount(amount);
+        cc.setAmountOutstanding(amount);
         cc.setPenalty(def.isPenalty());
         cc.setDueDate(req.dueDate());
         return clientChargeRepository.save(cc);

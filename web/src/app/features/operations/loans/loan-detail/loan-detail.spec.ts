@@ -319,6 +319,33 @@ describe('LoanDetailComponent', () => {
       expect(c.showAddChargeModal).toBe(false);
     });
 
+    it('a percentage charge is not prefilled with its percentage and is sent with no amount (L.2)', () => {
+      const pct: AvailableCharge = { id: 'def2', name: 'Management fee', amount: 2.5,
+        chargeCalculation: 'PERCENT_OF_AMOUNT', chargeTimeType: 'SPECIFIED_DUE_DATE' };
+      const c = make();
+      c.availableCharges = [availCharge, pct];
+      c.addChargeDefinitionId = 'def2';
+      c.onAddChargeDefChange();
+      expect(c.addChargeAmount).toBeNull();
+      expect(c.addChargeIsPercent).toBe(true);
+      expect(c.addChargePercentText).toBe('2.5% of the loan amount');
+      expect(c.canAddCharge).toBe(true);
+      c.submitAddCharge();
+      expect(svc.addCharge).toHaveBeenCalledWith('loan-1', 'def2', null, undefined);
+    });
+
+    it("a refused charge shows the backend's reason", () => {
+      svc.addCharge.mockReturnValue(throwError(() => ({ error: { errors: [
+        { code: 'INVALID_AMOUNT', message: 'Charge amount 10.005 has more decimal places than USD has (2)' }] } })));
+      const c = make();
+      c.availableCharges = [availCharge];
+      c.addChargeDefinitionId = 'def1';
+      c.addChargeAmount = 10.005;
+      c.submitAddCharge();
+      expect(c.addChargeError).toContain('more decimal places');
+      expect(c.addChargeSaving).toBe(false);
+    });
+
     it('confirmWaiveCharge replaces the charge with the waived version', () => {
       const c = make();
       c.charges = [charge()];

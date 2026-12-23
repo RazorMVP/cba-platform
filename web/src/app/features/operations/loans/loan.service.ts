@@ -348,9 +348,15 @@ export class LoanService {
     return this.api.getPage<LoanCharge>(`/loans/${id}/charges`, 0, 100)
       .pipe(map(p => p.content));
   }
-  addCharge(loanId: string, chargeDefinitionId: string, amount: number, dueDate?: string): Observable<LoanCharge> {
-    return this.api.post<LoanCharge>(`/loans/${loanId}/charges`,
-      { chargeDefinitionId, amount, dueDate: dueDate || null });
+  /**
+   * A FLAT charge sends its amount; a percentage charge sends none (`amount` null) — the backend calculates it from
+   * the loan and refuses a typed one (L.2).
+   */
+  addCharge(loanId: string, chargeDefinitionId: string, amount: number | null, dueDate?: string): Observable<LoanCharge> {
+    const body = amount === null
+      ? { chargeDefinitionId, dueDate: dueDate || null }
+      : { chargeDefinitionId, amount, dueDate: dueDate || null };
+    return this.api.post<LoanCharge>(`/loans/${loanId}/charges`, body);
   }
   payCharge(loanId: string, chargeId: string,
             payment: LoanPayment = { paymentMethod: 'ACCOUNT' }): Observable<LoanCharge> {

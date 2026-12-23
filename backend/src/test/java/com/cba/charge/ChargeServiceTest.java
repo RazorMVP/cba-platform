@@ -9,6 +9,9 @@ import com.cba.loan.Loan;
 import com.cba.loan.LoanGlPosting;
 import com.cba.loan.LoanPaymentSource;
 import com.cba.loan.LoanStatus;
+import com.cba.loan.LoanRepaymentSchedule;
+import com.cba.loan.RepaymentScheduleEngine;
+import com.cba.audit.AuditLogService;
 import com.cba.product.LoanProduct;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
@@ -48,6 +51,8 @@ class ChargeServiceTest {
 
     /** The bank's currency, as FunctionalCurrency.resolve: the request's code, else the record's, else NGN. */
     @Mock com.cba.accounting.FunctionalCurrency functionalCurrency;
+    @Mock RepaymentScheduleEngine scheduleEngine;
+    @Mock AuditLogService auditLogService;
 
     @org.junit.jupiter.api.BeforeEach
     void bankCurrencyIsNaira() {
@@ -342,6 +347,78 @@ class ChargeServiceTest {
             ChargeService.AddChargeRequest req = new ChargeService.AddChargeRequest(chargeDefId, FIFTY, BankTime.today());
             assertThatThrownBy(() -> chargeService.addLoanCharge(loanId, req))
                 .isInstanceOf(CbaException.class);
+        }
+
+        // ── L.2: percentages calculated, money in whole minor units ──────────
+
+        private void percent(ChargeDefinition.ChargeCalculation calculation, String pct) {
+            chargeDef.setChargeCalculation(calculation);
+            chargeDef.setAmount(new BigDecimal(pct));
+            doAnswer(i -> {
+                LoanCharge c = i.getArgument(0);
+                c.setId(UUID.randomUUID());
+                return c;
+            }).when(loanChargeRepository).save(any());
+        }
+
+        @Test
+        @DisplayName("L.2: a percentage of the loan amount is calculated, HALF_EVEN to the cent (2.125% of 1,000 = 21.25; 1.2345% of 1,200 = 14.81)")
+        void percentOfAmount_calculated() {
+            loan.setApprovedAmount(new BigDecimal("1200.00"));
+            percent(ChargeDefinition.ChargeCalculation.PERCENT_OF_AMOUNT, "1.2345");
+            assertThat(add(null, BankTime.today()).getAmount()).isEqualByComparingTo("14.81");
+            // 0.0625% of 1,000 = 0.625 → 0.62 (half to even), not 0.63
+            loan.setApprovedAmount(new BigDecimal("1000.00"));
+            percent(ChargeDefinition.ChargeCalculation.PERCENT_OF_AMOUNT, "0.0625");
+            assertThat(add(null, BankTime.today()).getAmount()).isEqualByComparingTo("0.62");
+        }
+
+        @Test
+        @DisplayName("L.2: a yen loan's percentage charge is whole yen (0 decimal places)")
+        void percentOfAmount_yen() {
+            loan.getProduct().setCurrencyCode("JPY");
+            chargeDef.setCurrencyCode("JPY");
+            loan.setApprovedAmount(new BigDecimal("100000"));
+            percent(ChargeDefinition.ChargeCalculation.PERCENT_OF_AMOUNT, "1.2345");
+            assertThat(add(null, BankTime.today()).getAmount()).isEqualByComparingTo("1234");
+        }
+
+        @Test
+        @DisplayName("L.2: a percentage of interest adds the schedule's interest; with no schedule it is projected")
+        void percentOfInterest() {
+            loan.setApprovedAmount(new BigDecimal("1200.00"));
+            LoanRepaymentSchedule a = new LoanRepaymentSchedule();
+            a.setInterestDue(new BigDecimal("10.00"));
+            LoanRepaymentSchedule b = new LoanRepaymentSchedule();
+            b.setInterestDue(new BigDecimal("5.55"));
+            loan.getRepaymentSchedule().addAll(List.of(a, b));
+            percent(ChargeDefinition.ChargeCalculation.PERCENT_OF_AMOUNT_AND_INTEREST, "1");
+            assertThat(add(null, BankTime.today()).getAmount()).isEqualByComparingTo("12.16"); // 1% of 1,215.55
+            verifyNoInteractions(scheduleEngine);
+
+            loan.getRepaymentSchedule().clear();
+            when(scheduleEngine.generateAnnuitySchedule(eq(loan), any(), any(), anyInt(), any())).thenReturn(List.of(a));
+            percent(ChargeDefinition.ChargeCalculation.PERCENT_OF_INTEREST, "10");
+            assertThat(add(null, BankTime.today()).getAmount()).isEqualByComparingTo("1.00");
+        }
+
+        @Test
+        @DisplayName("L.2: an amount typed for a percentage charge is refused — it is calculated")
+        void percent_typedAmount_refused() {
+            loan.setApprovedAmount(new BigDecimal("1200.00"));
+            chargeDef.setChargeCalculation(ChargeDefinition.ChargeCalculation.PERCENT_OF_AMOUNT);
+            chargeDef.setAmount(new BigDecimal("2.5"));
+            assertThatThrownBy(() -> add(new BigDecimal("2.5"), BankTime.today()))
+                .isInstanceOf(CbaException.class).hasMessageContaining("2.5% of the loan amount");
+            verifyNoInteractions(loanGlPosting);
+        }
+
+        @Test
+        @DisplayName("L.2: a flat amount with more decimals than the currency is refused")
+        void flat_fraction_refused() {
+            assertThatThrownBy(() -> add(new BigDecimal("50.005"), BankTime.today()))
+                .isInstanceOf(CbaException.class).hasMessageContaining("more decimal places");
+            verifyNoInteractions(loanGlPosting);
         }
 
         @Test

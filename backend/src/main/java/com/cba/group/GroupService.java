@@ -508,6 +508,7 @@ public class GroupService {
 
     /** True when {@code amount} has no more decimal places than the currency's minor unit (kobo, cents). */
     private static boolean fitsMinorUnit(BigDecimal amount, String currency) {
+        if (!com.cba.loan.RepaymentScheduleEngine.isSane(amount)) return false;
         if (currency == null) return true;
         try {
             int digits = Currency.getInstance(currency).getDefaultFractionDigits();

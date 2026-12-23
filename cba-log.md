@@ -57,6 +57,40 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 155) — 2026-12-23
+**L.2: the early-payoff quote and every loan charge are whole minor units, and percentage charges are calculated.** User: "go L.2"; plan `docs/plans/2026-12-23-l2-payoff-and-charges-whole-minor-units.md`, every recommendation accepted (L2-1a–L2-3a). Follows L.1 (#413), which made instalments whole.
+
+Why: three amounts a borrower pays were still wrong. (1) The foreclosure quote added the current period's interest accrued at 4 dp (and, after L.1, sub-unit principal), so the payoff moved a fraction of a kobo. (2) Charge amounts were accepted with any decimals — typed, on FLAT definitions, on client charges, and a product's origination fee (deducted from the proceeds). (3) **Percentage charges were never calculated**: `addLoanCharge` booked whatever was typed, and the web's Add Charge prefilled a percentage definition's `amount` — the percentage — and sent it as money, so a 1 % processing fee was booked and collected as ₦1.00.
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `backend/.../loan/LoanService.java` | `payoff()`: the quote's total HALF_EVEN to the minor unit, the difference in interest (CEILING if interest would go negative); `forecloseLoan`: the difference settled on the current-period instalment (else the last open one) — collected less → `postAccrualCorrection` (RNDA) **before `closeOut`**, from suspense when non-performing; collected more → `closeOut` books it as received ahead of accrual |
+| `backend/.../loan/RepaymentScheduleEngine.java` | NEW public `requireWhole(amount, currency, what)` (L.1's check, now shared) |
+| `backend/.../charge/ChargeService.java` | `calculate()` for `PERCENT_OF_AMOUNT` / `_INTEREST` / `_AMOUNT_AND_INTEREST` (loan amount = approved else applied for; interest = Σ `interest_due`, projected before disbursement), audited `LOAN_CHARGE CALCULATED`; `400 CHARGE_AMOUNT_CALCULATED`; `INVALID_AMOUNT` on loan/client charge amounts and FLAT definitions |
+| `backend/.../product/ProductService.java` | `originationFee` / `latePaymentFee` whole minor units |
+| `backend/src/test/.../integration/WholePayoffAndChargesIT.java` (NEW) | 8 cases, all failing on unchanged code (see below) |
+| `ChargeServiceTest` (+5), `LoanServiceTest` | calculation per type, HALF_EVEN (0.0625 % of 1,000 = 0.62), JPY 0 digits, refusals; the foreclosure test pinned 108.3333 → 108.33 + the 0.0033 take-back |
+| `web/.../loans/loan-detail/loan-detail.{ts,html}`, `loan.service.ts` (+ specs, +3) | Add Charge: a percentage definition hides the amount ("1% of the loan amount — calculated when added") and sends none; refusals show the backend's message |
+| `web/e2e/visual/operations.spec.ts` | the 3a-3b Add Charge test pinned the defect (the 1 % definition with 2500 typed) — now the FLAT penalty; NEW test: percentage body `{chargeDefinitionId, dueDate}` and FLAT body, both `exact` |
+| `docs/api-reference.html` + matrix, Postman (+ copies) | quote whole; add charge / definition / client charge / product fee rules; **Postman sent `chargeId` (Add charge) and `chargeCalculationType` (Create definition) — fields the backend never read** — fixed, + 200 flat / 200 percentage / 2 × 400 examples |
+| `CLAUDE.md`, plan + README row (L.1 row: #413 `bce1873`) | Loan module (the "not yet whole" sentence replaced), Charges module, version rows |
+
+#### Key Patterns / Decisions
+- **Basis:** IFRS 9 §3.2.3(a) / §3.2.12 — on settlement the difference between carrying amount and consideration goes to P&L, so the sub-unit difference is income or a take-back; CBN prudential guidelines §15.8 — a non-performing loan's uncollected remainder comes out of suspense, never income; IFRS 15 §47 / IFRS 9 B5.4.2 — a percentage fee is measured at the consideration the contract states (origination fees stay in the EIR). HALF_EVEN as L.1. The CBN Guide to Charges is not quoted in the docs (its items weren't checked against the 2020 text, and caps aren't enforced).
+- **Order matters:** the take-back runs before `postRepayment` / `releaseSuspense` / `closeOut`; otherwise `closeOut` releases the uncollected suspense to income.
+- Percentage definition `amount` stays a percentage (4 dp allowed); only FLAT amounts are money.
+- **Commit security review (fixed):** JSON accepts `1e-999999999` in 12 characters; the `INVALID_AMOUNT` message printed it with `toPlainString()` (a billion digits) and `setScale` would expand it the same way — a flaw L.1's check already had on repayments. NEW `RepaymentScheduleEngine.isSane` / `requireSane` (≤ 30 significant digits, exponent within ±20, value never echoed) runs first in `requireWhole`, on percentage definitions, and in G1b's collection-sheet line check; the message prints the value with `toString()`. `RepaymentScheduleEngineTest.hugeExponentsRefused`.
+
+#### Build Verification
+- `./mvnw clean verify -Pfull-integration`: **1420/1420**, coverage check met (81 % instructions); SpotBugs 0.
+- `WholePayoffAndChargesIT` (8): payoff rounding up (extra fraction income, no RNDA) and down (RNDA from income); non-performing (RNDA from 2200, suspense 0, 2200 nets 0); an L.1-re-rounded loan with sub-cent outstanding principal pays off whole; every case: the account paid exactly the quote, FORECLOSED, 1100 and 1101 at 0, every journal balanced. Percentages: 1.2345 % of 1,200 = 14.81; % of interest projected before disbursement = after; amount + interest; a DISBURSEMENT percentage deducted from the proceeds. Refusals: typed amount on a percentage charge, 10.005, FLAT definition 10.005, client charge 1.001, origination fee 0.005.
+- Web: 1444/1444; production build; lint clean on the changed files; change-detection, tokens, colour ratchet (1,585) OK. Visual (Docker, amd64): full suite **322/322** (v1 + v2), no baseline or a11y known-list change.
+- Gate grep: no mapping or parameter changes; behaviour of `POST /loans/{id}/charges`, `POST /charges`, `POST /clients/{id}/charges`, loan products and the foreclosure quote documented (api-reference, matrix, Postman; `check-doc-copies` 7/7).
+
+#### Not in L.2
+- CBN fee caps; `Loan` has no `@Version`; no repair of stored charges (no deployed backend holds real loans).
+
 ### Session 125 (cont. 154) — 2026-12-23
 **G.1 G1b-2: a group's collection sheet is recorded on screen — one dialog, every loan, cash or account, reviewed before it is saved.** User: "go G1b-2" (PR 3 of 3 of the approved G.1 plan, `docs/plans/2026-12-22-g1-group-collections-glim.md`; after L.1 #413 so each instalment is a whole minor unit).
 

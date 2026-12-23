@@ -370,26 +370,54 @@ export class LoanDetailComponent implements OnInit {
     }
   }
 
+  /** The charge definition picked in Add Charge. */
+  get addChargeDef(): AvailableCharge | undefined {
+    return this.availableCharges.find(c => c.id === this.addChargeDefinitionId);
+  }
+
+  /** A percentage charge: the backend calculates the amount from the loan (L.2); nothing is typed. */
+  get addChargeIsPercent(): boolean {
+    const def = this.addChargeDef;
+    return !!def && def.chargeCalculation !== 'FLAT';
+  }
+
+  /** "2.5% of the loan amount" — what a percentage charge will be calculated from. */
+  get addChargePercentText(): string {
+    const def = this.addChargeDef;
+    if (!def) return '';
+    const base = def.chargeCalculation === 'PERCENT_OF_INTEREST' ? "the loan's interest"
+      : def.chargeCalculation === 'PERCENT_OF_AMOUNT_AND_INTEREST' ? 'the loan amount and interest'
+      : 'the loan amount';
+    return `${def.amount}% of ${base}`;
+  }
+
+  get canAddCharge(): boolean {
+    return !!this.addChargeDefinitionId && !this.addChargeSaving && (this.addChargeIsPercent || !!this.addChargeAmount);
+  }
+
   onAddChargeDefChange(): void {
-    const def = this.availableCharges.find(c => c.id === this.addChargeDefinitionId);
-    if (def) this.addChargeAmount = def.amount;
+    const def = this.addChargeDef;
+    // A percentage definition's amount is the percentage, never money — it was prefilled and sent as money (L.2).
+    this.addChargeAmount = def && def.chargeCalculation === 'FLAT' ? def.amount : null;
+    this.addChargeError = '';
   }
 
   submitAddCharge(): void {
-    if (!this.loan || !this.addChargeDefinitionId || !this.addChargeAmount) {
+    if (!this.loan || !this.addChargeDefinitionId || (!this.addChargeIsPercent && !this.addChargeAmount)) {
       this.addChargeError = 'Charge definition and amount are required.';
       return;
     }
     this.addChargeSaving = true;
     this.addChargeError = '';
     this.svc.addCharge(this.loan.id, this.addChargeDefinitionId,
-                       this.addChargeAmount, this.addChargeDueDate || undefined).subscribe({
+                       this.addChargeIsPercent ? null : this.addChargeAmount,
+                       this.addChargeDueDate || undefined).subscribe({
       next: c => {
         this.charges = [...this.charges, c];
         this.showAddChargeModal = false;
         this.addChargeSaving = false;
       },
-      error: () => { this.addChargeError = 'Failed to add charge.'; this.addChargeSaving = false; },
+      error: err => { this.addChargeError = apiMessage(err, 'Failed to add charge.'); this.addChargeSaving = false; },
     });
   }
 

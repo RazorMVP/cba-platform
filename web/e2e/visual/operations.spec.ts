@@ -218,13 +218,14 @@ test.describe('loan detail and teller list write actions (3a-3b)', () => {
     await openScreen(page, `/operations/loans/${LOAN}`, theme(info));
     await page.getByRole('button', { name: /^(receipt )?Charges$/ }).click();
     await page.getByRole('button', { name: /Add Charge$/ }).first().click();
+    // A FLAT charge (L.2: …001, a 1% charge, is calculated by the backend and refuses a typed amount — see below).
     await page.locator('select').filter({ hasText: '— Select a charge —' })
-      .selectOption('c4000000-0000-4000-8000-000000000001');
+      .selectOption('c4000000-0000-4000-8000-000000000002');
     await page.getByPlaceholder('0.00').fill('2500');
     await expectRequest(
       page, 'POST', `/api/v1/loans/${LOAN}/charges`,
       () => page.getByRole('button', { name: 'Add Charge', exact: true }).last().click(),
-      { chargeDefinitionId: 'c4000000-0000-4000-8000-000000000001', amount: 2500, dueDate: null },
+      { chargeDefinitionId: 'c4000000-0000-4000-8000-000000000002', amount: 2500, dueDate: null },
       { exact: true },
     );
   });
@@ -542,5 +543,42 @@ test.describe('New Account rate (deposit open items R)', () => {
       .toEqual({ amount: '5000000', period: '12', periodType: 'MONTHS' });
     await expect(fieldset).toContainText('Rate booked: 12.50% a year, from rate chart “2026 rate sheet”.');
     await expect(fieldset).toHaveScreenshot('account-new-rate.png');
+  });
+});
+
+test.describe('loan detail: Add Charge (L.2)', () => {
+  const LOAN = 'd1000000-0000-4000-8000-000000000002';
+  const PROCESSING_FEE = 'c4000000-0000-4000-8000-000000000001'; // 1% of the loan amount
+  const LATE_PENALTY = 'c4000000-0000-4000-8000-000000000002'; // FLAT NGN 5,000
+
+  test('a percentage charge is sent with no amount (the backend calculates it); a flat one with its amount', async ({ page }, info) => {
+    await openScreen(page, `/operations/loans/${LOAN}`, theme(info));
+    await page.getByRole('button', { name: /Charges/ }).first().click();
+    await page.getByRole('button', { name: /Add Charge/ }).click();
+    const modal = page.locator('.modal').filter({ hasText: 'Add Charge' });
+
+    // Before L.2 the form prefilled the definition's 1 (the percentage) and sent it as NGN 1.00.
+    await modal.locator('select').selectOption(PROCESSING_FEE);
+    await expect(modal.getByText('1% of the loan amount')).toBeVisible();
+    await expect(modal.getByRole('spinbutton')).toHaveCount(0);
+    await expectRequest(
+      page,
+      'POST',
+      `/api/v1/loans/${LOAN}/charges`,
+      () => modal.getByRole('button', { name: 'Add Charge' }).click(),
+      { chargeDefinitionId: PROCESSING_FEE, dueDate: null },
+      { exact: true },
+    );
+
+    await modal.locator('select').selectOption(LATE_PENALTY);
+    await expect(modal.getByRole('spinbutton')).toHaveValue('5000');
+    await expectRequest(
+      page,
+      'POST',
+      `/api/v1/loans/${LOAN}/charges`,
+      () => modal.getByRole('button', { name: 'Add Charge' }).click(),
+      { chargeDefinitionId: LATE_PENALTY, amount: 5000, dueDate: null },
+      { exact: true },
+    );
   });
 });

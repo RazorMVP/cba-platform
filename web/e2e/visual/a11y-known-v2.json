@@ -1,17 +1,9 @@
 {
   "account-new": [],
-  "account-recurring-deposit": [
-    "color-contrast | .btn-warning"
-  ],
-  "account-savings": [
-    "color-contrast | .btn-warning"
-  ],
-  "account-term-deposit": [
-    "color-contrast | .btn-warning"
-  ],
-  "account-term-deposit-monthly": [
-    "color-contrast | .btn-warning"
-  ],
+  "account-recurring-deposit": [],
+  "account-savings": [],
+  "account-term-deposit": [],
+  "account-term-deposit-monthly": [],
   "accounting-rules": [],
   "accounts-list": [],
   "admin-audit-log": [],
@@ -93,6 +85,7 @@
   "reports-list": [
     "select-name | select"
   ],
+  "system-charge-caps": [],
   "system-config": [],
   "system-exchange-rates": [
     "color-contrast | .badge--neutral",

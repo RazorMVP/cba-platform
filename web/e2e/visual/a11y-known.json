@@ -188,11 +188,7 @@
     "color-contrast | .nav-group[_ngcontent-ng-c1601103647=\"\"]:nth-child(7) > .nav-group__header > .nav-group__label[_ngcontent-ng-c1601103647=\"\"]",
     "color-contrast | .nav-group[_ngcontent-ng-c1601103647=\"\"]:nth-child(8) > .nav-group__header > .nav-group__label[_ngcontent-ng-c1601103647=\"\"]",
     "color-contrast | .nav-group[_ngcontent-ng-c1601103647=\"\"]:nth-child(9) > .nav-group__header > .nav-group__label[_ngcontent-ng-c1601103647=\"\"]",
-    "color-contrast | div[comp-id=\"62\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > app-status-badge > .badge--success.badge[_ngcontent-ng-c2291602555=\"\"]",
-    "color-contrast | div[comp-id=\"68\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > app-status-badge > .badge--success.badge[_ngcontent-ng-c2291602555=\"\"]",
-    "color-contrast | div[comp-id=\"74\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > app-status-badge > .badge--success.badge[_ngcontent-ng-c2291602555=\"\"]",
-    "color-contrast | div[comp-id=\"80\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > app-status-badge > .badge--success.badge[_ngcontent-ng-c2291602555=\"\"]",
-    "color-contrast | div[comp-id=\"86\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > app-status-badge > .badge--success.badge[_ngcontent-ng-c2291602555=\"\"]",
+    "color-contrast | div[comp-id] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > app-status-badge > .badge--success.badge[_ngcontent-ng-c2291602555=\"\"]",
     "color-contrast | p"
   ],
   "admin-audit-log": [
@@ -210,10 +206,7 @@
     "color-contrast | .nav-group[_ngcontent-ng-c1601103647=\"\"]:nth-child(7) > .nav-group__header > .nav-group__label[_ngcontent-ng-c1601103647=\"\"]",
     "color-contrast | .nav-group[_ngcontent-ng-c1601103647=\"\"]:nth-child(8) > .nav-group__header > .nav-group__label[_ngcontent-ng-c1601103647=\"\"]",
     "color-contrast | .nav-group[_ngcontent-ng-c1601103647=\"\"]:nth-child(9) > .nav-group__header > .nav-group__label[_ngcontent-ng-c1601103647=\"\"]",
-    "color-contrast | div[comp-id=\"31\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > .badge-neutral.badge[_ngcontent-ng-c1370676262=\"\"]",
-    "color-contrast | div[comp-id=\"37\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > .badge-neutral.badge[_ngcontent-ng-c1370676262=\"\"]",
-    "color-contrast | div[comp-id=\"59\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > .badge-neutral.badge[_ngcontent-ng-c1370676262=\"\"]",
-    "color-contrast | div[comp-id=\"63\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > .badge-neutral.badge[_ngcontent-ng-c1370676262=\"\"]",
+    "color-contrast | div[comp-id] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > .badge-neutral.badge[_ngcontent-ng-c1370676262=\"\"]",
     "color-contrast | p"
   ],
   "admin-fraud-alerts": [
@@ -417,9 +410,7 @@
     "color-contrast | .nav-group[_ngcontent-ng-c1601103647=\"\"]:nth-child(7) > .nav-group__header > .nav-group__label[_ngcontent-ng-c1601103647=\"\"]",
     "color-contrast | .nav-group[_ngcontent-ng-c1601103647=\"\"]:nth-child(8) > .nav-group__header > .nav-group__label[_ngcontent-ng-c1601103647=\"\"]",
     "color-contrast | .nav-group[_ngcontent-ng-c1601103647=\"\"]:nth-child(9) > .nav-group__header > .nav-group__label[_ngcontent-ng-c1601103647=\"\"]",
-    "color-contrast | div[comp-id=\"38\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > app-status-badge > .badge--success.badge[_ngcontent-ng-c2291602555=\"\"]",
-    "color-contrast | div[comp-id=\"46\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > app-status-badge > .badge--success.badge[_ngcontent-ng-c2291602555=\"\"]",
-    "color-contrast | div[comp-id=\"54\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > app-status-badge > .badge--success.badge[_ngcontent-ng-c2291602555=\"\"]",
+    "color-contrast | div[comp-id] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > app-status-badge > .badge--success.badge[_ngcontent-ng-c2291602555=\"\"]",
     "color-contrast | p"
   ],
   "charges": [
@@ -531,12 +522,8 @@
     "color-contrast | .stat-card[type=\"button\"]:nth-child(2) > .stat-label[_ngcontent-ng-c2540268180=\"\"]",
     "color-contrast | .stat-card[type=\"button\"]:nth-child(3) > .stat-label[_ngcontent-ng-c2540268180=\"\"]",
     "color-contrast | .stat-card[type=\"button\"]:nth-child(4) > .stat-label[_ngcontent-ng-c2540268180=\"\"]",
-    "color-contrast | div[comp-id=\"47\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > app-status-badge > .badge--success.badge[_ngcontent-ng-c2291602555=\"\"]",
-    "color-contrast | div[comp-id=\"52\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > app-status-badge > .badge--warning.badge[_ngcontent-ng-c2291602555=\"\"]",
-    "color-contrast | div[comp-id=\"57\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > app-status-badge > .badge--success.badge[_ngcontent-ng-c2291602555=\"\"]",
-    "color-contrast | div[comp-id=\"62\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > app-status-badge > .badge--warning.badge[_ngcontent-ng-c2291602555=\"\"]",
-    "color-contrast | div[comp-id=\"67\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > app-status-badge > .badge--success.badge[_ngcontent-ng-c2291602555=\"\"]",
-    "color-contrast | div[comp-id=\"72\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > app-status-badge > .badge--warning.badge[_ngcontent-ng-c2291602555=\"\"]",
+    "color-contrast | div[comp-id] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > app-status-badge > .badge--success.badge[_ngcontent-ng-c2291602555=\"\"]",
+    "color-contrast | div[comp-id] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > app-status-badge > .badge--warning.badge[_ngcontent-ng-c2291602555=\"\"]",
     "color-contrast | p"
   ],
   "dashboard": [
@@ -702,9 +689,7 @@
     "color-contrast | .nav-group[_ngcontent-ng-c1601103647=\"\"]:nth-child(7) > .nav-group__header > .nav-group__label[_ngcontent-ng-c1601103647=\"\"]",
     "color-contrast | .nav-group[_ngcontent-ng-c1601103647=\"\"]:nth-child(8) > .nav-group__header > .nav-group__label[_ngcontent-ng-c1601103647=\"\"]",
     "color-contrast | .nav-group[_ngcontent-ng-c1601103647=\"\"]:nth-child(9) > .nav-group__header > .nav-group__label[_ngcontent-ng-c1601103647=\"\"]",
-    "color-contrast | div[comp-id=\"38\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > app-status-badge > .badge--success.badge[_ngcontent-ng-c2291602555=\"\"]",
-    "color-contrast | div[comp-id=\"46\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > app-status-badge > .badge--success.badge[_ngcontent-ng-c2291602555=\"\"]",
-    "color-contrast | div[comp-id=\"54\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > app-status-badge > .badge--success.badge[_ngcontent-ng-c2291602555=\"\"]",
+    "color-contrast | div[comp-id] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > app-status-badge > .badge--success.badge[_ngcontent-ng-c2291602555=\"\"]",
     "color-contrast | p"
   ],
   "journal-entries": [
@@ -859,9 +844,7 @@
     "color-contrast | .pipeline-stage--primary > .pipeline-label[_ngcontent-ng-c3599748496=\"\"]",
     "color-contrast | .pipeline-stage--success > .pipeline-label[_ngcontent-ng-c3599748496=\"\"]",
     "color-contrast | .pipeline-stage--warning > .pipeline-label[_ngcontent-ng-c3599748496=\"\"]",
-    "color-contrast | div[comp-id=\"105\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > app-status-badge > .badge--error.badge[_ngcontent-ng-c2291602555=\"\"]",
-    "color-contrast | div[comp-id=\"69\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > app-status-badge > .badge--error.badge[_ngcontent-ng-c2291602555=\"\"]",
-    "color-contrast | div[comp-id=\"93\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > app-status-badge > .badge--error.badge[_ngcontent-ng-c2291602555=\"\"]",
+    "color-contrast | div[comp-id] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > app-status-badge > .badge--error.badge[_ngcontent-ng-c2291602555=\"\"]",
     "color-contrast | p"
   ],
   "open-banking-consents": [
@@ -877,12 +860,8 @@
     "color-contrast | .nav-group[_ngcontent-ng-c1601103647=\"\"]:nth-child(7) > .nav-group__header > .nav-group__label[_ngcontent-ng-c1601103647=\"\"]",
     "color-contrast | .nav-group[_ngcontent-ng-c1601103647=\"\"]:nth-child(8) > .nav-group__header > .nav-group__label[_ngcontent-ng-c1601103647=\"\"]",
     "color-contrast | .nav-group[_ngcontent-ng-c1601103647=\"\"]:nth-child(9) > .nav-group__header > .nav-group__label[_ngcontent-ng-c1601103647=\"\"]",
-    "color-contrast | div[comp-id=\"51\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > app-status-badge > .badge--info.badge[_ngcontent-ng-c2291602555=\"\"]",
-    "color-contrast | div[comp-id=\"53\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > app-status-badge > .badge--success.badge[_ngcontent-ng-c2291602555=\"\"]",
-    "color-contrast | div[comp-id=\"58\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > app-status-badge > .badge--info.badge[_ngcontent-ng-c2291602555=\"\"]",
-    "color-contrast | div[comp-id=\"63\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > app-status-badge > .badge--success.badge[_ngcontent-ng-c2291602555=\"\"]",
-    "color-contrast | div[comp-id=\"66\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > app-status-badge > .badge--info.badge[_ngcontent-ng-c2291602555=\"\"]",
-    "color-contrast | div[comp-id=\"76\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > app-status-badge > .badge--info.badge[_ngcontent-ng-c2291602555=\"\"]",
+    "color-contrast | div[comp-id] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > app-status-badge > .badge--info.badge[_ngcontent-ng-c2291602555=\"\"]",
+    "color-contrast | div[comp-id] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > app-status-badge > .badge--success.badge[_ngcontent-ng-c2291602555=\"\"]",
     "color-contrast | p"
   ],
   "payments-list": [
@@ -988,13 +967,7 @@
     "color-contrast | .nav-group[_ngcontent-ng-c1601103647=\"\"]:nth-child(7) > .nav-group__header > .nav-group__label[_ngcontent-ng-c1601103647=\"\"]",
     "color-contrast | .nav-group[_ngcontent-ng-c1601103647=\"\"]:nth-child(8) > .nav-group__header > .nav-group__label[_ngcontent-ng-c1601103647=\"\"]",
     "color-contrast | .nav-group[_ngcontent-ng-c1601103647=\"\"]:nth-child(9) > .nav-group__header > .nav-group__label[_ngcontent-ng-c1601103647=\"\"]",
-    "color-contrast | div[comp-id=\"33\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > app-status-badge > .badge.badge--success[_ngcontent-ng-c2291602555=\"\"]",
-    "color-contrast | div[comp-id=\"40\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > app-status-badge > .badge.badge--success[_ngcontent-ng-c2291602555=\"\"]",
-    "color-contrast | div[comp-id=\"47\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > app-status-badge > .badge.badge--success[_ngcontent-ng-c2291602555=\"\"]",
-    "color-contrast | div[comp-id=\"54\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > app-status-badge > .badge.badge--success[_ngcontent-ng-c2291602555=\"\"]",
-    "color-contrast | div[comp-id=\"61\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > app-status-badge > .badge.badge--success[_ngcontent-ng-c2291602555=\"\"]",
-    "color-contrast | div[comp-id=\"68\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > app-status-badge > .badge.badge--success[_ngcontent-ng-c2291602555=\"\"]",
-    "color-contrast | div[comp-id=\"82\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > app-status-badge > .badge.badge--success[_ngcontent-ng-c2291602555=\"\"]"
+    "color-contrast | div[comp-id] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > app-status-badge > .badge.badge--success[_ngcontent-ng-c2291602555=\"\"]"
   ],
   "system-config": [
     "color-contrast | .config-row:nth-child(1) > td:nth-child(1) > .cfg-desc",
@@ -1058,10 +1031,7 @@
     "color-contrast | .nav-group[_ngcontent-ng-c1601103647=\"\"]:nth-child(7) > .nav-group__header > .nav-group__label[_ngcontent-ng-c1601103647=\"\"]",
     "color-contrast | .nav-group[_ngcontent-ng-c1601103647=\"\"]:nth-child(8) > .nav-group__header > .nav-group__label[_ngcontent-ng-c1601103647=\"\"]",
     "color-contrast | .nav-group[_ngcontent-ng-c1601103647=\"\"]:nth-child(9) > .nav-group__header > .nav-group__label[_ngcontent-ng-c1601103647=\"\"]",
-    "color-contrast | div[comp-id=\"34\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > app-status-badge > .badge--success.badge[_ngcontent-ng-c2291602555=\"\"]",
-    "color-contrast | div[comp-id=\"41\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > app-status-badge > .badge--success.badge[_ngcontent-ng-c2291602555=\"\"]",
-    "color-contrast | div[comp-id=\"48\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > app-status-badge > .badge--success.badge[_ngcontent-ng-c2291602555=\"\"]",
-    "color-contrast | div[comp-id=\"62\"] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > app-status-badge > .badge--success.badge[_ngcontent-ng-c2291602555=\"\"]",
+    "color-contrast | div[comp-id] > .ag-cell-wrapper[role=\"presentation\"] > .ag-cell-value[role=\"presentation\"] > app-template-cell > app-status-badge > .badge--success.badge[_ngcontent-ng-c2291602555=\"\"]",
     "color-contrast | p"
   ],
   "treasury-placements": [

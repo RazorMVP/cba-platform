@@ -69,6 +69,9 @@ _None — all Phase 1 backend modules are now complete._
 - **Overridden-style rows (rule 6):** amount headers right-aligned (`.data-table th.col-amount`), muted cells muted (`.data-table td.muted`). The disabled-cursor rows are left alone: the shared rule already wins, and the own declaration also styles enabled buttons.
 - **Tab buttons carry `aria-pressed`** (attribute only, 3b-D2), with a unit test.
 
+#### Found and fixed: a flaky accessibility check on every grid screen
+- PR CI's second visual run failed on `system-charge-caps` (L.4b, #419): axe names an element inside AG Grid by its `div[comp-id="N"]`, a counter AG Grid assigns in creation order — the same success badge was comp-id 75 in one run, 82 in another, and counted as a new finding. Nine grid routes had 44 such entries in the v1 known list. `a11y.spec.ts` now compares and stores entries without the number (`[comp-id]`); the known lists were normalised (v1 1,039 → 1,009 entries, duplicates collapsed; v2 had none). Not caused by this PR — it could fail on any branch.
+
 #### Found, not fixed here
 - **The `money` pipe defaults to two decimals** (`digitsInfo = '1.2-2'`), exactly like `number:'1.2-2'` — the plan assumed it used the currency's minor-unit digits. Swapping pipes would add the code but still show JPY with `.00` and KWD with one digit too few. Decision 3b-D4 waits for a small fix to the pipe and the grid's `col.money` (read `getCurrencyDigits` unless a format is given).
 - Account creation and the image upload get no pin yet: creation moves no money and the upload is multipart. They belong to the post-cut-over conversion of that flow.

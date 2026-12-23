@@ -37,6 +37,13 @@ const found = new Map<string, Known>();
  * same icons came back as "color-contrast" text findings though they render identically. Skip them explicitly,
  * by the element's own class, and only for color-contrast: every other rule still sees the icon.
  */
+/**
+ * AG Grid numbers its cell components (`div[comp-id="75"]`) in creation order, which is not the same from run to
+ * run: the same badge in the same row came back as comp-id 75 in one CI run and 82 in another, and failed as "new".
+ * Entries are compared — and stored — without the number; the element is still identified by the rest of the path.
+ */
+const stable = (entry: string): string => entry.replace(/\[comp-id="\d+"\]/g, '[comp-id]');
+
 const isIconGlyphContrast = (rule: string, html: string): boolean =>
   rule === 'color-contrast' && /^<[a-z]+\b[^>]*\bclass="[^"]*\bmaterial-icons\b/i.test(html);
 
@@ -50,14 +57,14 @@ for (const route of VISUAL_ROUTES) {
       .flatMap((v) =>
         v.nodes
           .filter((n) => !isIconGlyphContrast(v.id, n.html))
-          .map((n) => `${v.id} | ${n.target.join(' ')}`),
+          .map((n) => stable(`${v.id} | ${n.target.join(' ')}`)),
       )
       .sort();
     if (!found.has(theme)) found.set(theme, {});
     const foundHere = found.get(theme)!;
     foundHere[route.name] = [...new Set(current)];
     if (!UPDATE) {
-      const allowed = new Set(known(theme)[route.name] ?? []);
+      const allowed = new Set((known(theme)[route.name] ?? []).map(stable));
       const added = foundHere[route.name].filter((entry) => !allowed.has(entry));
       expect(added, `new WCAG 2.2 AA violations on ${route.path}`).toEqual([]);
     }

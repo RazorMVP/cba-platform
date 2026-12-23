@@ -139,4 +139,5 @@
 - **v1 changes, all for contrast:** lock-in text and the tab count badges `#f59e0b` (2.1:1) → amber-800; info text `#3b82f6` → info-700; warning modal icon → amber-800; credit chip text `#166534` → success-700. Amount headers now right-aligned and muted cells muted (rule 6). Same pixels: error icon, card / dialog shadows (`--cba-shadow-raised` / `-dialog`, exact values), spinner.
 - **Rule-6 disabled-cursor rows left alone:** the shared `:disabled` rule already wins, and the own declaration also styles enabled buttons — deleting it would change those.
 - **Not built:** account creation and the image upload get no pin here (creation moves no money; the upload is multipart). They are lifecycle writes for the post-cut-over conversion PR.
+- **Flaky accessibility check fixed:** axe identifies grid elements by AG Grid's `comp-id`, which varies between runs; CI's second visual run failed on Charge Caps (L.4b) for it. `a11y.spec.ts` compares entries without the number; known lists normalised (v1 1,039 → 1,009).
 - **Colour ratchet 1,585 → 1,530**; account-detail at 0. Lint unchanged (7), unit tests 1465.

@@ -247,7 +247,36 @@ public class LoanService {
         LoanPaymentSource source = LoanPaymentSource.of(
                 request.paymentMethod(), request.sourceAccountId(), request.tellerSessionId());
         BigDecimal payment = request.amount();
+        Repaid repaid = repay(loan, payment, source, date, "Loan repayment " + loan.getLoanAccountNumber());
+        Loan saved = repaid.loan();
+        return new LoanRepaymentResponse(
+                saved.getId(), saved.getLoanAccountNumber(),
+                payment, repaid.allocation().principal(), repaid.allocation().interest(), repaid.allocation().fees(),
+                saved.getOutstandingBalance(), date,
+                source.method().name(), request.referenceNumber());
+    }
 
+    /**
+     * One line of a collection sheet (G.1 G1b): {@code amount} repaid on {@code loanId} from {@code source} on the
+     * meeting date — the same checks, accrual, allocation and journal as {@link #makeRepayment}, called by the
+     * group's save inside its own transaction. Only a running loan (ACTIVE / IN_ARREARS); a written-off loan's
+     * recoveries go through the loan's own repayment screen.
+     *
+     * @return the repayment's journal transaction id
+     */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public String repayFromSheet(UUID loanId, BigDecimal amount, LoanPaymentSource source, LocalDate date,
+                                 String description) {
+        Loan loan = findById(loanId);
+        requireOpen(loan, "be repaid from a collection sheet");
+        return repay(loan, amount, source, paymentDate(loan, date), description).journalTransactionId();
+    }
+
+    /** A repayment made: the loan as saved, how the money was split, and its journal transaction id. */
+    private record Repaid(Loan loan, LoanGlPosting.Allocation allocation, String journalTransactionId) {}
+
+    /** Takes {@code payment} from {@code source} for a running loan, clears what it pays and posts the journal. */
+    private Repaid repay(Loan loan, BigDecimal payment, LoanPaymentSource source, LocalDate date, String description) {
         // Money the schedule does not owe has nowhere to go in the ledger: reject it
         // rather than take it from the customer and lose it.
         BigDecimal owed = scheduledOutstanding(loan);
@@ -260,8 +289,7 @@ public class LoanService {
         loanAccrualService.accrueThrough(loan, date);
 
         LoanGlPosting.Allocation allocation = allocate(loan, payment, date);
-        loanGlPosting.postRepayment(loan, source, allocation, date, "RPMT",
-                "Loan repayment " + loan.getLoanAccountNumber());
+        String journalTransactionId = loanGlPosting.postRepayment(loan, source, allocation, date, "RPMT", description);
         releaseSuspense(loan, allocation.interest(), date);
 
         loan.setOutstandingBalance(loan.getOutstandingBalance().subtract(allocation.principal()));
@@ -273,16 +301,11 @@ public class LoanService {
         }
 
         Loan saved = loanRepository.save(loan);
-        auditLogService.log("LOAN", loanId.toString(), "REPAYMENT", null,
+        auditLogService.log("LOAN", loan.getId().toString(), "REPAYMENT", null,
                 AuditValues.of("amount", payment, "principalPortion", allocation.principal(),
                         "interestPortion", allocation.interest(), "feePortion", allocation.fees(),
                         "paymentMethod", source.method().name()));
-
-        return new LoanRepaymentResponse(
-                saved.getId(), saved.getLoanAccountNumber(),
-                payment, allocation.principal(), allocation.interest(), allocation.fees(),
-                saved.getOutstandingBalance(), date,
-                source.method().name(), request.referenceNumber());
+        return new Repaid(saved, allocation, journalTransactionId);
     }
 
     /**

@@ -4,6 +4,7 @@ import com.cba.common.response.ApiResponse;
 import com.cba.group.dto.CollectionSheetRequest;
 import com.cba.group.dto.GroupRequest;
 import com.cba.group.dto.CollectionSheetResponse;
+import com.cba.group.dto.CollectionSheetSaveRequest;
 import com.cba.group.dto.GlimAccountResponse;
 import com.cba.group.dto.GroupMemberResponse;
 import com.cba.group.dto.GroupResponse;
@@ -126,6 +127,32 @@ public class GroupController {
     public ResponseEntity<ApiResponse<CollectionSheetResponse>> generateSheet(
             @Valid @RequestBody CollectionSheetRequest req) {
         return ResponseEntity.ok(ApiResponse.ok(groupService.generateCollectionSheet(req)));
+    }
+
+    @PostMapping("/api/v1/collectionsheets/{id}/save")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TELLER')")
+    @Operation(summary = "Save a collection sheet: each line becomes a loan repayment on the meeting date",
+            description = "One line per loan on the sheet, each once: the amount paid (0 when nothing was paid, at most "
+                    + "what the loan owes) and how — CASH into tellerSessionId (the caller's own open till, in the "
+                    + "loan's currency) or ACCOUNT from the borrower's own account (sourceAccountId, else the loan's "
+                    + "linked account). All or nothing: every line is checked first and every refusal is returned at "
+                    + "once — 400 SHEET_LINES_INVALID, then one error per line with field lines[i] (LOAN_NOT_ON_SHEET, "
+                    + "DUPLICATE_LINE, MISSING_LINE, INVALID_AMOUNT, INVALID_PAYMENT_METHOD, TELLER_SESSION_REQUIRED, "
+                    + "CURRENCY_MISMATCH, REPAYMENT_EXCEEDS_OUTSTANDING, insufficient funds …). Saved only on the "
+                    + "meeting day: 409 SHEET_DATE_PASSED / SHEET_DATE_NOT_REACHED; twice: 409 SHEET_ALREADY_PROCESSED; "
+                    + "another cashier's till: 403 SESSION_NOT_OWNED.")
+    public ResponseEntity<ApiResponse<CollectionSheetResponse>> saveSheet(
+            @PathVariable UUID id, @Valid @RequestBody CollectionSheetSaveRequest req) {
+        return ResponseEntity.ok(ApiResponse.ok(groupService.saveCollectionSheet(id, req)));
+    }
+
+    @DeleteMapping("/api/v1/collectionsheets/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TELLER')")
+    @Operation(summary = "Delete a collection sheet that hasn't been saved, so it can be generated again",
+            description = "PENDING sheets only: 409 SHEET_ALREADY_PROCESSED once saved.")
+    public ResponseEntity<ApiResponse<Void>> deleteSheet(@PathVariable UUID id) {
+        groupService.deleteCollectionSheet(id);
+        return ResponseEntity.ok(ApiResponse.ok(null));
     }
 
     @GetMapping("/api/v1/groups/{groupId}/collectionsheets")

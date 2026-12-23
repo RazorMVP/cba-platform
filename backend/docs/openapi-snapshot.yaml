@@ -3883,9 +3883,16 @@ components:
           type: "string"
         dueAmount:
           type: "number"
+        journalTransactionId:
+          type: "string"
         loanAccountNumber:
           type: "string"
         loanId:
+          format: "uuid"
+          type: "string"
+        paymentMethod:
+          type: "string"
+        sourceAccountId:
           format: "uuid"
           type: "string"
       type: "object"
@@ -3916,12 +3923,45 @@ components:
         meetingDate:
           format: "date"
           type: "string"
+        processedAt:
+          format: "date-time"
+          type: "string"
+        processedBy:
+          type: "string"
         status:
+          type: "string"
+        tellerSessionId:
+          format: "uuid"
           type: "string"
         totals:
           items:
             $ref: "#/components/schemas/CollectionSheetTotal"
           type: "array"
+      type: "object"
+    CollectionSheetSaveLine:
+      properties:
+        amount:
+          type: "number"
+        loanId:
+          format: "uuid"
+          type: "string"
+        paymentMethod:
+          type: "string"
+        sourceAccountId:
+          format: "uuid"
+          type: "string"
+      type: "object"
+    CollectionSheetSaveRequest:
+      properties:
+        lines:
+          items:
+            $ref: "#/components/schemas/CollectionSheetSaveLine"
+          type: "array"
+        tellerSessionId:
+          format: "uuid"
+          type: "string"
+      required:
+      - "lines"
       type: "object"
     CollectionSheetTotal:
       properties:
@@ -15080,6 +15120,66 @@ paths:
                 $ref: "#/components/schemas/ApiResponseCollectionSheetResponse"
           description: "OK"
       summary: "Generate a collection sheet for a group meeting"
+      tags:
+      - "Groups & Centers"
+  /api/v1/collectionsheets/{id}:
+    delete:
+      description: "PENDING sheets only: 409 SHEET_ALREADY_PROCESSED once saved."
+      operationId: "deleteSheet"
+      parameters:
+      - in: "path"
+        name: "id"
+        required: true
+        schema:
+          format: "uuid"
+          type: "string"
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseVoid"
+          description: "OK"
+      summary: "Delete a collection sheet that hasn't been saved, so it can be generated\
+        \ again"
+      tags:
+      - "Groups & Centers"
+  /api/v1/collectionsheets/{id}/save:
+    post:
+      description: "One line per loan on the sheet, each once: the amount paid (0\
+        \ when nothing was paid, at most what the loan owes) and how — CASH into tellerSessionId\
+        \ (the caller's own open till, in the loan's currency) or ACCOUNT from the\
+        \ borrower's own account (sourceAccountId, else the loan's linked account).\
+        \ All or nothing: every line is checked first and every refusal is returned\
+        \ at once — 400 SHEET_LINES_INVALID, then one error per line with field lines[i]\
+        \ (LOAN_NOT_ON_SHEET, DUPLICATE_LINE, MISSING_LINE, INVALID_AMOUNT, INVALID_PAYMENT_METHOD,\
+        \ TELLER_SESSION_REQUIRED, CURRENCY_MISMATCH, REPAYMENT_EXCEEDS_OUTSTANDING,\
+        \ insufficient funds …). Saved only on the meeting day: 409 SHEET_DATE_PASSED\
+        \ / SHEET_DATE_NOT_REACHED; twice: 409 SHEET_ALREADY_PROCESSED; another cashier's\
+        \ till: 403 SESSION_NOT_OWNED."
+      operationId: "saveSheet"
+      parameters:
+      - in: "path"
+        name: "id"
+        required: true
+        schema:
+          format: "uuid"
+          type: "string"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CollectionSheetSaveRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseCollectionSheetResponse"
+          description: "OK"
+      summary: "Save a collection sheet: each line becomes a loan repayment on the\
+        \ meeting date"
       tags:
       - "Groups & Centers"
   /api/v1/compliance/reports/audit-summary:

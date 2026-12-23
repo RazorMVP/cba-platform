@@ -25,6 +25,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(CbaException.class)
     public ResponseEntity<ApiResponse<Void>> handleCbaException(CbaException ex) {
         log.warn("CBA domain exception [{}]: {}", ex.getErrorCode(), ex.getMessage());
+        if (!ex.getDetails().isEmpty()) {
+            List<ApiResponse.ApiError> errors = new java.util.ArrayList<>();
+            errors.add(new ApiResponse.ApiError(ex.getErrorCode(), ex.getMessage(), null));
+            ex.getDetails().forEach(d -> errors.add(new ApiResponse.ApiError(d.code(), d.message(), d.field())));
+            return ResponseEntity.status(ex.getHttpStatus()).body(ApiResponse.errors(errors));
+        }
         return ResponseEntity
             .status(ex.getHttpStatus())
             .body(ApiResponse.error(ex.getErrorCode(), ex.getMessage()));

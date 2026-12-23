@@ -35,4 +35,15 @@ public class CollectionSheetItem {
 
     @Column(name = "is_collected", nullable = false)
     private boolean collected = false;
+
+    /** How the line was paid when the sheet was saved: CASH or ACCOUNT; null for a line saved with 0 (G1b). */
+    @Column(name = "payment_method", length = 10)
+    private String paymentMethod;
+
+    @Column(name = "source_account_id")
+    private UUID sourceAccountId;
+
+    /** The journal transaction of the repayment this line made (journal_entries.transaction_id). */
+    @Column(name = "journal_transaction_id", length = 100)
+    private String journalTransactionId;
 }

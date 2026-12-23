@@ -13364,7 +13364,7 @@
                 "collectionsheets"
               ]
             },
-            "description": "Restyle 3a-4a. One item per member loan (ACTIVE / IN_ARREARS) with something owed by the meeting date: dueAmount = the unpaid part of every instalment due on or before it (it was the loan's whole outstanding balance), in the loan's currency; totals one line per currency. Returns DTOs, never the entities (they carried the customer record \u2014 a 500). 400 SHEET_EXISTS for a date that already has a sheet.",
+            "description": "Restyle 3a-4a, G.1. Body {groupId, meetingDate}. One item per loan taken through the group (ACTIVE / IN_ARREARS) with something owed by the meeting date: dueAmount = the unpaid part of every instalment due on or before it, in the loan's currency (the schedule's 4 decimal places); totals one line per currency. processedAt, processedBy, tellerSessionId and each line's paymentMethod / sourceAccountId / journalTransactionId are set once the sheet is saved (G1b). 400 SHEET_EXISTS for a date that already has a sheet. (The example body sent transactionDate until G1b, which the backend never read: a 400.)",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -13377,7 +13377,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"groupId\": \"{{groupId}}\",\n  \"transactionDate\": \"2026-04-08\",\n  \"locale\": \"en\",\n  \"dateFormat\": \"yyyy-MM-dd\"\n}",
+              "raw": "{\n  \"groupId\": \"{{groupId}}\",\n  \"meetingDate\": \"2027-01-15\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -13407,7 +13407,7 @@
                     "collectionsheets"
                   ]
                 },
-                "description": "Restyle 3a-4a. One item per member loan (ACTIVE / IN_ARREARS) with something owed by the meeting date: dueAmount = the unpaid part of every instalment due on or before it (it was the loan's whole outstanding balance), in the loan's currency; totals one line per currency. Returns DTOs, never the entities (they carried the customer record \u2014 a 500). 400 SHEET_EXISTS for a date that already has a sheet.",
+                "description": "Restyle 3a-4a, G.1. Body {groupId, meetingDate}. One item per loan taken through the group (ACTIVE / IN_ARREARS) with something owed by the meeting date: dueAmount = the unpaid part of every instalment due on or before it, in the loan's currency (the schedule's 4 decimal places); totals one line per currency. processedAt, processedBy, tellerSessionId and each line's paymentMethod / sourceAccountId / journalTransactionId are set once the sheet is saved (G1b). 400 SHEET_EXISTS for a date that already has a sheet. (The example body sent transactionDate until G1b, which the backend never read: a 400.)",
                 "auth": {
                   "type": "bearer",
                   "bearer": [
@@ -13420,7 +13420,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"groupId\": \"{{groupId}}\",\n  \"transactionDate\": \"2026-04-08\",\n  \"locale\": \"en\",\n  \"dateFormat\": \"yyyy-MM-dd\"\n}",
+                  "raw": "{\n  \"groupId\": \"{{groupId}}\",\n  \"meetingDate\": \"2027-01-15\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -13437,7 +13437,405 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"data\": {\n    \"id\": \"{{sheetId}}\",\n    \"groupId\": \"{{groupId}}\",\n    \"meetingDate\": \"2027-01-15\",\n    \"status\": \"PENDING\",\n    \"items\": [\n      {\n        \"customerId\": \"{{customerId}}\",\n        \"customerName\": \"Ada Obi\",\n        \"loanId\": \"{{loanId}}\",\n        \"loanAccountNumber\": \"001-LN-0000123\",\n        \"currencyCode\": \"NGN\",\n        \"dueAmount\": 52500.0,\n        \"collectedAmount\": 0,\n        \"collected\": false\n      }\n    ],\n    \"totals\": [\n      {\n        \"currencyCode\": \"NGN\",\n        \"due\": 52500.0,\n        \"collected\": 0\n      }\n    ]\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
+              "body": "{\n  \"data\": {\n    \"id\": \"{{sheetId}}\",\n    \"groupId\": \"{{groupId}}\",\n    \"meetingDate\": \"2027-01-15\",\n    \"status\": \"PENDING\",\n    \"items\": [\n      {\n        \"customerId\": \"{{customerId}}\",\n        \"customerName\": \"Ada Obi\",\n        \"loanId\": \"{{loanId}}\",\n        \"loanAccountNumber\": \"001-LN-0000123\",\n        \"currencyCode\": \"NGN\",\n        \"dueAmount\": 52500.4167,\n        \"collectedAmount\": 0,\n        \"collected\": false,\n        \"paymentMethod\": null,\n        \"sourceAccountId\": null,\n        \"journalTransactionId\": null\n      }\n    ],\n    \"totals\": [\n      {\n        \"currencyCode\": \"NGN\",\n        \"due\": 52500.4167,\n        \"collected\": 0\n      }\n    ],\n    \"processedAt\": null,\n    \"processedBy\": null,\n    \"tellerSessionId\": null\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
+            }
+          ]
+        },
+        {
+          "name": "List collection sheets",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/groups/{{groupId}}/collectionsheets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "groups",
+                "{{groupId}}",
+                "collectionsheets"
+              ]
+            },
+            "description": "The group's collection sheets, latest meeting first, in the shape Generate returns.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/groups/{{groupId}}/collectionsheets",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "groups",
+                    "{{groupId}}",
+                    "collectionsheets"
+                  ]
+                },
+                "description": "The group's collection sheets, latest meeting first, in the shape Generate returns.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": [\n    {\n      \"id\": \"{{sheetId}}\",\n      \"groupId\": \"{{groupId}}\",\n      \"meetingDate\": \"2027-01-15\",\n      \"status\": \"PENDING\",\n      \"items\": [\n        {\n          \"customerId\": \"{{customerId}}\",\n          \"customerName\": \"Ada Obi\",\n          \"loanId\": \"{{loanId}}\",\n          \"loanAccountNumber\": \"001-LN-0000123\",\n          \"currencyCode\": \"NGN\",\n          \"dueAmount\": 52500.4167,\n          \"collectedAmount\": 0,\n          \"collected\": false,\n          \"paymentMethod\": null,\n          \"sourceAccountId\": null,\n          \"journalTransactionId\": null\n        }\n      ],\n      \"totals\": [\n        {\n          \"currencyCode\": \"NGN\",\n          \"due\": 52500.4167,\n          \"collected\": 0\n        }\n      ],\n      \"processedAt\": null,\n      \"processedBy\": null,\n      \"tellerSessionId\": null\n    }\n  ],\n  \"meta\": {},\n  \"errors\": []\n}"
+            }
+          ]
+        },
+        {
+          "name": "Save collection sheet",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/collectionsheets/{{sheetId}}/save",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "collectionsheets",
+                "{{sheetId}}",
+                "save"
+              ]
+            },
+            "description": "G.1 G1b. Each line becomes a repayment of its loan on the meeting date, through the same path as a repayment at the branch. One line per loan on the sheet, each once: amount 0 (nothing paid, no method needed) up to what the loan owes, in whole minor units; paymentMethod CASH (into tellerSessionId: the caller's own open till, in the loan's currency) or ACCOUNT (the borrower's own account: sourceAccountId, else the loan's linked account). All or nothing: every line is checked first and every refusal comes back at once, 400 SHEET_LINES_INVALID then one error per line with field lines[i]; a refusal while posting (more than owed, insufficient funds, holds) undoes the lines already posted. Only on the meeting day: 409 SHEET_DATE_PASSED / SHEET_DATE_NOT_REACHED. Saved already: 409 SHEET_ALREADY_PROCESSED. Another cashier's till: 403 SESSION_NOT_OWNED.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tellerSessionId\": \"{{tellerSessionId}}\",\n  \"lines\": [\n    {\n      \"loanId\": \"{{loanId}}\",\n      \"amount\": 52500.42,\n      \"paymentMethod\": \"CASH\"\n    },\n    {\n      \"loanId\": \"{{loanId2}}\",\n      \"amount\": 20000.0,\n      \"paymentMethod\": \"ACCOUNT\",\n      \"sourceAccountId\": \"{{accountId}}\"\n    },\n    {\n      \"loanId\": \"{{loanId3}}\",\n      \"amount\": 0\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "200 Saved",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/collectionsheets/{{sheetId}}/save",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "collectionsheets",
+                    "{{sheetId}}",
+                    "save"
+                  ]
+                },
+                "description": "G.1 G1b. Each line becomes a repayment of its loan on the meeting date, through the same path as a repayment at the branch. One line per loan on the sheet, each once: amount 0 (nothing paid, no method needed) up to what the loan owes, in whole minor units; paymentMethod CASH (into tellerSessionId: the caller's own open till, in the loan's currency) or ACCOUNT (the borrower's own account: sourceAccountId, else the loan's linked account). All or nothing: every line is checked first and every refusal comes back at once, 400 SHEET_LINES_INVALID then one error per line with field lines[i]; a refusal while posting (more than owed, insufficient funds, holds) undoes the lines already posted. Only on the meeting day: 409 SHEET_DATE_PASSED / SHEET_DATE_NOT_REACHED. Saved already: 409 SHEET_ALREADY_PROCESSED. Another cashier's till: 403 SESSION_NOT_OWNED.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"tellerSessionId\": \"{{tellerSessionId}}\",\n  \"lines\": [\n    {\n      \"loanId\": \"{{loanId}}\",\n      \"amount\": 52500.42,\n      \"paymentMethod\": \"CASH\"\n    },\n    {\n      \"loanId\": \"{{loanId2}}\",\n      \"amount\": 20000.0,\n      \"paymentMethod\": \"ACCOUNT\",\n      \"sourceAccountId\": \"{{accountId}}\"\n    },\n    {\n      \"loanId\": \"{{loanId3}}\",\n      \"amount\": 0\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": \"{{sheetId}}\",\n    \"groupId\": \"{{groupId}}\",\n    \"meetingDate\": \"2027-01-15\",\n    \"status\": \"PROCESSED\",\n    \"items\": [\n      {\n        \"customerId\": \"{{customerId}}\",\n        \"customerName\": \"Ada Obi\",\n        \"loanId\": \"{{loanId}}\",\n        \"loanAccountNumber\": \"001-LN-0000123\",\n        \"currencyCode\": \"NGN\",\n        \"dueAmount\": 52500.4167,\n        \"collectedAmount\": 52500.42,\n        \"collected\": true,\n        \"paymentMethod\": \"CASH\",\n        \"sourceAccountId\": null,\n        \"journalTransactionId\": \"GL-7f3a9c21\"\n      },\n      {\n        \"customerId\": \"{{customerId2}}\",\n        \"customerName\": \"Bola Ade\",\n        \"loanId\": \"{{loanId2}}\",\n        \"loanAccountNumber\": \"001-LN-0000124\",\n        \"currencyCode\": \"NGN\",\n        \"dueAmount\": 52500.4167,\n        \"collectedAmount\": 20000.0,\n        \"collected\": true,\n        \"paymentMethod\": \"ACCOUNT\",\n        \"sourceAccountId\": \"{{accountId}}\",\n        \"journalTransactionId\": \"GL-7f3a9c22\"\n      },\n      {\n        \"customerId\": \"{{customerId3}}\",\n        \"customerName\": \"Chidi Eze\",\n        \"loanId\": \"{{loanId3}}\",\n        \"loanAccountNumber\": \"001-LN-0000125\",\n        \"currencyCode\": \"NGN\",\n        \"dueAmount\": 52500.4167,\n        \"collectedAmount\": 0,\n        \"collected\": false,\n        \"paymentMethod\": null,\n        \"sourceAccountId\": null,\n        \"journalTransactionId\": null\n      }\n    ],\n    \"totals\": [\n      {\n        \"currencyCode\": \"NGN\",\n        \"due\": 157501.2501,\n        \"collected\": 72500.42\n      }\n    ],\n    \"processedAt\": \"2027-01-15T14:05:12.481Z\",\n    \"processedBy\": \"teller.ade\",\n    \"tellerSessionId\": \"{{tellerSessionId}}\"\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
+            },
+            {
+              "name": "400 Lines can't be saved",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/collectionsheets/{{sheetId}}/save",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "collectionsheets",
+                    "{{sheetId}}",
+                    "save"
+                  ]
+                },
+                "description": "G.1 G1b. Each line becomes a repayment of its loan on the meeting date, through the same path as a repayment at the branch. One line per loan on the sheet, each once: amount 0 (nothing paid, no method needed) up to what the loan owes, in whole minor units; paymentMethod CASH (into tellerSessionId: the caller's own open till, in the loan's currency) or ACCOUNT (the borrower's own account: sourceAccountId, else the loan's linked account). All or nothing: every line is checked first and every refusal comes back at once, 400 SHEET_LINES_INVALID then one error per line with field lines[i]; a refusal while posting (more than owed, insufficient funds, holds) undoes the lines already posted. Only on the meeting day: 409 SHEET_DATE_PASSED / SHEET_DATE_NOT_REACHED. Saved already: 409 SHEET_ALREADY_PROCESSED. Another cashier's till: 403 SESSION_NOT_OWNED.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"tellerSessionId\": \"{{tellerSessionId}}\",\n  \"lines\": [\n    {\n      \"loanId\": \"{{loanId}}\",\n      \"amount\": 52500.42,\n      \"paymentMethod\": \"CASH\"\n    },\n    {\n      \"loanId\": \"{{loanId2}}\",\n      \"amount\": 20000.0,\n      \"paymentMethod\": \"ACCOUNT\",\n      \"sourceAccountId\": \"{{accountId}}\"\n    },\n    {\n      \"loanId\": \"{{loanId3}}\",\n      \"amount\": 0\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": [\n    {\n      \"code\": \"SHEET_LINES_INVALID\",\n      \"message\": \"2 lines can't be saved; nothing was saved\",\n      \"field\": null\n    },\n    {\n      \"code\": \"REPAYMENT_EXCEEDS_OUTSTANDING\",\n      \"message\": \"Loan 001-LN-0000124: Repayment 999999.00 exceeds the 571504.5833 still owed on the schedule\",\n      \"field\": \"lines[1]\"\n    },\n    {\n      \"code\": \"MISSING_LINE\",\n      \"message\": \"Loan 001-LN-0000125 has no line; send 0 for a member who paid nothing\",\n      \"field\": \"lines\"\n    }\n  ]\n}"
+            },
+            {
+              "name": "409 Meeting day passed",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/collectionsheets/{{sheetId}}/save",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "collectionsheets",
+                    "{{sheetId}}",
+                    "save"
+                  ]
+                },
+                "description": "G.1 G1b. Each line becomes a repayment of its loan on the meeting date, through the same path as a repayment at the branch. One line per loan on the sheet, each once: amount 0 (nothing paid, no method needed) up to what the loan owes, in whole minor units; paymentMethod CASH (into tellerSessionId: the caller's own open till, in the loan's currency) or ACCOUNT (the borrower's own account: sourceAccountId, else the loan's linked account). All or nothing: every line is checked first and every refusal comes back at once, 400 SHEET_LINES_INVALID then one error per line with field lines[i]; a refusal while posting (more than owed, insufficient funds, holds) undoes the lines already posted. Only on the meeting day: 409 SHEET_DATE_PASSED / SHEET_DATE_NOT_REACHED. Saved already: 409 SHEET_ALREADY_PROCESSED. Another cashier's till: 403 SESSION_NOT_OWNED.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"tellerSessionId\": \"{{tellerSessionId}}\",\n  \"lines\": [\n    {\n      \"loanId\": \"{{loanId}}\",\n      \"amount\": 52500.42,\n      \"paymentMethod\": \"CASH\"\n    },\n    {\n      \"loanId\": \"{{loanId2}}\",\n      \"amount\": 20000.0,\n      \"paymentMethod\": \"ACCOUNT\",\n      \"sourceAccountId\": \"{{accountId}}\"\n    },\n    {\n      \"loanId\": \"{{loanId3}}\",\n      \"amount\": 0\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": [\n    {\n      \"code\": \"SHEET_DATE_PASSED\",\n      \"message\": \"The meeting was on 2027-01-15; record these payments on each loan's repayment screen, which takes a payment date\",\n      \"field\": null\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "Delete collection sheet",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/collectionsheets/{{sheetId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "collectionsheets",
+                "{{sheetId}}"
+              ]
+            },
+            "description": "G.1 G1b. Deletes a sheet that hasn't been saved, so it can be generated again. 409 SHEET_ALREADY_PROCESSED once saved.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 Deleted",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/collectionsheets/{{sheetId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "collectionsheets",
+                    "{{sheetId}}"
+                  ]
+                },
+                "description": "G.1 G1b. Deletes a sheet that hasn't been saved, so it can be generated again. 409 SHEET_ALREADY_PROCESSED once saved.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": []\n}"
+            },
+            {
+              "name": "409 Already saved",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/collectionsheets/{{sheetId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "collectionsheets",
+                    "{{sheetId}}"
+                  ]
+                },
+                "description": "G.1 G1b. Deletes a sheet that hasn't been saved, so it can be generated again. 409 SHEET_ALREADY_PROCESSED once saved.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": [\n    {\n      \"code\": \"SHEET_ALREADY_PROCESSED\",\n      \"message\": \"This collection sheet was saved at 2027-01-15T14:05:12.481Z by teller.ade\",\n      \"field\": null\n    }\n  ]\n}"
             }
           ]
         },

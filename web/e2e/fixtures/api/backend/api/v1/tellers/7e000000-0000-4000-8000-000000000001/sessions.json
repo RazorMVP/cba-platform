@@ -1,0 +1,46 @@
+{
+  "data": [
+    {
+      "id": "7f000000-0000-4000-8000-000000000001",
+      "tellerId": "7e000000-0000-4000-8000-000000000001",
+      "cashierId": "7c000000-0000-4000-8000-000000000001",
+      "sessionDate": "2026-12-15",
+      "openingBalance": 500000,
+      "currencyCode": "NGN",
+      "status": "OPEN",
+      "openedAt": "2026-12-15T08:02:00+01:00",
+      "openedBy": "tunde.bakare",
+      "closedBy": null
+    },
+    {
+      "id": "7f000000-0000-4000-8000-000000000002",
+      "tellerId": "7e000000-0000-4000-8000-000000000001",
+      "cashierId": "7c000000-0000-4000-8000-000000000002",
+      "sessionDate": "2026-12-15",
+      "openingBalance": 2000,
+      "currencyCode": "USD",
+      "status": "OPEN",
+      "openedAt": "2026-12-15T08:10:00+01:00",
+      "openedBy": "halima.musa",
+      "closedBy": null
+    },
+    {
+      "id": "7f000000-0000-4000-8000-000000000003",
+      "tellerId": "7e000000-0000-4000-8000-000000000001",
+      "cashierId": "7c000000-0000-4000-8000-000000000001",
+      "sessionDate": "2026-12-14",
+      "openingBalance": 500000,
+      "closingBalance": 612000,
+      "actualCash": 612000,
+      "difference": 0,
+      "currencyCode": "NGN",
+      "status": "CLOSED",
+      "openedAt": "2026-12-14T08:00:00+01:00",
+      "closedAt": "2026-12-14T17:30:00+01:00",
+      "openedBy": "tunde.bakare",
+      "closedBy": "tunde.bakare"
+    }
+  ],
+  "meta": {},
+  "errors": []
+}

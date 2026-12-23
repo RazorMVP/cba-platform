@@ -65,6 +65,9 @@ export interface TellerSession {
   settlementNote?: string;
   openedAt: string;
   closedAt?: string;
+  /** Who opened and who closed the till (T.2); null for sessions before T.2. */
+  openedBy?: string | null;
+  closedBy?: string | null;
 }
 
 export interface OpenSessionRequest {

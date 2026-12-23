@@ -57,6 +57,32 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 154) — 2026-12-23
+**G.1 G1b-2: a group's collection sheet is recorded on screen — one dialog, every loan, cash or account, reviewed before it is saved.** User: "go G1b-2" (PR 3 of 3 of the approved G.1 plan, `docs/plans/2026-12-22-g1-group-collections-glim.md`; after L.1 #413 so each instalment is a whole minor unit).
+
+Why: G1b (#412) gave the backend `POST /collectionsheets/{id}/save`, but no screen called it — a meeting's collections still had to be keyed loan by loan — and the Collection Sheet tab showed a sheet only after Generate, so the one waiting to be saved was invisible.
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `web/src/app/features/groups/groups.service.ts` | `saveCollectionSheet(id, {tellerSessionId?, lines})`, `deleteCollectionSheet(id)`; `CollectionSheet` / item types gain the G1b fields (`processedAt`, `processedBy`, `tellerSessionId`, `paymentMethod`, `sourceAccountId`, `journalTransactionId`) |
+| `web/src/app/features/groups/group-detail/group-detail.{ts,html,scss}` | the tab loads the sheets once and shows the PENDING one (else the latest); **Record collections** (only on the meeting day — a hint otherwise) opens an `app-dialog`: a fieldset per loan (amount prefilled with the due rounded up to the minor unit, Paid by Cash / Account, the account — the loan's linked one or the borrower's ACTIVE savings / current accounts in the loan's currency), "Cash goes into" (teller desk → its OPEN session in the cash currency; cash in two currencies is refused on screen), **Review** (paid count, per-currency cash / from accounts / total added in minor units, the till), **Save**; `SHEET_LINES_INVALID` puts each `lines[i]` error on its row and the rest above, back on the edit step; **Delete sheet** `alertdialog`; a saved sheet shows "Saved" + when and who and a **Paid by** column, read-only |
+| `web/src/app/features/operations/teller/teller.service.ts` | `TellerSession.openedBy` / `closedBy` — the backend has sent them since T.2; the web type never declared them |
+| `group-detail.spec.ts` (+13), `groups.service.spec.ts` (+1) | tab load, meeting-day rule, prefill + active desks, till needed for cash, account list filtered, decimals refused, the save body, no till without cash, row errors, other refusal, delete + refused delete, Paid by |
+| `web/e2e/visual/groups.spec.ts`, fixtures `groups/9a…01/collectionsheets.json`, `tellers/7e…01/sessions.json` | commit A (unchanged screen): today's sheet table baselined; commit B: the record dialog (edit + review shots), the save body checked `exact` (cash 13,750 through the till, 50,000 from Babatunde's current account, 0 for Chiamaka), the saved sheet, a refused line on its row, delete, axe on the open dialog (0 findings — it first caught the loan number in each legend at 12 px in the shared `.muted` grey, v1: now `text-secondary`) |
+| `CLAUDE.md`, plan status line, `docs/plans/README.md` | web version row, Group module, Angular Component Map |
+
+#### Key Patterns / Decisions
+- **The till:** the plan said "the user's open tills"; no endpoint lists those, so the dialog picks a teller desk, then its open session in the cash currency. Ownership stays the backend's (T.2 `requireOwnOpenTill`, `403 SESSION_NOT_OWNED` shown above the lines).
+- **What is sent:** one line per loan, always (the backend refuses a missing one); an unpaid line is `{loanId, amount: 0}` with no method; `tellerSessionId` only when cash moves; an account line without a chosen account goes to the loan's linked account.
+- **A dialog's footer must sit outside a multi-node `@if`** (NG8011: Angular can't project it into the `[dialogFooter]` slot) — one footer `ng-container` with the step `@if` inside it.
+- Totals add in minor units (`add`), never floats; a figure with more decimals than the currency is refused before Review (L.1 made every due a whole minor unit).
+
+#### Build Verification
+- `CI=true npx ng test --no-watch`: **1441/1441** (1427 before); production build; lint 7 errors / 55 warnings, none in the changed files; `check:change-detection` OK (101 components); `tokens:check` + colour ratchet 1,585 unchanged.
+- Visual (Docker, amd64): full suite **320/320** (v1 + v2, a11y known lists unchanged); the G1b-2 tests 10/10; baselines `group-detail-sheet` (changed: status badge, Record / Delete buttons), NEW `group-detail-record-dialog`, `group-detail-record-review`, `group-detail-sheet-saved` (v1 + v2), each reviewed.
+- API surface unchanged — verified via gate grep; no api-reference/postman edits owed (web only; the endpoints were documented in G1b).
+
 ### Session 125 (cont. 153) — 2026-12-23
 **L.1: loan instalments are whole minor units — new schedules, loans already running, and after every waiver.** User: "option 1, a separate PR that rounds new loan schedules to whole kobo and fixes the schedules of loans already running, before G1b-2"; plan `docs/plans/2026-12-23-l1-schedule-whole-minor-units.md`, every recommendation accepted (L1a–L6a). Found while building G1b (#412, cont. 152).
 

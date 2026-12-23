@@ -1,4 +1,4 @@
-> Status: approved 2026-12-22 (user: "Do 1, then 2, then 3", then "go G.1"; every recommendation accepted). G1a: #409, merged `84743ae`. G1b (user: "go G1b"): #412, merged `05c1b23`. G1b-2 next, after L.1 (#413).
+> Status: approved 2026-12-22 (user: "Do 1, then 2, then 3", then "go G.1"; every recommendation accepted). G1a: #409, merged `84743ae`. G1b (user: "go G1b"): #412, merged `05c1b23`. L.1 (#413, merged `bce1873`) first. G1b-2 (user: "go G1b-2"): built — the till is chosen as teller desk → its open session (no endpoint lists "my open tills"; the backend refuses another cashier's till).
 
 # G.1 — Group collections and GLIM
 

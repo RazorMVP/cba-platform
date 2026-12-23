@@ -108,6 +108,30 @@
             <p>Choose a meeting date and generate the collection sheet.</p>
           </div>
         } @else {
+          <div class="sheet-meta">
+            <div>
+              <span class="sheet-meta__date">Meeting {{ sheet.meetingDate | date:'dd/MM/yyyy' }}</span>
+              <app-status-badge [label]="sheet.status === 'PROCESSED' ? 'Saved' : 'Not saved'"
+                                [variant]="sheet.status === 'PROCESSED' ? 'success' : 'warning'" />
+              @if (sheet.status === 'PROCESSED' && sheet.processedAt) {
+                <span class="sheet-meta__by">{{ sheet.processedAt | date:'d MMM y, HH:mm' }}@if (sheet.processedBy) { · {{ sheet.processedBy }} }</span>
+              }
+            </div>
+            @if (sheet.status === 'PENDING') {
+              <div class="sheet-meta__actions">
+                <button type="button" class="btn-secondary btn--sm" (click)="openDelete()">
+                  <span class="material-icons" aria-hidden="true">delete</span> Delete sheet
+                </button>
+                <button type="button" class="btn-primary btn--sm" (click)="openRecord()" [disabled]="!canRecord">
+                  <span class="material-icons" aria-hidden="true">payments</span> Record collections
+                </button>
+              </div>
+            }
+          </div>
+          @if (sheet.status === 'PENDING' && sheet.meetingDate !== today && sheet.items.length) {
+            <p class="sheet-hint">A sheet is saved on its meeting day, {{ sheet.meetingDate | date:'dd/MM/yyyy' }}. Record payments
+              made on another day from each loan's page.</p>
+          }
           <div class="sheet-summary">
             @for (t of sheet.totals; track t.currencyCode) {
               <div class="summary-item">
@@ -122,7 +146,11 @@
           </div>
           <table class="data-table">
             <thead>
-              <tr><th scope="col">Customer</th><th scope="col">Loan Account</th><th scope="col" class="num">Due by meeting</th><th scope="col" class="num">Collected</th></tr>
+              <tr>
+                <th scope="col">Customer</th><th scope="col">Loan Account</th>
+                <th scope="col" class="num">Due by meeting</th><th scope="col" class="num">Collected</th>
+                @if (sheet.status === 'PROCESSED') { <th scope="col">Paid by</th> }
+              </tr>
             </thead>
             <tbody>
               @for (item of sheet.items; track item.loanId) {
@@ -131,6 +159,7 @@
                   <td class="mono muted">{{ item.loanAccountNumber }}</td>
                   <td class="num">{{ item.dueAmount | money:item.currencyCode }}</td>
                   <td class="num">{{ item.collectedAmount | money:item.currencyCode }}</td>
+                  @if (sheet.status === 'PROCESSED') { <td>{{ paidBy(item) }}</td> }
                 </tr>
               }
             </tbody>
@@ -234,6 +263,144 @@
       <button type="button" class="btn-secondary" (click)="closeAddMember()" [disabled]="memberWorking">Cancel</button>
       <button type="button" class="btn-primary" (click)="submitAddMember()" [disabled]="memberWorking || !newCustomerId">
         @if (memberWorking) { <span class="spinner"></span> } Add
+      </button>
+    </ng-container>
+  </app-dialog>
+}
+
+<!-- ══ RECORD COLLECTIONS (G1b-2) ══ -->
+@if (recordOpen && sheet) {
+  <app-dialog heading="Record collections" icon="payments" size="wide" (dismiss)="closeRecord()">
+    @if (recordStep === 'edit') {
+      <div class="dialog-stack">
+        <p class="dialog-note">What each member paid at the meeting on {{ sheet.meetingDate | date:'dd/MM/yyyy' }}. Enter 0 for a
+          member who paid nothing. The sheet is saved all together or not at all.</p>
+        @if (recordErrors.length) {
+          <div class="modal__error" role="alert">
+            @for (e of recordErrors; track $index) { <p>{{ e }}</p> }
+          </div>
+        }
+        @for (line of lines; track line.item.loanId; let i = $index) {
+          <fieldset class="record-line" [class.record-line--error]="line.error">
+            <legend class="record-line__who">
+              {{ line.item.customerName }} <span class="mono">{{ line.item.loanAccountNumber }}</span>
+            </legend>
+            <span class="record-line__due">Due {{ line.item.dueAmount | money:line.item.currencyCode }}</span>
+            <div class="record-line__fields">
+              <mat-form-field class="record-line__amount">
+                <mat-label>Amount paid ({{ line.item.currencyCode }})</mat-label>
+                <input matInput type="number" min="0" step="0.01" [(ngModel)]="line.amount" (ngModelChange)="line.error = ''; onCashChange()"
+                       [name]="'amount' + i" />
+              </mat-form-field>
+              <mat-form-field class="record-line__method">
+                <mat-label>Paid by</mat-label>
+                <mat-select [(ngModel)]="line.method" (ngModelChange)="onMethodChange(line)" [name]="'method' + i">
+                  <mat-option value="CASH">Cash</mat-option>
+                  <mat-option value="ACCOUNT">Account</mat-option>
+                </mat-select>
+              </mat-form-field>
+              @if (line.method === 'ACCOUNT') {
+                <mat-form-field class="record-line__account">
+                  <mat-label>From account</mat-label>
+                  <mat-select [(ngModel)]="line.accountId" [name]="'account' + i">
+                    <mat-option value="">The loan's linked account</mat-option>
+                    @for (a of line.accounts ?? []; track a.id) {
+                      <mat-option [value]="a.id">{{ a.accountNumber }} · {{ a.accountType === 'CHECKING' ? 'Current' : 'Savings' }}</mat-option>
+                    }
+                  </mat-select>
+                </mat-form-field>
+              }
+            </div>
+            @if (lineProblem(line); as problem) { <p class="record-line__error" role="alert">{{ problem }}</p> }
+            @else if (line.error) { <p class="record-line__error" role="alert">{{ line.error }}</p> }
+          </fieldset>
+        }
+        @if (cashLines.length) {
+          <fieldset class="record-till">
+            <legend>Cash goes into</legend>
+            @if (mixedCashCurrencies) {
+              <p class="record-line__error" role="alert">Cash lines are in more than one currency; one till takes one currency.
+                Record the others from an account, or from each loan's page.</p>
+            } @else {
+              <div class="record-line__fields">
+                <mat-form-field>
+                  <mat-label>Teller desk</mat-label>
+                  <mat-select [(ngModel)]="tellerId" (ngModelChange)="onTellerChange()" name="teller">
+                    @for (t of tellers; track t.id) { <mat-option [value]="t.id">{{ t.name }}</mat-option> }
+                  </mat-select>
+                </mat-form-field>
+                <mat-form-field>
+                  <mat-label>Till session ({{ cashCurrency }})</mat-label>
+                  <mat-select [(ngModel)]="sessionId" [disabled]="!tellerId" name="session">
+                    @for (s of sessionsForCash; track s.id) {
+                      <mat-option [value]="s.id">Opened {{ s.sessionDate | date:'dd/MM/yyyy' }}@if (s.openedBy) { by {{ s.openedBy }} }</mat-option>
+                    }
+                  </mat-select>
+                </mat-form-field>
+              </div>
+              @if (tellerId && !sessionsForCash.length) {
+                <p class="dialog-hint">No open {{ cashCurrency }} till at this desk.</p>
+              } @else {
+                <p class="dialog-hint">Your own open till — cash can only go into the till of the cashier saving the sheet.</p>
+              }
+            }
+          </fieldset>
+        }
+      </div>
+    } @else {
+      <div class="dialog-stack">
+        <p class="dialog-note">{{ paidCount }} of {{ lines.length }} members paid. Each payment becomes a repayment of the
+          member's loan dated {{ sheet.meetingDate | date:'dd/MM/yyyy' }}; a saved sheet can't be undone.</p>
+        <table class="data-table record-totals">
+          <thead>
+            <tr><th scope="col">Currency</th><th scope="col" class="num">Cash</th><th scope="col" class="num">From accounts</th><th scope="col" class="num">Total</th></tr>
+          </thead>
+          <tbody>
+            @for (t of recordTotals; track t.currencyCode) {
+              <tr>
+                <td>{{ t.currencyCode }}</td>
+                <td class="num">{{ t.cash | money:t.currencyCode }}</td>
+                <td class="num">{{ t.account | money:t.currencyCode }}</td>
+                <td class="num">{{ t.total | money:t.currencyCode }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+        @if (selectedSession && cashLines.length) {
+          <p class="dialog-note">Cash into the {{ selectedSession.currencyCode }} till opened {{ selectedSession.sessionDate | date:'dd/MM/yyyy' }}{{ selectedSession.openedBy ? ' by ' + selectedSession.openedBy : '' }}.</p>
+        }
+        @if (recordErrors.length) {
+          <div class="modal__error" role="alert">
+            @for (e of recordErrors; track $index) { <p>{{ e }}</p> }
+          </div>
+        }
+      </div>
+    }
+    <ng-container dialogFooter>
+      @if (recordStep === 'edit') {
+        <button type="button" class="btn-secondary" (click)="closeRecord()">Cancel</button>
+        <button type="button" class="btn-primary" (click)="review()" [disabled]="!canReview">Review</button>
+      } @else {
+        <button type="button" class="btn-secondary" (click)="backToEdit()" [disabled]="recordWorking">Back</button>
+        <button type="button" class="btn-primary" (click)="saveRecord()" [disabled]="recordWorking">
+          @if (recordWorking) { <span class="spinner"></span> } Save
+        </button>
+      }
+    </ng-container>
+  </app-dialog>
+}
+
+<!-- ══ DELETE AN UNSAVED SHEET ══ -->
+@if (deleteOpen && sheet) {
+  <app-dialog heading="Delete collection sheet" icon="delete" tone="danger" size="sm" role="alertdialog" (dismiss)="closeDelete()">
+    <div class="dialog-stack">
+      <p>The sheet for the meeting on {{ sheet.meetingDate | date:'dd/MM/yyyy' }} hasn't been saved. Delete it? You can generate it again.</p>
+      @if (deleteError) { <div class="modal__error" role="alert">{{ deleteError }}</div> }
+    </div>
+    <ng-container dialogFooter>
+      <button type="button" class="btn-secondary" (click)="closeDelete()" [disabled]="deleteWorking">Cancel</button>
+      <button type="button" class="btn-danger" (click)="confirmDelete()" [disabled]="deleteWorking">
+        @if (deleteWorking) { <span class="spinner"></span> } Delete
       </button>
     </ng-container>
   </app-dialog>

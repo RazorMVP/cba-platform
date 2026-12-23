@@ -11,6 +11,14 @@
   max-height: none !important;
   overflow-x: clip !important; /* keep horizontal clipping as the user sees it */
   overflow-y: visible !important;
+  /*
+   * In the app .shell__main and .shell__content scroll, and a scroll container's automatic minimum
+   * width as a flex item is 0. Clipped, they are not scroll containers, and the flex item would grow
+   * to its widest content: loan detail's tab bar (which scrolls on its own) widened the whole page to
+   * 1,524 px in the screenshots and cut the topbar, a layout no user ever saw (restyle 3b-2). Keep the
+   * width the app has.
+   */
+  min-width: 0 !important;
 }
 
 /*

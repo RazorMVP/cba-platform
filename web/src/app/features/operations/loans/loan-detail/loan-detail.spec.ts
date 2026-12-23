@@ -429,6 +429,19 @@ describe('LoanDetailComponent', () => {
     });
   });
 
+  it('marks the selected tab for assistive technology (aria-pressed, restyle 3b-2)', () => {
+    const fixture = TestBed.createComponent(LoanDetailComponent);
+    fixture.detectChanges();
+    const tabs = (): HTMLButtonElement[] =>
+      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.tab-bar .tab-item'));
+    expect(tabs()[0].getAttribute('aria-pressed')).toBe('true');
+    expect(tabs().slice(1).every((t) => t.getAttribute('aria-pressed') === 'false')).toBe(true);
+    tabs().find((t) => t.textContent?.includes('Notes'))?.click();
+    fixture.detectChanges();
+    expect(tabs().find((t) => t.textContent?.includes('Notes'))?.getAttribute('aria-pressed')).toBe('true');
+    expect(tabs()[0].getAttribute('aria-pressed')).toBe('false');
+  });
+
   it('names the group the loan was taken through, linked to it (G.1)', () => {
     svc.get.mockReturnValue(of(loan({ groupId: 'g7', groupName: 'Ajegunle Women Traders' })));
     const fixture = TestBed.createComponent(LoanDetailComponent);

@@ -1,0 +1,32 @@
+{
+  "data": {
+    "id": "d1000000-0000-4000-8000-0000000000b2",
+    "loanAccountNumber": "LN-000112",
+    "customerId": "c1000000-0000-4000-8000-000000000003",
+    "customerName": "Babatunde Adeyemi",
+    "productId": "f1000000-0000-4000-8000-000000000002",
+    "productName": "Salary Advance Plus",
+    "currencyCode": "NGN",
+    "principalAmount": 3000000,
+    "outstandingBalance": 0,
+    "interestRate": 24,
+    "termMonths": 12,
+    "status": "APPROVED",
+    "createdAt": "2026-03-02T09:00:00Z",
+    "nonPerforming": false,
+    "interestInSuspense": 0,
+    "deferredFeeRemaining": 0,
+    "eclStage": 1,
+    "lossAllowance": 0,
+    "prudentialProvision": 0,
+    "recoveredAmount": 0,
+    "interestWaived": 0,
+    "modificationDiscountRemaining": 0,
+    "daysPastDue": 0,
+    "disbursedDate": null,
+    "groupId": "9a000000-0000-4000-8000-000000000001",
+    "groupName": "Ajegunle Women Traders"
+  },
+  "meta": {},
+  "errors": []
+}

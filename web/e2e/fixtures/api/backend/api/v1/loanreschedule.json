@@ -1,0 +1,20 @@
+{
+  "data": [
+    {
+      "id": "e7000000-0000-4000-8000-000000000001",
+      "loanId": "d1000000-0000-4000-8000-000000000002",
+      "rescheduleReason": "Salary delayed by employer",
+      "newInterestRate": null,
+      "graceOnPrincipal": 1,
+      "graceOnInterest": null,
+      "extraTerms": 3,
+      "recalculateInterest": true,
+      "status": "PENDING",
+      "submittedOnDate": "2026-12-10",
+      "approvedOnDate": null,
+      "rejectedOnDate": null
+    }
+  ],
+  "meta": {},
+  "errors": []
+}

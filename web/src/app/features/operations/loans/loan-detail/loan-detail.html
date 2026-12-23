@@ -123,7 +123,7 @@
     <!-- Tab bar -->
     <div class="tab-bar">
       @for (tab of tabs; track tab.id) {
-        <button class="tab-item" [class.tab-item--active]="activeTab === tab.id" (click)="selectTab(tab.id)">
+        <button class="tab-item" [class.tab-item--active]="activeTab === tab.id" [attr.aria-pressed]="activeTab === tab.id" (click)="selectTab(tab.id)">
           <span class="material-icons">{{ tab.icon }}</span>{{ tab.label }}
         </button>
       }

@@ -1,0 +1,32 @@
+{
+  "data": [
+    {
+      "id": "7d000000-0000-4000-8000-000000000001",
+      "sessionId": "7f000000-0000-4000-8000-000000000001",
+      "tellerId": "7e000000-0000-4000-8000-000000000001",
+      "cashierId": "7c000000-0000-4000-8000-000000000001",
+      "accountId": "a1000000-0000-4000-8000-000000000001",
+      "transactionType": "CASH_IN",
+      "amount": 150000,
+      "currencyCode": "NGN",
+      "description": "Customer deposit",
+      "referenceNumber": "CASH-000000310",
+      "transactionDate": "2026-12-15T09:40:00+01:00"
+    },
+    {
+      "id": "7d000000-0000-4000-8000-000000000002",
+      "sessionId": "7f000000-0000-4000-8000-000000000001",
+      "tellerId": "7e000000-0000-4000-8000-000000000001",
+      "cashierId": "7c000000-0000-4000-8000-000000000001",
+      "accountId": "a1000000-0000-4000-8000-000000000002",
+      "transactionType": "CASH_OUT",
+      "amount": 40000,
+      "currencyCode": "NGN",
+      "description": "Withdrawal",
+      "referenceNumber": "CASH-000000311",
+      "transactionDate": "2026-12-15T10:05:00+01:00"
+    }
+  ],
+  "meta": {},
+  "errors": []
+}

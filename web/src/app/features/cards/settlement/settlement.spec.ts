@@ -388,4 +388,15 @@ describe('SettlementComponent', () => {
     const c = make();
     expect(c.totalAmount(batch({ totalAmount: 12345 }))).toBe('123.45');
   });
+
+  it('marks the selected tab for assistive technology (aria-pressed, restyle 3b-4)', () => {
+    const fixture = TestBed.createComponent(SettlementComponent);
+    fixture.detectChanges();
+    const tabs = (): HTMLButtonElement[] => Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.tab-bar .tab-item'));
+    expect(tabs().map(t => t.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false', 'false']);
+    fixture.componentInstance.setTab('reports');
+    fixture.detectChanges();
+    expect(tabs().map(t => t.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'true', 'false']);
+  });
+
 });

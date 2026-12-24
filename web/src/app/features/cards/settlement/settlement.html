@@ -13,13 +13,13 @@
   }
 
   <div class="tab-bar">
-    <button class="tab-item" [class.tab-item--active]="activeTab === 'batches'"
+    <button class="tab-item" [class.tab-item--active]="activeTab === 'batches'" [attr.aria-pressed]="activeTab === 'batches'"
             (click)="setTab('batches')">Batches</button>
-    <button class="tab-item" [class.tab-item--active]="activeTab === 'transmissions'"
+    <button class="tab-item" [class.tab-item--active]="activeTab === 'transmissions'" [attr.aria-pressed]="activeTab === 'transmissions'"
             (click)="setTab('transmissions')">Transmissions</button>
-    <button class="tab-item" [class.tab-item--active]="activeTab === 'reports'"
+    <button class="tab-item" [class.tab-item--active]="activeTab === 'reports'" [attr.aria-pressed]="activeTab === 'reports'"
             (click)="setTab('reports')">Scheme Reports</button>
-    <button class="tab-item" [class.tab-item--active]="activeTab === 'reconciliation'"
+    <button class="tab-item" [class.tab-item--active]="activeTab === 'reconciliation'" [attr.aria-pressed]="activeTab === 'reconciliation'"
             (click)="setTab('reconciliation')" data-testid="tab-reconciliation">Reconciliation</button>
   </div>
 

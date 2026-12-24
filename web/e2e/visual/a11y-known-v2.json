@@ -20,6 +20,7 @@
     "select-name | select:nth-child(1)",
     "select-name | select:nth-child(2)"
   ],
+  "admin-standing-instructions": [],
   "admin-users": [
     "color-contrast | .badge--neutral",
     "color-contrast | .row--disabled > .mono",
@@ -60,17 +61,7 @@
   "gl-accounts": [],
   "group-detail": [],
   "groups": [],
-  "journal-entries": [
-    "color-contrast | .entry-group:nth-child(1) > table > tbody > .ledger-row--credit.ledger-row > .amount--credit.amount-col",
-    "color-contrast | .entry-group:nth-child(1) > table > tfoot > .totals-row > .amount--credit.amount-col",
-    "color-contrast | .entry-group:nth-child(2) > table > tbody > .ledger-row--credit.ledger-row > .amount--credit.amount-col",
-    "color-contrast | .entry-group:nth-child(2) > table > tfoot > .totals-row > .amount--credit.amount-col",
-    "color-contrast | .entry-group:nth-child(3) > table > tbody > .ledger-row--credit.ledger-row > .amount--credit.amount-col",
-    "color-contrast | .entry-group:nth-child(3) > table > tfoot > .totals-row > .amount--credit.amount-col",
-    "label | .form-input-sm[type=\"date\"]:nth-child(1)",
-    "label | .form-input-sm[type=\"date\"]:nth-child(3)",
-    "select-name | select"
-  ],
+  "journal-entries": [],
   "loan-detail": [],
   "loan-new": [],
   "loan-products": [],
@@ -93,6 +84,7 @@
     "color-contrast | td:nth-child(1) > .inactive.currency-tag",
     "color-contrast | td:nth-child(2) > .inactive.currency-tag"
   ],
+  "teller-detail": [],
   "teller-list": [],
   "treasury-placements": [],
   "trial-balance": []

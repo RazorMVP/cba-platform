@@ -124,6 +124,8 @@ $color-fx-border: #a78bfa; // FX card top border
 $color-notice-bg: #fff8e1; // an action notice (e.g. external payment sent, awaiting settlement) — background
 $color-notice-border: #f5d27a; // notice border
 $color-notice-text: #5c4400; // notice text — 9:1 on its background
+$color-chip-violet-bg: #ede9fe; // a second category chip next to the info-blue one (standing instruction: outstanding balance)
+$color-chip-violet-text: #5b21b6; // text on color-chip-violet-bg — 8:1
 $color-band-pending: #1e3a5f; // loan detail status band, submitted or under review — white text 11:1
 $color-band-approved: #14532d; // loan detail status band, approved — white text 9.6:1
 $color-band-foreclosed: #4c1d95; // loan detail status band, foreclosed — white text 11:1

@@ -14,11 +14,11 @@
   <!-- ── Filter bar ── -->
   <div class="filter-bar">
     <div class="date-range">
-      <input class="form-input-sm" type="date" [(ngModel)]="dateFrom" />
+      <input class="form-input-sm" type="date" aria-label="From date" [(ngModel)]="dateFrom" />
       <span class="date-sep">→</span>
-      <input class="form-input-sm" type="date" [(ngModel)]="dateTo" />
+      <input class="form-input-sm" type="date" aria-label="To date" [(ngModel)]="dateTo" />
     </div>
-    <select class="form-select" [(ngModel)]="typeFilter">
+    <select class="form-select" aria-label="Entry type" [(ngModel)]="typeFilter">
       <option value="">All Types</option>
       <option value="USER">Manual</option>
       <option value="SYSTEM">Automated</option>

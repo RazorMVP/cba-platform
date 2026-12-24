@@ -1,0 +1,13 @@
+{
+  "data": {
+    "id": "7e000000-0000-4000-8000-000000000001",
+    "name": "Lagos Island Teller 1",
+    "description": "Main banking hall, counter 1",
+    "branchCode": "002",
+    "officeId": "0f000000-0000-4000-8000-000000000002",
+    "status": "ACTIVE",
+    "startDate": "2024-01-08"
+  },
+  "meta": {},
+  "errors": []
+}

@@ -5,7 +5,7 @@
 .error-banner {
   display: flex; align-items: center; gap: var(--cba-space-2);
   font-size: var(--cba-text-sm); color: var(--cba-color-error-600);
-  background: #fff5f5; border: 1px solid var(--cba-color-error-100); border-radius: var(--cba-radius-sm);
+  background: var(--cba-color-error-50); border: 1px solid var(--cba-color-error-100); border-radius: var(--cba-radius-sm);
   padding: var(--cba-space-3) var(--cba-space-4); margin-bottom: var(--cba-space-4);
   .material-icons { font-size: 18px; }
 }
@@ -19,7 +19,7 @@
   padding: 1rem 1.25rem;
   cursor: pointer;
   gap: 1rem;
-  &:hover { background: #fafafa; }
+  &:hover { background: var(--cba-color-bg-row-hover); }
 }
 
 .batch-meta {
@@ -38,8 +38,8 @@
 }
 
 .batch-detail {
-  border-top: 1px solid #f1f5f9;
-  background: #fafafa;
+  border-top: 1px solid var(--cba-color-divider);
+  background: var(--cba-color-bg-row-hover);
   padding-top: 1rem;
 }
 
@@ -53,9 +53,9 @@
 .figures { display: flex; flex-wrap: wrap; gap: var(--cba-space-6); margin-top: var(--cba-space-3); }
 
 .result {
-  margin-top: var(--cba-space-3); padding: var(--cba-space-3) var(--cba-space-4); border-radius: var(--cba-radius-sm); border: 1px solid #e2e8f0;
-  &--ok { background: #f0fdf4; border-color: #bbf7d0; }
-  &--refused { background: #fff5f5; border-color: var(--cba-color-error-100); }
+  margin-top: var(--cba-space-3); padding: var(--cba-space-3) var(--cba-space-4); border-radius: var(--cba-radius-sm); border: 1px solid var(--cba-color-divider-strong);
+  &--ok { background: var(--cba-color-success-50); border-color: var(--cba-color-success-200); }
+  &--refused { background: var(--cba-color-error-50); border-color: var(--cba-color-error-100); }
 }
 .result__title {
   display: flex; align-items: center; gap: var(--cba-space-2); font-weight: 600;
@@ -67,7 +67,8 @@
   .form-input { max-width: 200px; }
 }
 
-.diff { color: var(--cba-color-error-600); font-weight: 600; }
+// Rule 6: lost to the shared `.data-table td` colour; scoped to the table so it wins.
+.diff, .data-table td.diff { color: var(--cba-color-error-600); font-weight: 600; }
 
 // ── Reconciliation (backlog 15d) ──
 .recon-hint { padding: 0 var(--cba-space-4) var(--cba-space-3); }

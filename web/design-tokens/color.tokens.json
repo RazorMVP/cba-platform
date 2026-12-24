@@ -470,6 +470,16 @@
         "$value": "#5c4400",
         "$description": "notice text — 9:1 on its background"
       },
+      "color-chip-violet-bg": {
+        "$type": "color",
+        "$value": "#ede9fe",
+        "$description": "a second category chip next to the info-blue one (standing instruction: outstanding balance)"
+      },
+      "color-chip-violet-text": {
+        "$type": "color",
+        "$value": "#5b21b6",
+        "$description": "text on color-chip-violet-bg — 8:1"
+      },
       "color-band-pending": {
         "$type": "color",
         "$value": "#1e3a5f",

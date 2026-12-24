@@ -3649,7 +3649,7 @@ V59 seeds placeholders: stage 1 0–30 days 2%, stage 2 31–90 20%, stage 3 91+
 <h3>Reserve Requirement Request Fields</h3>
 <table>
 <tr><th>Field</th><th>Type</th><th>Required</th><th>Notes</th></tr>
-<tr><td><code>currencyCode</code></td><td>string</td><td>✓</td><td>ISO 4217 — one rule in force per currency (<code>409 RESERVE_EXISTS</code>, also when an edit moves a rule onto a currency that has one)</td></tr>
+<tr><td><code>currencyCode</code></td><td>string</td><td>✓</td><td>ISO 4217 — one rule in force per currency (<code>409 RESERVE_EXISTS</code>); fixed once created (an update with another currency: <code>400 RESERVE_CURRENCY_FIXED</code> — moving a rule would retire its currency's rule, which is the ADMIN-only delete)</td></tr>
 <tr><td><code>minimumBalance</code></td><td>decimal</td><td>✓</td><td>Absolute floor balance ≥ 0 — the position's <code>reserveRequirement</code></td></tr>
 <tr><td><code>minimumRatioPercent</code></td><td>decimal</td><td></td><td>0–100; stored, not used in the position</td></tr>
 <tr><td><code>alertThresholdPercent</code></td><td>decimal</td><td></td><td>0–100, % of the requirement — WARN while the surplus is below it</td></tr>

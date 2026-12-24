@@ -27580,7 +27580,7 @@
                     }
                   ]
                 },
-                "description": "Update a rule in force. Moving it to a currency that has a rule in force is 409 RESERVE_EXISTS; a deleted rule is 404. ADMIN or TELLER."
+                "description": "Update a rule in force. Its currency is fixed (400 RESERVE_CURRENCY_FIXED - moving a rule would retire its currency's rule, which is the ADMIN-only delete); a deleted rule is 404. ADMIN or TELLER."
               },
               "response": [
                 {
@@ -27633,6 +27633,57 @@
                     }
                   ],
                   "body": "{\n  \"data\": {\n    \"id\": \"3f1c2a9e-7b4d-4c1e-9a2f-5d6e7f8a9b0c\",\n    \"currencyCode\": \"USD\",\n    \"minimumBalance\": 50000.0,\n    \"minimumRatioPercent\": 10.0,\n    \"alertThresholdPercent\": 15.0,\n    \"regulatoryReference\": \"Fed Reserve Reg D\",\n    \"active\": true,\n    \"createdAt\": \"2026-04-01T00:00:00+01:00\",\n    \"updatedAt\": \"2026-04-01T00:00:00+01:00\",\n    \"createdBy\": \"admin\",\n    \"updatedBy\": \"admin\",\n    \"version\": 0\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
+                },
+                {
+                  "name": "400 Currency changed",
+                  "originalRequest": {
+                    "method": "PUT",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{accessToken}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"currencyCode\": \"GHS\",\n  \"minimumBalance\": 800000.00,\n  \"minimumRatioPercent\": 12.00,\n  \"alertThresholdPercent\": 18.00,\n  \"regulatoryReference\": \"BOG MPC Decision April 2026 \u2014 increased to 12%\"\n}"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/treasury/liquidity/reserves/:id",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "treasury",
+                        "liquidity",
+                        "reserves",
+                        ":id"
+                      ],
+                      "variable": [
+                        {
+                          "key": "id",
+                          "value": "reserve-uuid"
+                        }
+                      ]
+                    },
+                    "description": "Update a rule in force. Moving it to a currency that has a rule in force is 409 RESERVE_EXISTS; a deleted rule is 404. ADMIN or TELLER."
+                  },
+                  "status": "Bad Request",
+                  "code": 400,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": [\n    {\n      \"code\": \"RESERVE_CURRENCY_FIXED\",\n      \"message\": \"A reserve requirement's currency can't be changed: delete it and add one for the other currency\",\n      \"field\": null\n    }\n  ]\n}"
                 },
                 {
                   "name": "404 Deleted rule",

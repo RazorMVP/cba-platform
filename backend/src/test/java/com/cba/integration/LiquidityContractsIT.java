@@ -51,7 +51,7 @@ class LiquidityContractsIT extends AbstractIntegrationTest {
 
     @AfterEach
     void restore() {
-        jdbc.update("DELETE FROM liquidity_reserve_requirements WHERE currency_code IN (?, 'SEK')", CCY);
+        jdbc.update("DELETE FROM liquidity_reserve_requirements WHERE currency_code = ?", CCY);
         jdbc.update("DELETE FROM liquidity_snapshots WHERE currency_code = ?", CCY);
         jdbc.update("DELETE FROM treasury_placements WHERE reference LIKE 'IT-LIQ-%'");
         SecurityContextHolder.clearContext();
@@ -151,19 +151,17 @@ class LiquidityContractsIT extends AbstractIntegrationTest {
     }
 
     @Test
-    @DisplayName("a rule moved to another currency: refused while that currency has a rule, allowed over a deleted one")
-    void moveToAnotherCurrency() throws Exception {
-        String sek = ok(HttpMethod.POST, BASE + "/reserves", reserve("SEK", "100.00", "Old SEK")).get("id").asText();
-        ok(HttpMethod.DELETE, BASE + "/reserves/" + sek, null);
+    @DisplayName("a rule's currency can't be changed — that would retire its currency's rule without the ADMIN-only delete")
+    void currencyIsFixed() throws Exception {
         String id = ok(HttpMethod.POST, BASE + "/reserves", reserve("1000.00", "Rule A")).get("id").asText();
 
-        // USD has a seeded rule in force.
-        assertThat(error(HttpMethod.PUT, BASE + "/reserves/" + id, reserve("USD", "1000.00", "Rule A"), 409))
-                .isEqualTo("RESERVE_EXISTS");
-        JsonNode moved = ok(HttpMethod.PUT, BASE + "/reserves/" + id, reserve("SEK", "1000.00", "Rule A"));
-        assertThat(moved.get("currencyCode").asText()).isEqualTo("SEK");
-        assertThat(ok(HttpMethod.GET, BASE + "/positions/SEK", null).get("reserveRequirement").decimalValue())
-                .isEqualByComparingTo("1000");
+        assertThat(error(HttpMethod.PUT, BASE + "/reserves/" + id, reserve("SEK", "1000.00", "Rule A"), 400))
+                .isEqualTo("RESERVE_CURRENCY_FIXED");
+        assertThat(ok(HttpMethod.GET, BASE + "/positions/" + CCY, null).get("reserveRequirement").decimalValue())
+                .as("the CHF rule is still in force").isEqualByComparingTo("1000");
+        // The same currency, another case, is the same rule.
+        assertThat(ok(HttpMethod.PUT, BASE + "/reserves/" + id, reserve("chf", "1200.00", "Rule A")).get("minimumBalance")
+                .decimalValue()).isEqualByComparingTo("1200");
     }
 
     // ── helpers ──────────────────────────────────────────────────────────────

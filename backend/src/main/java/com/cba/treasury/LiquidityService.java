@@ -228,18 +228,11 @@ public class LiquidityService {
     public LiquidityReserveRequirement updateReserve(UUID id, LiquidityReserveRequest req) {
         LiquidityReserveRequirement r = reserveRepo.findByIdAndActiveTrue(id)
                 .orElseThrow(() -> CbaException.notFound("LiquidityReserveRequirement", id));
-        String currency = req.currencyCode().toUpperCase(Locale.ROOT);
-        if (!currency.equals(r.getCurrencyCode())) {
-            LiquidityReserveRequirement other = reserveRepo.findByCurrencyCode(currency).orElse(null);
-            if (other != null && other.isActive()) {
-                throw CbaException.conflict("RESERVE_EXISTS",
-                        "Reserve requirement for " + currency + " already exists");
-            }
-            // A deleted rule for that currency holds the unique code; it counts for nothing, so it goes.
-            if (other != null) {
-                reserveRepo.delete(other);
-                reserveRepo.flush();
-            }
+        // A rule's currency is fixed. Moving it would leave its old currency with no rule — a delete, which is
+        // ADMIN only, while an update is open to tellers too.
+        if (!req.currencyCode().toUpperCase(Locale.ROOT).equals(r.getCurrencyCode())) {
+            throw CbaException.badRequest("RESERVE_CURRENCY_FIXED",
+                    "A reserve requirement's currency can't be changed: delete it and add one for the other currency");
         }
         applyReserveRequest(r, req);
         return reserveRepo.save(r);

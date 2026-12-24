@@ -21,7 +21,7 @@ function def(over: Partial<ProvisioningDefinition> = {}): ProvisioningDefinition
 }
 
 function criteria(over: Partial<ProvisioningCriteria> = {}): ProvisioningCriteria {
-  return { id: 'pc1', criteriaName: 'IFRS9', definitions: [def()], ...over };
+  return { id: 'pc1', criteriaName: 'IFRS9', active: true, definitions: [def()], ...over };
 }
 
 function acc(over: Partial<GlAccount> = {}): GlAccount {

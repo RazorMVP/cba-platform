@@ -90,8 +90,11 @@ describe('AccountingService', () => {
   });
 
   it('provisioning criteria CRUD routes correctly', () => {
-    service.listProvisioningCriteria().subscribe();
-    expect(api.get).toHaveBeenCalledWith('/provisioningcriteria');
+    let listed: unknown;
+    api.getPage.mockReturnValue(of({ content: [{ id: 'pc1', criteriaName: 'CBN', active: true, definitions: [] }] }));
+    service.listProvisioningCriteria().subscribe(l => (listed = l));
+    expect(api.getPage).toHaveBeenCalledWith('/provisioningcriteria', 0, 100);
+    expect(listed).toEqual([{ id: 'pc1', criteriaName: 'CBN', active: true, definitions: [] }]);
     const req = { criteriaName: 'IFRS9', definitions: [] };
     service.createProvisioningCriteria(req).subscribe();
     expect(api.post).toHaveBeenCalledWith('/provisioningcriteria', req);

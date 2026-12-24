@@ -267,6 +267,13 @@ public class GlAccountingService {
         return saved;
     }
 
+    /** An office's GL closures, newest first, as the API answers them (the entity's office is lazy). */
+    @Transactional(readOnly = true)
+    public List<GlClosureResponse> listClosures(UUID officeId) {
+        return glClosureRepository.findByOfficeIdOrderByClosingDateDesc(officeId).stream()
+                .map(GlClosureResponse::from).toList();
+    }
+
     // ── Queries ───────────────────────────────────────────────────────────────
 
     @Transactional(readOnly = true)

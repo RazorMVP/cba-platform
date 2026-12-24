@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, map } from 'rxjs';
 import { ApiService } from '../../core/api/api.service';
 import { PageResponse } from '../../core/models/api-response.model';
 
@@ -147,6 +147,8 @@ export interface ProvisioningDefinition {
 export interface ProvisioningCriteria {
   id: string;
   criteriaName: string;
+  /** The one criteria in force: the nightly impairment run measures the CBN provision with it. */
+  active: boolean;
   createdBy?: string;
   definitions: ProvisioningDefinition[];
 }
@@ -161,8 +163,13 @@ export interface EclPdRate {
   description?: string | null;
 }
 
+/**
+ * `active` left out: a new criteria starts inactive, an edit keeps it. `true` makes it the one in force (the backend
+ * switches the other off); the one in force can't be switched off or deleted (409 PROVISIONING_CRITERIA_REQUIRED).
+ */
 export interface ProvisioningCriteriaRequest {
   criteriaName: string;
+  active?: boolean;
   definitions: ProvisioningDefinition[];
 }
 
@@ -298,8 +305,9 @@ export class AccountingService {
     return this.api.put<EclPdRate[]>('/ecl/pd-rates', rates);
   }
 
+  /** The backend answers a Spring page (it was read as an array, and failed). A bank has a handful of criteria. */
   listProvisioningCriteria(): Observable<ProvisioningCriteria[]> {
-    return this.api.get<ProvisioningCriteria[]>('/provisioningcriteria');
+    return this.api.getPage<ProvisioningCriteria>('/provisioningcriteria', 0, 100).pipe(map(p => p.content));
   }
   getProvisioningCriteria(id: string): Observable<ProvisioningCriteria> {
     return this.api.get<ProvisioningCriteria>(`/provisioningcriteria/${id}`);

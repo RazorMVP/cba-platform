@@ -23,14 +23,14 @@ public class ProvisioningCriteriaController {
     @Operation(summary = "List all provisioning criteria")
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN','TELLER')")
-    public ApiResponse<Page<ProvisioningCriteria>> list(Pageable pageable) {
+    public ApiResponse<Page<ProvisioningCriteriaResponse>> list(Pageable pageable) {
         return ApiResponse.ok(provisioningCriteriaService.listCriteria(pageable));
     }
 
     @Operation(summary = "Get a provisioning criteria by ID")
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN','TELLER')")
-    public ApiResponse<ProvisioningCriteria> get(@PathVariable UUID id) {
+    public ApiResponse<ProvisioningCriteriaResponse> get(@PathVariable UUID id) {
         return ApiResponse.ok(provisioningCriteriaService.getCriteria(id));
     }
 
@@ -38,7 +38,7 @@ public class ProvisioningCriteriaController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasRole('ADMIN')")
-    public ApiResponse<ProvisioningCriteria> create(
+    public ApiResponse<ProvisioningCriteriaResponse> create(
             @RequestBody ProvisioningCriteriaService.CreateCriteriaRequest req) {
         return ApiResponse.ok(provisioningCriteriaService.createCriteria(req));
     }
@@ -46,7 +46,7 @@ public class ProvisioningCriteriaController {
     @Operation(summary = "Update a provisioning criteria and replace all age-band definitions")
     @PutMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
-    public ApiResponse<ProvisioningCriteria> update(@PathVariable UUID id,
+    public ApiResponse<ProvisioningCriteriaResponse> update(@PathVariable UUID id,
             @RequestBody ProvisioningCriteriaService.CreateCriteriaRequest req) {
         return ApiResponse.ok(provisioningCriteriaService.updateCriteria(id, req));
     }

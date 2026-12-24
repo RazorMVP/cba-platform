@@ -19,7 +19,7 @@
   padding: 1rem 1.25rem;
   cursor: pointer;
   gap: 1rem;
-  &:hover { background: #fafafa; }
+  &:hover { background: var(--cba-color-bg-row-hover); }
 }
 
 .batch-meta {
@@ -38,7 +38,7 @@
 }
 
 .batch-detail {
-  border-top: 1px solid #f1f5f9;
+  border-top: 1px solid var(--cba-color-divider);
   background: #fafafa;
   padding-top: 1rem;
 }
@@ -54,7 +54,7 @@
 
 .result {
   margin-top: var(--cba-space-3); padding: var(--cba-space-3) var(--cba-space-4); border-radius: var(--cba-radius-sm); border: 1px solid #e2e8f0;
-  &--ok { background: #f0fdf4; border-color: #bbf7d0; }
+  &--ok { background: var(--cba-color-success-50); border-color: var(--cba-color-success-200); }
   &--refused { background: #fff5f5; border-color: var(--cba-color-error-100); }
 }
 .result__title {

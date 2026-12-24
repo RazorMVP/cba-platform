@@ -914,3 +914,21 @@ which is a product → GL mapping (a time-deposit liability account), not a seco
   instalment reminders (3e plan). The partner-docs Postman copy had drifted since #228 — 3f removed only the FD/RD
   requests there; a full re-sync is its own change.
 
+## 26. card-service BaaS API keys have no tenant: every key reads every card, every event goes to every webhook
+
+**Found:** wave 3c PR 0 (cont. 165), while fixing the webhook secret leak.
+
+- **What:** a card-service API key (`Authorization: ApiKey cba_…`, issued by bank staff at `/card-api/v1/api-keys`) is not tied to any client, programme or BIN range.
+  - With `ROLE_API_KEY` it can list every card (`GET /card-api/v1/cards`), read every card's authorizations and analytics, and issue cards for any customer.
+  - `WebhookService.publishEvent` fans out every event (every authorization of every card) to every active webhook, whoever registered it.
+- **Fixed in 3c-0:** only the webhooks themselves. The secret is never returned after registration, and a key sees and deletes only its own webhooks.
+- **Why it matters:** today every key holder is a trusted integration of the bank. Once a second programme manager or fintech gets a key (BaaS), one client reads another's cardholders. That is a PCI DSS 4.0 §7.2 need-to-know failure and an NDPA 2023 s.24 data-minimisation one.
+- **Pick-up:**
+  - a `card_programmes` table (client, BIN ranges or card products);
+  - `api_keys.programme_id`;
+  - every `/card-api/v1` read filtered by the key's programme (cards, authorizations, analytics, issue);
+  - webhooks receive only their programme's events;
+  - ADMIN unchanged.
+  - Same shape as the backend's partner org scoping (cont. 55: consent bound to the partner org, `PartnerSecurity.requireOrgAccess`).
+- **Effort:** M · **Risk:** a key in use today loses access to cards outside its programme, so programmes must be assigned before switching it on.
+

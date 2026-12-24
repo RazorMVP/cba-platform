@@ -57,6 +57,44 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 165) — 2026-12-24
+**Wave 3c PR 0: a card webhook's signing secret is shown once, and each API key sees only its own webhooks.** User: "plan wave 3c" (plan approved; decisions 3c-D1a–D7a). Plan `docs/plans/2026-12-24-restyle-wave-3c-gl-cards-reports-treasury.md`, decision 3c-D2a.
+
+#### Why
+- Planning wave 3c, a read-only audit checked every 3c write against its backend request record. **12 of the 22 screens send at least one write that fails or damages data** (plan, "Contract findings"), so each area's contracts are fixed before it is restyled.
+- The most urgent finding goes first: `GET /card-api/v1/webhooks` returned `Webhook.secret` — the HMAC key that signs every delivery, stored in clear — to any API key.
+
+#### What changed
+- **card-service:**
+  - `@JsonIgnore` on `Webhook.secret`. The secret is still stored (it signs deliveries) and still in the registration answer `{webhook, secret}`, once.
+  - `GET …/webhooks/{id}/deliveries` nested the whole webhook, secret included. Each delivery now carries `webhookId` (`WebhookDeliveryLog.webhook` `@JsonIgnore`).
+  - The derived query is `findByWebhook_IdOrderByCreatedAtDesc`: with a `getWebhookId()` getter, Spring Data reads `findByWebhookId…` as a property and the context doesn't start.
+- **Found while building, fixed here:** any API key listed every key's webhooks and could **deregister another key's**. An API key now lists, deletes and reads deliveries of the webhooks it registered (`created_by` = the key's id); another's is `404 WEBHOOK_NOT_FOUND`, like a missing one; ADMIN sees all (`WebhookService.owned`).
+- **Found, not fixed — backlog item 26:** card-service has **no tenant model**. Any API key reads every card and authorization, and `publishEvent` sends every event to every webhook. 3c-0 protects one integration's webhooks from another, not cardholder data per client.
+- **Web:** the Register Webhook dialog no longer asks for a secret (card-service never read it). After Register it shows the one-time secret with Copy; a refusal shows card-service's message (`RegisterWebhookResponse`).
+- **Runbook §9:** in any environment that ran the old code with several key holders, deregister and register each card webhook again to issue a new secret.
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `card-service/…/openbanking/webhook/Webhook.java`, `WebhookDeliveryLog.java` | secret and nested webhook `@JsonIgnore`; `webhookId` |
+| `card-service/…/openbanking/webhook/WebhookService.java`, `WebhookRepository.java`, `WebhookDeliveryLogRepository.java`, `openbanking/CardApiController.java` | webhooks owned by their API key |
+| `card-service/src/test/…/webhook/WebhookSecretExposureIntegrationTest.java` | NEW (2) — fail on unchanged code |
+| `card-service/docs/openapi-snapshot.yaml` | `Webhook` −`secret`; delivery `webhook` → `webhookId` |
+| `web/src/app/features/cards/webhooks/*`, `cards.service.ts` | no typed secret; one-time secret shown; refusal shown; +2 unit tests |
+| `web/e2e/visual/cards-webhooks.spec.ts`, `web/e2e/fixtures/api/card/card-api/v1/webhooks.json` | NEW — register body exact, secret shown, refusal |
+| `docs/api-reference.html`, `docs/card-api-reference.html`, `docs/cba-postman-collection-v2.json` (+ 5 published copies) | list / delete / deliveries ownership; no secret; register example without `secret`, answer `{webhook, secret}` |
+| `docs/plans/2026-12-24-restyle-wave-3c-gl-cards-reports-treasury.md`, `README.md`, `2026-12-16-restyle-phase-3-screens.md` | wave 3c plan + 3c-0 as built; 3b-4 merged |
+| `docs/deferred-backlog.md` (item 26), `docs/integration-runbook.md` | card-service tenancy; rotate card webhook secrets |
+| `CLAUDE.md` | card-service and web Last-commit rows |
+
+API change: three card-service responses (webhook list, delete, deliveries) — documented in api-reference, card API reference, Postman and the OpenAPI snapshot.
+
+#### Build Verification
+- `WebhookSecretExposureIntegrationTest` 2/2 fail on unchanged code (secret inside the webhook; another key sees the webhook), 2/2 pass after.
+- card-service `-Pfull-integration` **437/437**.
+- web: `ng test` **1479/1479**; lint 7 errors (main's); build initial 489.05 kB; `tokens:check` (ratchet 1,223, none added); `check:change-detection` 102 Eager; `cards-webhooks.spec.ts` 4/4 (v1, v2).
+
 ### Session 125 (cont. 164) — 2026-12-24
 **Restyle 3b-4 — teller detail, journal entries, card settlement and standing instructions skinned; every write pinned byte for byte. Wave 3b complete.** User: "go money digits, then 3b-4". Plan `docs/plans/2026-12-23-restyle-wave-3b-money-screens.md` (fourth and last PR; skin only, phase 3 rule 2). Stacked on #423 (money digits) for teller detail's amounts.
 

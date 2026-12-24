@@ -496,10 +496,16 @@ export interface Webhook {
   createdAt: string;
 }
 
+/** card-service generates the signing secret; it isn't sent. */
 export interface RegisterWebhookRequest {
   name: string;
   callbackUrl: string;
   events: string[];
+}
+
+/** `secret` is in this answer only — card-service never returns it again (wave 3c PR 0). */
+export interface RegisterWebhookResponse {
+  webhook: Webhook;
   secret: string;
 }
 
@@ -674,7 +680,9 @@ export class CardsService {
 
   // ── Webhooks ───────────────────────────────────────────────────────────────
   listWebhooks(): Observable<Webhook[]> { return this.getCardApi<Webhook[]>('/webhooks'); }
-  registerWebhook(req: RegisterWebhookRequest): Observable<Webhook> { return this.post<Webhook>('/webhooks', req, true); }
+  registerWebhook(req: RegisterWebhookRequest): Observable<RegisterWebhookResponse> {
+    return this.post<RegisterWebhookResponse>('/webhooks', req, true);
+  }
   deleteWebhook(id: string): Observable<void> { return this.del<void>(`/webhooks/${id}`, true); }
   listDeliveries(webhookId: string): Observable<WebhookDelivery[]> { return this.getCardApi<WebhookDelivery[]>(`/webhooks/${webhookId}/deliveries`); }
 }

@@ -9,7 +9,7 @@ import java.util.UUID;
 
 public interface WebhookDeliveryLogRepository extends JpaRepository<WebhookDeliveryLog, UUID> {
 
-    List<WebhookDeliveryLog> findByWebhookIdOrderByCreatedAtDesc(UUID webhookId);
+    List<WebhookDeliveryLog> findByWebhook_IdOrderByCreatedAtDesc(UUID webhookId);
 
     /** Pick up FAILED deliveries ready for retry (next_retry_at has passed, attempts < 5). */
     @Query("""

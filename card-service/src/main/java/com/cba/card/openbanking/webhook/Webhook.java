@@ -1,5 +1,6 @@
 package com.cba.card.openbanking.webhook;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -19,7 +20,8 @@ import java.util.UUID;
  * Each delivery is signed: {@code X-CBA-Signature: sha256=HMAC-SHA256(payload, secret)}.
  * The {@code secret} column stores the signing secret in plaintext (protected by
  * DB-at-rest encryption in production). It is returned once at registration and
- * never again — callers must save it immediately.
+ * never again — callers must save it immediately. {@code @JsonIgnore} keeps it out of
+ * every response that serialises the entity (until wave 3c PR 0 the list returned it).
  */
 @Entity
 @Table(name = "webhooks")
@@ -51,6 +53,7 @@ public class Webhook {
      * Despite the column name, the actual secret (not a hash) is stored here
      * to allow HMAC computation at delivery time.
      */
+    @JsonIgnore
     @Column(name = "secret_hash", nullable = false, length = 128)
     private String secret;
 

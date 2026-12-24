@@ -3894,9 +3894,9 @@ V59 seeds placeholders: stage 1 0–30 days 2%, stage 2 31–90 20%, stage 3 91+
 <table>
 <tr><th>Method</th><th>Path</th><th>Description</th><th>Role</th></tr>
 <tr><td><span class="method post">POST</span></td><td><code>/card-api/v1/webhooks</code></td><td>Register webhook — secret returned once; use for HMAC verification</td><td>API_KEY, ADMIN</td></tr>
-<tr><td><span class="method get">GET</span></td><td><code>/card-api/v1/webhooks</code></td><td>List active webhooks (secret never returned)</td><td>API_KEY, ADMIN</td></tr>
-<tr><td><span class="method delete">DELETE</span></td><td><code>/card-api/v1/webhooks/{id}</code></td><td>Deregister webhook; stops future event delivery</td><td>API_KEY, ADMIN</td></tr>
-<tr><td><span class="method get">GET</span></td><td><code>/card-api/v1/webhooks/{id}/deliveries</code></td><td>Last 100 delivery attempts: status (DELIVERED/FAILED), HTTP status, attempt count, retry schedule</td><td>API_KEY, ADMIN</td></tr>
+<tr><td><span class="method get">GET</span></td><td><code>/card-api/v1/webhooks</code></td><td>List active webhooks — an API key sees only the ones it registered, ADMIN sees all; the signing secret is never returned (it was until wave 3c PR 0)</td><td>API_KEY, ADMIN</td></tr>
+<tr><td><span class="method delete">DELETE</span></td><td><code>/card-api/v1/webhooks/{id}</code></td><td>Deregister webhook; stops future event delivery. An API key can deregister only its own — another key's webhook is <code>404 WEBHOOK_NOT_FOUND</code></td><td>API_KEY, ADMIN</td></tr>
+<tr><td><span class="method get">GET</span></td><td><code>/card-api/v1/webhooks/{id}/deliveries</code></td><td>Last 100 delivery attempts: status (DELIVERED/FAILED), HTTP status, attempt count, retry schedule. Each delivery carries <code>webhookId</code> (it nested the whole webhook, secret included). An API key reads only its own webhooks' deliveries</td><td>API_KEY, ADMIN</td></tr>
 </table>
 </section>
 
@@ -4546,9 +4546,9 @@ V59 seeds placeholders: stage 1 0–30 days 2%, stage 2 31–90 20%, stage 3 91+
 <tr><td>GET</td><td>/card-api/v1/cards/{id}/analytics/by-merchant</td><td>Top 20 merchants by spend; ?from&amp;to&amp;currency</td><td>API_KEY, ADMIN</td></tr>
 <tr><td>GET</td><td>/card-api/v1/analytics/summary</td><td>Monthly aggregate stats; ?cardId&amp;from&amp;to&amp;currency</td><td>API_KEY, ADMIN</td></tr>
 <tr><td>POST</td><td>/card-api/v1/webhooks</td><td>Register webhook; secret shown once</td><td>API_KEY, ADMIN</td></tr>
-<tr><td>GET</td><td>/card-api/v1/webhooks</td><td>List active webhooks</td><td>API_KEY, ADMIN</td></tr>
-<tr><td>DELETE</td><td>/card-api/v1/webhooks/{id}</td><td>Deregister webhook</td><td>API_KEY, ADMIN</td></tr>
-<tr><td>GET</td><td>/card-api/v1/webhooks/{id}/deliveries</td><td>Webhook delivery log (last 100 attempts)</td><td>API_KEY, ADMIN</td></tr>
+<tr><td>GET</td><td>/card-api/v1/webhooks</td><td>List active webhooks (an API key: its own; no secret)</td><td>API_KEY, ADMIN</td></tr>
+<tr><td>DELETE</td><td>/card-api/v1/webhooks/{id}</td><td>Deregister webhook (an API key: its own)</td><td>API_KEY, ADMIN</td></tr>
+<tr><td>GET</td><td>/card-api/v1/webhooks/{id}/deliveries</td><td>Webhook delivery log (last 100 attempts; each with <code>webhookId</code>; an API key: its own webhooks)</td><td>API_KEY, ADMIN</td></tr>
 <!-- Partner Portal API — Session 108 -->
 <tr><td>POST</td><td>/api/v1/partners/register</td><td>Self-register partner org; grants sandbox access immediately</td><td>Public</td></tr>
 <tr><td>POST</td><td>/api/v1/partners/auth/login</td><td>Partner login; returns HMAC-SHA256 JWT (24 h)</td><td>Public</td></tr>

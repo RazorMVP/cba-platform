@@ -2656,8 +2656,6 @@ components:
           type: array
           items:
             type: string
-        secret:
-          type: string
         active:
           type: boolean
         createdBy:
@@ -3697,8 +3695,6 @@ components:
         id:
           type: string
           format: uuid
-        webhook:
-          $ref: "#/components/schemas/Webhook"
         eventType:
           type: string
         deliveryUuid:
@@ -3722,6 +3718,9 @@ components:
         createdAt:
           type: string
           format: date-time
+        webhookId:
+          type: string
+          format: uuid
     ApiResponseListCard:
       type: object
       properties:

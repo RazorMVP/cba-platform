@@ -29,7 +29,12 @@ export class WebhooksComponent implements OnInit {
   deliveries: WebhookDelivery[] = [];
   loadingDeliveries = false;
 
-  form: RegisterWebhookRequest = { name: '', callbackUrl: '', events: [], secret: '' };
+  form: RegisterWebhookRequest = { name: '', callbackUrl: '', events: [] };
+  /** The signing secret from the registration answer — shown once, then gone. */
+  newSecret: string | null = null;
+  copiedSecret = false;
+  submitting = false;
+  error: string | null = null;
   readonly allEvents = ALL_EVENTS;
 
   ngOnInit(): void { this.load(); }
@@ -39,8 +44,18 @@ export class WebhooksComponent implements OnInit {
     this.svc.listWebhooks().subscribe({ next: w => { this.webhooks = w; this.loading = false; }, error: () => { this.loading = false; } });
   }
 
-  openCreate(): void { this.form = { name: '', callbackUrl: '', events: [], secret: '' }; this.showModal = true; }
-  closeModal(): void { this.showModal = false; }
+  openCreate(): void {
+    this.form = { name: '', callbackUrl: '', events: [] };
+    this.newSecret = null;
+    this.copiedSecret = false;
+    this.error = null;
+    this.showModal = true;
+  }
+  closeModal(): void {
+    this.showModal = false;
+    this.newSecret = null;
+    this.copiedSecret = false;
+  }
 
   toggleEvent(e: string): void {
     const idx = this.form.events.indexOf(e);
@@ -49,8 +64,22 @@ export class WebhooksComponent implements OnInit {
 
   hasEvent(e: string): boolean { return this.form.events.includes(e); }
 
+  /** Registers, then keeps the dialog open on the one-time secret (it used to close and throw it away). */
   submit(): void {
-    this.svc.registerWebhook(this.form).subscribe({ next: () => { this.closeModal(); this.load(); } });
+    this.submitting = true;
+    this.error = null;
+    this.svc.registerWebhook(this.form).subscribe({
+      next: r => { this.submitting = false; this.newSecret = r.secret; this.load(); },
+      error: (e: { error?: { errors?: { message?: string }[] } }) => {
+        this.submitting = false;
+        this.error = e.error?.errors?.[0]?.message ?? 'The webhook could not be registered.';
+      },
+    });
+  }
+
+  copySecret(): void {
+    if (!this.newSecret) return;
+    navigator.clipboard.writeText(this.newSecret).then(() => { this.copiedSecret = true; });
   }
 
   deregister(id: string): void { this.svc.deleteWebhook(id).subscribe({ next: () => this.load() }); }

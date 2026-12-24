@@ -171,7 +171,7 @@
 <div class="modal-backdrop" *ngIf="activeModal === 'delete'" (click)="closeModal()">
   <div class="modal modal--sm" (click)="$event.stopPropagation()">
     <div class="modal__header">
-      <span class="material-icons modal__icon" style="color:#dc2626">delete</span>
+      <span class="material-icons modal__icon" style="color:var(--cba-color-error-600)">delete</span>
       Delete Position
     </div>
     <div class="modal__body">

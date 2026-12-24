@@ -57,6 +57,62 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 166) — 2026-12-24
+**Wave 3c PR 1a: the accounting screens work against their API — GL accounts can be opened, edited and disabled under control; provisioning keeps the criteria in force; closures and activities answer what the screens read.** User: "go 3c-1a". Plan `docs/plans/2026-12-24-restyle-wave-3c-gl-cards-reports-treasury.md` (3c-D1a, 3c-D3a).
+
+#### What was broken (all proven by `AccountingContractsIT` on unchanged code, 8/8 failing)
+- **GL accounts:** only `GET /glaccounts` and `/glaccounts/{id}` existed. The screen's Create, Edit, Enable and Disable were `405`, and the list returned the entity with a nested lazy `parent`, while the screen reads `parentId` / `parentName`.
+- **Provisioning criteria:**
+  - `GET` answered **broken JSON**: each band points back at its criteria, so serialisation recursed until it broke off.
+  - The web read the page as an array.
+  - `active` was a primitive `boolean`, so every save that left it out switched the criteria off. That includes the seeded "CBN Prudential", and `LoanImpairmentService.activeCriteria` fails every loan with no active criteria.
+  - Nothing checked the bands: a band from day 90 to day 30 was saved.
+- **GL closures / financial activities:** both returned entities with lazy relations. The screens read `officeName`, `glCode` and `glAccountName`, which were never sent, so those columns were blank and Edit opened with no account.
+
+#### What changed
+- **GL accounts:**
+  - NEW `GlAccountService`, `GlAccountRequest`, `GlAccountResponse`.
+  - Endpoints: `POST /glaccounts` (201), `PUT /glaccounts/{id}`, `POST /glaccounts/{id}?command=enable|disable`, `GET ?includeDisabled&usage`.
+  - Rules:
+    - the code is unique (`409 GL_CODE_EXISTS`);
+    - a parent is a HEADER account of the same type, with no cycles (`400 INVALID_PARENT`);
+    - type and usage are locked once the account has journal lines (`409 GL_ACCOUNT_HAS_POSTINGS`; IAS 1 §29–30 present classes separately, IAS 8 §41–49 make a misclassification a prior-period error corrected by journal), and on a parent while it has children (`409 GL_ACCOUNT_HAS_CHILDREN`);
+    - disable is refused with a balance in any currency (`409 GL_ACCOUNT_HAS_BALANCE`) or while anything points at the account (`409 GL_ACCOUNT_IN_USE`). Every foreign key to `gl_accounts` is read from `information_schema`, so a GL link added later counts without a code change. Postings already refuse disabled accounts, so a disabled mapped account would stop every posting through it.
+  - Audited. No DELETE: a GL account is disabled, never deleted.
+- **Provisioning:**
+  - `ProvisioningCriteriaResponse` (with bands' GL codes and names) replaces the entity.
+  - `active` is a `Boolean`: left out = inactive on create, unchanged on edit; `true` makes the criteria the one in force and switches the others off in the same transaction (audited `DEACTIVATE`).
+  - The criteria in force can't be switched off or deleted (`409 PROVISIONING_CRITERIA_REQUIRED`).
+  - Validation: name unique (`409 CRITERIA_NAME_EXISTS`); bands at least one, from ≤ to, 0–100 %, no overlap (`400 INVALID_PROVISIONING_BAND`).
+- **GL closures:** `GlClosureResponse` on list and create.
+- **Financial activities:** `FinancialActivityAccountResponse`; the endpoints moved from the controller into NEW `FinancialActivityAccountService`, and writes are now audited.
+- **Web:** provisioning read as a page, with `active` on its types; the GL accounts screen lists disabled accounts so Enable can appear. No request body changed.
+- **Docs:**
+  - api-reference: a chart-of-accounts table; the matrix's `DELETE /glaccounts/{id}`, which never existed, is replaced by enable/disable.
+  - Postman: Create/Update GL account sent `type` (the field is `accountType`), and Close accounting period sent a JSON body (the endpoint reads query parameters) — both fixed, with examples.
+- **Found, for 3c-1b:** the web's `FinancialActivityType` list lacks 12 backend activities (card settlement, interchange, scheme fees, external payments, prepaid, time deposits, interest payable, WHT…), so those mappings can't be chosen on screen.
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `backend/…/accounting/GlAccountService.java`, `GlAccountRequest.java`, `GlAccountResponse.java` | NEW — chart of accounts |
+| `backend/…/accounting/FinancialActivityAccountService.java`, `FinancialActivityAccountResponse.java`, `GlClosureResponse.java`, `ProvisioningCriteriaResponse.java` | NEW — DTOs / service |
+| `backend/…/accounting/GlAccountingController.java`, `GlAccountingService.java`, `ProvisioningCriteriaService.java`, `ProvisioningCriteriaController.java` | endpoints, rules, DTOs |
+| `backend/src/test/…/integration/AccountingContractsIT.java` | NEW (8) |
+| `backend/src/test/…/accounting/ProvisioningCriteriaServiceTest.java` | rewritten for the rules (9) |
+| `backend/docs/openapi-snapshot.yaml` | regenerated |
+| `web/src/app/features/accounting/accounting.service.ts`, `gl-accounts.ts`, specs | page read, `active`, `includeDisabled` |
+| `docs/api-reference.html`, `docs/cba-postman-collection-v2.json` (+ published copies) | accounting endpoints |
+| `docs/plans/…wave-3c….md`, `README.md`, phase 3 status | 3c-0 merged; 3c-1a as built |
+| `CLAUDE.md` | backend + web Last-commit rows; GL module (chart of accounts); provisioning module |
+
+API change: GL account create / edit / enable-disable added; accounting responses are DTOs — documented in api-reference, Postman and the OpenAPI snapshot.
+
+#### Build Verification
+- `AccountingContractsIT` 8/8 fail on unchanged code, 8/8 pass after. One test first relied on GL 1001 having no balance and failed in the full suite; it now uses its own account.
+- backend `-Pfull-integration` **1454/1454**, JaCoCo coverage check passed.
+- web: `ng test` 1479/1479; lint 7 errors (main's); build initial 489.05 kB; `tokens:check` (ratchet 1,223); `check:change-detection` 102 Eager.
+
 ### Session 125 (cont. 165) — 2026-12-24
 **Wave 3c PR 0: a card webhook's signing secret is shown once, and each API key sees only its own webhooks.** User: "plan wave 3c" (plan approved; decisions 3c-D1a–D7a). Plan `docs/plans/2026-12-24-restyle-wave-3c-gl-cards-reports-treasury.md`, decision 3c-D2a.
 

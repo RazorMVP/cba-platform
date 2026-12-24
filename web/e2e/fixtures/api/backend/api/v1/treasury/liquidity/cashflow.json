@@ -1,0 +1,38 @@
+{
+  "data": [
+    {
+      "date": "2026-12-20",
+      "type": "LOAN_REPAYMENT",
+      "reference": "Scheduled repayments",
+      "amount": 18750000,
+      "currency": "NGN",
+      "direction": "INFLOW"
+    },
+    {
+      "date": "2026-12-29",
+      "type": "INTERBANK_REPAYMENT",
+      "reference": "IB-2026-0101",
+      "amount": 300000000,
+      "currency": "NGN",
+      "direction": "INFLOW"
+    },
+    {
+      "date": "2027-01-05",
+      "type": "LOAN_REPAYMENT",
+      "reference": "Scheduled repayments",
+      "amount": 21400000,
+      "currency": "NGN",
+      "direction": "INFLOW"
+    },
+    {
+      "date": "2027-01-08",
+      "type": "INTERBANK_REPAYMENT",
+      "reference": "IB-2026-0102",
+      "amount": 150000000,
+      "currency": "NGN",
+      "direction": "OUTFLOW"
+    }
+  ],
+  "meta": {},
+  "errors": []
+}

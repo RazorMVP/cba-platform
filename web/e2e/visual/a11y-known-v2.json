@@ -89,6 +89,8 @@
   ],
   "teller-detail": [],
   "teller-list": [],
+  "treasury-interbank": [],
+  "treasury-liquidity": [],
   "treasury-placements": [],
   "trial-balance": []
 }

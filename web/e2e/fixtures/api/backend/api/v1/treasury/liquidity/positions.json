@@ -1,0 +1,30 @@
+{
+  "data": [
+    {
+      "currency": "NGN",
+      "cashOnHand": 4200000000,
+      "placementsDeployed": 850000000,
+      "interbankLending": 300000000,
+      "interbankBorrowing": 150000000,
+      "netLiquidityPosition": 3200000000,
+      "reserveRequirement": 3000000000,
+      "surplusDeficit": 200000000,
+      "alertLevel": "WARN",
+      "asOfDate": "2026-12-15"
+    },
+    {
+      "currency": "USD",
+      "cashOnHand": 12500000,
+      "placementsDeployed": 0,
+      "interbankLending": 0,
+      "interbankBorrowing": 0,
+      "netLiquidityPosition": 12500000,
+      "reserveRequirement": 1000000,
+      "surplusDeficit": 11500000,
+      "alertLevel": "OK",
+      "asOfDate": "2026-12-15"
+    }
+  ],
+  "meta": {},
+  "errors": []
+}

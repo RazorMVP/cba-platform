@@ -49,6 +49,8 @@ export const VISUAL_ROUTES: VisualRoute[] = [
   { name: 'reports-list', path: '/reports/list' },
   { name: 'reports-cob', path: '/reports/cob' },
   { name: 'treasury-placements', path: '/treasury/placements' },
+  { name: 'treasury-interbank', path: '/treasury/interbank' }, // restyle 3c-2b
+  { name: 'treasury-liquidity', path: '/treasury/liquidity' }, // restyle 3c-2b
   { name: 'open-banking-consents', path: '/open-banking' },
   { name: 'consent-detail', path: '/open-banking/obc-20261201' }, // restyle 3a-4b
   // (d) admin / system long tail

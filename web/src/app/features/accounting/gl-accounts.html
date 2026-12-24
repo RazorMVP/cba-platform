@@ -1,30 +1,30 @@
 <div class="page">
 
-  <!-- ── Header ── -->
   <div class="page-header">
-    <div class="page-header__title">
-      <span class="material-icons">menu_book</span>
-      Chart of Accounts
+    <div>
+      <h1 class="page-title">Chart of Accounts</h1>
+      <p class="page-subtitle">
+        @if (!loading && !error) { {{ filtered.length }} account{{ filtered.length === 1 ? '' : 's' }} } @else { &nbsp; }
+      </p>
     </div>
-    <button class="btn-primary" (click)="openCreateModal()">
-      <span class="material-icons">add</span> New GL Account
+    <button type="button" class="btn-primary" (click)="openCreateModal()">
+      <span class="material-icons" aria-hidden="true">add</span> New GL Account
     </button>
   </div>
 
-  <!-- ── Filter bar ── -->
-  <div class="filter-bar">
-    <div class="search-wrap">
-      <span class="material-icons search-icon">search</span>
-      <input class="search-input" type="text" placeholder="Search by GL code or name…"
-             [(ngModel)]="searchQuery" (ngModelChange)="applyFilter()" />
-    </div>
-    <div class="type-tabs">
-      <button class="type-tab" [class.type-tab--active]="typeFilter === ''"
-              (click)="typeFilter = ''; applyFilter()">All</button>
+  <div class="toolbar">
+    <mat-form-field class="search-field">
+      <mat-label>Search by GL code or name</mat-label>
+      <span matIconPrefix class="material-icons search-icon" aria-hidden="true">search</span>
+      <input matInput autocomplete="off" placeholder="e.g. 1101 or Interest" [(ngModel)]="searchQuery" (ngModelChange)="applyFilter()" />
+    </mat-form-field>
+    <div class="type-picks" role="group" aria-label="Account type">
+      <button type="button" class="view-pick" [class.view-pick--active]="typeFilter === ''"
+              [attr.aria-pressed]="typeFilter === ''" (click)="setType('')">All</button>
       @for (t of accountTypes; track t) {
-        <button class="type-tab" [class.type-tab--active]="typeFilter === t"
-                (click)="typeFilter = t; applyFilter()">
-          {{ t }}
+        <button type="button" class="view-pick" [class.view-pick--active]="typeFilter === t"
+                [attr.aria-pressed]="typeFilter === t" (click)="setType(t)">
+          {{ t | titlecase }} <span class="view-pick__count">{{ countByType(t) }}</span>
         </button>
       }
     </div>
@@ -34,164 +34,118 @@
     </label>
   </div>
 
-  <!-- ── Loading ── -->
-  @if (loading) {
-    <div class="card skeleton-card">
-      @for (i of [1,2,3,4,5]; track i) { <div class="skeleton skeleton--row"></div> }
-    </div>
-  } @else if (error) {
-    <div class="card empty-state">
-      <span class="material-icons">error_outline</span>
-      <p>{{ error }}</p>
-      <button class="btn-primary" (click)="loadAccounts()">Retry</button>
-    </div>
-  } @else if (filtered.length === 0) {
-    <div class="card empty-state">
-      <span class="material-icons">menu_book</span>
-      <p>{{ searchQuery || typeFilter ? 'No accounts match your filter.' : 'No GL accounts configured yet.' }}</p>
-      @if (!searchQuery && !typeFilter) {
-        <button class="btn-primary" (click)="openCreateModal()">
-          <span class="material-icons">add</span> Create First Account
-        </button>
-      }
-    </div>
-  } @else {
-    <div class="card">
-      <table class="data-table">
-        <thead>
-          <tr>
-            <th>GL Code</th>
-            <th>Name</th>
-            <th>Type</th>
-            <th>Usage</th>
-            <th>Manual Entries</th>
-            <th>Status</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (a of filtered; track a.id) {
-            <tr class="table-row" [class.row--disabled]="a.disabled">
-              <td class="mono gl-code">{{ a.glCode }}</td>
-              <td>
-                <div class="acct-name">
-                  <span class="material-icons acct-icon" [class]="'acct-icon--' + a.accountType.toLowerCase()">
-                    {{ a.accountType === 'ASSET' ? 'account_balance' :
-                       a.accountType === 'LIABILITY' ? 'trending_down' :
-                       a.accountType === 'EQUITY' ? 'pie_chart' :
-                       a.accountType === 'INCOME' ? 'trending_up' : 'receipt_long' }}
-                  </span>
-                  <div>
-                    <div class="acct-name__label">{{ a.name }}</div>
-                    @if (a.parentName) {
-                      <div class="acct-name__parent muted">↳ {{ a.parentName }}</div>
-                    }
-                  </div>
-                </div>
-              </td>
-              <td>
-                <app-status-badge [variant]="typeVariant(a.accountType)" [label]="a.accountType" />
-              </td>
-              <td class="muted">{{ a.usage }}</td>
-              <td>
-                <span class="material-icons" [class]="a.manualEntriesAllowed ? 'icon--yes' : 'icon--no'">
-                  {{ a.manualEntriesAllowed ? 'lock_open' : 'lock' }}
-                </span>
-              </td>
-              <td>
-                <app-status-badge [variant]="a.disabled ? 'neutral' : 'success'"
-                                  [label]="a.disabled ? 'Disabled' : 'Active'" />
-              </td>
-              <td class="action-cell">
-                <button class="btn-icon" title="Edit" (click)="openEditModal(a); $event.stopPropagation()">
-                  <span class="material-icons">edit</span>
-                </button>
-                <button class="btn-icon" [title]="a.disabled ? 'Enable' : 'Disable'"
-                        (click)="toggleDisable(a); $event.stopPropagation()">
-                  <span class="material-icons">{{ a.disabled ? 'toggle_on' : 'toggle_off' }}</span>
-                </button>
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
-      <div class="table-footer">{{ filtered.length }} account{{ filtered.length === 1 ? '' : 's' }}</div>
-    </div>
-  }
+  <div class="card">
+    @if (loading) {
+      <div class="skeleton-card" aria-busy="true" aria-label="Loading GL accounts">
+        @for (i of [1,2,3,4,5]; track i) { <div class="skeleton skeleton--row"></div> }
+      </div>
+    } @else if (error) {
+      <div class="load-error" role="alert">
+        <p>{{ error }}</p>
+        <button type="button" class="btn-secondary" (click)="loadAccounts()">Retry</button>
+      </div>
+    } @else {
+      <app-data-grid
+        label="GL accounts"
+        [columns]="columns"
+        [rows]="filtered"
+        [rowId]="rowId"
+        emptyIcon="menu_book"
+        [emptyText]="emptyText"
+        (rowActivated)="openEditModal($event)"
+      />
+    }
+  </div>
 
 </div>
 
-<!-- ── Create / Edit Modal ── -->
+<!-- Grid cells (outside any @if, so they exist when the columns are built). -->
+<ng-template #nameCell let-row>
+  <span class="acct-name">
+    <span class="acct-icon" aria-hidden="true"><span class="material-icons">{{ typeIcon(row.accountType) }}</span></span>
+    <span class="acct-name__text">
+      <span class="acct-name__label">{{ row.name }}</span>
+      @if (row.parentName) { <span class="acct-name__parent">under {{ row.parentGlCode ? row.parentGlCode + ' ' : '' }}{{ row.parentName }}</span> }
+    </span>
+  </span>
+</ng-template>
+<ng-template #typeCell let-row>
+  <app-status-badge [variant]="typeVariant(row.accountType)" [label]="row.accountType | titlecase" />
+</ng-template>
+<ng-template #manualCell let-row>
+  <span class="manual" [class.manual--no]="!row.manualEntriesAllowed">{{ row.manualEntriesAllowed ? 'Allowed' : 'System only' }}</span>
+</ng-template>
+<ng-template #statusCell let-row>
+  <app-status-badge [variant]="row.disabled ? 'neutral' : 'success'" [label]="row.disabled ? 'Disabled' : 'Active'" />
+</ng-template>
+<ng-template #openCell>
+  <!-- Opening is the row's job (click or Enter); the chevron is only the cue. -->
+  <span class="material-icons open-cue" aria-hidden="true">chevron_right</span>
+</ng-template>
+
+<!-- ══ NEW / EDIT GL ACCOUNT ══ -->
 @if (activeModal) {
-  <div class="modal-backdrop" (click)="closeModal()">
-    <div class="modal" (click)="$event.stopPropagation()">
-      <div class="modal__header">
-        <span class="material-icons modal__icon">menu_book</span>
-        {{ activeModal === 'create' ? 'New GL Account' : 'Edit GL Account' }}
-      </div>
-      <div class="modal__body">
-        <div class="form-row">
-          <div class="form-field form-field--half">
-            <label class="form-label">GL Code <span class="required">*</span></label>
-            <input class="form-input" type="text" [(ngModel)]="form.glCode"
-                   placeholder="e.g. 1001" maxlength="20" />
-          </div>
-          <div class="form-field form-field--half">
-            <label class="form-label">Account Type <span class="required">*</span></label>
-            <select class="form-input" [(ngModel)]="form.accountType">
-              @for (t of accountTypes; track t) {
-                <option [value]="t">{{ t }}</option>
-              }
-            </select>
-          </div>
-        </div>
-        <div class="form-field">
-          <label class="form-label">Name <span class="required">*</span></label>
-          <input class="form-input" type="text" [(ngModel)]="form.name"
-                 placeholder="e.g. Cash and Cash Equivalents" />
-        </div>
-        <div class="form-row">
-          <div class="form-field form-field--half">
-            <label class="form-label">Usage <span class="required">*</span></label>
-            <select class="form-input" [(ngModel)]="form.usage">
-              @for (u of usages; track u) {
-                <option [value]="u">{{ u }}</option>
-              }
-            </select>
-          </div>
-          <div class="form-field form-field--half">
-            <label class="form-label">Parent Account <span class="form-hint">(optional)</span></label>
-            <select class="form-input" [(ngModel)]="form.parentId">
-              <option value="">— None —</option>
-              @for (h of headerAccounts; track h.id) {
-                <option [value]="h.id">{{ h.glCode }} {{ h.name }}</option>
-              }
-            </select>
-          </div>
-        </div>
-        <div class="form-field">
-          <label class="form-label">Description <span class="form-hint">(optional)</span></label>
-          <input class="form-input" type="text" [(ngModel)]="form.description"
-                 placeholder="Brief description" />
-        </div>
-        <div class="form-field">
-          <label class="checkbox-label">
-            <input type="checkbox" [(ngModel)]="form.manualEntriesAllowed" />
-            Allow manual journal entries to this account
-          </label>
-        </div>
-        @if (modalError) {
-          <div class="modal__error">{{ modalError }}</div>
-        }
-      </div>
-      <div class="modal__footer">
-        <button class="btn-secondary" (click)="closeModal()" [disabled]="modalWorking">Cancel</button>
-        <button class="btn-primary" (click)="submitModal()"
-                [disabled]="modalWorking || !form.glCode || !form.name">
-          @if (modalWorking) { <span class="spinner"></span> }
-          {{ activeModal === 'create' ? 'Create Account' : 'Save Changes' }}
-        </button>
-      </div>
+  <app-dialog [heading]="activeModal === 'create' ? 'New GL Account' : 'GL Account ' + (editing?.glCode ?? '')" icon="menu_book"
+              size="wide" (dismiss)="closeModal()">
+    <div class="acct-form">
+      <mat-form-field>
+        <mat-label>GL Code</mat-label>
+        <input matInput required autocomplete="off" maxlength="20" placeholder="e.g. 1001" [(ngModel)]="form.glCode" />
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>Account Type</mat-label>
+        <mat-select [(ngModel)]="form.accountType" (ngModelChange)="onTypeChange()">
+          @for (t of accountTypes; track t) { <mat-option [value]="t">{{ t | titlecase }}</mat-option> }
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field class="acct-form__wide">
+        <mat-label>Name</mat-label>
+        <input matInput required autocomplete="off" maxlength="150" placeholder="e.g. Cash and Cash Equivalents" [(ngModel)]="form.name" />
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>Usage</mat-label>
+        <mat-select [(ngModel)]="form.usage">
+          <mat-option value="DETAIL">Detail — takes postings</mat-option>
+          <mat-option value="HEADER">Header — groups other accounts</mat-option>
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>Parent Account (optional)</mat-label>
+        <mat-select [(ngModel)]="form.parentId">
+          <mat-option value="">None</mat-option>
+          @for (h of headerAccounts; track h.id) { <mat-option [value]="h.id">{{ h.glCode }} {{ h.name }}</mat-option> }
+        </mat-select>
+        <mat-hint>A header account of the same type</mat-hint>
+      </mat-form-field>
+      <mat-form-field class="acct-form__wide">
+        <mat-label>Description (optional)</mat-label>
+        <input matInput autocomplete="off" placeholder="Brief description" [(ngModel)]="form.description" />
+      </mat-form-field>
+      <label class="checkbox-label acct-form__wide">
+        <input type="checkbox" [(ngModel)]="form.manualEntriesAllowed" />
+        Allow manual journal entries to this account
+      </label>
     </div>
-  </div>
+    @if (activeModal === 'edit') {
+      <p class="dialog-note">
+        Type and usage can't change once the account has postings, and an account can't be disabled while it holds a
+        balance or a product, rule or mapping points at it.
+      </p>
+    }
+    @if (modalError) { <div class="modal__error" role="alert">{{ modalError }}</div> }
+
+    <ng-container dialogFooter>
+      @if (activeModal === 'edit' && editing) {
+        <button type="button" class="btn-secondary acct-toggle" (click)="toggleDisable(editing)" [disabled]="modalWorking">
+          {{ editing.disabled ? 'Enable account' : 'Disable account' }}
+        </button>
+      }
+      <button type="button" class="btn-secondary" (click)="closeModal()" [disabled]="modalWorking">Cancel</button>
+      <button type="button" class="btn-primary" (click)="submitModal()"
+              [disabled]="modalWorking || !form.glCode || !form.name">
+        @if (modalWorking) { <span class="spinner"></span> }
+        {{ activeModal === 'create' ? 'Create Account' : 'Save Changes' }}
+      </button>
+    </ng-container>
+  </app-dialog>
 }

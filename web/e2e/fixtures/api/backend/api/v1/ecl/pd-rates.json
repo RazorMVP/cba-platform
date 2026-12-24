@@ -1,0 +1,30 @@
+{
+  "data": [
+    {
+      "id": "41000000-0000-4000-8000-000000000001",
+      "stage": 1,
+      "minDpd": 0,
+      "maxDpd": 30,
+      "pdPercentage": 2,
+      "description": "Stage 1 — performing, 12-month PD (placeholder)"
+    },
+    {
+      "id": "41000000-0000-4000-8000-000000000002",
+      "stage": 2,
+      "minDpd": 31,
+      "maxDpd": 90,
+      "pdPercentage": 20,
+      "description": "Stage 2 — significant increase in credit risk, lifetime PD (placeholder)"
+    },
+    {
+      "id": "41000000-0000-4000-8000-000000000003",
+      "stage": 3,
+      "minDpd": 91,
+      "maxDpd": 99999,
+      "pdPercentage": 100,
+      "description": "Stage 3 — credit-impaired (in default)"
+    }
+  ],
+  "meta": {},
+  "errors": []
+}

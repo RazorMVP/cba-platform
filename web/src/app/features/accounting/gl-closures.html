@@ -3,77 +3,61 @@
   <div class="page-header">
     <div>
       <h1 class="page-title">GL Closures</h1>
-      <p class="page-subtitle">Close accounting periods to prevent backdated journal entries</p>
+      <p class="page-subtitle">Close an accounting period so nothing more can be posted into it</p>
     </div>
-    <button class="btn-primary" (click)="openCreate()" [disabled]="!selectedOfficeId">
-      <span class="material-icons">lock</span> Close Period
+    <button type="button" class="btn-primary" (click)="openCreate()" [disabled]="!offices.length">
+      <span class="material-icons" aria-hidden="true">lock</span> Close Period
     </button>
   </div>
 
-  <!-- Office picker -->
-  <div class="office-bar">
-    <label class="office-label">
-      <span class="material-icons">corporate_fare</span> Office
-    </label>
-    <select class="office-select" [(ngModel)]="selectedOfficeId" (change)="onOfficeChange()">
-      <option value="">— Select office —</option>
-      @for (o of offices; track o.id) {
-        <option [value]="o.id">{{ o.name }}</option>
-      }
-    </select>
+  <div class="toolbar">
+    <app-combobox class="office-field" label="Office" [options]="offices" placeholder="Type an office name"
+                  noMatchText="No matching office" [(ngModel)]="selectedOfficeId" (ngModelChange)="onOfficeChange()" />
   </div>
 
   @if (error) {
-    <div class="error-banner">
-      <span class="material-icons">error_outline</span> {{ error }}
-    </div>
+    <p class="error-banner" role="alert">
+      <span class="material-icons" aria-hidden="true">error_outline</span> {{ error }}
+    </p>
   }
 
   <div class="card">
     <div class="card-header">
-      <div class="card-title">
+      <h2 class="card-title">
         Closed Periods
-        @if (selectedOfficeName()) {
-          <span class="office-chip">{{ selectedOfficeName() }}</span>
-        }
-      </div>
+        @if (selectedOfficeName()) { <span class="office-name">· {{ selectedOfficeName() }}</span> }
+      </h2>
     </div>
 
     @if (loading) {
-      <div class="skeleton-rows">
-        @for (i of [1,2,3]; track i) {
-          <div class="skeleton-row">
-            <div class="skeleton sk-date"></div>
-            <div class="skeleton sk-name"></div>
-            <div class="skeleton sk-muted"></div>
-          </div>
-        }
+      <div class="skeleton-card" aria-busy="true" aria-label="Loading closures">
+        @for (i of [1,2,3]; track i) { <div class="skeleton skeleton--row"></div> }
       </div>
     } @else if (!selectedOfficeId) {
       <div class="empty-state">
-        <span class="material-icons">corporate_fare</span>
-        <p>Select an office above to view its GL closures.</p>
+        <span class="material-icons" aria-hidden="true">corporate_fare</span>
+        <p>Pick an office to see the periods closed there.</p>
       </div>
     } @else if (closures.length === 0) {
       <div class="empty-state">
-        <span class="material-icons">lock_open</span>
+        <span class="material-icons" aria-hidden="true">lock_open</span>
         <p>No periods have been closed for this office yet.</p>
       </div>
     } @else {
       <table class="data-table">
         <thead>
           <tr>
-            <th>Closing Date</th>
-            <th>Closed By</th>
-            <th>Comments</th>
+            <th scope="col">Closed up to and including</th>
+            <th scope="col">Closed By</th>
+            <th scope="col">Comments</th>
           </tr>
         </thead>
         <tbody>
           @for (c of closures; track c.id) {
             <tr>
               <td class="date-cell">
-                <span class="material-icons lock-icon">lock</span>
-                {{ c.closingDate | date:'mediumDate' }}
+                <span class="material-icons lock-icon" aria-hidden="true">lock</span>
+                {{ c.closingDate | date:'d MMM yyyy' }}
               </td>
               <td class="muted">{{ c.closedBy ?? '—' }}</td>
               <td class="muted">{{ c.comments ?? '—' }}</td>
@@ -84,57 +68,52 @@
     }
   </div>
 
-  <!-- Info callout -->
   <div class="info-callout">
-    <span class="material-icons">info_outline</span>
+    <span class="material-icons" aria-hidden="true">info_outline</span>
     <div>
       <strong>What does closing a period do?</strong>
-      Once a date is closed for an office, no manual journal entries with an entry date on or before the closing date can be posted. This protects finalized financial statements from accidental modification.
+      Nothing can be posted on or before the closing date any more — manual journals and the system's own postings
+      alike, for every office: journal entries carry no office, so a closure locks the whole ledger. It protects
+      financial statements already reported. A closed period can't be reopened.
     </div>
   </div>
 
 </div>
 
-<!-- ══ CREATE CLOSURE MODAL ══ -->
+<!-- ══ CLOSE PERIOD ══ -->
 @if (showCreateModal) {
-  <div class="modal-overlay" (click)="showCreateModal = false">
-    <div class="modal" (click)="$event.stopPropagation()">
-      <div class="modal-header">
-        <h2 class="modal-title">Close Accounting Period</h2>
-        <button class="modal-close" (click)="showCreateModal = false">
-          <span class="material-icons">close</span>
-        </button>
-      </div>
-      <div class="modal-body">
-        <div class="field">
-          <label class="field-label">Office <span class="req">*</span></label>
-          <select class="field-input" [(ngModel)]="form.officeId">
-            @for (o of offices; track o.id) {
-              <option [value]="o.id">{{ o.name }}</option>
-            }
-          </select>
-        </div>
-        <div class="field">
-          <label class="field-label">Closing Date <span class="req">*</span></label>
-          <input class="field-input" type="date" [(ngModel)]="form.closingDate" />
-          <span class="field-hint">Journal entries on or before this date will be locked for this office.</span>
-        </div>
-        <div class="field">
-          <label class="field-label">Comments</label>
-          <textarea class="field-input field-textarea" rows="3"
-            placeholder="e.g. End of Q1 2026 close…"
-            [(ngModel)]="form.comments"></textarea>
-        </div>
-        @if (saveError) {
-          <p class="field-error">{{ saveError }}</p>
-        }
-      </div>
-      <div class="modal-footer">
-        <button class="btn-ghost" [disabled]="saving" (click)="showCreateModal = false">Cancel</button>
-        <button class="btn-primary" [disabled]="!form.officeId || !form.closingDate || saving" (click)="submitCreate()">
-          @if (saving) { <span class="spinner"></span> Closing… } @else { Close Period }
-        </button>
-      </div>
+  <app-dialog heading="Close Accounting Period" icon="lock" (dismiss)="closeCreate()">
+    <div class="dialog-stack">
+      <!-- The date first: the dialog focuses its first field, and the office (already filled in) is a combobox whose
+           list opens on focus and would cover the warning below. -->
+      <app-date-input #closeDate label="Close up to and including" [(ngModel)]="form.closingDate" />
+      @if (closesToday) {
+        <p class="closure-warning" role="status">
+          <span class="material-icons" aria-hidden="true">warning_amber</span>
+          Today or later: today's postings are locked too — tonight's close of business included — and so is everything
+          up to that date.
+        </p>
+      } @else {
+        <p class="dialog-hint">Usually the last day of a month or quarter, once its figures are final.</p>
+      }
+      <app-combobox label="Office" required [options]="offices" placeholder="Type an office name"
+                    noMatchText="No matching office" [(ngModel)]="form.officeId" />
+      <p class="dialog-hint">Recorded against this office; the lock itself covers every office.</p>
+      <mat-form-field>
+        <mat-label>Comments (optional)</mat-label>
+        <textarea matInput rows="3" placeholder="e.g. End of Q1 2026 close…" [(ngModel)]="form.comments"></textarea>
+      </mat-form-field>
+      <p class="dialog-note">
+        This locks the whole ledger, every office, on and before the date, and can't be undone.
+      </p>
+      @if (saveError) { <div class="modal__error" role="alert">{{ saveError }}</div> }
     </div>
-  </div>
+    <ng-container dialogFooter>
+      <button type="button" class="btn-secondary" [disabled]="saving" (click)="closeCreate()">Cancel</button>
+      <button type="button" class="btn-primary" [disabled]="!form.officeId || !form.closingDate || closeDate.invalid || saving"
+              (click)="submitCreate()">
+        @if (saving) { <span class="spinner"></span> Closing… } @else { Close Period }
+      </button>
+    </ng-container>
+  </app-dialog>
 }

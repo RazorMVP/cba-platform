@@ -1,107 +1,105 @@
 <div class="page">
   <div class="page-header">
-    <div class="page-header__title">
-      <span class="material-icons">account_balance</span>
-      Financial Activity Accounts
+    <div>
+      <h1 class="page-title">Financial Activity Accounts</h1>
+      <p class="page-subtitle">
+        @if (!loading && !error) {
+          {{ items.length }} of {{ activities.length }} activities mapped.
+          @if (unmappedCount > 0) { An automatic posting whose activity isn't mapped, and whose product names no GL account, is refused. }
+        } @else { &nbsp; }
+      </p>
     </div>
-    <button class="btn-primary" (click)="openCreate()">
-      <span class="material-icons">add</span> Add Mapping
+    <button type="button" class="btn-primary" (click)="openCreate()" [disabled]="loading || unmappedCount === 0">
+      <span class="material-icons" aria-hidden="true">add</span> Add Mapping
     </button>
   </div>
 
-  @if (loading) {
-    <div class="card">
-      <div class="skeleton-card">
+  <div class="card">
+    @if (loading) {
+      <div class="skeleton-card" aria-busy="true" aria-label="Loading mappings">
         @for (i of [1,2,3,4]; track i) { <div class="skeleton skeleton--row"></div> }
       </div>
-    </div>
-  } @else if (error) {
-    <div class="card">
-      <div class="empty-state">
-        <span class="material-icons">error_outline</span>
+    } @else if (error) {
+      <div class="load-error" role="alert">
         <p>{{ error }}</p>
+        <button type="button" class="btn-secondary" (click)="load()">Retry</button>
       </div>
-    </div>
-  } @else if (items.length === 0) {
-    <div class="card">
-      <div class="empty-state">
-        <span class="material-icons">account_tree</span>
-        <p>No financial activity mappings configured. Add one to enable automatic GL posting.</p>
-      </div>
-    </div>
-  } @else {
-    <div class="card">
-      <table class="data-table">
-        <thead>
-          <tr>
-            <th>Financial Activity</th>
-            <th>GL Account Code</th>
-            <th>GL Account Name</th>
-            <th>Type</th>
-            <th class="action-cell">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (item of items; track item.id) {
-            <tr class="table-row">
-              <td><strong>{{ activityLabel(item.financialActivity) }}</strong></td>
-              <td><code class="gl-code mono">{{ item.glCode }}</code></td>
-              <td>{{ item.glAccountName }}</td>
-              <td><span class="method-chip">{{ item.glAccountType }}</span></td>
-              <td class="action-cell">
-                <button class="btn-icon" title="Edit" (click)="openEdit(item)">
-                  <span class="material-icons">edit</span>
-                </button>
-                <button class="btn-icon btn-icon--danger" title="Remove" (click)="remove(item.id)">
-                  <span class="material-icons">delete</span>
-                </button>
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
-      <div class="table-footer">{{ items.length }} mapping(s)</div>
-    </div>
-  }
+    } @else {
+      <app-data-grid
+        label="Financial activity mappings"
+        [columns]="columns"
+        [rows]="items"
+        [rowId]="rowId"
+        emptyIcon="account_tree"
+        emptyText="No financial activity mappings configured. Add one to enable automatic GL posting."
+        (rowActivated)="openEdit($event)"
+      />
+    }
+  </div>
 </div>
 
-@if (showModal) {
-  <div class="modal-backdrop" (click)="closeModal()">
-    <div class="modal" (click)="$event.stopPropagation()">
-      <div class="modal__header">
-        <span class="material-icons modal__icon">account_tree</span>
-        {{ editingId ? 'Edit' : 'Add' }} Financial Activity Mapping
-      </div>
-      <div class="modal__body">
-        @if (modalError) { <div class="modal__error">{{ modalError }}</div> }
-        <div class="form-field">
-          <label class="form-label">Financial Activity <span class="required">*</span></label>
-          <select class="form-input" [(ngModel)]="form.financialActivity" [disabled]="!!editingId">
-            @for (a of activities; track a) {
-              <option [value]="a">{{ activityLabel(a) }}</option>
-            }
-          </select>
-          @if (editingId) {
-            <p class="form-hint">Activity type cannot be changed. Create a new mapping instead.</p>
+<!-- Grid cells (outside any @if, so they exist when the columns are built). -->
+<ng-template #activityCell let-row>
+  <span class="activity-name">{{ activityLabel(row.financialActivity) }}</span>
+</ng-template>
+<ng-template #typeCell let-row>
+  <app-status-badge [variant]="typeVariant(row.glAccountType)" [label]="row.glAccountType | titlecase" />
+</ng-template>
+<ng-template #openCell>
+  <!-- Opening is the row's job (click or Enter); the chevron is only the cue. -->
+  <span class="material-icons open-cue" aria-hidden="true">chevron_right</span>
+</ng-template>
+
+@if (dialog === 'mapping') {
+  <app-dialog [heading]="editing ? 'Edit Financial Activity Mapping' : 'Add Financial Activity Mapping'" icon="account_tree"
+              size="wide" (dismiss)="closeModal()">
+    <div class="mapping-form">
+      <mat-form-field>
+        <mat-label>Financial Activity</mat-label>
+        <mat-select [(ngModel)]="form.financialActivity" [disabled]="!!editing">
+          @for (g of dialogGroups; track g.label) {
+            <mat-optgroup [label]="g.label">
+              @for (a of g.activities; track a) { <mat-option [value]="a">{{ activityLabel(a) }}</mat-option> }
+            </mat-optgroup>
           }
-        </div>
-        <div class="form-field">
-          <label class="form-label">GL Account <span class="required">*</span></label>
-          <select class="form-input" [(ngModel)]="form.glAccountId">
-            <option value="">— select GL account —</option>
-            @for (g of glAccounts; track g.id) {
-              <option [value]="g.id">{{ g.glCode }} — {{ g.name }}</option>
-            }
-          </select>
-        </div>
-      </div>
-      <div class="modal__footer">
-        <button class="btn-secondary" (click)="closeModal()" [disabled]="working">Cancel</button>
-        <button class="btn-primary" (click)="save()" [disabled]="working || !form.glAccountId">
-          @if (working) { <span class="spinner"></span> }
-          {{ working ? 'Saving…' : 'Save' }}
-        </button>
-      </div>
+        </mat-select>
+        @if (editing) { <mat-hint>The activity can't change: remove the mapping and add a new one.</mat-hint> }
+      </mat-form-field>
+      <app-combobox label="GL Account" required [options]="dialogOptions" placeholder="Type a GL code or name"
+                    noMatchText="No matching GL account" [(ngModel)]="form.glAccountId" />
     </div>
-  </div>
+    <p class="dialog-note">
+      Only detail accounts are offered: a header account groups others and takes no postings. A new account applies to
+      postings from now on; what was posted before stays where it is.
+    </p>
+    @if (modalError) { <div class="modal__error" role="alert">{{ modalError }}</div> }
+
+    <ng-container dialogFooter>
+      @if (editing) {
+        <button type="button" class="btn-danger mapping-remove" (click)="askRemove()" [disabled]="working">Remove mapping</button>
+      }
+      <button type="button" class="btn-secondary" (click)="closeModal()" [disabled]="working">Cancel</button>
+      <button type="button" class="btn-primary" (click)="save()" [disabled]="working || !form.glAccountId">
+        @if (working) { <span class="spinner"></span> }
+        {{ working ? 'Saving…' : 'Save' }}
+      </button>
+    </ng-container>
+  </app-dialog>
+}
+
+@if (dialog === 'remove' && editing) {
+  <app-dialog heading="Remove mapping" icon="delete" tone="danger" size="sm" role="alertdialog" (dismiss)="closeModal()">
+    <p>
+      Remove the mapping of <strong>{{ activityLabel(editing.financialActivity) }}</strong> to
+      {{ editing.glCode }} {{ editing.glAccountName }}? Until it is mapped again, automatic postings for this activity
+      are refused unless their product names a GL account.
+    </p>
+    @if (modalError) { <div class="modal__error" role="alert">{{ modalError }}</div> }
+    <ng-container dialogFooter>
+      <button type="button" class="btn-secondary" (click)="closeModal()" [disabled]="working">Cancel</button>
+      <button type="button" class="btn-danger" (click)="remove()" [disabled]="working">
+        {{ working ? 'Removing…' : 'Remove' }}
+      </button>
+    </ng-container>
+  </app-dialog>
 }

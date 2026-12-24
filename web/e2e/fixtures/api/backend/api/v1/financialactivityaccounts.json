@@ -1,0 +1,86 @@
+{
+  "data": [
+    {
+      "id": "42000000-0000-4000-8000-000000000010",
+      "financialActivity": "ASSET_CASH_AT_TELLER",
+      "glAccountId": "91000000-0000-4000-8000-000000000010",
+      "glCode": "1000",
+      "glAccountName": "Cash at Teller",
+      "glAccountType": "ASSET"
+    },
+    {
+      "id": "42000000-0000-4000-8000-000000000011",
+      "financialActivity": "ASSET_LOAN_PORTFOLIO",
+      "glAccountId": "91000000-0000-4000-8000-000000000011",
+      "glCode": "1100",
+      "glAccountName": "Loan Portfolio",
+      "glAccountType": "ASSET"
+    },
+    {
+      "id": "42000000-0000-4000-8000-000000000012",
+      "financialActivity": "ASSET_INTEREST_RECEIVABLE",
+      "glAccountId": "91000000-0000-4000-8000-000000000012",
+      "glCode": "1101",
+      "glAccountName": "Interest Receivable",
+      "glAccountType": "ASSET"
+    },
+    {
+      "id": "42000000-0000-4000-8000-000000000013",
+      "financialActivity": "ASSET_LOAN_LOSS_ALLOWANCE",
+      "glAccountId": "91000000-0000-4000-8000-000000000013",
+      "glCode": "1105",
+      "glAccountName": "Loan Loss Allowance",
+      "glAccountType": "ASSET"
+    },
+    {
+      "id": "42000000-0000-4000-8000-000000000014",
+      "financialActivity": "LIABILITY_SAVINGS_CONTROL",
+      "glAccountId": "91000000-0000-4000-8000-000000000014",
+      "glCode": "2001",
+      "glAccountName": "Savings Control",
+      "glAccountType": "LIABILITY"
+    },
+    {
+      "id": "42000000-0000-4000-8000-000000000015",
+      "financialActivity": "LIABILITY_TIME_DEPOSITS",
+      "glAccountId": "91000000-0000-4000-8000-000000000018",
+      "glCode": "2002",
+      "glAccountName": "Time Deposits",
+      "glAccountType": "LIABILITY"
+    },
+    {
+      "id": "42000000-0000-4000-8000-000000000016",
+      "financialActivity": "LIABILITY_WITHHOLDING_TAX",
+      "glAccountId": "91000000-0000-4000-8000-000000000019",
+      "glCode": "2600",
+      "glAccountName": "Withholding Tax Payable",
+      "glAccountType": "LIABILITY"
+    },
+    {
+      "id": "42000000-0000-4000-8000-000000000017",
+      "financialActivity": "EQUITY_RETAINED_EARNINGS",
+      "glAccountId": "91000000-0000-4000-8000-000000000015",
+      "glCode": "3001",
+      "glAccountName": "Retained Earnings",
+      "glAccountType": "EQUITY"
+    },
+    {
+      "id": "42000000-0000-4000-8000-000000000018",
+      "financialActivity": "INCOME_INTEREST",
+      "glAccountId": "91000000-0000-4000-8000-000000000016",
+      "glCode": "4001",
+      "glAccountName": "Interest Income on Loans",
+      "glAccountType": "INCOME"
+    },
+    {
+      "id": "42000000-0000-4000-8000-000000000019",
+      "financialActivity": "EXPENSE_LOAN_LOSS_PROVISION",
+      "glAccountId": "91000000-0000-4000-8000-000000000017",
+      "glCode": "5004",
+      "glAccountName": "Credit Impairment Charge",
+      "glAccountType": "EXPENSE"
+    }
+  ],
+  "meta": {},
+  "errors": []
+}

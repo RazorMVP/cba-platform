@@ -1,0 +1,138 @@
+{
+  "data": {
+    "content": [
+      {
+        "id": "40000000-0000-0000-0000-000000000059",
+        "criteriaName": "CBN Prudential",
+        "active": true,
+        "definitions": [
+          {
+            "id": "40000000-0000-0000-0000-000000000011",
+            "categoryName": "PERFORMING",
+            "minAge": 0,
+            "maxAge": 90,
+            "provisionPercentage": 2,
+            "liabilityAccountId": null,
+            "liabilityAccountCode": null,
+            "liabilityAccountName": null,
+            "expenseAccountId": null,
+            "expenseAccountCode": null,
+            "expenseAccountName": null
+          },
+          {
+            "id": "40000000-0000-0000-0000-000000000012",
+            "categoryName": "SUB_STANDARD",
+            "minAge": 91,
+            "maxAge": 180,
+            "provisionPercentage": 10,
+            "liabilityAccountId": null,
+            "liabilityAccountCode": null,
+            "liabilityAccountName": null,
+            "expenseAccountId": null,
+            "expenseAccountCode": null,
+            "expenseAccountName": null
+          },
+          {
+            "id": "40000000-0000-0000-0000-000000000013",
+            "categoryName": "DOUBTFUL",
+            "minAge": 181,
+            "maxAge": 360,
+            "provisionPercentage": 50,
+            "liabilityAccountId": null,
+            "liabilityAccountCode": null,
+            "liabilityAccountName": null,
+            "expenseAccountId": null,
+            "expenseAccountCode": null,
+            "expenseAccountName": null
+          },
+          {
+            "id": "40000000-0000-0000-0000-000000000014",
+            "categoryName": "LOST",
+            "minAge": 361,
+            "maxAge": 99999,
+            "provisionPercentage": 100,
+            "liabilityAccountId": null,
+            "liabilityAccountCode": null,
+            "liabilityAccountName": null,
+            "expenseAccountId": null,
+            "expenseAccountCode": null,
+            "expenseAccountName": null
+          }
+        ],
+        "createdAt": "2026-10-11T08:00:00+01:00",
+        "updatedAt": "2026-10-11T08:00:00+01:00"
+      },
+      {
+        "id": "40000000-0000-4000-8000-000000000060",
+        "criteriaName": "CBN Prudential 2027 (draft)",
+        "active": false,
+        "definitions": [
+          {
+            "id": "40000000-0000-4000-8000-000000000011",
+            "categoryName": "PERFORMING",
+            "minAge": 0,
+            "maxAge": 90,
+            "provisionPercentage": 1,
+            "liabilityAccountId": null,
+            "liabilityAccountCode": null,
+            "liabilityAccountName": null,
+            "expenseAccountId": null,
+            "expenseAccountCode": null,
+            "expenseAccountName": null
+          },
+          {
+            "id": "40000000-0000-4000-8000-000000000012",
+            "categoryName": "SUB_STANDARD",
+            "minAge": 91,
+            "maxAge": 180,
+            "provisionPercentage": 10,
+            "liabilityAccountId": null,
+            "liabilityAccountCode": null,
+            "liabilityAccountName": null,
+            "expenseAccountId": null,
+            "expenseAccountCode": null,
+            "expenseAccountName": null
+          },
+          {
+            "id": "40000000-0000-4000-8000-000000000013",
+            "categoryName": "DOUBTFUL",
+            "minAge": 181,
+            "maxAge": 360,
+            "provisionPercentage": 50,
+            "liabilityAccountId": null,
+            "liabilityAccountCode": null,
+            "liabilityAccountName": null,
+            "expenseAccountId": null,
+            "expenseAccountCode": null,
+            "expenseAccountName": null
+          },
+          {
+            "id": "40000000-0000-4000-8000-000000000014",
+            "categoryName": "LOST",
+            "minAge": 361,
+            "maxAge": 99999,
+            "provisionPercentage": 100,
+            "liabilityAccountId": null,
+            "liabilityAccountCode": null,
+            "liabilityAccountName": null,
+            "expenseAccountId": null,
+            "expenseAccountCode": null,
+            "expenseAccountName": null
+          }
+        ],
+        "createdAt": "2026-12-10T14:20:00+01:00",
+        "updatedAt": "2026-12-10T14:20:00+01:00"
+      }
+    ],
+    "totalElements": 2,
+    "totalPages": 1,
+    "size": 100,
+    "number": 0,
+    "numberOfElements": 2,
+    "first": true,
+    "last": true,
+    "empty": false
+  },
+  "meta": {},
+  "errors": []
+}

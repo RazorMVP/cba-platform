@@ -1,14 +1,8 @@
 {
   "$description": "Hard-coded colours per file under src/app (restyle phase 3 ratchet). Written by `node scripts/colour-ratchet.mjs --update`; a count may only fall. Phase 4 needs it empty.",
-  "total": 1223,
+  "total": 1104,
   "files": {
     "src/app/features/accounting/accounting-rules.scss": 23,
-    "src/app/features/accounting/financial-activity-accounts.scss": 1,
-    "src/app/features/accounting/gl-accounts.scss": 40,
-    "src/app/features/accounting/gl-closures.scss": 11,
-    "src/app/features/accounting/provisioning.html": 1,
-    "src/app/features/accounting/provisioning.scss": 52,
-    "src/app/features/accounting/trial-balance.scss": 14,
     "src/app/features/admin/audit-log.scss": 19,
     "src/app/features/admin/blacklist.scss": 6,
     "src/app/features/admin/bulk-import.scss": 23,

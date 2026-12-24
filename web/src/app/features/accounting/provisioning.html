@@ -1,285 +1,273 @@
 <div class="page">
 
-  <!-- ── Header ── -->
   <div class="page-header">
-    <div class="page-header__title">
-      <span class="material-icons">shield</span>
-      Provisioning Criteria
+    <div>
+      <h1 class="page-title">Provisioning Criteria</h1>
+      <p class="page-subtitle">
+        CBN prudential provisioning bands by days past due. Exactly one criteria is in force: the nightly impairment run
+        measures each loan's prudential provision with it, and the regulatory risk reserve holds whatever the prudential
+        provisions exceed the IFRS 9 loss allowance by.
+      </p>
     </div>
-    <button class="btn-primary" (click)="openCreateModal()">
-      <span class="material-icons">add</span> New Criteria
+    <button type="button" class="btn-primary" (click)="openCreateModal()">
+      <span class="material-icons" aria-hidden="true">add</span> New Criteria
     </button>
   </div>
 
-  <p class="page-subtitle">
-    CBN prudential provisioning bands by days past due. Exactly one criteria must be active: the nightly impairment job
-    measures each loan's prudential provision with it, and the regulatory risk reserve holds whatever the prudential
-    provisions exceed the IFRS 9 loss allowance by.
-  </p>
-
-  <!-- ── Loading ── -->
   @if (loading) {
-    <div class="card skeleton-card">
+    <div class="card skeleton-card" aria-busy="true" aria-label="Loading provisioning criteria">
       @for (i of [1,2]; track i) { <div class="skeleton skeleton--criteria"></div> }
     </div>
   } @else if (error) {
-    <div class="card empty-state">
-      <span class="material-icons">error_outline</span>
+    <div class="card load-error" role="alert">
       <p>{{ error }}</p>
-      <button class="btn-primary" (click)="loadCriteria()">Retry</button>
+      <button type="button" class="btn-secondary" (click)="loadCriteria()">Retry</button>
     </div>
   } @else if (criteria.length === 0) {
     <div class="card empty-state">
-      <span class="material-icons">shield</span>
+      <span class="material-icons" aria-hidden="true">shield</span>
       <p>No provisioning criteria configured yet.</p>
-      <button class="btn-primary" (click)="openCreateModal()">
-        <span class="material-icons">add</span> Create First Criteria
+      <button type="button" class="btn-primary" (click)="openCreateModal()">
+        <span class="material-icons" aria-hidden="true">add</span> Create First Criteria
       </button>
     </div>
   } @else {
     <div class="criteria-list">
       @for (c of criteria; track c.id) {
-        <div class="criteria-card">
+        <section class="criteria-card" [attr.aria-label]="c.criteriaName">
           <div class="criteria-card__header">
             <div class="criteria-card__title">
-              <span class="material-icons criteria-icon">shield</span>
-              <div>
-                <div class="criteria-name">{{ c.criteriaName }}</div>
-                @if (c.createdBy) {
-                  <div class="criteria-meta muted">Created by {{ c.createdBy }}</div>
-                }
-              </div>
+              <h2 class="criteria-name">{{ c.criteriaName }}</h2>
+              <app-status-badge [variant]="c.active ? 'success' : 'neutral'" [label]="c.active ? 'In force' : 'Not in force'" />
+              <span class="criteria-meta">{{ definitionCount(c) }} band{{ definitionCount(c) === 1 ? '' : 's' }}</span>
             </div>
             <div class="criteria-card__actions">
-              <span class="def-count-badge">{{ definitionCount(c) }} bands</span>
-              <button class="btn-icon" title="Edit" (click)="openEditModal(c)">
-                <span class="material-icons">edit</span>
+              @if (!c.active) {
+                <button type="button" class="btn-secondary btn-sm" (click)="openActivateModal(c)">Put in force</button>
+              }
+              <button type="button" class="btn-icon" title="Edit" [attr.aria-label]="'Edit ' + c.criteriaName" (click)="openEditModal(c)">
+                <span class="material-icons" aria-hidden="true">edit</span>
               </button>
-              <button class="btn-icon btn-icon--danger" title="Delete" (click)="openDeleteModal(c)">
-                <span class="material-icons">delete</span>
+              <button type="button" class="btn-icon btn-icon--danger" title="Delete" [attr.aria-label]="'Delete ' + c.criteriaName"
+                      [disabled]="c.active" (click)="openDeleteModal(c)">
+                <span class="material-icons" aria-hidden="true">delete</span>
               </button>
             </div>
           </div>
+          @if (c.active) {
+            <p class="criteria-note">The criteria in force can't be deleted: put another in force first.</p>
+          }
 
-          <!-- Definition bands table -->
-          <table class="bands-table">
+          <table class="data-table bands-table">
             <thead>
               <tr>
-                <th>Category</th>
-                <th>Min Age (days)</th>
-                <th>Max Age (days)</th>
-                <th>Provision %</th>
-                <th>Liability GL</th>
-                <th>Expense GL</th>
+                <th scope="col">Category</th>
+                <th scope="col">Days Past Due</th>
+                <th scope="col" class="col-num">Provision</th>
+                <th scope="col">Liability GL</th>
+                <th scope="col">Expense GL</th>
               </tr>
             </thead>
             <tbody>
               @for (d of c.definitions; track d.categoryName) {
                 <tr>
-                  <td><span class="category-badge" [class]="'category-badge--' + d.categoryName.toLowerCase().replace('_','-')">
-                    {{ d.categoryName }}</span></td>
-                  <td class="mono">{{ d.minAge }}</td>
-                  <td class="mono">{{ d.maxAge === 9999 ? '∞' : d.maxAge }}</td>
-                  <td class="provision-pct">{{ d.provisionPercentage }}%</td>
+                  <td><app-status-badge [variant]="categoryVariant(d.categoryName)" [label]="categoryLabel(d.categoryName)" /></td>
+                  <td class="num">{{ ageRange(d.minAge, d.maxAge) }}</td>
+                  <td class="col-num num">{{ d.provisionPercentage }}%</td>
                   <td class="muted">{{ glAccountLabel(d.liabilityAccountId) }}</td>
                   <td class="muted">{{ glAccountLabel(d.expenseAccountId) }}</td>
                 </tr>
               }
             </tbody>
           </table>
-        </div>
+        </section>
       }
     </div>
   }
 
   <!-- ── ECL probability of default ── -->
-  <div class="card pd-card">
+  <section class="card pd-card" aria-labelledby="pd-heading">
     <div class="pd-card__header">
       <div>
-        <div class="criteria-name">IFRS 9 — Probability of Default</div>
-        <div class="criteria-meta muted">ECL = exposure × PD × the product's LGD. Stage 1 PDs are 12-month, stages 2 and 3 lifetime.</div>
+        <h2 class="criteria-name" id="pd-heading">IFRS 9 — Probability of Default</h2>
+        <p class="criteria-meta">ECL = exposure × PD × the product's LGD. Stage 1 PDs are 12-month, stages 2 and 3 lifetime.</p>
       </div>
       @if (!pdEditing) {
-        <button class="btn-secondary" (click)="editPdRates()">
-          <span class="material-icons">edit</span> Edit PD Table
+        <button type="button" class="btn-secondary" (click)="editPdRates()">
+          <span class="material-icons" aria-hidden="true">edit</span> Edit PD Table
         </button>
       }
     </div>
-    @if (pdError) {
-      <div class="form-error">{{ pdError }}</div>
-    }
-    <table class="bands-table">
-      <thead>
-        <tr><th>Stage</th><th>Days Past Due</th><th>PD %</th><th>Description</th>@if (pdEditing) {<th></th>}</tr>
-      </thead>
-      <tbody>
-        @if (!pdEditing) {
+    @if (pdError) { <p class="form-error" role="alert">{{ pdError }}</p> }
+
+    @if (!pdEditing) {
+      <table class="data-table bands-table">
+        <thead>
+          <tr>
+            <th scope="col">Stage</th>
+            <th scope="col">Days Past Due</th>
+            <th scope="col" class="col-num">PD</th>
+            <th scope="col">Description</th>
+          </tr>
+        </thead>
+        <tbody>
           @for (r of pdRates; track r.id ?? $index) {
             <tr>
               <td>Stage {{ r.stage }}</td>
-              <td>{{ r.minDpd }} – {{ r.maxDpd >= 99999 ? '∞' : r.maxDpd }}</td>
-              <td>{{ r.pdPercentage }}%</td>
+              <td class="num">{{ ageRange(r.minDpd, r.maxDpd) }}</td>
+              <td class="col-num num">{{ r.pdPercentage }}%</td>
               <td class="muted">{{ r.description ?? '' }}</td>
             </tr>
           }
-        } @else {
-          @for (r of pdForm; track $index; let i = $index) {
-            <tr>
-              <td>
-                <select class="form-input" [(ngModel)]="r.stage">
-                  <option [ngValue]="1">1</option><option [ngValue]="2">2</option><option [ngValue]="3">3</option>
-                </select>
-              </td>
-              <td>
-                <input type="number" class="form-input form-input--sm" min="0" [(ngModel)]="r.minDpd" /> –
-                <input type="number" class="form-input form-input--sm" min="0" [(ngModel)]="r.maxDpd" />
-              </td>
-              <td><input type="number" class="form-input form-input--sm" min="0" max="100" step="0.0001" [(ngModel)]="r.pdPercentage" /></td>
-              <td><input type="text" class="form-input" maxlength="200" [(ngModel)]="r.description" /></td>
-              <td><button class="btn-ghost" (click)="removePdBand(i)"><span class="material-icons">delete</span></button></td>
-            </tr>
-          }
+        </tbody>
+      </table>
+    } @else {
+      <fieldset class="pd-bands">
+        <legend class="bands-legend">Bands by days past due; an open-ended band goes up to {{ noLimit }}</legend>
+        @for (r of pdForm; track $index; let i = $index) {
+          <div class="pd-row" role="group" [attr.aria-label]="'PD band ' + (i + 1)">
+            <mat-form-field>
+              <mat-label>Stage</mat-label>
+              <mat-select [(ngModel)]="r.stage">
+                <mat-option [value]="1">1</mat-option><mat-option [value]="2">2</mat-option><mat-option [value]="3">3</mat-option>
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>From day</mat-label>
+              <input matInput type="number" min="0" step="1" [(ngModel)]="r.minDpd" />
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>To day</mat-label>
+              <input matInput type="number" min="0" step="1" [(ngModel)]="r.maxDpd" />
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>PD %</mat-label>
+              <input matInput type="number" min="0" max="100" step="0.0001" [(ngModel)]="r.pdPercentage" />
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>Description</mat-label>
+              <input matInput maxlength="200" [(ngModel)]="r.description" />
+            </mat-form-field>
+            <button type="button" class="row-remove" [attr.aria-label]="'Remove PD band ' + (i + 1)" (click)="removePdBand(i)">Remove</button>
+          </div>
         }
-      </tbody>
-    </table>
-    @if (pdEditing) {
+      </fieldset>
       <div class="pd-card__actions">
-        <button class="btn-ghost" (click)="addPdBand()"><span class="material-icons">add</span> Add Band</button>
+        <button type="button" class="btn-secondary" (click)="addPdBand()">
+          <span class="material-icons" aria-hidden="true">add</span> Add Band
+        </button>
         <span class="spacer"></span>
-        <button class="btn-ghost" [disabled]="pdSaving" (click)="cancelPdRates()">Cancel</button>
-        <button class="btn-primary" [disabled]="pdSaving || pdForm.length === 0" (click)="savePdRates()">
+        <button type="button" class="btn-secondary" [disabled]="pdSaving" (click)="cancelPdRates()">Cancel</button>
+        <button type="button" class="btn-primary" [disabled]="pdSaving || pdForm.length === 0" (click)="savePdRates()">
           {{ pdSaving ? 'Saving…' : 'Save PD Table' }}
         </button>
       </div>
     }
-  </div>
+  </section>
 
 </div>
 
-<!-- ── Create / Edit Modal ── -->
+<!-- ══ NEW / EDIT CRITERIA ══ -->
 @if (activeModal === 'create' || activeModal === 'edit') {
-  <div class="modal-backdrop" (click)="closeModal()">
-    <div class="modal modal--xl" (click)="$event.stopPropagation()">
-      <div class="modal__header">
-        <span class="material-icons modal__icon">shield</span>
-        {{ activeModal === 'create' ? 'New Provisioning Criteria' : 'Edit Provisioning Criteria' }}
-      </div>
-      <div class="modal__body">
-        <div class="form-field">
-          <label class="form-label">Criteria Name <span class="required">*</span></label>
-          <input class="form-input" type="text" [(ngModel)]="formName"
-                 placeholder="e.g. Standard Loan Loss Provision" />
-        </div>
+  <app-dialog [heading]="activeModal === 'create' ? 'New Provisioning Criteria' : 'Edit Provisioning Criteria'" icon="shield"
+              size="wide" (dismiss)="closeModal()">
+    <mat-form-field class="name-field">
+      <mat-label>Criteria Name</mat-label>
+      <input matInput required maxlength="100" placeholder="e.g. Standard Loan Loss Provision" [(ngModel)]="formName" />
+    </mat-form-field>
 
-        <!-- Definition bands -->
-        <div class="defs-header">
-          <span class="defs-title">Age Bands</span>
-          <button class="btn-add-line" (click)="addDefinition()">
-            <span class="material-icons">add</span> Add band
-          </button>
+    <fieldset class="bands">
+      <legend class="bands-legend">Bands by days past due; the last band goes up to {{ noLimit }} (no limit)</legend>
+      @for (d of formDefinitions; track $index; let i = $index) {
+        <div class="band" role="group" [attr.aria-label]="'Band ' + (i + 1)">
+          <div class="band__line">
+            <mat-form-field>
+              <mat-label>Category</mat-label>
+              <input matInput required maxlength="50" placeholder="e.g. STANDARD" [(ngModel)]="d.categoryName" />
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>From day</mat-label>
+              <input matInput type="number" min="0" step="1" [(ngModel)]="d.minAge" />
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>To day</mat-label>
+              <input matInput type="number" min="0" step="1" [(ngModel)]="d.maxAge" />
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>Provision %</mat-label>
+              <input matInput type="number" min="0" max="100" step="0.01" [(ngModel)]="d.provisionPercentage" />
+            </mat-form-field>
+          </div>
+          <div class="band__line band__line--gl">
+            <mat-form-field>
+              <mat-label>Liability GL (optional)</mat-label>
+              <mat-select [(ngModel)]="d.liabilityAccountId" [compareWith]="sameAccount">
+                <mat-option value="">None</mat-option>
+                @for (a of liabilityAccounts; track a.id) { <mat-option [value]="a.id">{{ a.glCode }} {{ a.name }}</mat-option> }
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>Expense GL (optional)</mat-label>
+              <mat-select [(ngModel)]="d.expenseAccountId" [compareWith]="sameAccount">
+                <mat-option value="">None</mat-option>
+                @for (a of expenseAccounts; track a.id) { <mat-option [value]="a.id">{{ a.glCode }} {{ a.name }}</mat-option> }
+              </mat-select>
+            </mat-form-field>
+            <button type="button" class="row-remove" [attr.aria-label]="'Remove band ' + (i + 1)"
+                    (click)="removeDefinition(i)" [disabled]="formDefinitions.length === 1">Remove</button>
+          </div>
         </div>
+      }
+      <button type="button" class="btn-secondary" (click)="addDefinition()">
+        <span class="material-icons" aria-hidden="true">add</span> Add band
+      </button>
+    </fieldset>
+    <p class="dialog-note">
+      Bands may not overlap. The GL accounts are for reference: the provision itself is measured nightly and kept with
+      the loan, not posted to them. Saving never puts a criteria in force or takes it out.
+    </p>
+    @if (modalError) { <div class="modal__error" role="alert">{{ modalError }}</div> }
 
-        <div class="defs-scroll">
-          <table class="defs-table">
-            <thead>
-              <tr>
-                <th>Category Name</th>
-                <th>Min Days</th>
-                <th>Max Days</th>
-                <th>Provision %</th>
-                <th>Liability GL</th>
-                <th>Expense GL</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (d of formDefinitions; track $index; let i = $index) {
-                <tr>
-                  <td>
-                    <input class="form-input-sm" type="text" [(ngModel)]="d.categoryName"
-                           placeholder="e.g. STANDARD" />
-                  </td>
-                  <td>
-                    <input class="form-input-sm form-input-sm--num" type="number" min="0"
-                           [(ngModel)]="d.minAge" />
-                  </td>
-                  <td>
-                    <input class="form-input-sm form-input-sm--num" type="number" min="0"
-                           [(ngModel)]="d.maxAge" />
-                  </td>
-                  <td>
-                    <input class="form-input-sm form-input-sm--num" type="number"
-                           min="0" max="100" step="0.01" [(ngModel)]="d.provisionPercentage" />
-                  </td>
-                  <td>
-                    <select class="form-input-sm" [(ngModel)]="d.liabilityAccountId">
-                      <option value="">— select —</option>
-                      @for (a of liabilityAccounts; track a.id) {
-                        <option [value]="a.id">{{ a.glCode }} {{ a.name }}</option>
-                      }
-                    </select>
-                  </td>
-                  <td>
-                    <select class="form-input-sm" [(ngModel)]="d.expenseAccountId">
-                      <option value="">— select —</option>
-                      @for (a of expenseAccounts; track a.id) {
-                        <option [value]="a.id">{{ a.glCode }} {{ a.name }}</option>
-                      }
-                    </select>
-                  </td>
-                  <td>
-                    @if (formDefinitions.length > 1) {
-                      <button class="btn-remove-line" (click)="removeDefinition(i)">
-                        <span class="material-icons">remove_circle_outline</span>
-                      </button>
-                    }
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-
-        @if (modalError) {
-          <div class="modal__error">{{ modalError }}</div>
-        }
-      </div>
-      <div class="modal__footer">
-        <button class="btn-secondary" (click)="closeModal()" [disabled]="modalWorking">Cancel</button>
-        <button class="btn-primary" (click)="submitModal()"
-                [disabled]="modalWorking || !formName || formDefinitions.length === 0">
-          @if (modalWorking) { <span class="spinner"></span> }
-          {{ activeModal === 'create' ? 'Create Criteria' : 'Save Changes' }}
-        </button>
-      </div>
-    </div>
-  </div>
+    <ng-container dialogFooter>
+      <button type="button" class="btn-secondary" (click)="closeModal()" [disabled]="modalWorking">Cancel</button>
+      <button type="button" class="btn-primary" (click)="submitModal()"
+              [disabled]="modalWorking || !formName || formDefinitions.length === 0">
+        @if (modalWorking) { <span class="spinner"></span> }
+        {{ activeModal === 'create' ? 'Create Criteria' : 'Save Changes' }}
+      </button>
+    </ng-container>
+  </app-dialog>
 }
 
-<!-- ── Delete Confirmation ── -->
-@if (activeModal === 'delete') {
-  <div class="modal-backdrop" (click)="closeModal()">
-    <div class="modal modal--sm" (click)="$event.stopPropagation()">
-      <div class="modal__header">
-        <span class="material-icons modal__icon" style="color:#dc2626">delete</span>
-        Delete Criteria
-      </div>
-      <div class="modal__body">
-        <p class="confirm-text">
-          Delete provisioning criteria <strong>{{ deletingName }}</strong>?
-          This cannot be undone. Criteria in use by active loans cannot be deleted.
-        </p>
-        @if (modalError) {
-          <div class="modal__error">{{ modalError }}</div>
-        }
-      </div>
-      <div class="modal__footer">
-        <button class="btn-secondary" (click)="closeModal()" [disabled]="modalWorking">Cancel</button>
-        <button class="btn-danger" (click)="submitDelete()" [disabled]="modalWorking">
-          @if (modalWorking) { <span class="spinner"></span> }
-          Delete
-        </button>
-      </div>
-    </div>
-  </div>
+<!-- ══ PUT IN FORCE ══ -->
+@if (activeModal === 'activate' && target) {
+  <app-dialog heading="Put criteria in force" icon="shield" size="sm" (dismiss)="closeModal()">
+    <p>
+      From its next run, the nightly impairment run measures every loan's prudential provision with
+      <strong>{{ target.criteriaName }}</strong>@if (inForce) {, and <strong>{{ inForce.criteriaName }}</strong> is no longer used}.
+      The regulatory risk reserve follows at the next month end.
+    </p>
+    @if (modalError) { <div class="modal__error" role="alert">{{ modalError }}</div> }
+    <ng-container dialogFooter>
+      <button type="button" class="btn-secondary" (click)="closeModal()" [disabled]="modalWorking">Cancel</button>
+      <button type="button" class="btn-primary" (click)="submitActivate()" [disabled]="modalWorking">
+        {{ modalWorking ? 'Saving…' : 'Put in force' }}
+      </button>
+    </ng-container>
+  </app-dialog>
+}
+
+<!-- ══ DELETE ══ -->
+@if (activeModal === 'delete' && target) {
+  <app-dialog heading="Delete Criteria" icon="delete" tone="danger" size="sm" role="alertdialog" (dismiss)="closeModal()">
+    <p>Delete provisioning criteria <strong>{{ deletingName }}</strong>? This can't be undone.</p>
+    @if (modalError) { <div class="modal__error" role="alert">{{ modalError }}</div> }
+    <ng-container dialogFooter>
+      <button type="button" class="btn-secondary" (click)="closeModal()" [disabled]="modalWorking">Cancel</button>
+      <button type="button" class="btn-danger" (click)="submitDelete()" [disabled]="modalWorking">
+        @if (modalWorking) { <span class="spinner"></span> }
+        Delete
+      </button>
+    </ng-container>
+  </app-dialog>
 }

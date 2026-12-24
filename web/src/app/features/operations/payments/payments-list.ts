@@ -8,6 +8,7 @@ import { StatusBadgeComponent } from '../../../shared/components/status-badge/st
 import { AccountService, Account } from '../accounts/account.service';
 import { PaymentService, Payment, TransferRequest, StandingOrderRequest, SOFrequency, ExternalPaymentRequest } from './payment.service';
 import { PageResponse } from '../../../core/models/api-response.model';
+import { MoneyPipe, currencyFormat } from '../../../shared/ui/money';
 
 type ModalType = 'transfer' | 'standing-order' | 'external' | null;
 type TransferStep = 1 | 2 | 3;   // 1=accounts, 2=amount+desc, 3=confirm
@@ -16,11 +17,14 @@ type TransferStep = 1 | 2 | 3;   // 1=accounts, 2=amount+desc, 3=confirm
   changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-payments-list',
   standalone: true,
-  imports: [CommonModule, RouterLink, FormsModule, StatusBadgeComponent],
+  imports: [CommonModule, RouterLink, FormsModule, StatusBadgeComponent, MoneyPipe],
   templateUrl: './payments-list.html',
   styleUrl: './payments-list.scss',
 })
 export class PaymentsListComponent implements OnInit, OnDestroy {
+  /** `number` format for an amount in its currency's own decimals (JPY 0, KWD 3) — 3b-D4. */
+  readonly digits = currencyFormat;
+
   private readonly paymentSvc = inject(PaymentService);
   private readonly accountSvc = inject(AccountService);
   private readonly destroy$   = new Subject<void>();

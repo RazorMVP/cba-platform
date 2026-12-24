@@ -57,6 +57,22 @@ describe('PaymentDetailComponent', () => {
     expect(c.loading).toBe(false);
   });
 
+  it("shows the amount in its currency's own decimals: none for yen, three for dinars (3b-D4)", () => {
+    for (const [code, amount, header, card] of [
+      ['JPY', 15000, '15,000', 'JPY 15,000'],
+      ['KWD', 1250.5, '1,250.500', 'KWD 1,250.500'],
+      ['NGN', 1550000, '1,550,000.00', 'NGN 1,550,000.00'],
+    ] as const) {
+      svc.get.mockReturnValue(of(payment({ amount, currencyCode: code })));
+      const fixture = TestBed.createComponent(PaymentDetailComponent);
+      fixture.detectChanges();
+      const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+      expect((fixture.nativeElement as HTMLElement).querySelector('.amount-display')?.textContent).toContain(header);
+      expect(text).toContain(card);
+      fixture.destroy();
+    }
+  });
+
   describe('reverse modal', () => {
     it('openReverseModal resets state and opens', () => {
       const c = make();

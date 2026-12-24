@@ -137,7 +137,7 @@
                 <td class="acct-cell">{{ p.destinationAccountNumber }}</td>
                 <td class="col-amount">
                   <span [class]="isCredit(p) ? 'amount--credit' : 'amount--debit'">
-                    {{ isCredit(p) ? '+' : '−' }}{{ p.amount | number:'1.2-2' }}
+                    {{ isCredit(p) ? '+' : '−' }}{{ p.amount | number:digits(p.currencyCode) }}
                     <span class="amount-ccy">{{ p.currencyCode }}</span>
                   </span>
                   @if (p.crossCurrency) {
@@ -228,7 +228,7 @@
                   <span class="material-icons">check_circle</span>
                   {{ srcAccount.accountNumber }}
                   @if (srcAccount.customerName) { — {{ srcAccount.customerName }} }
-                  <span class="chip-balance">{{ srcAccount.balance | number:'1.2-2' }} {{ srcAccount.currencyCode }}</span>
+                  <span class="chip-balance">{{ srcAccount.balance | money:srcAccount.currencyCode }}</span>
                 </div>
               }
             </div>
@@ -286,7 +286,7 @@
                      [(ngModel)]="transferAmount" placeholder="0.00" />
             </div>
             @if (srcAccount && transferAmount > srcAccount.balance) {
-              <div class="field-warn">Amount exceeds available balance ({{ srcAccount.balance | number:'1.2-2' }} {{ srcAccount.currencyCode }}).</div>
+              <div class="field-warn">Amount exceeds available balance ({{ srcAccount.balance | money:srcAccount.currencyCode }}).</div>
             }
             @if (srcAccount && dstAccount && srcAccount.currencyCode !== dstAccount.currencyCode) {
               <div class="field-hint fx-hint">
@@ -323,7 +323,7 @@
             <div class="confirm-row confirm-row--amount">
               <span class="confirm-label">Amount</span>
               <span class="confirm-value confirm-value--amount">
-                {{ transferAmount | number:'1.2-2' }} {{ srcAccount?.currencyCode }}
+                {{ transferAmount | money:srcAccount?.currencyCode }}
               </span>
             </div>
             @if (transferDescription) {

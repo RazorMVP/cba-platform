@@ -22,6 +22,25 @@ describe('MoneyPipe', () => {
     expect(money.transform(row.a, row.c)).toBe(fmt({ value: row.a, data: row, context: { locale: 'en-US' } }));
   });
 
+  it("uses the currency's own decimals: none for yen, three for dinars (it was always two)", () => {
+    expect(money.transform(15000, 'JPY')).toBe('JPY 15,000');
+    expect(money.transform(1250.5, 'KWD')).toBe('KWD 1,250.500');
+    expect(money.transform(99.995, 'XOF')).toBe('XOF 100');
+    expect(money.transform(1589007.13, 'NGN')).toBe('NGN 1,589,007.13');
+  });
+
+  it('a format given still wins over the currency\'s decimals', () => {
+    expect(money.transform(1250.5, 'KWD', '1.0-0')).toBe('KWD 1,251');
+    expect(money.transform(15000, 'JPY', '1.2-2')).toBe('JPY 15,000.00');
+  });
+
+  it('a grid money column agrees for yen and dinars too', () => {
+    const fmt = col.money<{ a: number; c: string }>('a', 'A', { currency: r => r.c }).valueFormatter as (p: unknown) => string;
+    for (const row of [{ a: 15000, c: 'JPY' }, { a: 1250.5, c: 'KWD' }]) {
+      expect(money.transform(row.a, row.c)).toBe(fmt({ value: row.a, data: row, context: { locale: 'en-US' } }));
+    }
+  });
+
   it('without a code it is a plain number, never a dollar amount', () => {
     expect(money.transform(125000, undefined)).toBe('125,000.00');
     expect(money.transform(125000, null, '1.0-0')).toBe('125,000');

@@ -72,6 +72,14 @@ describe('col helpers', () => {
     expect(format(col.money<Row>('amount', 'Rate', { decimals: 4 }), 0.1)).toBe('0.1000');
   });
 
+  it("money: the row currency's own decimals unless decimals is given", () => {
+    const c = col.money<Row>('amount', 'Amount', { currency: r => r.ccy });
+    expect(format(c, 15000, { ccy: 'JPY' })).toBe('JPY 15,000');
+    expect(format(c, 1250.5, { ccy: 'KWD' })).toBe('KWD 1,250.500');
+    expect(format(col.money<Row>('amount', 'Accrued', { currency: r => r.ccy, decimals: 4 }), 1.5, { ccy: 'JPY' }))
+      .toBe('JPY 1.5000');
+  });
+
   it('count: right-aligned with its header on the right, value untouched', () => {
     const c = col.count<Row>('amount', 'Members', { sortable: true, cellClass: 'x' });
     expect(c.field).toBe('amount');

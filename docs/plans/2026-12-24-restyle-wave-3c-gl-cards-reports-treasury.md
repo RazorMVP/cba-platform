@@ -1,6 +1,6 @@
 # Restyle wave 3c — GL, cards, reports, treasury (fix the contracts first, then convert)
 
-> **Status:** approved 2026-12-24 (user: "plan wave 3c"; decisions taken as recommended, 3c-D1a–D7a). **3c-0 (webhook secret) in review.** Parent: `docs/plans/2026-12-16-restyle-phase-3-screens.md` (wave 3c row, ≈ 4–5 wk; rules 1–8; D1a money screens skin only, D2a every screen in the suite before it is touched, D3a cut-over after 3d).
+> **Status:** approved 2026-12-24 (user: "plan wave 3c"; decisions taken as recommended, 3c-D1a–D7a). **3c-0 (webhook secret) merged** (#425, `64a7962`). **3c-1a (accounting contracts) in review.** Parent: `docs/plans/2026-12-16-restyle-phase-3-screens.md` (wave 3c row, ≈ 4–5 wk; rules 1–8; D1a money screens skin only, D2a every screen in the suite before it is touched, D3a cut-over after 3d).
 > Committed with 3c-0. Worktrees go under `CoreBanking-worktrees/`, branched off main `f0e2172`.
 
 ## Context
@@ -220,3 +220,21 @@ The remaining writes are right:
 - **Tests:**
   - NEW `WebhookSecretExposureIntegrationTest` (2), failing on unchanged code at both points (secret inside the webhook; another key sees the webhook); card-service `-Pfull-integration` **437/437**; OpenAPI snapshot: `Webhook` loses `secret`, a delivery `webhook` → `webhookId`.
   - NEW `e2e/visual/cards-webhooks.spec.ts` (register body exact, secret shown, refusal); unit tests +2.
+
+## 3c-1a as built (cont. 166)
+
+- **GL accounts (D3a):** `POST /glaccounts`, `PUT /glaccounts/{id}`, `POST /glaccounts/{id}?command=enable|disable`, `GET /glaccounts?includeDisabled&usage` (`GlAccountService`, `GlAccountRequest`, `GlAccountResponse`). Enable/disable is `?command=` (as the web already called it), not `/enable|/disable`.
+  - Rules: code unique (`409 GL_CODE_EXISTS`); a parent is a HEADER account of the same type, never itself or one below it (`400 INVALID_PARENT`).
+  - Type and usage are locked once the account has journal lines (`409 GL_ACCOUNT_HAS_POSTINGS`), and on a parent while it has children (`409 GL_ACCOUNT_HAS_CHILDREN`).
+  - Disable is refused with a balance in any currency (`409 GL_ACCOUNT_HAS_BALANCE`) or while anything points at the account (`409 GL_ACCOUNT_IN_USE`). The foreign keys to `gl_accounts` are read from `information_schema`, so a GL link added later counts without a code change.
+  - Audited `GL_ACCOUNT` CREATED / UPDATED / DISABLED / ENABLED. There is still no DELETE: the API matrix had documented one that never existed.
+- **Provisioning:** `ProvisioningCriteriaResponse` (a page) replaces the entity. The list had answered broken JSON, because each band pointed back at its criteria.
+  - `active` is a `Boolean`: left out = inactive on create, unchanged on edit; `true` switches every other criteria off (audited `DEACTIVATE`); the one in force can't be switched off or deleted (`409 PROVISIONING_CRITERIA_REQUIRED`).
+  - Why: `LoanImpairmentService.activeCriteria` fails every loan with zero or two active criteria.
+  - Name unique (`409 CRITERIA_NAME_EXISTS`); bands: at least one, from ≤ to, 0–100 %, no overlap (`400 INVALID_PROVISIONING_BAND`; the seeded CBN bands 0–90 / 91–180 / … pass).
+- **GL closures:** `GlClosureResponse` (`officeName`, `closedBy`) on list and create.
+- **Financial activity:** `FinancialActivityAccountResponse` (`glAccountId`, `glCode`, `glAccountName`, `glAccountType`). The endpoints moved into `FinancialActivityAccountService`; writes are now audited.
+- **Web:** provisioning read as a page and `active` on its types; the GL accounts screen lists disabled accounts (`includeDisabled=true`). No request body changed.
+- **Docs:** api-reference gains a chart-of-accounts table; the matrix's non-existent `DELETE /glaccounts` is replaced. Postman: Create/Update GL account sent `type` (the field is `accountType`), and Close accounting period sent a JSON body (the endpoint reads query parameters) — both fixed, with examples.
+- **Tests:** NEW `AccountingContractsIT` (8, all failing on unchanged code); `ProvisioningCriteriaServiceTest` rewritten for the rules (9); `-Pfull-integration` **1454/1454**.
+- **Found, for 3c-1b:** the web's `FinancialActivityType` list is missing the newer backend activities (external payment, card, prepaid, time deposits, interest payable, WHT…), so those mappings can't be picked on screen.

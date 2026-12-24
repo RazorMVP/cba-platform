@@ -15813,7 +15813,7 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/glaccounts",
+              "raw": "{{baseUrl}}/api/v1/glaccounts?includeDisabled=false&usage=DETAIL",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -15821,9 +15821,22 @@
                 "api",
                 "v1",
                 "glaccounts"
+              ],
+              "query": [
+                {
+                  "key": "includeDisabled",
+                  "value": "false",
+                  "description": "true lists disabled accounts too"
+                },
+                {
+                  "key": "usage",
+                  "value": "DETAIL",
+                  "description": "DETAIL or HEADER",
+                  "disabled": true
+                }
               ]
             },
-            "description": "",
+            "description": "GL accounts by code, as GlAccountResponse (id, glCode, name, accountType, usage, parentId, parentGlCode, parentName, description, disabled, manualEntriesAllowed). Enabled accounts only unless includeDisabled=true. Until wave 3c PR 1a this returned the entity with a nested lazy parent.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -15835,7 +15848,21 @@
               ]
             }
           },
-          "response": []
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": "200",
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": [\n    {\n      \"id\": \"7f1c2a8e-0000-4000-8000-000000000101\",\n      \"glCode\": \"1010\",\n      \"name\": \"Petty Cash\",\n      \"accountType\": \"ASSET\",\n      \"usage\": \"DETAIL\",\n      \"parentId\": \"30000000-0000-0000-0000-000000000001\",\n      \"parentGlCode\": \"1000\",\n      \"parentName\": \"Assets\",\n      \"description\": \"Branch petty cash\",\n      \"disabled\": false,\n      \"manualEntriesAllowed\": true\n    }\n  ]\n}"
+            }
+          ]
         },
         {
           "name": "Create GL account",
@@ -15858,7 +15885,7 @@
                 "glaccounts"
               ]
             },
-            "description": "",
+            "description": "Open a GL account (wave 3c PR 1a \u2014 until then there was no endpoint, 405). usage left out = DETAIL; manualEntriesAllowed left out = true. 409 GL_CODE_EXISTS; 400 INVALID_PARENT (the parent must be a HEADER account of the same type). Audited GL_ACCOUNT CREATED.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -15871,7 +15898,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Loan Portfolio\",\n  \"glCode\": \"11001\",\n  \"type\": \"ASSET\",\n  \"usage\": \"DETAIL\",\n  \"description\": \"Main loan portfolio account\"\n}",
+              "raw": "{\n  \"glCode\": \"1010\",\n  \"name\": \"Petty Cash\",\n  \"accountType\": \"ASSET\",\n  \"usage\": \"DETAIL\",\n  \"manualEntriesAllowed\": true,\n  \"description\": \"Branch petty cash\",\n  \"parentId\": \"30000000-0000-0000-0000-000000000001\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -15879,7 +15906,34 @@
               }
             }
           },
-          "response": []
+          "response": [
+            {
+              "name": "201 Created",
+              "status": "Created",
+              "code": "201",
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": \"7f1c2a8e-0000-4000-8000-000000000101\",\n    \"glCode\": \"1010\",\n    \"name\": \"Petty Cash\",\n    \"accountType\": \"ASSET\",\n    \"usage\": \"DETAIL\",\n    \"parentId\": \"30000000-0000-0000-0000-000000000001\",\n    \"parentGlCode\": \"1000\",\n    \"parentName\": \"Assets\",\n    \"description\": \"Branch petty cash\",\n    \"disabled\": false,\n    \"manualEntriesAllowed\": true\n  }\n}"
+            },
+            {
+              "name": "409 GL_CODE_EXISTS",
+              "status": "Conflict",
+              "code": "409",
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"errors\": [\n    {\n      \"code\": \"GL_CODE_EXISTS\",\n      \"message\": \"GL code 1010 is already used by Petty Cash\",\n      \"field\": null\n    }\n  ]\n}"
+            }
+          ]
         },
         {
           "name": "Update GL account",
@@ -15903,7 +15957,7 @@
                 "{{glAccountId}}"
               ]
             },
-            "description": "",
+            "description": "Edit a GL account; same body as create (manualEntriesAllowed left out = unchanged). An account with journal lines keeps its accountType and usage \u2014 409 GL_ACCOUNT_HAS_POSTINGS (reclassifying amounts already reported: IAS 1 \u00a729\u201330, IAS 8 \u00a741\u201349; open a new account and move the balance by journal). A parent account keeps them while it has children: 409 GL_ACCOUNT_HAS_CHILDREN.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -15916,7 +15970,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"description\": \"Updated description\"\n}",
+              "raw": "{\n  \"glCode\": \"1010\",\n  \"name\": \"Petty Cash \\u2014 Ikeja branch\",\n  \"accountType\": \"ASSET\",\n  \"usage\": \"DETAIL\",\n  \"parentId\": \"30000000-0000-0000-0000-000000000001\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -15924,12 +15978,26 @@
               }
             }
           },
-          "response": []
+          "response": [
+            {
+              "name": "409 GL_ACCOUNT_HAS_POSTINGS",
+              "status": "Conflict",
+              "code": "409",
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"errors\": [\n    {\n      \"code\": \"GL_ACCOUNT_HAS_POSTINGS\",\n      \"message\": \"GL account 1010 has journal lines: its type and usage can't change (that would reclassify amounts already reported). Open a new account and move the balance by journal.\",\n      \"field\": null\n    }\n  ]\n}"
+            }
+          ]
         },
         {
-          "name": "Delete GL account",
+          "name": "Enable / disable GL account",
           "request": {
-            "method": "DELETE",
+            "method": "POST",
             "header": [
               {
                 "key": "Content-Type",
@@ -15937,7 +16005,7 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/glaccounts/{{glAccountId}}",
+              "raw": "{{baseUrl}}/api/v1/glaccounts/{{glAccountId}}?command=disable",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -15946,9 +16014,16 @@
                 "v1",
                 "glaccounts",
                 "{{glAccountId}}"
+              ],
+              "query": [
+                {
+                  "key": "command",
+                  "value": "disable",
+                  "description": "enable or disable"
+                }
               ]
             },
-            "description": "",
+            "description": "There is no DELETE: a GL account is disabled, never deleted. Disable is refused while the account has a balance in any currency (409 GL_ACCOUNT_HAS_BALANCE) or a financial activity, product GL link, charge, accounting rule, tax component or provisioning band points at it (409 GL_ACCOUNT_IN_USE) \u2014 postings refuse a disabled account. 400 UNKNOWN_COMMAND otherwise.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -15960,7 +16035,21 @@
               ]
             }
           },
-          "response": []
+          "response": [
+            {
+              "name": "409 GL_ACCOUNT_IN_USE",
+              "status": "Conflict",
+              "code": "409",
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"errors\": [\n    {\n      \"code\": \"GL_ACCOUNT_IN_USE\",\n      \"message\": \"GL account 1001 is used by a financial activity mapping (financial_activity_accounts.gl_account_id): postings refuse a disabled account, so point that at another account first\",\n      \"field\": null\n    }\n  ]\n}"
+            }
+          ]
         },
         {
           "name": "List journal entries",
@@ -16110,7 +16199,7 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/glclosures",
+              "raw": "{{baseUrl}}/api/v1/glclosures?officeId={{officeId}}",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -16118,9 +16207,16 @@
                 "api",
                 "v1",
                 "glclosures"
+              ],
+              "query": [
+                {
+                  "key": "officeId",
+                  "value": "{{officeId}}",
+                  "description": "Required"
+                }
               ]
             },
-            "description": "",
+            "description": "An office's closures, newest first: id, officeId, officeName, closingDate, closedBy, comments (wave 3c PR 1a; it was the entity with a lazy office).",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -16145,7 +16241,7 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/glclosures",
+              "raw": "{{baseUrl}}/api/v1/glclosures?officeId={{officeId}}&closingDate=2026-03-31&comments=March 2026 close",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -16153,9 +16249,26 @@
                 "api",
                 "v1",
                 "glclosures"
+              ],
+              "query": [
+                {
+                  "key": "officeId",
+                  "value": "{{officeId}}",
+                  "description": "Required"
+                },
+                {
+                  "key": "closingDate",
+                  "value": "2026-03-31",
+                  "description": "Required"
+                },
+                {
+                  "key": "comments",
+                  "value": "March 2026 close",
+                  "description": "Optional"
+                }
               ]
             },
-            "description": "",
+            "description": "Takes query parameters, not a JSON body (this example sent a body, which the endpoint never read). No journal may then be dated on or before the date (400 GL_PERIOD_CLOSED). Answers id, officeId, officeName, closingDate, closedBy, comments.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -16165,15 +16278,6 @@
                   "type": "string"
                 }
               ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"officeId\": \"{{officeId}}\",\n  \"closingDate\": \"2026-03-31\",\n  \"comments\": \"March 2026 close\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
             }
           },
           "response": []
@@ -16207,7 +16311,7 @@
                 "financialactivityaccounts"
               ]
             },
-            "description": "Returns all GL account mappings for abstract financial activities."
+            "description": "Every mapping, by activity: id, financialActivity, glAccountId, glCode, glAccountName, glAccountType (wave 3c PR 1a; it was the entity with the GL account nested, so the screen's code and name columns were blank)."
           },
           "response": []
         },
@@ -24866,7 +24970,7 @@
                 "provisioningcriteria"
               ]
             },
-            "description": "",
+            "description": "A Spring page (content, totalElements, \u2026) of criteria: id, criteriaName, active, definitions[] (bands by minAge, with liabilityAccountCode/Name and expenseAccountCode/Name), createdAt, updatedAt. Until wave 3c PR 1a each band pointed back at its criteria and the JSON broke off mid-way.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -24937,7 +25041,7 @@
                 "provisioningcriteria"
               ]
             },
-            "description": "CBN prudential bands by days past due (V59 seeds the active criteria 'CBN Prudential' with these). Exactly one criteria may be active: the nightly impairment job measures each loan's prudential provision with it (400 PROVISIONING_CRITERIA_AMBIGUOUS with several). Created inactive here so it does not clash with the seeded one.",
+            "description": "CBN prudential bands by days past due (V59 seeds the active criteria 'CBN Prudential' with these). Exactly one criteria is active: the nightly impairment job measures each loan's prudential provision with it. active left out = inactive; true makes this one the criteria in force and switches the others off. 409 CRITERIA_NAME_EXISTS; 400 INVALID_PROVISIONING_BAND (at least one band; from \u2264 to; 0\u2013100 %; no overlap).",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -24982,7 +25086,7 @@
                 "{{criteriaId}}"
               ]
             },
-            "description": "",
+            "description": "Replaces every band. active left out = unchanged (wave 3c PR 1a: it was a primitive, so every save that left it out switched the criteria off \u2014 including the seeded CBN one). The criteria in force can't be switched off: 409 PROVISIONING_CRITERIA_REQUIRED \u2014 activate another criteria instead (that switches this one off).",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -25027,7 +25131,7 @@
                 "{{criteriaId}}"
               ]
             },
-            "description": "",
+            "description": "Deletes an inactive criteria (204). The one in force: 409 PROVISIONING_CRITERIA_REQUIRED.",
             "auth": {
               "type": "bearer",
               "bearer": [

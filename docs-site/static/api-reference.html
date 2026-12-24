@@ -2729,7 +2729,18 @@ difference = actual_cash - closing_balance</pre>
 <section id="accounting">
 <h2>General Ledger / Accounting <span style="font-size:.75rem;font-weight:400;color:#065f46;background:#d1fae5;padding:.15em .5em;border-radius:4px;margin-left:.5rem">Live</span></h2>
 <p>Double-entry GL with auto-posting via <code>GlAccountingService.postDoubleEntry()</code>, manual journal entries, and financial period closures. <code>FinancialActivityAccount</code> maps abstract activities to concrete GL codes.</p>
-<div class="callout success">Implemented in <code>com.cba.accounting</code>. Endpoints: <code>GET /api/v1/glaccounts</code>, <code>POST/GET /api/v1/journalentries</code>, <code>POST /api/v1/glclosures</code>.</div>
+<div class="callout success">Implemented in <code>com.cba.accounting</code>. Endpoints: <code>GET/POST/PUT /api/v1/glaccounts</code> (+ <code>?command=enable|disable</code>), <code>POST/GET /api/v1/journalentries</code>, <code>POST/GET /api/v1/glclosures</code>, <code>/api/v1/financialactivityaccounts</code>, <code>/api/v1/provisioningcriteria</code>.</div>
+
+<h3>Chart of accounts</h3>
+<p>Until wave 3c PR 1a only the two GETs existed: accounts came from migrations, and the GL accounts screen's Create / Edit / Enable / Disable were 405. Every read and write answers a <code>GlAccountResponse</code>: <code>id</code>, <code>glCode</code>, <code>name</code>, <code>accountType</code> (ASSET | LIABILITY | EQUITY | INCOME | EXPENSE), <code>usage</code> (HEADER | DETAIL), <code>parentId</code>, <code>parentGlCode</code>, <code>parentName</code>, <code>description</code>, <code>disabled</code>, <code>manualEntriesAllowed</code> (it was the entity, with a nested lazy <code>parent</code>). Every write is audited (<code>GL_ACCOUNT</code>).</p>
+<table>
+<tr><th>Method</th><th>Path</th><th>Description</th><th>Role</th></tr>
+<tr><td>GET</td><td>/api/v1/glaccounts?includeDisabled=false&amp;usage=</td><td>Accounts by code; enabled only unless <code>includeDisabled=true</code>; <code>usage=DETAIL|HEADER</code> filters.</td><td>ADMIN, TELLER</td></tr>
+<tr><td>GET</td><td>/api/v1/glaccounts/{id}</td><td>One account.</td><td>ADMIN, TELLER</td></tr>
+<tr><td>POST</td><td>/api/v1/glaccounts</td><td>Open an account (201): <code>{glCode, name, accountType, usage?, manualEntriesAllowed?, description?, parentId?}</code>. <code>usage</code> left out = DETAIL; <code>manualEntriesAllowed</code> left out = true. The code is unique (<code>409 GL_CODE_EXISTS</code>); a parent is a header account of the same type, never the account itself or one below it (<code>400 INVALID_PARENT</code>).</td><td>ADMIN</td></tr>
+<tr><td>PUT</td><td>/api/v1/glaccounts/{id}</td><td>Edit, same body (<code>manualEntriesAllowed</code> left out = unchanged). An account with journal lines keeps its type and usage (<code>409 GL_ACCOUNT_HAS_POSTINGS</code>): moving it would reclassify amounts already reported — IAS 1 §29–30, IAS 8 §41–49; open a new account and move the balance by journal. A parent keeps them while it has children (<code>409 GL_ACCOUNT_HAS_CHILDREN</code>).</td><td>ADMIN</td></tr>
+<tr><td>POST</td><td>/api/v1/glaccounts/{id}?command=enable|disable</td><td>Disable is refused while the account has a balance in any currency (<code>409 GL_ACCOUNT_HAS_BALANCE</code>, naming the balances) or while a financial activity, a product's GL link, a charge, an accounting rule, a tax component or a provisioning band points at it (<code>409 GL_ACCOUNT_IN_USE</code>) — postings refuse a disabled account, so everything through it would fail. Other commands: <code>400 UNKNOWN_COMMAND</code>.</td><td>ADMIN</td></tr>
+</table>
 <p><strong>Journal entries</strong> carry a <code>transactionId</code> shared by every line of one posting — a debit/credit pair (<code>GL-…</code>), a manual journal (<code>MJ-…</code>) or a reversal (<code>REV-…</code>). <strong>Automatic postings</strong> (each in the same database transaction as the balance change; <code>reference_number</code> = the account transaction or payment reference):</p>
 <table>
 <tr><th>Operation</th><th>Journal</th><th>Entity</th></tr>
@@ -2789,8 +2800,8 @@ difference = actual_cash - closing_balance</pre>
 <p>Maps abstract financial activities (e.g. <code>ASSET_LOAN_PORTFOLIO</code>, <code>INCOME_INTEREST</code>) to concrete GL account codes. These mappings drive the automatic journal posting engine — without them, auto-posting throws a configuration error.</p>
 <table>
 <tr><th>Method</th><th>Path</th><th>Description</th><th>Role</th></tr>
-<tr><td>GET</td><td>/api/v1/financialactivityaccounts</td><td>List all financial activity → GL mappings</td><td>ADMIN</td></tr>
-<tr><td>GET</td><td>/api/v1/financialactivityaccounts/{id}</td><td>Get single mapping</td><td>ADMIN</td></tr>
+<tr><td>GET</td><td>/api/v1/financialactivityaccounts</td><td>List all financial activity → GL mappings, by activity. Each: <code>id</code>, <code>financialActivity</code>, <code>glAccountId</code>, <code>glCode</code>, <code>glAccountName</code>, <code>glAccountType</code> (wave 3c PR 1a; it was the entity with the GL account nested)</td><td>ADMIN, TELLER</td></tr>
+<tr><td>GET</td><td>/api/v1/financialactivityaccounts/{id}</td><td>Get single mapping</td><td>ADMIN, TELLER</td></tr>
 <tr><td>POST</td><td>/api/v1/financialactivityaccounts</td><td>Create mapping — body: <code>{ financialActivity, glAccountId }</code></td><td>ADMIN</td></tr>
 <tr><td>PUT</td><td>/api/v1/financialactivityaccounts/{id}</td><td>Update GL account for an activity</td><td>ADMIN</td></tr>
 <tr><td>DELETE</td><td>/api/v1/financialactivityaccounts/{id}</td><td>Remove mapping</td><td>ADMIN</td></tr>
@@ -3493,11 +3504,11 @@ regulatory risk reserve. Definitions are cascaded — updating a criteria replac
 expense account columns are informational: the reserve posts to equity.</p>
 <table>
 <tr><th>Method</th><th>Path</th><th>Description</th><th>Role</th></tr>
-<tr><td>GET</td><td>/api/v1/provisioningcriteria</td><td>List provisioning criteria</td><td>ADMIN, TELLER</td></tr>
+<tr><td>GET</td><td>/api/v1/provisioningcriteria?page&amp;size</td><td>A Spring page of criteria: <code>id</code>, <code>criteriaName</code>, <code>active</code>, <code>definitions[]</code> (<code>id</code>, <code>categoryName</code>, <code>minAge</code>, <code>maxAge</code>, <code>provisionPercentage</code>, <code>liabilityAccountId/Code/Name</code>, <code>expenseAccountId/Code/Name</code>, by <code>minAge</code>), <code>createdAt</code>, <code>updatedAt</code>. Until wave 3c PR 1a each band pointed back at its criteria and the JSON broke off mid-way.</td><td>ADMIN, TELLER</td></tr>
 <tr><td>GET</td><td>/api/v1/provisioningcriteria/{id}</td><td>Get provisioning criteria</td><td>ADMIN, TELLER</td></tr>
-<tr><td>POST</td><td>/api/v1/provisioningcriteria</td><td>Create criteria with definitions</td><td>ADMIN</td></tr>
-<tr><td>PUT</td><td>/api/v1/provisioningcriteria/{id}</td><td>Update criteria (replaces all definitions)</td><td>ADMIN</td></tr>
-<tr><td>DELETE</td><td>/api/v1/provisioningcriteria/{id}</td><td>Delete provisioning criteria</td><td>ADMIN</td></tr>
+<tr><td>POST</td><td>/api/v1/provisioningcriteria</td><td>Create: <code>{criteriaName, active?, definitions[]}</code>. <code>active</code> left out = inactive; <code>true</code> makes it the one in force and switches the others off (audited <code>DEACTIVATE</code>). Name unique (<code>409 CRITERIA_NAME_EXISTS</code>); at least one band, each from ≤ to, 0–100 %, bands not overlapping (<code>400 INVALID_PROVISIONING_BAND</code>)</td><td>ADMIN</td></tr>
+<tr><td>PUT</td><td>/api/v1/provisioningcriteria/{id}</td><td>Update (replaces all bands). <code>active</code> left out = unchanged — it was a primitive, so every save that left it out switched the criteria off. The criteria in force can't be switched off (<code>409 PROVISIONING_CRITERIA_REQUIRED</code>): the nightly impairment run needs exactly one; activate another instead</td><td>ADMIN</td></tr>
+<tr><td>DELETE</td><td>/api/v1/provisioningcriteria/{id}</td><td>Delete an inactive criteria (204); the one in force: <code>409 PROVISIONING_CRITERIA_REQUIRED</code></td><td>ADMIN</td></tr>
 </table>
 </section>
 
@@ -4099,15 +4110,15 @@ V59 seeds placeholders: stage 1 0–30 days 2%, stage 2 31–90 20%, stage 3 91+
 <tr><td>PUT</td><td>/api/v1/roles/{id}/permissions</td><td>Update role permissions</td><td>ADMIN</td></tr>
 <tr><td>GET</td><td>/api/v1/roles/permissions</td><td>All available permissions</td><td>ADMIN</td></tr>
 <!-- GL / Accounting -->
-<tr><td>GET</td><td>/api/v1/glaccounts</td><td>List GL accounts</td><td>ADMIN</td></tr>
-<tr><td>POST</td><td>/api/v1/glaccounts</td><td>Create GL account</td><td>ADMIN</td></tr>
-<tr><td>PUT</td><td>/api/v1/glaccounts/{id}</td><td>Update GL account</td><td>ADMIN</td></tr>
-<tr><td>DELETE</td><td>/api/v1/glaccounts/{id}</td><td>Delete GL account</td><td>ADMIN</td></tr>
+<tr><td>GET</td><td>/api/v1/glaccounts</td><td>List GL accounts (<code>?includeDisabled</code>, <code>?usage</code>)</td><td>ADMIN, TELLER</td></tr>
+<tr><td>POST</td><td>/api/v1/glaccounts</td><td>Create GL account (since wave 3c PR 1a)</td><td>ADMIN</td></tr>
+<tr><td>PUT</td><td>/api/v1/glaccounts/{id}</td><td>Update GL account (type locked once it has postings)</td><td>ADMIN</td></tr>
+<tr><td>POST</td><td>/api/v1/glaccounts/{id}?command=enable|disable</td><td>Enable / disable (no balance, nothing pointing at it). There is no DELETE: a GL account is disabled, never deleted</td><td>ADMIN</td></tr>
 <tr><td>GET</td><td>/api/v1/journalentries</td><td>List journal lines between <code>from</code> and <code>to</code> (both required)</td><td>ADMIN, TELLER</td></tr>
 <tr><td>POST</td><td>/api/v1/journalentries</td><td>Post a manual journal (one currency; debits = credits)</td><td>ADMIN</td></tr>
 <tr><td>POST</td><td>/api/v1/journalentries/{id}/reverse</td><td>Reverse the whole manual journal the line belongs to</td><td>ADMIN</td></tr>
-<tr><td>GET</td><td>/api/v1/glclosures</td><td>List GL closures</td><td>ADMIN</td></tr>
-<tr><td>POST</td><td>/api/v1/glclosures</td><td>Close accounting period</td><td>ADMIN</td></tr>
+<tr><td>GET</td><td>/api/v1/glclosures?officeId=</td><td>List an office's GL closures: <code>id</code>, <code>officeId</code>, <code>officeName</code>, <code>closingDate</code>, <code>closedBy</code>, <code>comments</code> (wave 3c PR 1a; it was the entity with a lazy office)</td><td>ADMIN, TELLER</td></tr>
+<tr><td>POST</td><td>/api/v1/glclosures?officeId&amp;closingDate&amp;comments</td><td>Close accounting period (same answer)</td><td>ADMIN</td></tr>
 <!-- Reports -->
 <tr><td>GET</td><td>/api/v1/reports</td><td>List reports (ADMIN: also the disabled ones waiting to be enabled; TELLER: enabled only): <code>{id, reportName, reportType, reportCategory, description, reportSql, coreReport, useReport, reportParameters[{id, parameterName, parameterLabel, parameterType, defaultValue, optional, sortOrder}], createdBy}</code> (Mifos names). <code>reportCategory</code>: LOAN | SAVINGS | TELLER | CUSTOMER | ACCOUNTING | MIXED. Until cont. 32 this returned the entity and failed (JSON recursion through the parameters)</td><td>ADMIN, TELLER</td></tr>
 <tr><td>GET</td><td>/api/v1/reports/{id}</td><td>Get report definition (same shape as the list)</td><td>ADMIN, TELLER</td></tr>
@@ -4301,10 +4312,10 @@ V59 seeds placeholders: stage 1 0–30 days 2%, stage 2 31–90 20%, stage 3 91+
 <tr><td>GET</td><td>/api/v1/journalentries/opening-balances</td><td>Preview the opening-balance journal / reconciliation and migration clearing balance</td><td>ADMIN</td></tr>
 <tr><td>POST</td><td>/api/v1/journalentries/opening-balances</td><td>Post the one-time opening-balance journal</td><td>ADMIN</td></tr>
 <!-- Provisioning Criteria -->
-<tr><td>GET</td><td>/api/v1/provisioningcriteria</td><td>List provisioning criteria</td><td>ADMIN, TELLER</td></tr>
-<tr><td>POST</td><td>/api/v1/provisioningcriteria</td><td>Create criteria + definitions</td><td>ADMIN</td></tr>
-<tr><td>PUT</td><td>/api/v1/provisioningcriteria/{id}</td><td>Update criteria (replaces definitions)</td><td>ADMIN</td></tr>
-<tr><td>DELETE</td><td>/api/v1/provisioningcriteria/{id}</td><td>Delete provisioning criteria</td><td>ADMIN</td></tr>
+<tr><td>GET</td><td>/api/v1/provisioningcriteria</td><td>Page of provisioning criteria (DTOs)</td><td>ADMIN, TELLER</td></tr>
+<tr><td>POST</td><td>/api/v1/provisioningcriteria</td><td>Create criteria + bands (inactive unless <code>active: true</code>)</td><td>ADMIN</td></tr>
+<tr><td>PUT</td><td>/api/v1/provisioningcriteria/{id}</td><td>Update (replaces bands; <code>active</code> left out = unchanged)</td><td>ADMIN</td></tr>
+<tr><td>DELETE</td><td>/api/v1/provisioningcriteria/{id}</td><td>Delete an inactive criteria</td><td>ADMIN</td></tr>
 <tr><td>GET</td><td>/api/v1/ecl/pd-rates</td><td>List IFRS 9 PD bands</td><td>ADMIN, TELLER</td></tr>
 <tr><td>PUT</td><td>/api/v1/ecl/pd-rates</td><td>Replace the PD table</td><td>ADMIN</td></tr>
 <tr><td>GET</td><td>/api/v1/ecl/summary</td><td>Impairment by currency and stage + CBN regulatory risk reserve</td><td>ADMIN, TELLER</td></tr>

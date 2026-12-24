@@ -789,10 +789,10 @@ components:
         meta:
           $ref: "#/components/schemas/PageMeta"
       type: "object"
-    ApiResponseFinancialActivityAccount:
+    ApiResponseFinancialActivityAccountResponse:
       properties:
         data:
-          $ref: "#/components/schemas/FinancialActivityAccount"
+          $ref: "#/components/schemas/FinancialActivityAccountResponse"
         errors:
           items:
             $ref: "#/components/schemas/ApiError"
@@ -866,10 +866,10 @@ components:
         meta:
           $ref: "#/components/schemas/PageMeta"
       type: "object"
-    ApiResponseGlAccount:
+    ApiResponseGlAccountResponse:
       properties:
         data:
-          $ref: "#/components/schemas/GlAccount"
+          $ref: "#/components/schemas/GlAccountResponse"
         errors:
           items:
             $ref: "#/components/schemas/ApiError"
@@ -877,10 +877,10 @@ components:
         meta:
           $ref: "#/components/schemas/PageMeta"
       type: "object"
-    ApiResponseGlClosure:
+    ApiResponseGlClosureResponse:
       properties:
         data:
-          $ref: "#/components/schemas/GlClosure"
+          $ref: "#/components/schemas/GlClosureResponse"
         errors:
           items:
             $ref: "#/components/schemas/ApiError"
@@ -1247,11 +1247,11 @@ components:
         meta:
           $ref: "#/components/schemas/PageMeta"
       type: "object"
-    ApiResponseListFinancialActivityAccount:
+    ApiResponseListFinancialActivityAccountResponse:
       properties:
         data:
           items:
-            $ref: "#/components/schemas/FinancialActivityAccount"
+            $ref: "#/components/schemas/FinancialActivityAccountResponse"
           type: "array"
         errors:
           items:
@@ -1260,11 +1260,11 @@ components:
         meta:
           $ref: "#/components/schemas/PageMeta"
       type: "object"
-    ApiResponseListGlAccount:
+    ApiResponseListGlAccountResponse:
       properties:
         data:
           items:
-            $ref: "#/components/schemas/GlAccount"
+            $ref: "#/components/schemas/GlAccountResponse"
           type: "array"
         errors:
           items:
@@ -1273,11 +1273,11 @@ components:
         meta:
           $ref: "#/components/schemas/PageMeta"
       type: "object"
-    ApiResponseListGlClosure:
+    ApiResponseListGlClosureResponse:
       properties:
         data:
           items:
-            $ref: "#/components/schemas/GlClosure"
+            $ref: "#/components/schemas/GlClosureResponse"
           type: "array"
         errors:
           items:
@@ -2327,10 +2327,10 @@ components:
         meta:
           $ref: "#/components/schemas/PageMeta"
       type: "object"
-    ApiResponsePageProvisioningCriteria:
+    ApiResponsePageProvisioningCriteriaResponse:
       properties:
         data:
-          $ref: "#/components/schemas/PageProvisioningCriteria"
+          $ref: "#/components/schemas/PageProvisioningCriteriaResponse"
         errors:
           items:
             $ref: "#/components/schemas/ApiError"
@@ -2547,10 +2547,10 @@ components:
         meta:
           $ref: "#/components/schemas/PageMeta"
       type: "object"
-    ApiResponseProvisioningCriteria:
+    ApiResponseProvisioningCriteriaResponse:
       properties:
         data:
-          $ref: "#/components/schemas/ProvisioningCriteria"
+          $ref: "#/components/schemas/ProvisioningCriteriaResponse"
         errors:
           items:
             $ref: "#/components/schemas/ApiError"
@@ -6067,7 +6067,7 @@ components:
           format: "date-time"
           type: "string"
       type: "object"
-    FinancialActivityAccount:
+    FinancialActivityAccountResponse:
       properties:
         financialActivity:
           enum:
@@ -6110,8 +6110,21 @@ components:
           - "EQUITY_RETAINED_EARNINGS"
           - "EQUITY_REGULATORY_RISK_RESERVE"
           type: "string"
-        glAccount:
-          $ref: "#/components/schemas/GlAccount"
+        glAccountId:
+          format: "uuid"
+          type: "string"
+        glAccountName:
+          type: "string"
+        glAccountType:
+          enum:
+          - "ASSET"
+          - "LIABILITY"
+          - "EQUITY"
+          - "INCOME"
+          - "EXPENSE"
+          type: "string"
+        glCode:
+          type: "string"
         id:
           format: "uuid"
           type: "string"
@@ -6505,7 +6518,78 @@ components:
         name:
           type: "string"
       type: "object"
-    GlClosure:
+    GlAccountRequest:
+      properties:
+        accountType:
+          enum:
+          - "ASSET"
+          - "LIABILITY"
+          - "EQUITY"
+          - "INCOME"
+          - "EXPENSE"
+          type: "string"
+        description:
+          type: "string"
+        glCode:
+          maxLength: 20
+          minLength: 0
+          type: "string"
+        manualEntriesAllowed:
+          type: "boolean"
+        name:
+          maxLength: 150
+          minLength: 0
+          type: "string"
+        parentId:
+          format: "uuid"
+          type: "string"
+        usage:
+          enum:
+          - "HEADER"
+          - "DETAIL"
+          type: "string"
+      required:
+      - "accountType"
+      - "glCode"
+      - "name"
+      type: "object"
+    GlAccountResponse:
+      properties:
+        accountType:
+          enum:
+          - "ASSET"
+          - "LIABILITY"
+          - "EQUITY"
+          - "INCOME"
+          - "EXPENSE"
+          type: "string"
+        description:
+          type: "string"
+        disabled:
+          type: "boolean"
+        glCode:
+          type: "string"
+        id:
+          format: "uuid"
+          type: "string"
+        manualEntriesAllowed:
+          type: "boolean"
+        name:
+          type: "string"
+        parentGlCode:
+          type: "string"
+        parentId:
+          format: "uuid"
+          type: "string"
+        parentName:
+          type: "string"
+        usage:
+          enum:
+          - "HEADER"
+          - "DETAIL"
+          type: "string"
+      type: "object"
+    GlClosureResponse:
       properties:
         closedBy:
           type: "string"
@@ -6517,8 +6601,11 @@ components:
         id:
           format: "uuid"
           type: "string"
-        office:
-          $ref: "#/components/schemas/Office"
+        officeId:
+          format: "uuid"
+          type: "string"
+        officeName:
+          type: "string"
       type: "object"
     GlimAccountResponse:
       properties:
@@ -8307,40 +8394,6 @@ components:
           format: "int64"
           type: "integer"
       type: "object"
-    Office:
-      properties:
-        active:
-          type: "boolean"
-        createdAt:
-          format: "date-time"
-          type: "string"
-        createdBy:
-          type: "string"
-        description:
-          type: "string"
-        externalId:
-          type: "string"
-        hierarchy:
-          type: "string"
-        id:
-          format: "uuid"
-          type: "string"
-        name:
-          type: "string"
-        openingDate:
-          format: "date"
-          type: "string"
-        parent:
-          $ref: "#/components/schemas/Office"
-        updatedAt:
-          format: "date-time"
-          type: "string"
-        updatedBy:
-          type: "string"
-        version:
-          format: "int64"
-          type: "integer"
-      type: "object"
     OfficeRequest:
       properties:
         description:
@@ -9598,11 +9651,11 @@ components:
           format: "int32"
           type: "integer"
       type: "object"
-    PageProvisioningCriteria:
+    PageProvisioningCriteriaResponse:
       properties:
         content:
           items:
-            $ref: "#/components/schemas/ProvisioningCriteria"
+            $ref: "#/components/schemas/ProvisioningCriteriaResponse"
           type: "array"
         empty:
           type: "boolean"
@@ -10509,7 +10562,37 @@ components:
       required:
       - "reference"
       type: "object"
-    ProvisioningCriteria:
+    ProvisioningCriteriaBand:
+      properties:
+        categoryName:
+          type: "string"
+        expenseAccountCode:
+          type: "string"
+        expenseAccountId:
+          format: "uuid"
+          type: "string"
+        expenseAccountName:
+          type: "string"
+        id:
+          format: "uuid"
+          type: "string"
+        liabilityAccountCode:
+          type: "string"
+        liabilityAccountId:
+          format: "uuid"
+          type: "string"
+        liabilityAccountName:
+          type: "string"
+        maxAge:
+          format: "int32"
+          type: "integer"
+        minAge:
+          format: "int32"
+          type: "integer"
+        provisionPercentage:
+          type: "number"
+      type: "object"
+    ProvisioningCriteriaResponse:
       properties:
         active:
           type: "boolean"
@@ -10520,7 +10603,7 @@ components:
           type: "string"
         definitions:
           items:
-            $ref: "#/components/schemas/ProvisioningCriteriaDefinition"
+            $ref: "#/components/schemas/ProvisioningCriteriaBand"
           type: "array"
         id:
           format: "uuid"
@@ -10528,33 +10611,6 @@ components:
         updatedAt:
           format: "date-time"
           type: "string"
-        version:
-          format: "int64"
-          type: "integer"
-      type: "object"
-    ProvisioningCriteriaDefinition:
-      properties:
-        categoryName:
-          type: "string"
-        criteria:
-          $ref: "#/components/schemas/ProvisioningCriteria"
-        expenseAccountId:
-          format: "uuid"
-          type: "string"
-        id:
-          format: "uuid"
-          type: "string"
-        liabilityAccountId:
-          format: "uuid"
-          type: "string"
-        maxAge:
-          format: "int32"
-          type: "integer"
-        minAge:
-          format: "int32"
-          type: "integer"
-        provisionPercentage:
-          type: "number"
       type: "object"
     PushDevice:
       properties:
@@ -13357,7 +13413,7 @@ paths:
       - "QR Payments"
   /api/v1/accounts/{id}:
     get:
-      operationId: "getAccount"
+      operationId: "getAccount_1"
       parameters:
       - in: "path"
         name: "id"
@@ -16812,7 +16868,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseListFinancialActivityAccount"
+                $ref: "#/components/schemas/ApiResponseListFinancialActivityAccountResponse"
           description: "OK"
       summary: "List all financial activity → GL account mappings"
       tags:
@@ -16830,7 +16886,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseFinancialActivityAccount"
+                $ref: "#/components/schemas/ApiResponseFinancialActivityAccountResponse"
           description: "OK"
       summary: "Map a financial activity to a GL account"
       tags:
@@ -16869,7 +16925,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseFinancialActivityAccount"
+                $ref: "#/components/schemas/ApiResponseFinancialActivityAccountResponse"
           description: "OK"
       summary: "Get a single financial activity mapping"
       tags:
@@ -16894,7 +16950,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseFinancialActivityAccount"
+                $ref: "#/components/schemas/ApiResponseFinancialActivityAccountResponse"
           description: "OK"
       summary: "Update the GL account linked to a financial activity"
       tags:
@@ -17635,20 +17691,57 @@ paths:
       - "Funds"
   /api/v1/glaccounts:
     get:
+      description: "Enabled accounts only unless includeDisabled=true; usage=DETAIL|HEADER\
+        \ filters."
       operationId: "listAccounts"
+      parameters:
+      - in: "query"
+        name: "includeDisabled"
+        required: false
+        schema:
+          default: false
+          type: "boolean"
+      - in: "query"
+        name: "usage"
+        required: false
+        schema:
+          enum:
+          - "HEADER"
+          - "DETAIL"
+          type: "string"
       responses:
         "200":
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseListGlAccount"
+                $ref: "#/components/schemas/ApiResponseListGlAccountResponse"
           description: "OK"
-      summary: "List all GL accounts"
+      summary: "List GL accounts by code"
+      tags:
+      - "GL Accounting"
+    post:
+      description: "The code is unique (409 GL_CODE_EXISTS); a parent is a header\
+        \ account of the same type (400 INVALID_PARENT)."
+      operationId: "createAccount"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GlAccountRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseGlAccountResponse"
+          description: "OK"
+      summary: "Open a GL account"
       tags:
       - "GL Accounting"
   /api/v1/glaccounts/{id}:
     get:
-      operationId: "getAccount_1"
+      operationId: "getAccount"
       parameters:
       - in: "path"
         name: "id"
@@ -17661,9 +17754,63 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseGlAccount"
+                $ref: "#/components/schemas/ApiResponseGlAccountResponse"
           description: "OK"
       summary: "Get a GL account"
+      tags:
+      - "GL Accounting"
+    post:
+      description: "Disable is refused while the account has a balance (409 GL_ACCOUNT_HAS_BALANCE)\
+        \ or a financial activity, product, charge, rule or provisioning band points\
+        \ at it (409 GL_ACCOUNT_IN_USE): postings refuse a disabled account."
+      operationId: "commandAccount"
+      parameters:
+      - in: "path"
+        name: "id"
+        required: true
+        schema:
+          format: "uuid"
+          type: "string"
+      - in: "query"
+        name: "command"
+        required: true
+        schema:
+          type: "string"
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseGlAccountResponse"
+          description: "OK"
+      summary: "Enable or disable a GL account (?command=enable|disable)"
+      tags:
+      - "GL Accounting"
+    put:
+      description: "An account with journal lines keeps its type and usage (409 GL_ACCOUNT_HAS_POSTINGS,\
+        \ IAS 1 §29–30); a parent account keeps them while it has children (409 GL_ACCOUNT_HAS_CHILDREN)."
+      operationId: "updateAccount"
+      parameters:
+      - in: "path"
+        name: "id"
+        required: true
+        schema:
+          format: "uuid"
+          type: "string"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GlAccountRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseGlAccountResponse"
+          description: "OK"
+      summary: "Edit a GL account"
       tags:
       - "GL Accounting"
   /api/v1/glclosures:
@@ -17681,7 +17828,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseListGlClosure"
+                $ref: "#/components/schemas/ApiResponseListGlClosureResponse"
           description: "OK"
       summary: "List GL closures for an office"
       tags:
@@ -17711,7 +17858,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseGlClosure"
+                $ref: "#/components/schemas/ApiResponseGlClosureResponse"
           description: "OK"
       summary: "Close the GL for a given date and office"
       tags:
@@ -21076,7 +21223,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponsePageProvisioningCriteria"
+                $ref: "#/components/schemas/ApiResponsePageProvisioningCriteriaResponse"
           description: "OK"
       summary: "List all provisioning criteria"
       tags:
@@ -21094,7 +21241,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseProvisioningCriteria"
+                $ref: "#/components/schemas/ApiResponseProvisioningCriteriaResponse"
           description: "Created"
       summary: "Create a new provisioning criteria with age-band definitions"
       tags:
@@ -21129,7 +21276,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseProvisioningCriteria"
+                $ref: "#/components/schemas/ApiResponseProvisioningCriteriaResponse"
           description: "OK"
       summary: "Get a provisioning criteria by ID"
       tags:
@@ -21154,7 +21301,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/ApiResponseProvisioningCriteria"
+                $ref: "#/components/schemas/ApiResponseProvisioningCriteriaResponse"
           description: "OK"
       summary: "Update a provisioning criteria and replace all age-band definitions"
       tags:

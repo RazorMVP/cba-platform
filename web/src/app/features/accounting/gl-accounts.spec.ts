@@ -39,9 +39,9 @@ describe('GlAccountsComponent', () => {
     return fixture.componentInstance;
   }
 
-  it('loads accounts on init and applies the filter', () => {
+  it('loads accounts on init, disabled ones included, and applies the filter', () => {
     const c = make();
-    expect(svc.listGlAccounts).toHaveBeenCalled();
+    expect(svc.listGlAccounts).toHaveBeenCalledWith({ includeDisabled: 'true' });
     expect(c.accounts).toHaveLength(1);
     expect(c.filtered).toHaveLength(1);
     expect(c.loading).toBe(false);

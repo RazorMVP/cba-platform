@@ -52,8 +52,9 @@ export class GlAccountsComponent implements OnInit {
     this.loadAccounts();
   }
 
+  /** Disabled accounts too: this is where they are enabled again (the list leaves them out by default). */
   loadAccounts(): void {
-    this.svc.listGlAccounts().subscribe({
+    this.svc.listGlAccounts({ includeDisabled: 'true' }).subscribe({
       next: list => {
         this.accounts = list;
         this.applyFilter();

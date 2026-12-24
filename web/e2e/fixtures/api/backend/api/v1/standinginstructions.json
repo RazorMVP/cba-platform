@@ -1,0 +1,42 @@
+{
+  "data": {
+    "content": [
+      {
+        "id": "5b000000-0000-4000-8000-000000000001",
+        "name": "Monthly savings sweep",
+        "fromAccountId": "a1000000-0000-4000-8000-000000000002",
+        "toAccountId": "a1000000-0000-4000-8000-000000000001",
+        "instructionType": "FIXED",
+        "priority": "MEDIUM",
+        "status": "ACTIVE",
+        "recurrenceType": "PERIODIC_RECURRENCE",
+        "recurrenceFrequency": 1,
+        "amount": 50000,
+        "validFrom": "2026-01-01",
+        "validTill": "2027-12-31",
+        "createdAt": "2025-12-20T10:00:00+01:00"
+      },
+      {
+        "id": "5b000000-0000-4000-8000-000000000002",
+        "name": "Loan repayment top-up",
+        "fromAccountId": "a1000000-0000-4000-8000-000000000003",
+        "toAccountId": "a1000000-0000-4000-8000-000000000002",
+        "instructionType": "OUTSTANDING_BALANCE",
+        "priority": "HIGH",
+        "status": "DISABLED",
+        "recurrenceType": "AS_PER_DUES",
+        "recurrenceFrequency": null,
+        "amount": null,
+        "validFrom": "2026-03-01",
+        "validTill": null,
+        "createdAt": "2026-02-25T12:30:00+01:00"
+      }
+    ],
+    "totalElements": 2,
+    "totalPages": 1,
+    "size": 20,
+    "number": 0
+  },
+  "meta": {},
+  "errors": []
+}

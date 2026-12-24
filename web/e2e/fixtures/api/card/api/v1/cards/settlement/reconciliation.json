@@ -1,0 +1,23 @@
+{
+  "data": {
+    "from": null,
+    "to": null,
+    "maxRows": 500,
+    "unresolvedHolds": [
+      {
+        "authorizationId": "ab000000-0000-4000-8000-000000000001",
+        "cardId": "ca000000-0000-4000-8000-000000000001",
+        "panLast4": "4417",
+        "mti": "0100",
+        "stan": "000731",
+        "rrn": "634911000731",
+        "amount": 2500000,
+        "currency": "NGN",
+        "holdReference": "CARD-6f1d2a9b0c3e4d5f6a7b8c9d0e1f2a3b",
+        "createdAt": "2026-12-14T19:22:00+01:00"
+      }
+    ],
+    "stuckClearing": [],
+    "countryUnknown": []
+  }
+}

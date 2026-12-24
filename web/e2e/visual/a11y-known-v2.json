@@ -20,6 +20,7 @@
     "select-name | select:nth-child(1)",
     "select-name | select:nth-child(2)"
   ],
+  "admin-standing-instructions": [],
   "admin-users": [
     "color-contrast | .badge--neutral",
     "color-contrast | .row--disabled > .mono",
@@ -93,6 +94,7 @@
     "color-contrast | td:nth-child(1) > .inactive.currency-tag",
     "color-contrast | td:nth-child(2) > .inactive.currency-tag"
   ],
+  "teller-detail": [],
   "teller-list": [],
   "treasury-placements": [],
   "trial-balance": []

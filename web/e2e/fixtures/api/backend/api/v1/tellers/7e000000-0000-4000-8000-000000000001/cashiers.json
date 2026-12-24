@@ -1,0 +1,26 @@
+{
+  "data": [
+    {
+      "id": "7c000000-0000-4000-8000-000000000001",
+      "tellerId": "7e000000-0000-4000-8000-000000000001",
+      "staffId": "5a000000-0000-4000-8000-000000000002",
+      "staffName": "Amaka Okafor",
+      "description": "Morning shift",
+      "startDate": "2026-01-05",
+      "fullDay": true,
+      "active": true
+    },
+    {
+      "id": "7c000000-0000-4000-8000-000000000002",
+      "tellerId": "7e000000-0000-4000-8000-000000000001",
+      "staffId": "5a000000-0000-4000-8000-000000000005",
+      "staffName": "Chinedu Udeh",
+      "description": "Domiciliary counter",
+      "startDate": "2026-03-02",
+      "fullDay": true,
+      "active": true
+    }
+  ],
+  "meta": {},
+  "errors": []
+}

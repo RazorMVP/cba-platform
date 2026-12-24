@@ -28,6 +28,7 @@ export const VISUAL_ROUTES: VisualRoute[] = [
   { name: 'payment-detail', path: '/operations/payments/9b000000-0000-4000-8000-000000000001' }, // 3b-3: completed, cross-currency
   { name: 'payment-detail-external', path: '/operations/payments/9b000000-0000-4000-8000-000000000002' }, // 3b-3: SWIFT, awaiting settlement
   { name: 'teller-list', path: '/operations/teller' },
+  { name: 'teller-detail', path: '/operations/teller/7e000000-0000-4000-8000-000000000001' }, // 3b-4: active, an open NGN session
   { name: 'cards-terminal', path: '/cards/terminal' },
   // products
   { name: 'loan-products', path: '/products/loan-products' },
@@ -51,6 +52,7 @@ export const VISUAL_ROUTES: VisualRoute[] = [
   { name: 'admin-users', path: '/admin/users' },
   { name: 'admin-audit-log', path: '/admin/audit-log' },
   { name: 'admin-fraud-alerts', path: '/admin/fraud-alerts' },
+  { name: 'admin-standing-instructions', path: '/admin/standing-instructions' }, // 3b-4: a FIXED (active) and an OUTSTANDING_BALANCE (disabled) instruction
   { name: 'system-config', path: '/system/config' },
   { name: 'system-exchange-rates', path: '/system/exchange-rates' },
   { name: 'system-charge-caps', path: '/system/charge-caps' }, // L.4b

@@ -86,7 +86,7 @@ class LiquidityServiceTest {
         void getAllPositions_returnsList() {
             stubActiveCurrencies("USD");
             stubPosition("USD");
-            when(reserveRepo.findByCurrencyCode("USD")).thenReturn(Optional.of(reserve));
+            when(reserveRepo.findByCurrencyCodeAndActiveTrue("USD")).thenReturn(Optional.of(reserve));
 
             List<LiquidityService.LiquidityPositionDto> result = service.getAllPositions();
             assertThat(result).hasSize(1);
@@ -97,7 +97,7 @@ class LiquidityServiceTest {
         @DisplayName("getPosition returns computed position for currency")
         void getPosition_returnsDto() {
             stubPosition("USD");
-            when(reserveRepo.findByCurrencyCode("USD")).thenReturn(Optional.empty());
+            when(reserveRepo.findByCurrencyCodeAndActiveTrue("USD")).thenReturn(Optional.empty());
 
             LiquidityService.LiquidityPositionDto dto = service.getPosition("USD");
             assertThat(dto.currency()).isEqualTo("USD");
@@ -120,7 +120,7 @@ class LiquidityServiceTest {
             LiquidityReserveRequirement bigReserve = new LiquidityReserveRequirement();
             bigReserve.setMinimumBalance(new BigDecimal("5000000.00"));
             bigReserve.setAlertThresholdPercent(new BigDecimal("10.00"));
-            when(reserveRepo.findByCurrencyCode("USD")).thenReturn(Optional.of(bigReserve));
+            when(reserveRepo.findByCurrencyCodeAndActiveTrue("USD")).thenReturn(Optional.of(bigReserve));
 
             LiquidityService.LiquidityPositionDto dto = service.getPosition("usd");
             assertThat(dto.alertLevel()).isEqualTo("BREACH");
@@ -157,7 +157,7 @@ class LiquidityServiceTest {
                 eq("USD"), any(LocalDate.class), any(LocalDate.class)))
                 .thenReturn(List.of());
             when(jdbc.queryForList(contains("loan_repayment_schedule"),
-                any(LocalDate.class), any(LocalDate.class)))
+                eq("USD"), any(LocalDate.class), any(LocalDate.class)))
                 .thenReturn(List.of());
 
             List<LiquidityService.CashFlowEntryDto> entries = service.getCashFlowForecast("USD", 30);
@@ -185,7 +185,7 @@ class LiquidityServiceTest {
                 eq("USD"), any(LocalDate.class), any(LocalDate.class)))
                 .thenReturn(List.of(row));
             when(jdbc.queryForList(contains("loan_repayment_schedule"),
-                any(LocalDate.class), any(LocalDate.class)))
+                eq("USD"), any(LocalDate.class), any(LocalDate.class)))
                 .thenReturn(List.of());
 
             List<LiquidityService.CashFlowEntryDto> entries = service.getCashFlowForecast("USD", 30);
@@ -201,7 +201,7 @@ class LiquidityServiceTest {
         @Test
         @DisplayName("listReserves returns all")
         void listReserves_returnsAll() {
-            when(reserveRepo.findAll()).thenReturn(List.of(reserve));
+            when(reserveRepo.findByActiveTrue()).thenReturn(List.of(reserve));
             assertThat(service.listReserves()).hasSize(1);
         }
 
@@ -231,7 +231,7 @@ class LiquidityServiceTest {
         @Test
         @DisplayName("updateReserve updates and saves")
         void updateReserve_success() {
-            when(reserveRepo.findById(reserveId)).thenReturn(Optional.of(reserve));
+            when(reserveRepo.findByIdAndActiveTrue(reserveId)).thenReturn(Optional.of(reserve));
             when(reserveRepo.save(any())).thenReturn(reserve);
 
             LiquidityReserveRequest req = new LiquidityReserveRequest(
@@ -242,7 +242,7 @@ class LiquidityServiceTest {
         @Test
         @DisplayName("updateReserve throws when not found")
         void updateReserve_notFound_throws() {
-            when(reserveRepo.findById(reserveId)).thenReturn(Optional.empty());
+            when(reserveRepo.findByIdAndActiveTrue(reserveId)).thenReturn(Optional.empty());
 
             assertThatThrownBy(() -> service.updateReserve(reserveId,
                 new LiquidityReserveRequest("USD", BigDecimal.TEN, null, null, null)))
@@ -252,7 +252,7 @@ class LiquidityServiceTest {
         @Test
         @DisplayName("deleteReserve soft-deletes by setting active=false")
         void deleteReserve_success() {
-            when(reserveRepo.findById(reserveId)).thenReturn(Optional.of(reserve));
+            when(reserveRepo.findByIdAndActiveTrue(reserveId)).thenReturn(Optional.of(reserve));
             when(reserveRepo.save(any())).thenReturn(reserve);
 
             assertThatCode(() -> service.deleteReserve(reserveId)).doesNotThrowAnyException();
@@ -262,7 +262,7 @@ class LiquidityServiceTest {
         @Test
         @DisplayName("deleteReserve throws when not found")
         void deleteReserve_notFound_throws() {
-            when(reserveRepo.findById(reserveId)).thenReturn(Optional.empty());
+            when(reserveRepo.findByIdAndActiveTrue(reserveId)).thenReturn(Optional.empty());
             assertThatThrownBy(() -> service.deleteReserve(reserveId))
                 .isInstanceOf(CbaException.class);
         }

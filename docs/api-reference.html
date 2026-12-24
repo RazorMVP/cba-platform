@@ -3621,27 +3621,41 @@ V59 seeds placeholders: stage 1 0–30 days 2%, stage 2 31–90 20%, stage 3 91+
 <h3>Liquidity Position Response Fields</h3>
 <table>
 <tr><th>Field</th><th>Type</th><th>Notes</th></tr>
-<tr><td><code>currencyCode</code></td><td>string</td><td>ISO 4217</td></tr>
-<tr><td><code>totalDeposits</code></td><td>decimal</td><td>Sum of all active account balances in currency</td></tr>
-<tr><td><code>totalLoansOutstanding</code></td><td>decimal</td><td>Sum of outstanding loan balances</td></tr>
-<tr><td><code>activePlacements</code></td><td>decimal</td><td>Total principal in ACTIVE placements</td></tr>
+<tr><td><code>currency</code></td><td>string</td><td>ISO 4217</td></tr>
+<tr><td><code>cashOnHand</code></td><td>decimal</td><td>Sum of the balances of ACTIVE customer accounts in the currency (not a GL cash balance)</td></tr>
+<tr><td><code>placementsDeployed</code></td><td>decimal</td><td>Total principal of ACTIVE placements</td></tr>
 <tr><td><code>interbankLending</code></td><td>decimal</td><td>Total ACTIVE LENDING positions</td></tr>
 <tr><td><code>interbankBorrowing</code></td><td>decimal</td><td>Total ACTIVE BORROWING positions</td></tr>
-<tr><td><code>netLiquidityPosition</code></td><td>decimal</td><td>totalDeposits − totalLoansOutstanding − activePlacements − interbankLending + interbankBorrowing</td></tr>
-<tr><td><code>requiredReserve</code></td><td>decimal</td><td>MAX(minimumBalance, totalDeposits × minimumRatioPercent / 100)</td></tr>
-<tr><td><code>alertLevel</code></td><td>enum</td><td><code>OK | WARN | BREACH</code></td></tr>
-<tr><td><code>asOf</code></td><td>timestamp</td><td>Computation timestamp</td></tr>
+<tr><td><code>netLiquidityPosition</code></td><td>decimal</td><td>cashOnHand + interbankBorrowing − interbankLending − placementsDeployed</td></tr>
+<tr><td><code>reserveRequirement</code></td><td>decimal</td><td>The <code>minimumBalance</code> of the currency's rule in force, else 0 (<code>minimumRatioPercent</code> is stored but not used)</td></tr>
+<tr><td><code>surplusDeficit</code></td><td>decimal</td><td>netLiquidityPosition − reserveRequirement</td></tr>
+<tr><td><code>alertLevel</code></td><td>enum</td><td><code>OK | WARN | BREACH</code> — BREACH when the surplus is negative; WARN when it is below <code>alertThresholdPercent</code> % of the requirement; OK otherwise, and always OK without a rule or a threshold</td></tr>
+<tr><td><code>asOfDate</code></td><td>date</td><td>The bank's day</td></tr>
 </table>
+
+<h3>Cash Flow Forecast Entry Fields</h3>
+<p>Entries from today to today + <code>days</code> (default 30), oldest first, all in the currency asked for.</p>
+<table>
+<tr><th>Field</th><th>Type</th><th>Notes</th></tr>
+<tr><td><code>date</code></td><td>date</td><td>Maturity or due date</td></tr>
+<tr><td><code>type</code></td><td>enum</td><td><code>PLACEMENT_MATURITY</code> (principal + expected return), <code>INTERBANK_REPAYMENT</code>, <code>LOAN_REPAYMENT</code> (one entry per due date)</td></tr>
+<tr><td><code>reference</code></td><td>string</td><td>Placement or position reference; <code>Scheduled repayments</code> for loans</td></tr>
+<tr><td><code>amount</code></td><td>decimal</td><td>A loan entry is what is still unpaid of the instalments due that day that aren't settled — principal, interest net of waivers, fees — for loans in this currency only (a loan's currency is its product's)</td></tr>
+<tr><td><code>currency</code></td><td>string</td><td>ISO 4217</td></tr>
+<tr><td><code>direction</code></td><td>enum</td><td><code>INFLOW | OUTFLOW</code></td></tr>
+</table>
+<div class="callout info"><strong>Wave 3c PR 2a:</strong> until then every position, forecast and snapshot answered 500 (the queries read a column that doesn't exist), the forecast added loan repayments of every currency into the one asked for and counted paid parts, and a deleted reserve requirement stayed in force.</div>
 
 <h3>Reserve Requirement Request Fields</h3>
 <table>
 <tr><th>Field</th><th>Type</th><th>Required</th><th>Notes</th></tr>
-<tr><td><code>currencyCode</code></td><td>string</td><td>✓</td><td>ISO 4217 — UNIQUE per currency</td></tr>
-<tr><td><code>minimumBalance</code></td><td>decimal</td><td>✓</td><td>Absolute floor balance ≥ 0</td></tr>
-<tr><td><code>minimumRatioPercent</code></td><td>decimal</td><td></td><td>% of total deposits (0–100)</td></tr>
-<tr><td><code>alertThresholdPercent</code></td><td>decimal</td><td></td><td>% of total deposits — triggers WARN before BREACH (0–100)</td></tr>
+<tr><td><code>currencyCode</code></td><td>string</td><td>✓</td><td>ISO 4217 — one rule in force per currency (<code>409 RESERVE_EXISTS</code>, also when an edit moves a rule onto a currency that has one)</td></tr>
+<tr><td><code>minimumBalance</code></td><td>decimal</td><td>✓</td><td>Absolute floor balance ≥ 0 — the position's <code>reserveRequirement</code></td></tr>
+<tr><td><code>minimumRatioPercent</code></td><td>decimal</td><td></td><td>0–100; stored, not used in the position</td></tr>
+<tr><td><code>alertThresholdPercent</code></td><td>decimal</td><td></td><td>0–100, % of the requirement — WARN while the surplus is below it</td></tr>
 <tr><td><code>regulatoryReference</code></td><td>string</td><td></td><td>Regulatory basis (e.g. <code>BOG Primary Reserve Requirement</code>)</td></tr>
 </table>
+<p><strong>Delete</strong> takes a rule out of force: it leaves the list, stops setting the position's requirement and alert, and its currency can be given a rule again. A deleted rule answers <code>404</code> to PUT and DELETE.</p>
 </section>
 
 <!-- CARD SERVICE ────────────────────────────────────────────────────────── -->

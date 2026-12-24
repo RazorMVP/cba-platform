@@ -1,0 +1,222 @@
+# Restyle wave 3c — GL, cards, reports, treasury (fix the contracts first, then convert)
+
+> **Status:** approved 2026-12-24 (user: "plan wave 3c"; decisions taken as recommended, 3c-D1a–D7a). **3c-0 (webhook secret) in review.** Parent: `docs/plans/2026-12-16-restyle-phase-3-screens.md` (wave 3c row, ≈ 4–5 wk; rules 1–8; D1a money screens skin only, D2a every screen in the suite before it is touched, D3a cut-over after 3d).
+> Committed with 3c-0. Worktrees go under `CoreBanking-worktrees/`, branched off main `f0e2172`.
+
+## Context
+
+- Wave 3b is finished (#420–#424): the eight money screens are skinned and their 58 writes are pinned.
+- Wave 3c holds the next 22 screens. Accounting rules (2d), journal entries and card settlement (3b) are already done.
+  - **Accounting:** GL accounts, GL closures, financial activity, provisioning, trial balance.
+  - **Treasury:** placements, interbank, liquidity.
+  - **Reports:** list, CoB, mailing.
+  - **Cards:** list, detail, products, fraud rules, disputes, terminal, API keys, webhooks, BINs, schemes, interchange.
+- These are not money screens, so phase 3 rule 3 converts them to the building blocks: grid, `app-dialog`, `app-sheet`, Material fields, `app-date-input`, `app-combobox`.
+- **The audit changes the plan.** Before planning, every 3c write was checked against its backend request record. Waves 3a and G.1 had each found screens that never worked against their backend. Here **12 of the 22 screens send at least one write that fails or damages data**, and one card-service endpoint leaks secrets.
+  - Restyling a screen whose save is a 400 would put a new look on a broken flow.
+  - So each area gets its **contract fixes first**, proven by integration tests, and is restyled afterwards: the 3a-4a / 3a-4b pattern.
+
+## What I found (main `f0e2172`)
+
+| Area | Hard-coded colours | Hand-written modals | In the visual suite | Writes | Broken / damaging writes |
+|---|---|---|---|---|---|
+| Accounting (5) | 119 | 4 | 2 (GL accounts, trial balance) | 12 | GL account create / edit / enable / disable; provisioning list + saves; GL closures list |
+| Treasury (3) | 150 | 9 | 1 (placements) | 13 | none |
+| Reports (3) | 126 | 5 | 2 (list, CoB) | 10 | mailing saves switch the job off |
+| Cards (11) | 94 | 12 | 3 (list, disputes, terminal) | ~30 | see below |
+| **Total** | **489** | **30** | **8 of 22** | **~65** | **12 screens** |
+
+Only one 3c write has a request test today: the placement create (`e2e/visual/currency.spec.ts`).
+
+### Contract findings (verified against the code)
+
+**Security (card-service)**
+- `GET /card-api/v1/webhooks` serialises `Webhook.secret`, the HMAC signing secret (plain `@Getter`, no `@JsonIgnore`, stored in clear).
+  - `WebhookService.listActive()` returns **every** webhook, and the endpoint admits any `API_KEY`. One partner can read the others' secrets and forge deliveries to their endpoints.
+
+**Accounting (backend)**
+- **GL accounts:** only `GET /glaccounts` and `GET /glaccounts/{id}` exist (`GlAccountingController.java:32,39`).
+  - Create, Edit, Enable and Disable are all 405.
+  - The list returns enabled accounts only.
+- **Provisioning:** `GET` returns a `Page`, which the web reads as an array.
+  - The response is the entity, and `ProvisioningCriteriaDefinition.criteria` points back to its parent with no `@JsonIgnore`, so it very likely fails with a 500. No integration test calls it.
+  - Save never sends `active`, and the request record takes a primitive `boolean active`. **Editing the seeded "CBN Prudential" criteria switches it off**, and the nightly `loanImpairmentJob` needs exactly one active criteria (CLAUDE.md module 43).
+- **GL closures:** the list returns the entity with a lazy `Office`, which likely fails with a 500. The web reads `officeName` / `closedBy`.
+- **Financial activity:** the writes are right. But the GL code and name columns are blank (the response nests `glAccount`), and Edit opens with no account.
+
+**Reports (backend)**
+- **Mailing jobs:** the web sends and reads `isActive`; the record is `boolean active`. Every save sets the job inactive, and the list always says "Inactive".
+
+**Cards (card-service, web)**
+- **Issue Card** posts `{customerId, productId, linkedEntityId, virtual}` to the staff `POST /api/v1/cards`, which requires `pan`, `expiryDate` and `currencyCode`. **Always 400.**
+  - The BaaS `POST /card-api/v1/cards` admits ADMIN/TELLER, generates the PAN, and takes `currencyCode`.
+  - The form asks for three pasted UUIDs.
+- **Edit Limits** sends `perTxnLimit`; the record field is `perTransactionLimit`.
+  - The limits are never loaded, so the dialog opens at 0 / 0 / 0 / 0 and **Save writes zero daily and monthly limits** onto the card.
+- **Card products:** Create never sends `features` (NOT NULL), so it is a 500. Edit works.
+- **BINs:** the request takes a primitive `boolean active`, so **every create or edit saves the range inactive**, and the range drops out of FEP routing.
+  - UnionPay is sent as `UNIONPAY`, while the enum is `UNION_PAY`: 400.
+- **Interchange rates:** the same primitive `active` problem. A new rate never appears and is never quoted, and **editing a rate switches it off**.
+- **Disputes:**
+  - Chargeback sends `{}` and needs `reasonCodeId`; Representment sends `{}` and needs `acquirerReason`. Both are 400.
+  - Raise and Resolve take a typed UUID for `raisedBy` / `resolvedBy`.
+- **API keys:** the screen reads `.key`, while the response is `{apiKey, rawKey}`. **The one-time key is never shown**, and Copy writes "undefined".
+- **Webhooks:** the typed secret is ignored, and the secret the server generates and returns once is thrown away.
+- **Terminal simulator:**
+  - A reversal sends no original STAN or RRN, so it can never match its original.
+  - The hex panel reads `hexDump`; the response has `requestHex` / `responseHex`.
+
+The remaining writes are right:
+- card commands, controls and wallet load / unload;
+- fraud rules;
+- PD rates;
+- reports create, enable, delete, run and export;
+- CoB run;
+- every treasury write.
+
+### Money on these screens
+- **Card detail's wallet Load / Unload moves money:** DR deposit / CR GL 2500, the prepaid liability (CBN stored-value guidelines 2012 §4; cont. 62). Phase 3's skin-only list predates it.
+- **Treasury** creates and commands record deals but **post nothing to the GL yet** (CLAUDE.md: "Not posting yet: shares, treasury").
+- **CoB "Run now"** starts posting jobs, but its body is empty.
+
+### Grid rule (rule 4) applied
+- **Grid** (a list over ~20 rows, or one that grows; the route moves to `loadComponent`):
+  - GL accounts, financial activity;
+  - card list, disputes (its panel becomes an `app-sheet`), BINs, interchange rates;
+  - placements, interbank.
+  - The grid also fixes the placements action column, which runs past the card at 1440 px.
+- **Styled `.data-table` kept:**
+  - trial balance and liquidity, which have grouped subtotals;
+  - provisioning bands, GL closures, card products, fraud rules, API keys, webhooks, schemes, reports, CoB jobs, mailing jobs, reserves, snapshots.
+
+## Decisions (my recommendation first)
+
+**3c-D1. Order: contracts before looks.**
+- **a (recommended):** each area starts with a contract PR (backend / card-service fixes with integration tests that fail on unchanged code, and web body fixes with request tests). Its restyle follows.
+  - Why: a restyle PR is reviewed on screenshots, and a save that is a 400, or that quietly switches a BIN off, looks fine in a screenshot.
+  - The dangerous defects here are silent ones: an inactive BIN stops card routing, a deactivated rate stops fee income, zero limits block a customer's card, and an inactive provisioning criteria breaks the nightly ECL run.
+  - Each deserves its own reviewed diff.
+- b: fix each contract inside its restyle PR (fewer PRs, mixed reviews).
+
+**3c-D2. Webhook secret leak: its own PR, first.**
+- **a (recommended):** `@JsonIgnore` on `Webhook.secret`, with an integration test that lists webhooks and finds no secret.
+  - The screen shows the secret returned once at registration, with Copy; the typed secret field goes away.
+  - Runbook note: a partner who suspects exposure rotates by deregistering and registering again.
+  - Why: this is a cross-tenant secret exposure (OWASP API3:2023, excessive data exposure). It shouldn't wait four weeks behind a restyle, and the fix is about 30 lines.
+- b: fold it into the cards contract PR (3c-4a).
+
+**3c-D3. GL account create / edit / enable / disable.**
+- **a (recommended): add the endpoints** (Mifos/Fineract parity): `POST /glaccounts`, `PUT /glaccounts/{id}`, `POST /glaccounts/{id}/enable|disable`, and `GET /glaccounts?includeDisabled=true`. ADMIN only, audited.
+  - Rules:
+    - the GL code is unique;
+    - the type can't change once the account has journal lines;
+    - a header account takes no postings;
+    - Disable is refused while the account has a balance or is mapped by a financial activity or a product GL link (`409 GL_ACCOUNT_IN_USE`).
+  - Why: changing the type of an account with postings reclassifies amounts already reported. IAS 1 §29–30 presents classes separately, and IAS 8 §41–49 makes a misclassification a prior-period error, not an edit.
+  - An account with a balance that disappears from selection still sits in the trial balance.
+- b: make the screen read-only and keep the chart of accounts in migrations. That needs no backend change, but every new GL account needs a deploy.
+
+**3c-D4. Card detail is skin only.**
+- **a (recommended):** treat card detail like the 3b money screens.
+  - Colours, typography and the rule-6 rows change; markup does not.
+  - Every card write is pinned **exact on commit A and after the skin**.
+  - The Limits fix is a contract fix in 3c-4a with its own test.
+- b: convert it fully. That changes markup on a money flow during the programme, which phase 3 D1a rules out.
+
+**3c-D5. Issue Card (web only).**
+- **a (recommended):** send `POST /card-api/v1/cards {productId, customerId, linkedEntityId, virtual, currencyCode}`.
+  - Customer: `app-combobox` with `serverSearch`, as in 3a-4b.
+  - Product: active card products.
+  - Linked account: the customer's ACTIVE savings / current accounts.
+  - `currencyCode`: the linked account's currency, read-only (a debit card is in its account's currency; C.4 refuses a missing one).
+  - The backend's refusal is shown as sent.
+- b: add PAN / expiry generation to the staff endpoint. Two endpoints would then do one job.
+
+**3c-D6. Disputes `raisedBy` / `resolvedBy`.**
+- **a (recommended):**
+  - Raise takes the customer from the card.
+  - card-service records the resolver from the JWT and ignores the body.
+  - Chargeback picks a reason code (`GET /cards/disputes/reason-codes?scheme=`); Representment has a required reason field.
+  - Why: the maker-checker lesson (M.1). An identity the user types is not an identity.
+- b: keep typed UUIDs, made into pickers.
+
+**3c-D7. Treasury creates and commands.**
+- **a (recommended):** convert fully (rule 3; nothing posts today). Pin create, update and every command **exact**, so the future treasury-posting PR starts with before-evidence.
+- b: freeze them as money screens now.
+
+**Not in 3c (written down):** the interchange Scheme Fees editor (a new feature), API key `tier` (no backend support).
+
+## PR split (rule 8: about 2–6 screens, ≤ ~1,500 changed lines without PNGs)
+
+| PR | Content | Effort |
+|---|---|---|
+| **3c-0** | Webhook secret (D2): card-service `@JsonIgnore` + integration test; the screen shows the one-time secret | ≈ 0.5 day |
+| **3c-1a** | Accounting contracts (backend):<br>• GL account endpoints (D3);<br>• provisioning: DTO, `Page` read right, `active` kept when omitted (`Boolean`, null = unchanged);<br>• GL closures DTO (`officeName`, `closedBy`);<br>• financial activity `glAccountCode` / `glAccountName`.<br>Integration tests for each; web services follow | ≈ 3 days |
+| **3c-1b** | Accounting restyle (5): GL accounts + financial activity on the grid, Material dialogs, GL pickers as `app-combobox`, `app-date-input`; trial balance keeps its grouped table | ≈ 3 days |
+| **3c-2** | Treasury restyle (3): placements / interbank on the grid, liquidity tables kept, 9 modals → `app-dialog`, every write exact (D7) | ≈ 3 days |
+| **3c-3** | Reports (3): mailing `active` fix; list / CoB / mailing restyled; parameter forms on Material fields | ≈ 2–3 days |
+| **3c-4a** | Card contracts (card-service + web):<br>• BIN and interchange `active` kept when omitted (true on create);<br>• `UNIONPAY` accepted;<br>• products `features` defaults to `{}`;<br>• limits field + loaded first (`GET /api/v1/cards/{id}/limits`);<br>• disputes (D6);<br>• API key `rawKey`;<br>• terminal original STAN / RRN + hex fields.<br>Integration tests for each | ≈ 3 days |
+| **3c-4b** | Cards restyle 1: list (Issue Card D5, grid), detail (**skin only**, D4), products, API keys, webhooks | ≈ 3–4 days |
+| **3c-4c** | Cards restyle 2: fraud rules, disputes (grid + sheet), terminal, BINs, schemes, interchange | ≈ 3–4 days |
+
+**≈ 21–23 working days (4–5 weeks)**, matching the roadmap. 3c-0 merges on its own. Within an area the PRs go in order; treasury needs no contract PR, so it can run while 3c-1a is in review.
+
+## How each PR is built
+
+**Contract PRs (3c-0, 3c-1a, 3c-4a):**
+- First, an integration test that fails on unchanged code: Testcontainers for the backend, `AbstractCardIntegrationTest` for card-service.
+- Then the fix:
+  - a primitive `boolean active` becomes `Boolean`, where missing means "unchanged" (create: `true`) — the `instalmentReminderDays` rule from N;
+  - response DTOs replace entities (the cont. 32 / 3a-4a rule);
+  - web body fixes, each with an `expectRequest` test.
+- Docs gate: api-reference, Postman, OpenAPI snapshots, cba-log, CLAUDE.md module rows.
+
+**Restyle PRs (3c-1b, 3c-2, 3c-3, 3c-4b, 3c-4c): commit A → B1 → B2, as in 3b.**
+- **Commit A (unchanged code):**
+  - routes and fixtures for the 14 screens not yet in the suite (card-service fixtures under `e2e/fixtures/api/card/`);
+  - v1 + v2 baselines (amd64 Docker);
+  - known-list entries for the new routes only;
+  - a request test per write (`exact` for card detail and treasury);
+  - whole suite green.
+- **B1:** `colour-to-token.mjs --write`, then `--check --base origin/main`.
+- **B2:**
+  - rule 3 conversions: grid with `col.*`; `app-dialog` / `app-sheet`; Material fields with `provideFormFieldDefaults()`; `app-date-input`; `app-combobox` for GL accounts and customers;
+  - chips → `app-status-badge`; rule-6 rows; hand-picked colours to role tokens;
+  - amounts through `money` / `col.money`;
+  - ratchet `--update`; grid routes move to `loadComponent`.
+- **Reuse:**
+  - `web/src/app/shared/ui` (data-grid, overlay, form-field, combobox, status-badge, money);
+  - `e2e/visual/request.ts` `expectRequest`, `e2e/visual/screen.ts` `openScreen` / `settleAnimations`;
+  - `toIsoDate`;
+  - `web/scripts/colour-to-token.mjs`, `colour-ratchet.mjs`;
+  - `BankCurrencyService.fillIfEmpty`.
+
+## Verification (every PR)
+
+- **Contract PRs:**
+  - the new integration tests fail before the fix and pass after;
+  - `./mvnw clean verify -Pfull-integration` green (Docker);
+  - OpenAPI snapshot regenerated and diffed.
+- **Restyle PRs:**
+  - request tests green on A and after B2 (card detail and treasury: the same exact test, no edit in between);
+  - the visual suite green in Docker, every PNG diff reviewed, then green **3× in CI on the head SHA**;
+  - v2 known list for every 3c route at 0, and the `label` / `select-name` findings gone from both lists (terminal 4 + 2, card list 2, disputes 1, reports list 1);
+  - ratchet at 0 for the screens' files;
+  - `ng test`, `npm run build` (initial < 500 kB), `check:change-detection`, `tokens:check`, lint unchanged (7 errors), `test:scripts`.
+- At 1440 px, no placements or interbank column runs past its card.
+- All 8 required checks green; merge only on "merge N". Docs gate per PR (cba-log from cont. 165).
+
+## 3c-0 as built (cont. 165)
+
+- **The secret:** `@JsonIgnore` on `Webhook.secret`. It is still stored, because it signs every delivery, and is still returned once by `POST /card-api/v1/webhooks` as `{webhook, secret}`.
+- **Deliveries:** `GET …/webhooks/{id}/deliveries` nested the whole webhook, secret included. Each delivery now carries `webhookId` instead (`WebhookDeliveryLog.webhook` is `@JsonIgnore`).
+  - The derived query became `findByWebhook_IdOrderByCreatedAtDesc`: once a `getWebhookId()` getter exists, Spring Data reads `findByWebhookId…` as a property of that name and the context fails to start.
+- **Found while building, fixed here:** the webhook endpoints were global. Any API key listed every key's webhooks and could **delete another key's**.
+  - `created_by` already holds the registering key's id. An API key now lists, deletes and reads deliveries of its own webhooks only; another key's webhook is `404 WEBHOOK_NOT_FOUND`, like a missing one. Staff (ADMIN) see all.
+- **Found, not fixed (backlog item 26):** card-service has **no tenant model**.
+  - Any API key reads every card and every authorization, and `WebhookService.publishEvent` sends every event to every webhook.
+  - So this PR protects one integration's webhooks from another, not one tenant's card data from another's. Isolating card data per client is a design task of its own.
+- **Web:** the webhooks screen no longer asks for a secret (card-service never read it). After Register the dialog shows the one-time secret with Copy, and a refusal shows card-service's message. Full restyle in 3c-4b.
+- **Tests:**
+  - NEW `WebhookSecretExposureIntegrationTest` (2), failing on unchanged code at both points (secret inside the webhook; another key sees the webhook); card-service `-Pfull-integration` **437/437**; OpenAPI snapshot: `Webhook` loses `secret`, a delivery `webhook` → `webhookId`.
+  - NEW `e2e/visual/cards-webhooks.spec.ts` (register body exact, secret shown, refusal); unit tests +2.

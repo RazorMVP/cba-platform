@@ -153,6 +153,11 @@ Legend for **State**:
   that code with real customers, decide with the DPO (NDPA 2023 s.24, data minimisation; s.34 erasure) whether those
   rows are erased — a legal decision, not a migration, since the log is otherwise never edited — and **rotate every
   hook secret** created there. Dev and demo databases only hold synthetic data.
+- **Card webhook secrets** (wave 3c PR 0, cont. 165): until then `GET /card-api/v1/webhooks` returned every webhook's
+  HMAC signing secret to any API key (and let any key delete any webhook). Since 3c-0 the secret is in the registration
+  answer only, and a key sees its own webhooks. **Before go-live, and in any environment that ran the older code with
+  more than one API key holder: deregister and register every card webhook again** — that issues a new secret — and give
+  the new secret to the receiving system. Old secrets keep verifying until their webhook is deregistered.
 - **Decision reasons** (cont. 102): the reasons staff type for decisions (loan reject / write-off / interest waiver /
   foreclosure, an external payment's outcome, partner suspension, consent revocation, account holds) are kept in
   `decision_reasons`, not in `audit_log`; the audit entry records `reasonId`. A data subject request or a DPO instruction

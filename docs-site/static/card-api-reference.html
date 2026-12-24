@@ -283,8 +283,10 @@ It works alongside the <strong>fep-service</strong> (ISO 8583 TCP server on port
   <tr><td><span class="badge badge-post">POST</span></td><td><code>/card-api/v1/cards/{id}/pin/change</code></td><td>API_KEY/ADMIN/TELLER</td><td>PIN change via HSM</td></tr>
   <tr><td><span class="badge badge-get">GET</span></td><td><code>/card-api/v1/cards/{id}/analytics/by-category</code></td><td>API_KEY/ADMIN</td><td>Spend by MCC category</td></tr>
   <tr><td><span class="badge badge-get">GET</span></td><td><code>/card-api/v1/analytics/summary</code></td><td>API_KEY/ADMIN</td><td>Monthly spend summary</td></tr>
-  <tr><td><span class="badge badge-post">POST</span></td><td><code>/card-api/v1/webhooks</code></td><td>API_KEY/ADMIN</td><td>Register webhook</td></tr>
-  <tr><td><span class="badge badge-get">GET</span></td><td><code>/card-api/v1/webhooks/{id}/deliveries</code></td><td>API_KEY/ADMIN</td><td>Webhook delivery log</td></tr>
+  <tr><td><span class="badge badge-post">POST</span></td><td><code>/card-api/v1/webhooks</code></td><td>API_KEY/ADMIN</td><td>Register webhook — the signing secret is in this answer only</td></tr>
+  <tr><td><span class="badge badge-get">GET</span></td><td><code>/card-api/v1/webhooks</code></td><td>API_KEY/ADMIN</td><td>Active webhooks: an API key sees the ones it registered, ADMIN all; no secret</td></tr>
+  <tr><td><span class="badge badge-delete">DELETE</span></td><td><code>/card-api/v1/webhooks/{id}</code></td><td>API_KEY/ADMIN</td><td>Deregister (an API key: its own; else 404)</td></tr>
+  <tr><td><span class="badge badge-get">GET</span></td><td><code>/card-api/v1/webhooks/{id}/deliveries</code></td><td>API_KEY/ADMIN</td><td>Webhook delivery log (each with <code>webhookId</code>; an API key: its own webhooks)</td></tr>
   <!-- 3DS -->
   <tr><td><span class="badge badge-post">POST</span></td><td><code>/3ds/acs/areq</code></td><td>None</td><td>Receive AReq from Directory Server</td></tr>
   <tr><td><span class="badge badge-get">GET</span></td><td><code>/3ds/acs/challenge/{acsTransId}</code></td><td>None</td><td>Cardholder OTP challenge page</td></tr>
@@ -1119,13 +1121,15 @@ X-CBA-Delivery: {uuid}</code></pre>
 {
   "name": "Partner Events",
   "callbackUrl": "https://partner.example.com/card-events",
-  "events": ["AUTHORIZATION.APPROVED", "CARD.BLOCKED"],
-  "secret": "my-webhook-secret"   // used for HMAC-SHA256 signing
+  "events": ["AUTHORIZATION.APPROVED", "CARD.BLOCKED"]
 }
 
-// Response (201) — secret shown once
-{ "data": { "id": "...", "name": "Partner Events",
-  "callbackUrl": "https://...", "active": true } }</code></pre>
+// Response (201) — card-service creates the signing secret and returns it here, once.
+// Store it: no other response carries it. Verify X-CBA-Signature = sha256=HMAC-SHA256(body, secret).
+{ "data": {
+    "webhook": { "id": "...", "name": "Partner Events",
+      "callbackUrl": "https://...", "events": ["AUTHORIZATION.APPROVED", "CARD.BLOCKED"], "active": true },
+    "secret": "Qm9...(43 characters, base64url)" } }</code></pre>
   </div>
 </details>
 </section>

@@ -32601,7 +32601,7 @@
                         "webhooks"
                       ]
                     },
-                    "description": "List all active webhooks. Secret never returned after creation. API_KEY or ADMIN required."
+                    "description": "List active webhooks. An API key sees only the webhooks it registered; ADMIN sees all. The signing secret is never returned after registration (until wave 3c PR 0 this list returned it). API_KEY or ADMIN required."
                   },
                   "response": [
                     {
@@ -32640,7 +32640,7 @@
                         }
                       ]
                     },
-                    "description": "Deregister a webhook. No further events will be delivered to this endpoint. API_KEY or ADMIN required."
+                    "description": "Deregister a webhook. No further events will be delivered to this endpoint. An API key can deregister only a webhook it registered \u2014 another key's is 404 WEBHOOK_NOT_FOUND, like a missing one. API_KEY or ADMIN required."
                   },
                   "response": [
                     {
@@ -32680,14 +32680,14 @@
                         }
                       ]
                     },
-                    "description": "Last 100 delivery attempts: attempt count, HTTP status, DELIVERED or FAILED outcome, retry schedule. Delivery: @Async immediate + exponential backoff at 15s, 60s, 5m, 30m, 2h (max 5 attempts total). API_KEY or ADMIN required."
+                    "description": "Last 100 delivery attempts: attempt count, HTTP status, DELIVERED or FAILED outcome, retry schedule. Delivery: @Async immediate + exponential backoff at 15s, 60s, 5m, 30m, 2h (max 5 attempts total). Each delivery carries webhookId (it used to nest the whole webhook, signing secret included). An API key reads only its own webhooks' deliveries (else 404 WEBHOOK_NOT_FOUND). API_KEY or ADMIN required."
                   },
                   "response": [
                     {
                       "name": "200 OK",
                       "status": "OK",
                       "code": 200,
-                      "body": "{\n  \"data\": [\n    {\n      \"id\": \"delivery-uuid\",\n      \"eventType\": \"AUTHORIZATION.APPROVED\",\n      \"deliveryUuid\": \"idempotency-uuid\",\n      \"httpStatus\": 200,\n      \"status\": \"DELIVERED\",\n      \"attemptCount\": 1,\n      \"lastAttemptAt\": \"2026-04-11T10:15:31Z\",\n      \"nextRetryAt\": null\n    },\n    {\n      \"id\": \"delivery-uuid-2\",\n      \"eventType\": \"CARD.BLOCKED\",\n      \"httpStatus\": 500,\n      \"status\": \"FAILED\",\n      \"attemptCount\": 5,\n      \"lastAttemptAt\": \"2026-04-11T12:00:00Z\",\n      \"nextRetryAt\": null\n    }\n  ],\n  \"meta\": {},\n  \"errors\": []\n}"
+                      "body": "{\n  \"data\": [\n    {\n      \"id\": \"delivery-uuid\",\n      \"webhookId\": \"webhook-uuid\",\n      \"eventType\": \"AUTHORIZATION.APPROVED\",\n      \"deliveryUuid\": \"idempotency-uuid\",\n      \"httpStatus\": 200,\n      \"status\": \"DELIVERED\",\n      \"attemptCount\": 1,\n      \"lastAttemptAt\": \"2026-04-11T10:15:31Z\",\n      \"nextRetryAt\": null\n    },\n    {\n      \"id\": \"delivery-uuid-2\",\n      \"webhookId\": \"webhook-uuid\",\n      \"eventType\": \"CARD.BLOCKED\",\n      \"httpStatus\": 500,\n      \"status\": \"FAILED\",\n      \"attemptCount\": 5,\n      \"lastAttemptAt\": \"2026-04-11T12:00:00Z\",\n      \"nextRetryAt\": null\n    }\n  ],\n  \"meta\": {},\n  \"errors\": []\n}"
                     }
                   ]
                 }

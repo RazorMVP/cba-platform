@@ -65,7 +65,7 @@ public class LiquidityService {
                 currency);
 
         BigDecimal deployed = queryDecimal(
-                "SELECT COALESCE(SUM(principal_amount), 0) FROM treasury_placements WHERE status = 'ACTIVE' AND currency_code = ?",
+                "SELECT COALESCE(SUM(principal), 0) FROM treasury_placements WHERE status = 'ACTIVE' AND currency_code = ?",
                 currency);
 
         BigDecimal lending = queryDecimal(
@@ -79,7 +79,8 @@ public class LiquidityService {
         // Net = cash on hand + borrowing inflows − lending outflows − deployed capital
         BigDecimal net = cashOnHand.add(borrowing).subtract(lending).subtract(deployed);
 
-        Optional<LiquidityReserveRequirement> req = reserveRepo.findByCurrencyCode(currency);
+        // Only the rule in force: a deleted rule no longer sets the requirement or the alert.
+        Optional<LiquidityReserveRequirement> req = reserveRepo.findByCurrencyCodeAndActiveTrue(currency);
         BigDecimal requirement = req.map(LiquidityReserveRequirement::getMinimumBalance).orElse(BigDecimal.ZERO);
         BigDecimal surplus = net.subtract(requirement);
 
@@ -109,7 +110,7 @@ public class LiquidityService {
         // Maturing placements (principal + expected return = inflow)
         List<Map<String, Object>> maturingPlacements = jdbc.queryForList(
                 "SELECT reference, maturity_date, " +
-                "COALESCE(expected_return, 0) + principal_amount AS amount " +
+                "COALESCE(expected_return, 0) + principal AS amount " +
                 "FROM treasury_placements " +
                 "WHERE status = 'ACTIVE' AND currency_code = ? " +
                 "AND maturity_date BETWEEN ? AND ? " +
@@ -164,15 +165,27 @@ public class LiquidityService {
                     "OUTFLOW"));
         }
 
-        // Loan repayments due (inflows to the bank)
+        // Loan repayments due (inflows to the bank): what is still unpaid of each instalment not settled
+        // (LoanRepaymentSchedule.unpaid(): principal, interest net of waivers, fees), and only loans in this
+        // currency — a loan's currency is its product's. Amounts in different currencies are never added.
         List<Map<String, Object>> loanRepayments = jdbc.queryForList(
-                "SELECT lrs.due_date, SUM(lrs.total_due) AS amount " +
+                "SELECT lrs.due_date, SUM(" +
+                "  GREATEST(lrs.principal_due - lrs.principal_paid, 0)" +
+                " + GREATEST(lrs.interest_due - lrs.interest_paid - lrs.interest_waived, 0)" +
+                " + GREATEST(lrs.fees_due - lrs.fees_paid, 0)) AS amount " +
                 "FROM loan_repayment_schedule lrs " +
                 "JOIN loans l ON l.id = lrs.loan_id " +
-                "WHERE lrs.status = 'PENDING' AND l.status IN ('ACTIVE','DISBURSED') " +
+                "JOIN loan_products lp ON lp.id = l.product_id " +
+                "WHERE lrs.status NOT IN ('PAID','WAIVED') " +
+                "AND l.status IN ('ACTIVE','DISBURSED','IN_ARREARS') " +
+                "AND lp.currency_code = ? " +
                 "AND lrs.due_date BETWEEN ? AND ? " +
-                "GROUP BY lrs.due_date ORDER BY lrs.due_date",
-                today, horizon);
+                "GROUP BY lrs.due_date " +
+                "HAVING SUM(GREATEST(lrs.principal_due - lrs.principal_paid, 0)" +
+                " + GREATEST(lrs.interest_due - lrs.interest_paid - lrs.interest_waived, 0)" +
+                " + GREATEST(lrs.fees_due - lrs.fees_paid, 0)) > 0 " +
+                "ORDER BY lrs.due_date",
+                currency, today, horizon);
 
         for (var row : loanRepayments) {
             entries.add(new CashFlowEntryDto(
@@ -191,32 +204,43 @@ public class LiquidityService {
     // ── Reserve Requirements CRUD ───────────────────────────────────────────────
 
     @Transactional(readOnly = true)
+    /** The rules in force. A deleted rule keeps its row (inactive) but is no longer listed or counted. */
     public List<LiquidityReserveRequirement> listReserves() {
-        return reserveRepo.findAll();
+        return reserveRepo.findByActiveTrue();
     }
 
     @Transactional
     public LiquidityReserveRequirement createReserve(LiquidityReserveRequest req) {
-        if (reserveRepo.findByCurrencyCode(req.currencyCode().toUpperCase(Locale.ROOT)).isPresent()) {
+        String currency = req.currencyCode().toUpperCase(Locale.ROOT);
+        LiquidityReserveRequirement r = reserveRepo.findByCurrencyCode(currency).orElse(null);
+        if (r != null && r.isActive()) {
             throw CbaException.conflict("RESERVE_EXISTS",
-                    "Reserve requirement for " + req.currencyCode() + " already exists");
+                    "Reserve requirement for " + currency + " already exists");
         }
-        LiquidityReserveRequirement r = new LiquidityReserveRequirement();
+        // currency_code is unique: a rule given again after a delete reuses the deleted row.
+        if (r == null) r = new LiquidityReserveRequirement();
+        r.setActive(true);
         applyReserveRequest(r, req);
         return reserveRepo.save(r);
     }
 
     @Transactional
     public LiquidityReserveRequirement updateReserve(UUID id, LiquidityReserveRequest req) {
-        LiquidityReserveRequirement r = reserveRepo.findById(id)
+        LiquidityReserveRequirement r = reserveRepo.findByIdAndActiveTrue(id)
                 .orElseThrow(() -> CbaException.notFound("LiquidityReserveRequirement", id));
+        // A rule's currency is fixed. Moving it would leave its old currency with no rule — a delete, which is
+        // ADMIN only, while an update is open to tellers too.
+        if (!req.currencyCode().toUpperCase(Locale.ROOT).equals(r.getCurrencyCode())) {
+            throw CbaException.badRequest("RESERVE_CURRENCY_FIXED",
+                    "A reserve requirement's currency can't be changed: delete it and add one for the other currency");
+        }
         applyReserveRequest(r, req);
         return reserveRepo.save(r);
     }
 
     @Transactional
     public void deleteReserve(UUID id) {
-        LiquidityReserveRequirement r = reserveRepo.findById(id)
+        LiquidityReserveRequirement r = reserveRepo.findByIdAndActiveTrue(id)
                 .orElseThrow(() -> CbaException.notFound("LiquidityReserveRequirement", id));
         r.setActive(false);
         reserveRepo.save(r);

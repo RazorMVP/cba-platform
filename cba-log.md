@@ -57,6 +57,39 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 168) — 2026-12-24
+**Wave 3c PR 2a — the liquidity screen's contract: position, cash flow forecast and snapshots work for the first time; a deleted reserve requirement stops counting.** User: "go 3c-2". Found while reading the treasury screens before their restyle (3c-2b); plan `docs/plans/2026-12-24-restyle-wave-3c-gl-cards-reports-treasury.md`, rule 3c-D1a (contracts before looks, their own PR).
+
+#### What was broken (all proven by `LiquidityContractsIT` on unchanged code, 6/6 failing)
+- **Position, forecast and snapshots never worked.** `LiquidityService` summed `treasury_placements.principal_amount`; the column is `principal` (V37). Every `GET /api/v1/treasury/liquidity/positions`, `/positions/{currency}` and `/cashflow` answered **500**, and so did the nightly 23:50 snapshot and `POST /snapshots/take` — the snapshot history was always empty. `LiquidityServiceTest` mocks `JdbcTemplate`, so the SQL had never run in a test.
+- **The forecast's loan repayments** added every loan's dues into the currency asked for (no currency filter — C.2: amounts in different currencies are never added), counted only `PENDING` instalments (partly paid ones missed) and their whole `total_due` (paid parts counted).
+- **A deleted reserve requirement stayed in force.** Delete set `active = false` and nothing read it: the list still showed it, the position still measured the currency against it (BREACH / WARN), and the currency could never be given a rule again (`409 RESERVE_EXISTS`).
+
+#### What changed
+- `LiquidityService`: `principal` in the position and the forecast; loan repayments = `LoanRepaymentSchedule.unpaid()` in SQL (principal, interest net of waivers, fees) of instalments not `PAID` / `WAIVED`, loans `ACTIVE` / `DISBURSED` / `IN_ARREARS`, `JOIN loan_products` on the currency asked for; reserves: list `findByActiveTrue`, position `findByCurrencyCodeAndActiveTrue`, create reuses the deleted row of the currency (`currency_code` is unique), update / delete `findByIdAndActiveTrue` (a deleted rule → 404); a rule's currency is fixed on update (`400 RESERVE_CURRENCY_FIXED`) — **found by the commit security review:** moving a rule leaves its old currency with no rule, which is a delete (ADMIN only) done through PUT (ADMIN and TELLER); the first version allowed the move.
+- `LiquidityReserveRequirementRepository`: `findByCurrencyCodeAndActiveTrue`, `findByIdAndActiveTrue`.
+- **Docs:** api-reference's position fields (`currencyCode`, `totalDeposits`, `requiredReserve`, …) and Postman's position / forecast / snapshot examples were shapes the backend never sent — now the DTOs (`currency`, `cashOnHand`, `reserveRequirement`, `surplusDeficit`; forecast `type` / `reference` / `direction`), with the alert rule as coded and the reserve delete / re-create / 404 / 409 rules; examples added for create 409, update 400 / 404 and delete 404.
+
+#### Found, not fixed (raised with the user)
+- "Cash on hand" is the sum of ACTIVE **customer account balances** — deposits the bank owes, not cash it holds — and the net position adds borrowing to it. `minimumRatioPercent` is stored and never used. A liquidity measure a regulator would recognise (liquid assets from the GL against deposits) is a feature decision, not a contract fix.
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `backend/src/main/java/com/cba/treasury/LiquidityService.java` | column fix; forecast loans unpaid, in their currency; reserves in force only |
+| `backend/src/main/java/com/cba/treasury/LiquidityReserveRequirementRepository.java` | two finders |
+| `backend/src/test/java/com/cba/integration/LiquidityContractsIT.java` | NEW — 6 tests over HTTP + PostgreSQL |
+| `backend/src/test/java/com/cba/treasury/LiquidityServiceTest.java` | mocks follow the new finders and the loan query's currency |
+| `docs/api-reference.html`, `docs/cba-postman-collection-v2.json` (+ copies) | real response fields; reserve rules; examples |
+| `docs/plans/…wave-3c….md`, `README.md` | 3c-1b merged; 3c-2a / 3c-2b split; 3c-2a as built |
+| `CLAUDE.md` | backend Last-commit row; PRD Module 6 liquidity row |
+
+Endpoint paths and request bodies unchanged (gate grep: no mapping or parameter change); behaviour and documented responses changed — api-reference and Postman updated; OpenAPI snapshot unchanged (no annotation change).
+
+#### Build Verification
+- `LiquidityContractsIT` 6/6 failing on unchanged code (500 ×4, `RESERVE_EXISTS`, 200 instead of 404), 6/6 after; `LiquidityServiceTest` 15/15.
+- `./mvnw clean verify -Pfull-integration` **1460/1460**, coverage check met.
+
 ### Session 125 (cont. 167) — 2026-12-24
 **Restyle 3c-1b — the five accounting screens restyled, every write pinned byte for byte; financial activity names all 38 activities; GL closures says what a closure really locks.** User: "go 3c-1b". Plan `docs/plans/2026-12-24-restyle-wave-3c-gl-cards-reports-treasury.md` (second accounting PR, after the 3c-1a contracts).
 

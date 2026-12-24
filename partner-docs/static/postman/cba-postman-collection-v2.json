@@ -27152,9 +27152,39 @@
               "response": [
                 {
                   "name": "200 OK",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{accessToken}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/treasury/liquidity/positions",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "treasury",
+                        "liquidity",
+                        "positions"
+                      ]
+                    },
+                    "description": "Live liquidity position for all currencies. Computed in real-time from account balances, active placements, and interbank positions. Each position includes alert level: OK | WARN | BREACH."
+                  },
                   "status": "OK",
                   "code": 200,
-                  "body": "{\n  \"data\": [\n    {\n      \"currencyCode\": \"USD\",\n      \"totalDeposits\": 5000000.00,\n      \"totalLoansOutstanding\": 3200000.00,\n      \"activePlacements\": 1000000.00,\n      \"interbankLending\": 500000.00,\n      \"interbankBorrowing\": 200000.00,\n      \"netLiquidityPosition\": 500000.00,\n      \"requiredReserve\": 250000.00,\n      \"reserveRatio\": 10.00,\n      \"alertLevel\": \"OK\",\n      \"asOf\": \"2026-04-18T14:32:00Z\"\n    },\n    {\n      \"currencyCode\": \"GHS\",\n      \"totalDeposits\": 8000000.00,\n      \"totalLoansOutstanding\": 6500000.00,\n      \"activePlacements\": 0.00,\n      \"interbankLending\": 0.00,\n      \"interbankBorrowing\": 1000000.00,\n      \"netLiquidityPosition\": 500000.00,\n      \"requiredReserve\": 800000.00,\n      \"alertLevel\": \"BREACH\",\n      \"asOf\": \"2026-04-18T14:32:00Z\"\n    }\n  ],\n  \"meta\": {},\n  \"errors\": []\n}"
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"data\": [\n    {\n      \"currency\": \"USD\",\n      \"cashOnHand\": 5000000.0,\n      \"placementsDeployed\": 1000000.0,\n      \"interbankLending\": 500000.0,\n      \"interbankBorrowing\": 200000.0,\n      \"netLiquidityPosition\": 3700000.0,\n      \"reserveRequirement\": 50000.0,\n      \"surplusDeficit\": 3650000.0,\n      \"alertLevel\": \"OK\",\n      \"asOfDate\": \"2026-12-24\"\n    },\n    {\n      \"currency\": \"KES\",\n      \"cashOnHand\": 4000000.0,\n      \"placementsDeployed\": 0.0,\n      \"interbankLending\": 0.0,\n      \"interbankBorrowing\": 0.0,\n      \"netLiquidityPosition\": 4000000.0,\n      \"reserveRequirement\": 5000000.0,\n      \"surplusDeficit\": -1000000.0,\n      \"alertLevel\": \"BREACH\",\n      \"asOfDate\": \"2026-12-24\"\n    }\n  ],\n  \"meta\": {},\n  \"errors\": []\n}"
                 }
               ]
             },
@@ -27190,7 +27220,51 @@
                 },
                 "description": "Live liquidity position for a single currency. Alert levels: OK (above alert threshold), WARN (below alert threshold), BREACH (below required reserve)."
               },
-              "response": []
+              "response": [
+                {
+                  "name": "200 OK",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{accessToken}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/treasury/liquidity/positions/:currency",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "treasury",
+                        "liquidity",
+                        "positions",
+                        ":currency"
+                      ],
+                      "variable": [
+                        {
+                          "key": "currency",
+                          "value": "USD"
+                        }
+                      ]
+                    },
+                    "description": "Live liquidity position for a single currency. Alert levels: OK (above alert threshold), WARN (below alert threshold), BREACH (below required reserve)."
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"data\": {\n    \"currency\": \"USD\",\n    \"cashOnHand\": 5000000.0,\n    \"placementsDeployed\": 1000000.0,\n    \"interbankLending\": 500000.0,\n    \"interbankBorrowing\": 200000.0,\n    \"netLiquidityPosition\": 3700000.0,\n    \"reserveRequirement\": 50000.0,\n    \"surplusDeficit\": 3650000.0,\n    \"alertLevel\": \"OK\",\n    \"asOfDate\": \"2026-12-24\"\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
+                }
+              ]
             },
             {
               "name": "Get Cash Flow Forecast",
@@ -27227,14 +27301,56 @@
                     }
                   ]
                 },
-                "description": "Cash flow forecast showing expected inflows and outflows by day. Inflows: maturing placements, interbank lending repayments, loan schedule payments. Outflows: maturing borrowings, placement maturities, interbank borrowing settlements."
+                "description": "Cash flow forecast from today to today + days (default 30), oldest first, in the currency asked for. Inflows: maturing ACTIVE placements (principal + expected return), ACTIVE interbank lending repaid at maturity, and loan repayments - one entry per due date, the unpaid part of the instalments due that day that aren't settled (principal, interest net of waivers, fees), loans in this currency only. Outflows: ACTIVE interbank borrowing repaid at maturity. Until wave 3c PR 2a this answered 500."
               },
               "response": [
                 {
                   "name": "200 OK",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{accessToken}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/treasury/liquidity/cashflow?currency=USD&days=30",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "treasury",
+                        "liquidity",
+                        "cashflow"
+                      ],
+                      "query": [
+                        {
+                          "key": "currency",
+                          "value": "USD",
+                          "description": "ISO 4217 currency code"
+                        },
+                        {
+                          "key": "days",
+                          "value": "30",
+                          "description": "Forecast horizon: 30, 60, or 90 days (default 30)"
+                        }
+                      ]
+                    },
+                    "description": "Cash flow forecast from today to today + days (default 30), oldest first, in the currency asked for. Inflows: maturing ACTIVE placements (principal + expected return), ACTIVE interbank lending repaid at maturity, and loan repayments - one entry per due date, the unpaid part of the instalments due that day that aren't settled (principal, interest net of waivers, fees), loans in this currency only. Outflows: ACTIVE interbank borrowing repaid at maturity. Until wave 3c PR 2a this answered 500."
+                  },
                   "status": "OK",
                   "code": 200,
-                  "body": "{\n  \"data\": [\n    {\n      \"date\": \"2026-04-25\",\n      \"description\": \"Placement maturity: PL-2026-001\",\n      \"type\": \"INFLOW\",\n      \"amount\": 1014375.00,\n      \"currencyCode\": \"USD\"\n    },\n    {\n      \"date\": \"2026-05-01\",\n      \"description\": \"Loan repayment due: LN-001234\",\n      \"type\": \"INFLOW\",\n      \"amount\": 12500.00,\n      \"currencyCode\": \"USD\"\n    },\n    {\n      \"date\": \"2026-05-10\",\n      \"description\": \"Interbank borrowing maturity: IB-2026-002\",\n      \"type\": \"OUTFLOW\",\n      \"amount\": 1023750.00,\n      \"currencyCode\": \"USD\"\n    }\n  ],\n  \"meta\": {},\n  \"errors\": []\n}"
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"data\": [\n    {\n      \"date\": \"2026-12-29\",\n      \"type\": \"LOAN_REPAYMENT\",\n      \"reference\": \"Scheduled repayments\",\n      \"amount\": 12500.0,\n      \"currency\": \"USD\",\n      \"direction\": \"INFLOW\"\n    },\n    {\n      \"date\": \"2027-01-10\",\n      \"type\": \"INTERBANK_REPAYMENT\",\n      \"reference\": \"IB-2026-002\",\n      \"amount\": 200000.0,\n      \"currency\": \"USD\",\n      \"direction\": \"OUTFLOW\"\n    },\n    {\n      \"date\": \"2027-01-15\",\n      \"type\": \"PLACEMENT_MATURITY\",\n      \"reference\": \"TP-2026-001\",\n      \"amount\": 1026250.0,\n      \"currency\": \"USD\",\n      \"direction\": \"INFLOW\"\n    }\n  ],\n  \"meta\": {},\n  \"errors\": []\n}"
                 }
               ]
             },
@@ -27261,14 +27377,44 @@
                     "reserves"
                   ]
                 },
-                "description": "List all configured reserve requirements. One record per currency (UNIQUE constraint). minimumBalance is the floor amount; minimumRatioPercent is % of total deposits; alertThresholdPercent triggers WARN before BREACH."
+                "description": "The reserve requirement rules in force (a deleted rule is not listed)."
               },
               "response": [
                 {
                   "name": "200 OK",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{accessToken}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/treasury/liquidity/reserves",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "treasury",
+                        "liquidity",
+                        "reserves"
+                      ]
+                    },
+                    "description": "The reserve requirement rules in force (a deleted rule is not listed)."
+                  },
                   "status": "OK",
                   "code": 200,
-                  "body": "{\n  \"data\": [\n    {\n      \"id\": \"reserve-uuid\",\n      \"currencyCode\": \"USD\",\n      \"minimumBalance\": 250000.00,\n      \"minimumRatioPercent\": 10.00,\n      \"alertThresholdPercent\": 15.00,\n      \"regulatoryReference\": \"FRB Reg D \u2014 Reserve Requirements\",\n      \"createdAt\": \"2026-04-01T00:00:00Z\"\n    }\n  ],\n  \"meta\": {},\n  \"errors\": []\n}"
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"data\": [\n    {\n      \"id\": \"3f1c2a9e-7b4d-4c1e-9a2f-5d6e7f8a9b0c\",\n      \"currencyCode\": \"USD\",\n      \"minimumBalance\": 50000.0,\n      \"minimumRatioPercent\": 10.0,\n      \"alertThresholdPercent\": 15.0,\n      \"regulatoryReference\": \"Fed Reserve Reg D\",\n      \"active\": true,\n      \"createdAt\": \"2026-04-01T00:00:00+01:00\",\n      \"updatedAt\": \"2026-04-01T00:00:00+01:00\",\n      \"createdBy\": \"admin\",\n      \"updatedBy\": \"admin\",\n      \"version\": 0\n    }\n  ],\n  \"meta\": {},\n  \"errors\": []\n}"
                 }
               ]
             },
@@ -27303,9 +27449,98 @@
                     "reserves"
                   ]
                 },
-                "description": "Create a reserve requirement for a currency. One per currency (UNIQUE). minimumRatioPercent and alertThresholdPercent are percentages (0\u2013100). ADMIN or TELLER required."
+                "description": "Create the reserve requirement for a currency - one rule in force per currency (409 RESERVE_EXISTS). A currency whose rule was deleted can be given one again. minimumBalance is the position's reserveRequirement; alertThresholdPercent (0-100) is a percentage of it - WARN while the surplus is below it. minimumRatioPercent is stored, not used. ADMIN or TELLER."
               },
-              "response": []
+              "response": [
+                {
+                  "name": "200 OK",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{accessToken}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"currencyCode\": \"GHS\",\n  \"minimumBalance\": 500000.00,\n  \"minimumRatioPercent\": 10.00,\n  \"alertThresholdPercent\": 15.00,\n  \"regulatoryReference\": \"BOG Primary Reserve Requirement \u2014 10%\"\n}"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/treasury/liquidity/reserves",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "treasury",
+                        "liquidity",
+                        "reserves"
+                      ]
+                    },
+                    "description": "Create the reserve requirement for a currency - one rule in force per currency (409 RESERVE_EXISTS). A currency whose rule was deleted can be given one again. minimumBalance is the position's reserveRequirement; alertThresholdPercent (0-100) is a percentage of it - WARN while the surplus is below it. minimumRatioPercent is stored, not used. ADMIN or TELLER."
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"data\": {\n    \"id\": \"3f1c2a9e-7b4d-4c1e-9a2f-5d6e7f8a9b0c\",\n    \"currencyCode\": \"USD\",\n    \"minimumBalance\": 50000.0,\n    \"minimumRatioPercent\": 10.0,\n    \"alertThresholdPercent\": 15.0,\n    \"regulatoryReference\": \"Fed Reserve Reg D\",\n    \"active\": true,\n    \"createdAt\": \"2026-04-01T00:00:00+01:00\",\n    \"updatedAt\": \"2026-04-01T00:00:00+01:00\",\n    \"createdBy\": \"admin\",\n    \"updatedBy\": \"admin\",\n    \"version\": 0\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
+                },
+                {
+                  "name": "409 Rule already in force",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{accessToken}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"currencyCode\": \"GHS\",\n  \"minimumBalance\": 500000.00,\n  \"minimumRatioPercent\": 10.00,\n  \"alertThresholdPercent\": 15.00,\n  \"regulatoryReference\": \"BOG Primary Reserve Requirement \u2014 10%\"\n}"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/treasury/liquidity/reserves",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "treasury",
+                        "liquidity",
+                        "reserves"
+                      ]
+                    },
+                    "description": "Create the reserve requirement for a currency - one rule in force per currency (409 RESERVE_EXISTS). A currency whose rule was deleted can be given one again. minimumBalance is the position's reserveRequirement; alertThresholdPercent (0-100) is a percentage of it - WARN while the surplus is below it. minimumRatioPercent is stored, not used. ADMIN or TELLER."
+                  },
+                  "status": "Conflict",
+                  "code": 409,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": [\n    {\n      \"code\": \"RESERVE_EXISTS\",\n      \"message\": \"Reserve requirement for USD already exists\",\n      \"field\": null\n    }\n  ]\n}"
+                }
+              ]
             },
             {
               "name": "Update Reserve Requirement",
@@ -27344,9 +27579,164 @@
                       "value": "reserve-uuid"
                     }
                   ]
-                }
+                },
+                "description": "Update a rule in force. Its currency is fixed (400 RESERVE_CURRENCY_FIXED - moving a rule would retire its currency's rule, which is the ADMIN-only delete); a deleted rule is 404. ADMIN or TELLER."
               },
-              "response": []
+              "response": [
+                {
+                  "name": "200 OK",
+                  "originalRequest": {
+                    "method": "PUT",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{accessToken}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"currencyCode\": \"GHS\",\n  \"minimumBalance\": 800000.00,\n  \"minimumRatioPercent\": 12.00,\n  \"alertThresholdPercent\": 18.00,\n  \"regulatoryReference\": \"BOG MPC Decision April 2026 \u2014 increased to 12%\"\n}"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/treasury/liquidity/reserves/:id",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "treasury",
+                        "liquidity",
+                        "reserves",
+                        ":id"
+                      ],
+                      "variable": [
+                        {
+                          "key": "id",
+                          "value": "reserve-uuid"
+                        }
+                      ]
+                    },
+                    "description": "Update a rule in force. Moving it to a currency that has a rule in force is 409 RESERVE_EXISTS; a deleted rule is 404. ADMIN or TELLER."
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"data\": {\n    \"id\": \"3f1c2a9e-7b4d-4c1e-9a2f-5d6e7f8a9b0c\",\n    \"currencyCode\": \"USD\",\n    \"minimumBalance\": 50000.0,\n    \"minimumRatioPercent\": 10.0,\n    \"alertThresholdPercent\": 15.0,\n    \"regulatoryReference\": \"Fed Reserve Reg D\",\n    \"active\": true,\n    \"createdAt\": \"2026-04-01T00:00:00+01:00\",\n    \"updatedAt\": \"2026-04-01T00:00:00+01:00\",\n    \"createdBy\": \"admin\",\n    \"updatedBy\": \"admin\",\n    \"version\": 0\n  },\n  \"meta\": {},\n  \"errors\": []\n}"
+                },
+                {
+                  "name": "400 Currency changed",
+                  "originalRequest": {
+                    "method": "PUT",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{accessToken}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"currencyCode\": \"GHS\",\n  \"minimumBalance\": 800000.00,\n  \"minimumRatioPercent\": 12.00,\n  \"alertThresholdPercent\": 18.00,\n  \"regulatoryReference\": \"BOG MPC Decision April 2026 \u2014 increased to 12%\"\n}"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/treasury/liquidity/reserves/:id",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "treasury",
+                        "liquidity",
+                        "reserves",
+                        ":id"
+                      ],
+                      "variable": [
+                        {
+                          "key": "id",
+                          "value": "reserve-uuid"
+                        }
+                      ]
+                    },
+                    "description": "Update a rule in force. Moving it to a currency that has a rule in force is 409 RESERVE_EXISTS; a deleted rule is 404. ADMIN or TELLER."
+                  },
+                  "status": "Bad Request",
+                  "code": 400,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": [\n    {\n      \"code\": \"RESERVE_CURRENCY_FIXED\",\n      \"message\": \"A reserve requirement's currency can't be changed: delete it and add one for the other currency\",\n      \"field\": null\n    }\n  ]\n}"
+                },
+                {
+                  "name": "404 Deleted rule",
+                  "originalRequest": {
+                    "method": "PUT",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{accessToken}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"currencyCode\": \"GHS\",\n  \"minimumBalance\": 800000.00,\n  \"minimumRatioPercent\": 12.00,\n  \"alertThresholdPercent\": 18.00,\n  \"regulatoryReference\": \"BOG MPC Decision April 2026 \u2014 increased to 12%\"\n}"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/treasury/liquidity/reserves/:id",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "treasury",
+                        "liquidity",
+                        "reserves",
+                        ":id"
+                      ],
+                      "variable": [
+                        {
+                          "key": "id",
+                          "value": "reserve-uuid"
+                        }
+                      ]
+                    },
+                    "description": "Update a rule in force. Moving it to a currency that has a rule in force is 409 RESERVE_EXISTS; a deleted rule is 404. ADMIN or TELLER."
+                  },
+                  "status": "Not Found",
+                  "code": 404,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": [\n    {\n      \"code\": \"NOT_FOUND\",\n      \"message\": \"LiquidityReserveRequirement not found: 3f1c2a9e-7b4d-4c1e-9a2f-5d6e7f8a9b0c\",\n      \"field\": null\n    }\n  ]\n}"
+                }
+              ]
             },
             {
               "name": "Delete Reserve Requirement",
@@ -27378,9 +27768,96 @@
                     }
                   ]
                 },
-                "description": "Delete a reserve requirement by UUID. ADMIN only."
+                "description": "Take a rule out of force: it leaves the list, stops setting the position's requirement and alert, and its currency can be given a rule again. A rule already deleted is 404. ADMIN only."
               },
-              "response": []
+              "response": [
+                {
+                  "name": "200 OK",
+                  "originalRequest": {
+                    "method": "DELETE",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{accessToken}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/treasury/liquidity/reserves/:id",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "treasury",
+                        "liquidity",
+                        "reserves",
+                        ":id"
+                      ],
+                      "variable": [
+                        {
+                          "key": "id",
+                          "value": "reserve-uuid"
+                        }
+                      ]
+                    },
+                    "description": "Take a rule out of force: it leaves the list, stops setting the position's requirement and alert, and its currency can be given a rule again. A rule already deleted is 404. ADMIN only."
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": []\n}"
+                },
+                {
+                  "name": "404 Already deleted",
+                  "originalRequest": {
+                    "method": "DELETE",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{accessToken}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/treasury/liquidity/reserves/:id",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "treasury",
+                        "liquidity",
+                        "reserves",
+                        ":id"
+                      ],
+                      "variable": [
+                        {
+                          "key": "id",
+                          "value": "reserve-uuid"
+                        }
+                      ]
+                    },
+                    "description": "Take a rule out of force: it leaves the list, stops setting the position's requirement and alert, and its currency can be given a rule again. A rule already deleted is 404. ADMIN only."
+                  },
+                  "status": "Not Found",
+                  "code": 404,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"data\": null,\n  \"meta\": {},\n  \"errors\": [\n    {\n      \"code\": \"NOT_FOUND\",\n      \"message\": \"LiquidityReserveRequirement not found: 3f1c2a9e-7b4d-4c1e-9a2f-5d6e7f8a9b0c\",\n      \"field\": null\n    }\n  ]\n}"
+                }
+              ]
             },
             {
               "name": "Get Snapshot History",
@@ -27421,9 +27898,50 @@
               "response": [
                 {
                   "name": "200 OK",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{accessToken}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/treasury/liquidity/snapshots?currency=USD&limit=30",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "treasury",
+                        "liquidity",
+                        "snapshots"
+                      ],
+                      "query": [
+                        {
+                          "key": "currency",
+                          "value": "USD"
+                        },
+                        {
+                          "key": "limit",
+                          "value": "30",
+                          "description": "Max records to return (default 30)"
+                        }
+                      ]
+                    },
+                    "description": "Historical liquidity snapshots taken at CoB (23:50 nightly). Each snapshot records net position, alert level, and reserve compliance at that moment in time."
+                  },
                   "status": "OK",
                   "code": 200,
-                  "body": "{\n  \"data\": [\n    {\n      \"id\": \"snapshot-uuid\",\n      \"currencyCode\": \"USD\",\n      \"snapshotDate\": \"2026-04-17\",\n      \"netLiquidityPosition\": 480000.00,\n      \"totalDeposits\": 5100000.00,\n      \"activePlacements\": 1000000.00,\n      \"alertLevel\": \"OK\",\n      \"takenAt\": \"2026-04-17T23:50:01Z\"\n    }\n  ],\n  \"meta\": {},\n  \"errors\": []\n}"
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"data\": [\n    {\n      \"id\": \"9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d\",\n      \"snapshotDate\": \"2026-12-23\",\n      \"currencyCode\": \"USD\",\n      \"cashOnHand\": 5000000.0,\n      \"placementsDeployed\": 1000000.0,\n      \"interbankLending\": 500000.0,\n      \"interbankBorrowing\": 200000.0,\n      \"netLiquidityPosition\": 3700000.0,\n      \"reserveRequirement\": 50000.0,\n      \"surplusDeficit\": 3650000.0,\n      \"createdAt\": \"2026-12-23T23:50:01+01:00\"\n    }\n  ],\n  \"meta\": {},\n  \"errors\": []\n}"
                 }
               ]
             },
@@ -27451,7 +27969,7 @@
                     "take"
                   ]
                 },
-                "description": "Manually trigger a liquidity snapshot for all currencies. Normally runs automatically at 23:50 nightly via @Scheduled. ADMIN only. Useful for ad-hoc reporting or after large intraday events."
+                "description": "Take today's snapshot for every currency with active accounts, placements or interbank positions now (the nightly one runs at 23:50 bank time; a second one the same day replaces the first). Until wave 3c PR 2a this answered 500. ADMIN only."
               },
               "response": [
                 {

@@ -1,6 +1,6 @@
 # Restyle wave 3c — GL, cards, reports, treasury (fix the contracts first, then convert)
 
-> **Status:** approved 2026-12-24 (user: "plan wave 3c"; decisions taken as recommended, 3c-D1a–D7a). **3c-0 (webhook secret) merged** (#425, `64a7962`). **3c-1a (accounting contracts) merged** (#426, `13a0597`). **3c-1b (accounting restyle) in review.** Parent: `docs/plans/2026-12-16-restyle-phase-3-screens.md` (wave 3c row, ≈ 4–5 wk; rules 1–8; D1a money screens skin only, D2a every screen in the suite before it is touched, D3a cut-over after 3d).
+> **Status:** approved 2026-12-24 (user: "plan wave 3c"; decisions taken as recommended, 3c-D1a–D7a). **3c-0 (webhook secret) merged** (#425, `64a7962`). **3c-1a (accounting contracts) merged** (#426, `13a0597`). **3c-1b (accounting restyle) merged** (#427, `8f2ef82`). **3c-2a (liquidity contracts, found while starting 3c-2) in review**; 3c-2b (treasury restyle) follows. Parent: `docs/plans/2026-12-16-restyle-phase-3-screens.md` (wave 3c row, ≈ 4–5 wk; rules 1–8; D1a money screens skin only, D2a every screen in the suite before it is touched, D3a cut-over after 3d).
 > Committed with 3c-0. Worktrees go under `CoreBanking-worktrees/`, branched off main `f0e2172`.
 
 ## Context
@@ -153,7 +153,8 @@ The remaining writes are right:
 | **3c-0** | Webhook secret (D2): card-service `@JsonIgnore` + integration test; the screen shows the one-time secret | ≈ 0.5 day |
 | **3c-1a** | Accounting contracts (backend):<br>• GL account endpoints (D3);<br>• provisioning: DTO, `Page` read right, `active` kept when omitted (`Boolean`, null = unchanged);<br>• GL closures DTO (`officeName`, `closedBy`);<br>• financial activity `glAccountCode` / `glAccountName`.<br>Integration tests for each; web services follow | ≈ 3 days |
 | **3c-1b** | Accounting restyle (5): GL accounts + financial activity on the grid, Material dialogs, GL pickers as `app-combobox`, `app-date-input`; trial balance keeps its grouped table | ≈ 3 days |
-| **3c-2** | Treasury restyle (3): placements / interbank on the grid, liquidity tables kept, 9 modals → `app-dialog`, every write exact (D7) | ≈ 3 days |
+| **3c-2a** | Liquidity contracts (backend, found while starting 3c-2 — the audit had checked request bodies, not queries): position / forecast / snapshot read a column that doesn't exist (500 every call); forecast's loan repayments in every currency and gross of payments; a deleted reserve rule stays in force. `LiquidityContractsIT` | ≈ 1 day |
+| **3c-2b** | Treasury restyle (3): placements / interbank on the grid, liquidity tables kept, 9 modals → `app-dialog`, every write exact (D7) | ≈ 3 days |
 | **3c-3** | Reports (3): mailing `active` fix; list / CoB / mailing restyled; parameter forms on Material fields | ≈ 2–3 days |
 | **3c-4a** | Card contracts (card-service + web):<br>• BIN and interchange `active` kept when omitted (true on create);<br>• `UNIONPAY` accepted;<br>• products `features` defaults to `{}`;<br>• limits field + loaded first (`GET /api/v1/cards/{id}/limits`);<br>• disputes (D6);<br>• API key `rawKey`;<br>• terminal original STAN / RRN + hex fields.<br>Integration tests for each | ≈ 3 days |
 | **3c-4b** | Cards restyle 1: list (Issue Card D5, grid), detail (**skin only**, D4), products, API keys, webhooks | ≈ 3–4 days |
@@ -253,4 +254,14 @@ The remaining writes are right:
   - Backend reasons shown as sent on every save, delete and command.
 - **Pins:** the 12 bodies of commit A unchanged after B2 (only the steps reaching the buttons moved); +3 tests (Put in force exact, in-force not deletable, activities named) and 4 dialog tests (screenshot + axe, zero findings).
 - Colour ratchet 1,223 → 1,104 (the five screens at 0).
+
+## 3c-2a as built (cont. 168)
+
+Found while reading the treasury screens before their restyle. The plan's audit had compared each write's body with its request record — all right — but not the SQL behind the reads, so the liquidity screen looked sound and had never worked against the backend.
+
+- **Position, forecast, snapshot:** `LiquidityService` summed `treasury_placements.principal_amount`; the column is `principal` (V37). Every `GET /positions`, `/positions/{ccy}` and `/cashflow` answered 500, and the nightly snapshot (23:50) and "take snapshot now" failed the same way, so the history was always empty. The unit test mocked the `JdbcTemplate`, so the SQL never ran.
+- **Forecast's loan repayments:** no currency filter (every loan's dues added into the currency asked for — the C.2 rule: amounts in different currencies are never added), only `PENDING` instalments (partly paid ones missed) and their whole `total_due` (paid parts counted). Now `LoanRepaymentSchedule.unpaid()` in SQL — principal, interest net of waivers, fees — of instalments not `PAID` / `WAIVED`, loans `ACTIVE` / `DISBURSED` / `IN_ARREARS`, joined to the loan product's currency.
+- **Reserve requirements:** delete set `active = false` and nothing read it — the list still showed the rule, the position still measured the currency against it (BREACH / WARN), and the currency could never be given a rule again (`RESERVE_EXISTS`). Now: list = rules in force; position = the rule in force; re-create reuses the deleted row (`currency_code` is unique); PUT / DELETE of a deleted rule 404; a rule's currency is fixed (`400 RESERVE_CURRENCY_FIXED` — moving it would retire its old currency's rule, which is the ADMIN-only delete, while PUT is open to tellers; found by the commit security review).
+- **Not fixed — raised with the user:** "cash on hand" is the sum of customer deposit balances (a liability, not the bank's cash), and `minimumRatioPercent` is stored but never used. A liquidity measure the CBN or Basel would recognise is a feature, not a contract fix.
+- `LiquidityContractsIT` (6) — all failing on unchanged code; docs: the position and forecast response fields were wrong in api-reference and Postman (names the backend never sent) — now the DTOs.
 

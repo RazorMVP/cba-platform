@@ -51,7 +51,7 @@
       <div class="open-session-banner">
         <span class="material-icons">radio_button_checked</span>
         Session open today · {{ openSession.sessionDate | date:'mediumDate' }} ·
-        Running balance: <strong>{{ sessionRunningBalance | number:'1.2-2' }} {{ openSession.currencyCode }}</strong>
+        Running balance: <strong>{{ sessionRunningBalance | money:openSession.currencyCode }}</strong>
         <button class="banner-btn" (click)="setTab('sessions'); selectSession(openSession!)">
           View Session <span class="material-icons">chevron_right</span>
         </button>
@@ -60,14 +60,14 @@
 
     <!-- ── Tab bar ── -->
     <div class="tab-bar">
-      <button class="tab-item" [class.tab-item--active]="activeTab === 'overview'" (click)="setTab('overview')">
+      <button class="tab-item" [class.tab-item--active]="activeTab === 'overview'" [attr.aria-pressed]="activeTab === 'overview'" (click)="setTab('overview')">
         <span class="material-icons">info</span> Overview
       </button>
-      <button class="tab-item" [class.tab-item--active]="activeTab === 'cashiers'" (click)="setTab('cashiers')">
+      <button class="tab-item" [class.tab-item--active]="activeTab === 'cashiers'" [attr.aria-pressed]="activeTab === 'cashiers'" (click)="setTab('cashiers')">
         <span class="material-icons">badge</span> Cashiers
         @if (cashiers.length > 0) { <span class="tab-count">{{ cashiers.length }}</span> }
       </button>
-      <button class="tab-item" [class.tab-item--active]="activeTab === 'sessions'" (click)="setTab('sessions')">
+      <button class="tab-item" [class.tab-item--active]="activeTab === 'sessions'" [attr.aria-pressed]="activeTab === 'sessions'" (click)="setTab('sessions')">
         <span class="material-icons">history</span> Sessions
         @if (sessions.length > 0) { <span class="tab-count">{{ sessions.length }}</span> }
       </button>
@@ -160,9 +160,9 @@
                 {{ s.sessionDate | date:'mediumDate' }}
               </div>
               <div class="session-card__balance">
-                Opening: <strong>{{ s.openingBalance | number:'1.2-2' }}</strong>
+                Opening: <strong>{{ s.openingBalance | number:digits(s.currencyCode) }}</strong>
                 @if (s.status === 'CLOSED') {
-                  → Closing: <strong>{{ s.closingBalance | number:'1.2-2' }}</strong>
+                  → Closing: <strong>{{ s.closingBalance | number:digits(s.currencyCode) }}</strong>
                 }
                 <span class="session-ccy">{{ s.currencyCode }}</span>
               </div>
@@ -193,7 +193,7 @@
                     </button>
                     <div class="running-balance">
                       Running balance:
-                      <strong>{{ sessionRunningBalance | number:'1.2-2' }} {{ s.currencyCode }}</strong>
+                      <strong>{{ sessionRunningBalance | money:s.currencyCode }}</strong>
                     </div>
                   </div>
                 }
@@ -203,21 +203,21 @@
                   <div class="settlement-summary">
                     <div class="settlement-row">
                       <span>Opening Float</span>
-                      <span>{{ s.openingBalance | number:'1.2-2' }} {{ s.currencyCode }}</span>
+                      <span>{{ s.openingBalance | money:s.currencyCode }}</span>
                     </div>
                     <div class="settlement-row">
                       <span>Closing Balance (calculated)</span>
-                      <span>{{ s.closingBalance | number:'1.2-2' }} {{ s.currencyCode }}</span>
+                      <span>{{ s.closingBalance | money:s.currencyCode }}</span>
                     </div>
                     <div class="settlement-row">
                       <span>Actual Cash (counted)</span>
-                      <span>{{ s.actualCash | number:'1.2-2' }} {{ s.currencyCode }}</span>
+                      <span>{{ s.actualCash | money:s.currencyCode }}</span>
                     </div>
                     <div class="settlement-row settlement-row--diff"
                          [class.settlement-row--surplus]="(s.difference ?? 0) > 0"
                          [class.settlement-row--deficit]="(s.difference ?? 0) < 0">
                       <span>Difference</span>
-                      <span>{{ (s.difference ?? 0) | number:'1.2-2' }} {{ s.currencyCode }}</span>
+                      <span>{{ (s.difference ?? 0) | money:s.currencyCode }}</span>
                     </div>
                     @if (s.settlementNote) {
                       <div class="settlement-note">Note: {{ s.settlementNote }}</div>
@@ -256,7 +256,7 @@
                             </span>
                           </td>
                           <td class="col-right">
-                            <span [class]="txnClass(t)">{{ txnSign(t) }}{{ t.amount | number:'1.2-2' }}</span>
+                            <span [class]="txnClass(t)">{{ txnSign(t) }}{{ t.amount | number:digits(t.currencyCode) }}</span>
                           </td>
                           <td class="muted mono">{{ t.accountId ?? '—' }}</td>
                           <td class="muted">{{ t.description ?? '—' }}</td>
@@ -452,11 +452,11 @@
         <div class="settle-preview">
           <div class="settle-row">
             <span>Opening Float</span>
-            <span>{{ $safeNavigationMigration(selectedSession?.openingBalance) | number:'1.2-2' }} {{ selectedSession?.currencyCode }}</span>
+            <span>{{ $safeNavigationMigration(selectedSession?.openingBalance) | money:selectedSession?.currencyCode }}</span>
           </div>
           <div class="settle-row">
             <span>Running Balance</span>
-            <span><strong>{{ sessionRunningBalance | number:'1.2-2' }} {{ selectedSession?.currencyCode }}</strong></span>
+            <span><strong>{{ sessionRunningBalance | money:selectedSession?.currencyCode }}</strong></span>
           </div>
         </div>
         <div class="form-field" style="margin-top:1rem">
@@ -470,7 +470,7 @@
             <div class="field-diff"
                  [class.field-diff--surplus]="settleActualCash > sessionRunningBalance"
                  [class.field-diff--deficit]="settleActualCash < sessionRunningBalance">
-              Difference: {{ (settleActualCash - sessionRunningBalance) | number:'1.2-2' }} {{ selectedSession?.currencyCode }}
+              Difference: {{ (settleActualCash - sessionRunningBalance) | money:selectedSession?.currencyCode }}
             </div>
           }
         </div>

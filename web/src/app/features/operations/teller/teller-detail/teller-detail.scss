@@ -25,7 +25,7 @@
 .error-state {
   display: flex; flex-direction: column; align-items: center;
   padding: 4rem 2rem; gap: 1rem; color: var(--color-muted); text-align: center;
-  .material-icons { font-size: 3rem; color: #ef4444; }
+  .material-icons { font-size: 3rem; color: var(--cba-color-error-600); }
 }
 
 // ── Buttons ───────────────────────────────────────────────────────────────────
@@ -41,7 +41,7 @@
 .btn-secondary { background: var(--cba-color-button-secondary-bg); color: var(--color-text); }
 .btn-outline   { background: transparent; color: var(--color-primary); border: 1.5px solid var(--color-primary); }
 .btn-success   { background: var(--cba-color-success-600); color: var(--cba-color-text-inverse); }
-.btn-warning   { background: #d97706; color: var(--cba-color-text-inverse); }
+.btn-warning   { background: var(--cba-color-button-warning-bg); color: var(--cba-color-text-inverse); }
 .btn-danger    { background: var(--cba-color-error-600); color: var(--cba-color-text-inverse); }
 .btn-sm        { background: var(--cba-color-button-secondary-bg); color: var(--color-text); padding: 0.3rem 0.7rem; font-size: 0.8rem; margin-left: auto; }
 
@@ -49,7 +49,7 @@
 .teller-header {
   display: flex; align-items: center; gap: 1.25rem;
   background: var(--bg-card); border-radius: 12px; padding: 1.5rem 2rem;
-  box-shadow: 0 1px 4px rgba(0,0,0,.08); margin-bottom: 1rem; flex-wrap: wrap;
+  box-shadow: var(--cba-shadow-raised); margin-bottom: 1rem; flex-wrap: wrap;
 }
 .teller-header__icon {
   width: 48px; height: 48px; border-radius: 12px; background: var(--color-primary);
@@ -66,7 +66,7 @@
 .open-session-banner {
   display: flex; align-items: center; gap: 0.6rem;
   background: var(--cba-color-success-50); border: 1.5px solid var(--cba-color-success-200); border-radius: 10px;
-  padding: 0.75rem 1.25rem; margin-bottom: 1rem; font-size: 0.875rem; color: #166534;
+  padding: 0.75rem 1.25rem; margin-bottom: 1rem; font-size: 0.875rem; color: var(--cba-color-success-700);
   flex-wrap: wrap;
   .material-icons { color: var(--cba-color-success-600); font-size: 1rem; }
 }
@@ -97,7 +97,7 @@
 }
 
 // ── Card ───────────────────────────────────────────────────────────────────────
-.card { background: var(--bg-card); border-radius: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.08); overflow: hidden; margin-bottom: 1rem; }
+.card { background: var(--bg-card); border-radius: 12px; box-shadow: var(--cba-shadow-raised); overflow: hidden; margin-bottom: 1rem; }
 .card__header {
   display: flex; align-items: center; padding: 1rem 1.5rem;
   font-weight: 600; font-size: 0.9rem; color: var(--color-text); border-bottom: 1px solid var(--cba-color-divider);
@@ -122,9 +122,10 @@
   tr:last-child td { border-bottom: none; }
   &--sm th, &--sm td { padding: 0.6rem 1rem; }
 }
-.col-right { text-align: right; }
+// Rule 6: these lost to the shared `.data-table th` / `td` rules; scoped to the table so they win.
+.col-right, .data-table th.col-right { text-align: right; }
 .mono  { font-family: monospace; }
-.muted { color: var(--color-muted); }
+.muted, .data-table td.muted { color: var(--color-muted); }
 
 // ── Empty state ────────────────────────────────────────────────────────────────
 .empty-state {
@@ -137,16 +138,16 @@
 // ── Active dot (cashiers) ──────────────────────────────────────────────────────
 .active-dot {
   display: inline-block; width: 8px; height: 8px; border-radius: 50%;
-  background: #d1d5db; margin-right: 0.4rem; vertical-align: middle;
+  background: var(--cba-color-neutral-200); margin-right: 0.4rem; vertical-align: middle;
   &--on { background: var(--cba-color-success-600); }
 }
 
 // ── Session card ───────────────────────────────────────────────────────────────
 .session-card {
-  background: var(--bg-card); border-radius: 10px; box-shadow: 0 1px 3px rgba(0,0,0,.07);
+  background: var(--bg-card); border-radius: 10px; box-shadow: var(--cba-shadow-raised);
   margin-bottom: 0.75rem; overflow: hidden; border-left: 3px solid var(--cba-color-divider-strong);
   &--open { border-left-color: var(--cba-color-success-600); }
-  &--expanded { box-shadow: 0 2px 8px rgba(0,0,0,.1); }
+  &--expanded { box-shadow: var(--cba-shadow-dropdown); }
 }
 .session-card__row {
   display: flex; align-items: center; gap: 1rem; padding: 1rem 1.25rem;
@@ -198,10 +199,10 @@
 .txn-badge {
   display: inline-block; padding: 0.15rem 0.55rem; border-radius: 99px;
   font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
-  &--in  { background: var(--cba-color-success-100); color: #166534; }
+  &--in  { background: var(--cba-color-success-100); color: var(--cba-color-success-700); }
   &--out { background: var(--cba-color-error-100); color: var(--cba-color-error-800); }
 }
-.amount--in  { color: var(--cba-color-success-600); font-weight: 600; }
+.amount--in  { color: var(--cba-color-success-700); font-weight: 600; }
 .amount--out { color: var(--cba-color-error-600); font-weight: 600; }
 .txn-empty { padding: 1.25rem; text-align: center; font-size: 0.85rem; color: var(--color-muted); }
 
@@ -213,7 +214,7 @@
 }
 .modal {
   background: var(--bg-card); border-radius: 14px; width: 100%; max-width: 480px;
-  box-shadow: 0 8px 32px rgba(0,0,0,.18); overflow: hidden; animation: slide-up 0.2s ease;
+  box-shadow: var(--cba-shadow-dialog); overflow: hidden; animation: slide-up 0.2s ease;
 }
 .modal__header {
   display: flex; align-items: center; gap: 0.75rem; padding: 1.25rem 1.5rem;
@@ -221,7 +222,7 @@
   .material-icons { font-size: 1.4rem; color: var(--color-primary); }
 }
 .modal__icon--success { color: var(--cba-color-success-600) !important; }
-.modal__icon--warning { color: #d97706 !important; }
+.modal__icon--warning { color: var(--cba-color-amber-800) !important; }
 .modal__icon--danger  { color: var(--cba-color-error-600) !important; }
 .modal__body { padding: 1.25rem 1.5rem; p { margin: 0 0 0.5rem; font-size: 0.9rem; } }
 .modal__hint { color: var(--color-muted); font-size: 0.8rem !important; }
@@ -256,6 +257,6 @@
 .required { color: var(--cba-color-error-600); }
 .spinner {
   display: inline-block; width: 14px; height: 14px;
-  border: 2px solid rgba(255,255,255,.4); border-top-color: #fff;
+  border: 2px solid var(--cba-color-spinner-track); border-top-color: var(--cba-color-text-inverse);
   border-radius: 50%; animation: spin 0.7s linear infinite;
 }

@@ -9,6 +9,7 @@ import {
 } from '../teller.service';
 import { toIsoDate } from '../../../../shared/ui/form-field/dmy-date';
 import { BankCurrencyService } from '../../../../core/currency/bank-currency.service';
+import { MoneyPipe, currencyFormat } from '../../../../shared/ui/money';
 
 type ActiveTab = 'overview' | 'cashiers' | 'sessions';
 type ModalType = 'open-session' | 'settle' | 'cash-txn' | 'activate' | 'close-teller' | 'assign-cashier' | null;
@@ -17,11 +18,14 @@ type ModalType = 'open-session' | 'settle' | 'cash-txn' | 'activate' | 'close-te
   changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-teller-detail',
   standalone: true,
-  imports: [CommonModule, RouterLink, FormsModule, StatusBadgeComponent],
+  imports: [CommonModule, RouterLink, FormsModule, StatusBadgeComponent, MoneyPipe],
   templateUrl: './teller-detail.html',
   styleUrl: './teller-detail.scss',
 })
 export class TellerDetailComponent implements OnInit {
+  /** `number` format for an amount in its currency's own decimals (JPY 0, KWD 3) — 3b-D4. */
+  readonly digits = currencyFormat;
+
   private readonly route = inject(ActivatedRoute);
   private readonly svc   = inject(TellerService);
   private readonly bankCurrency = inject(BankCurrencyService);

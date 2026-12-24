@@ -274,4 +274,14 @@ describe('JournalEntriesComponent', () => {
     c.openCreateModal();
     expect(c.entryCurrency).toBe('NGN');
   });
+
+  it('names the date and type filters for assistive technology (restyle 3b-4)', () => {
+    const fixture = TestBed.createComponent(JournalEntriesComponent);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const dates = Array.from(el.querySelectorAll('.date-range input')).map(i => i.getAttribute('aria-label'));
+    expect(dates).toEqual(['From date', 'To date']);
+    expect(el.querySelector('.filter-bar select')?.getAttribute('aria-label')).toBe('Entry type');
+  });
+
 });

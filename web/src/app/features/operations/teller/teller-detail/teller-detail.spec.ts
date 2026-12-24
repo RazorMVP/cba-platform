@@ -289,4 +289,31 @@ describe('TellerDetailComponent', () => {
       expect(c.modalError).toContain('a cashier must be a staff record');
     });
   });
+
+  describe('restyle 3b-4', () => {
+    it('marks the selected tab for assistive technology (aria-pressed)', () => {
+      const fixture = TestBed.createComponent(TellerDetailComponent);
+      fixture.detectChanges();
+      const tabs = (): HTMLButtonElement[] => Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.tab-item'));
+      expect(tabs().map(t => t.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false']);
+      fixture.componentInstance.setTab('sessions');
+      fixture.detectChanges();
+      expect(tabs().map(t => t.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'true']);
+    });
+
+    it("shows a session's figures in its currency's own decimals: none for yen (3b-D4)", () => {
+      svc.getSessions.mockReturnValue(of([session({ currencyCode: 'JPY', openingBalance: 150000 })]));
+      const fixture = TestBed.createComponent(TellerDetailComponent);
+      fixture.detectChanges();
+      const c = fixture.componentInstance;
+      c.setTab('sessions');
+      c.selectSession(c.sessions[0]);
+      fixture.detectChanges();
+      const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+      expect(text).toContain('Opening: 150,000');
+      expect(text).not.toContain('150,000.00');
+      expect(text).toContain('JPY 150,100'); // running balance: the float + the mocked cash-in of 100
+    });
+  });
+
 });

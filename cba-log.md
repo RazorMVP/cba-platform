@@ -57,6 +57,45 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 167) — 2026-12-24
+**Restyle 3c-1b — the five accounting screens restyled, every write pinned byte for byte; financial activity names all 38 activities; GL closures says what a closure really locks.** User: "go 3c-1b". Plan `docs/plans/2026-12-24-restyle-wave-3c-gl-cards-reports-treasury.md` (second accounting PR, after the 3c-1a contracts).
+
+#### What changed
+- **Commit A (unchanged screens):** NEW `web/e2e/visual/accounting.spec.ts` — every write of the five screens checked byte for byte: GL account create / edit / disable; financial activity add / edit / remove; close period (its query); provisioning create / edit / delete; PD table; plus the trial balance's opening query. Routes `accounting-provisioning`, `accounting-financial-activity`, `accounting-gl-closures`, fixtures in the 3c-1a shapes. Whole visual suite **490/490** on it.
+- **B1:** `colour-to-token.mjs --write` on the five stylesheets (86 colours → role tokens; `--check`: v1 identical).
+- **B2:**
+  - **GL accounts / financial activity** on `app-data-grid` (`loadComponent`); a row opens its record in an `app-dialog`. GL account: Material fields; parent = an enabled HEADER account of the same type, never itself; Disable / Enable in the dialog footer. **A refused disable used to vanish silently** — since 3c-1a the backend refuses one with a balance or a reference; the reason is now shown.
+  - **Financial activity:** all **38** backend activities named (12 were missing and showed as raw enum names); "N of 38 mapped"; the activity `mat-select` grouped by type offers only unmapped activities; GL account `app-combobox`; Remove asks in an `alertdialog` (was `confirm()`).
+  - **Found while building, fixed:** opening the mapping of an account not in the DETAIL list (e.g. a newly named activity) **hung the page and crashed the tab** — the template called `pickerOptions()`, which built a new array on every change detection, and the combobox treated each as new options. The options are now built once when the dialog opens; unit-tested.
+  - **GL closures:** it said a closure stops manual entries of that office. A closure **locks the whole ledger** on and before its date — manual and system postings, every office (`GlAccountingService.write` checks any closure; journal entries carry no office) — and nothing reopens it. Text corrected; **the date starts empty** (it defaulted to today, which would have locked tonight's close of business out of the ledger) and today or later is called out; date first (the office combobox opened its list on the dialog's autofocus); office `app-combobox`, date `app-date-input`.
+  - **Provisioning:** the criteria in force badged "In force" and not deletable; **Put in force** on the others sends `{criteriaName, active: true, definitions}` (the 3c-1a contract — no criteria could be put in force from the screen); a save never sends `active`. Bands and the PD table as rows of Material fields; categories in words; the open band "361 or more" (it showed 99999).
+  - **Trial balance:** dates `app-date-input`; badges `app-status-badge`; amounts in their currency's decimals (`number:digits(code)`, 3b-D4); its borders used the undefined `--color-border` and never rendered.
+  - Backend reasons shown as sent on every save, delete and command; `GlAccount.parentGlCode` added, the dead `tagId` removed; `FinancialActivityType` has all 38.
+- **Pins after B2:** the 12 bodies from commit A unchanged (only the steps reaching the buttons moved); + Put in force (exact), the criteria in force not deletable, activities named; 4 dialog tests (screenshot + axe scan, zero findings — the scan waits for the dialog to be visible first: the click returns before it renders, so "no animation running" passed at once and axe scanned the fade-in).
+
+#### Accessibility
+- v2 known findings on the five routes: **3 → 0** (provisioning 2, closures 1).
+- v1: 127 → 92 (GL accounts 38 → 13, trial balance 30 → 24, financial activity 16 → 13, closures 17 → 13; provisioning 26 → 29). What remains is v1's own palette in shared pieces: the sidebar section labels, `.data-table` headers and `app-status-badge` colours. Provisioning's +3 are its categories and in-force flag, now `app-status-badge` (rule 7), whose v1 colours are under 4.5:1; v2 has none.
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `web/e2e/visual/accounting.spec.ts` | NEW — 19 tests (writes exact, dialogs, axe) |
+| `web/e2e/fixtures/api/backend/api/v1/provisioningcriteria.json`, `ecl/pd-rates.json`, `financialactivityaccounts.json`, `glclosures.json` | NEW fixtures |
+| `web/e2e/visual/routes.ts`, `a11y-known.json`, `a11y-known-v2.json`, `__screenshots__/…` | 3 routes; 5 routes' baselines + 4 dialogs (v1, v2) |
+| `web/src/app/features/accounting/gl-accounts.*`, `financial-activity-accounts.*`, `gl-closures.*`, `provisioning.*`, `trial-balance.*` | restyled; specs updated |
+| `web/src/app/features/accounting/accounting.service.ts`, `accounting.routes.ts` | 38 activities, `parentGlCode`; two routes `loadComponent` |
+| `web/design-tokens/colour-baseline.json` | 1,223 → 1,104 |
+| `docs/plans/…wave-3c….md`, `README.md`, `2026-12-16-restyle-phase-3-screens.md` | 3c-1a merged; 3c-1b as built |
+| `CLAUDE.md` | web Last-commit row; Component Map rows for the five screens |
+
+API surface unchanged — verified via gate grep; no api-reference/postman edits owed. (Put in force uses `PUT /provisioningcriteria/{id}` with `active`, documented in 3c-1a.)
+
+#### Build Verification
+- `accounting.spec.ts` 12/12 on unchanged code; after B2 19/19 (v1, v2) with the same 12 bodies.
+- web: `ng test` **1495/1495**; lint 7 errors (main's); `tokens:check` (ratchet 1,104, none added); `check:change-detection` 102 Eager.
+- Visual suite in Docker (amd64): commit A 490/490; B2 baselines for the five routes and four dialogs.
+
 ### Session 125 (cont. 166) — 2026-12-24
 **Wave 3c PR 1a: the accounting screens work against their API — GL accounts can be opened, edited and disabled under control; provisioning keeps the criteria in force; closures and activities answer what the screens read.** User: "go 3c-1a". Plan `docs/plans/2026-12-24-restyle-wave-3c-gl-cards-reports-treasury.md` (3c-D1a, 3c-D3a).
 

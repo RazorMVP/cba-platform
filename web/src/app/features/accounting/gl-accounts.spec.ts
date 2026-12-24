@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { HttpErrorResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
 import { GlAccountsComponent } from './gl-accounts';
 import { AccountingService, GlAccount } from './accounting.service';
@@ -11,8 +12,14 @@ type Svc = Record<
 
 function acc(over: Partial<GlAccount> = {}): GlAccount {
   return {
-    id: 'gl1', glCode: '1001', name: 'Cash', accountType: 'ASSET', usage: 'DETAIL',
-    manualEntriesAllowed: true, disabled: false, ...over,
+    id: 'gl1',
+    glCode: '1001',
+    name: 'Cash',
+    accountType: 'ASSET',
+    usage: 'DETAIL',
+    manualEntriesAllowed: true,
+    disabled: false,
+    ...over,
   };
 }
 
@@ -22,7 +29,9 @@ describe('GlAccountsComponent', () => {
   beforeEach(() => {
     svc = {
       listGlAccounts: vi.fn().mockReturnValue(of([acc()])),
-      createGlAccount: vi.fn().mockReturnValue(of(acc({ id: 'gl2', glCode: '2001', name: 'Loans' }))),
+      createGlAccount: vi
+        .fn()
+        .mockReturnValue(of(acc({ id: 'gl2', glCode: '2001', name: 'Loans' }))),
       updateGlAccount: vi.fn().mockReturnValue(of(acc({ id: 'gl1', name: 'Cash Edited' }))),
       enableGlAccount: vi.fn().mockReturnValue(of(acc({ id: 'gl1', disabled: false }))),
       disableGlAccount: vi.fn().mockReturnValue(of(acc({ id: 'gl1', disabled: true }))),
@@ -67,7 +76,10 @@ describe('GlAccountsComponent', () => {
 
     it('narrows by type filter', () => {
       const c = make();
-      c.accounts = [acc({ id: 'a', accountType: 'ASSET' }), acc({ id: 'b', accountType: 'INCOME' })];
+      c.accounts = [
+        acc({ id: 'a', accountType: 'ASSET' }),
+        acc({ id: 'b', accountType: 'INCOME' }),
+      ];
       c.typeFilter = 'INCOME';
       c.applyFilter();
       expect(c.filtered).toHaveLength(1);
@@ -76,7 +88,10 @@ describe('GlAccountsComponent', () => {
 
     it('matches code or name case-insensitively', () => {
       const c = make();
-      c.accounts = [acc({ id: 'a', glCode: '1001', name: 'Cash' }), acc({ id: 'b', glCode: '5001', name: 'Wages' })];
+      c.accounts = [
+        acc({ id: 'a', glCode: '1001', name: 'Cash' }),
+        acc({ id: 'b', glCode: '5001', name: 'Wages' }),
+      ];
       c.searchQuery = 'wag';
       c.applyFilter();
       expect(c.filtered).toHaveLength(1);
@@ -102,7 +117,7 @@ describe('GlAccountsComponent', () => {
       acc({ id: 'h2', usage: 'HEADER', disabled: true }),
       acc({ id: 'd1', usage: 'DETAIL' }),
     ];
-    expect(c.headerAccounts.map(a => a.id)).toEqual(['h1']);
+    expect(c.headerAccounts.map((a) => a.id)).toEqual(['h1']);
   });
 
   describe('toggleDisable', () => {
@@ -121,6 +136,54 @@ describe('GlAccountsComponent', () => {
       expect(svc.enableGlAccount).toHaveBeenCalledWith('gl1');
       expect(c.accounts[0].disabled).toBe(false);
     });
+
+    it("shows the backend's reason and keeps the dialog open when refused", () => {
+      svc.disableGlAccount.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 409,
+              error: {
+                errors: [
+                  {
+                    code: 'GL_ACCOUNT_HAS_BALANCE',
+                    message: 'GL account 1001 has a balance: NGN 500.00',
+                  },
+                ],
+              },
+            }),
+        ),
+      );
+      const c = make();
+      c.openEditModal(acc({ id: 'gl1' }));
+      c.toggleDisable(acc({ id: 'gl1' }));
+      expect(c.modalError).toBe('GL account 1001 has a balance: NGN 500.00');
+      expect(c.activeModal).toBe('edit');
+      expect(c.modalWorking).toBe(false);
+    });
+  });
+
+  describe('parents offered', () => {
+    it("are enabled header accounts of the form's type, never the account itself", () => {
+      const c = make();
+      c.accounts = [
+        acc({ id: 'h-asset', usage: 'HEADER', accountType: 'ASSET' }),
+        acc({ id: 'h-income', usage: 'HEADER', accountType: 'INCOME' }),
+        acc({ id: 'self', usage: 'HEADER', accountType: 'ASSET' }),
+      ];
+      c.openEditModal(acc({ id: 'self', usage: 'HEADER', accountType: 'ASSET' }));
+      expect(c.headerAccounts.map((a) => a.id)).toEqual(['h-asset']);
+    });
+
+    it('a new type drops a parent of the old type', () => {
+      const c = make();
+      c.accounts = [acc({ id: 'h-asset', usage: 'HEADER', accountType: 'ASSET' })];
+      c.openCreateModal();
+      c.form.parentId = 'h-asset';
+      c.form.accountType = 'INCOME';
+      c.onTypeChange();
+      expect(c.form.parentId).toBe('');
+    });
   });
 
   describe('submitModal', () => {
@@ -135,10 +198,23 @@ describe('GlAccountsComponent', () => {
     it('creates an account and appends it', () => {
       const c = make();
       c.openCreateModal();
-      c.form = { glCode: '2001', name: 'Loans', accountType: 'ASSET', usage: 'DETAIL', manualEntriesAllowed: true, description: '', parentId: '' };
+      c.form = {
+        glCode: '2001',
+        name: 'Loans',
+        accountType: 'ASSET',
+        usage: 'DETAIL',
+        manualEntriesAllowed: true,
+        description: '',
+        parentId: '',
+      };
       c.submitModal();
       expect(svc.createGlAccount).toHaveBeenCalledWith(
-        expect.objectContaining({ glCode: '2001', name: 'Loans', parentId: undefined, description: undefined }),
+        expect.objectContaining({
+          glCode: '2001',
+          name: 'Loans',
+          parentId: undefined,
+          description: undefined,
+        }),
       );
       expect(c.accounts).toHaveLength(2);
       expect(c.activeModal).toBeNull();
@@ -157,7 +233,15 @@ describe('GlAccountsComponent', () => {
       svc.createGlAccount.mockReturnValue(throwError(() => new Error('x')));
       const c = make();
       c.openCreateModal();
-      c.form = { glCode: '2001', name: 'Loans', accountType: 'ASSET', usage: 'DETAIL', manualEntriesAllowed: true, description: '', parentId: '' };
+      c.form = {
+        glCode: '2001',
+        name: 'Loans',
+        accountType: 'ASSET',
+        usage: 'DETAIL',
+        manualEntriesAllowed: true,
+        description: '',
+        parentId: '',
+      };
       c.submitModal();
       expect(c.modalError).toBe('Failed to save GL account.');
       expect(c.modalWorking).toBe(false);

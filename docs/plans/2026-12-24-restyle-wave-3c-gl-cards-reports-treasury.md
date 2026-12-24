@@ -1,6 +1,6 @@
 # Restyle wave 3c — GL, cards, reports, treasury (fix the contracts first, then convert)
 
-> **Status:** approved 2026-12-24 (user: "plan wave 3c"; decisions taken as recommended, 3c-D1a–D7a). **3c-0 (webhook secret) merged** (#425, `64a7962`). **3c-1a (accounting contracts) in review.** Parent: `docs/plans/2026-12-16-restyle-phase-3-screens.md` (wave 3c row, ≈ 4–5 wk; rules 1–8; D1a money screens skin only, D2a every screen in the suite before it is touched, D3a cut-over after 3d).
+> **Status:** approved 2026-12-24 (user: "plan wave 3c"; decisions taken as recommended, 3c-D1a–D7a). **3c-0 (webhook secret) merged** (#425, `64a7962`). **3c-1a (accounting contracts) merged** (#426, `13a0597`). **3c-1b (accounting restyle) in review.** Parent: `docs/plans/2026-12-16-restyle-phase-3-screens.md` (wave 3c row, ≈ 4–5 wk; rules 1–8; D1a money screens skin only, D2a every screen in the suite before it is touched, D3a cut-over after 3d).
 > Committed with 3c-0. Worktrees go under `CoreBanking-worktrees/`, branched off main `f0e2172`.
 
 ## Context
@@ -238,3 +238,19 @@ The remaining writes are right:
 - **Docs:** api-reference gains a chart-of-accounts table; the matrix's non-existent `DELETE /glaccounts` is replaced. Postman: Create/Update GL account sent `type` (the field is `accountType`), and Close accounting period sent a JSON body (the endpoint reads query parameters) — both fixed, with examples.
 - **Tests:** NEW `AccountingContractsIT` (8, all failing on unchanged code); `ProvisioningCriteriaServiceTest` rewritten for the rules (9); `-Pfull-integration` **1454/1454**.
 - **Found, for 3c-1b:** the web's `FinancialActivityType` list is missing the newer backend activities (external payment, card, prepaid, time deposits, interest payable, WHT…), so those mappings can't be picked on screen.
+
+## 3c-1b as built (cont. 167)
+
+- **Commit A (unchanged screens):** NEW `web/e2e/visual/accounting.spec.ts`, 12 tests — every write of the five screens byte for byte (GL account create / edit / disable; financial activity add / edit / remove; close period, its query; provisioning create / edit / delete; PD table) and the trial balance's opening query. Routes `accounting-provisioning`, `accounting-financial-activity`, `accounting-gl-closures` with fixtures in the 3c-1a shapes. Whole suite **490/490** on it.
+- **B1:** `colour-to-token.mjs` on the five stylesheets (86 colours to role tokens; v1 identical by `--check`).
+- **B2:**
+  - **GL accounts / financial activity** on `app-data-grid` (`loadComponent`); a row opens its record in an `app-dialog` — one tab stop per row. GL account: Material fields, parent = an enabled HEADER account of the same type (the backend's rule), never itself; **Disable / Enable from the dialog, the backend's refusal shown** (a refused disable used to vanish silently, and since 3c-1a the backend refuses one with a balance or a reference).
+  - **Financial activity:** all **38** backend activities named (12 were missing — external payments, cards, prepaid, time deposits, interest payable, WHT — and showed raw enum names); "N of 38 mapped"; the activity `mat-select` grouped by type offers only unmapped ones; GL account `app-combobox`; Remove in an `alertdialog` (was `confirm()`).
+  - **Found while building:** opening the mapping of an account not in the DETAIL list **hung the page** — the template called `pickerOptions()`, which built a new array on each change detection, and the combobox took each as new options. Worked out once when the dialog opens (`dialogOptions`), unit-tested.
+  - **GL closures:** the screen said a closure stops manual entries of that office. **It locks the whole ledger** — every posting, manual and system, every office (`GlAccountingService.write` checks any closure; journals carry no office) — and nothing reopens it. Text corrected; the date starts empty (it defaulted to today, which would lock tonight's close of business out of the ledger) and a date of today or later is called out; office `app-combobox`, date `app-date-input`.
+  - **Provisioning:** the criteria in force is badged and can't be deleted; **Put in force** on the others sends `{criteriaName, active: true, definitions}` (no criteria could be put in force from the screen; the backend switches the old one off in the same transaction, 3c-1a). Saving never sends `active`. Bands and the PD table as rows of Material fields; categories in words; the open band "361 or more" (it showed 99999).
+  - **Trial balance:** dates `app-date-input`, badges `app-status-badge`, amounts in their currency's decimals (3b-D4); its borders used the undefined `--color-border` and never rendered.
+  - Backend reasons shown as sent on every save, delete and command.
+- **Pins:** the 12 bodies of commit A unchanged after B2 (only the steps reaching the buttons moved); +3 tests (Put in force exact, in-force not deletable, activities named) and 4 dialog tests (screenshot + axe, zero findings).
+- Colour ratchet 1,223 → 1,104 (the five screens at 0).
+

@@ -55,6 +55,6 @@ Every change that goes through plan mode has its approved plan kept here, one fi
 | 2026-12-23 | [L.3 — lock the loan row on every money path; version the schedule rows](2026-12-23-l3-loan-row-lock.md) | #416 | `7a92402` |
 | 2026-12-23 | [L.4 — CBN loan-fee caps as configurable, dated rules](2026-12-23-l4-configurable-fee-caps.md) | L.4a: #418 · L.4b: #419 | `78afe11` · `b137dda` |
 | 2026-12-23 | [Restyle wave 3b — money screens, skin only](2026-12-23-restyle-wave-3b-money-screens.md) | 3b-1 merged #420 `170b540`; 3b-2 merged #421 `e567178`; 3b-3 merged #422 `8bb2c4f`; money digits merged #423 `ef3ea58`; 3b-4 merged #424 | `f0e2172` |
-| 2026-12-24 | [Restyle wave 3c — GL, cards, reports, treasury (contracts first)](2026-12-24-restyle-wave-3c-gl-cards-reports-treasury.md) | 3c-0 merged #425 `64a7962`; 3c-1a (accounting contracts) in review | |
+| 2026-12-24 | [Restyle wave 3c — GL, cards, reports, treasury (contracts first)](2026-12-24-restyle-wave-3c-gl-cards-reports-treasury.md) | 3c-0 merged #425 `64a7962`; 3c-1a merged #426 `13a0597`; 3c-1b (accounting restyle) in review | |
 
 **Not here:** work done without an approved plan, including the overdue fix (#150, `f3f22fe`) and everything before 2026-10-13. Plans from those sessions weren't kept. `cba-log.md` is the record for them.

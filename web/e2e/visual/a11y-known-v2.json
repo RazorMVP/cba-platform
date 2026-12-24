@@ -5,13 +5,8 @@
   "account-term-deposit": [],
   "account-term-deposit-monthly": [],
   "accounting-financial-activity": [],
-  "accounting-gl-closures": [
-    "select-name | select"
-  ],
-  "accounting-provisioning": [
-    "color-contrast | .criteria-card:nth-child(1) > table > tbody > tr:nth-child(2) > td:nth-child(1) > .category-badge--sub-standard.category-badge",
-    "color-contrast | .criteria-card:nth-child(2) > table > tbody > tr:nth-child(2) > td:nth-child(1) > .category-badge--sub-standard.category-badge"
-  ],
+  "accounting-gl-closures": [],
+  "accounting-provisioning": [],
   "accounting-rules": [],
   "accounts-list": [],
   "admin-audit-log": [],

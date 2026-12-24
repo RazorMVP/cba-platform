@@ -5,17 +5,49 @@ import { PageResponse } from '../../core/models/api-response.model';
 
 // ── Financial Activity Accounts ────────────────────────────────────────────────
 
-/** Must match the backend enum FinancialActivityAccount.FinancialActivity exactly. */
+/**
+ * Must match the backend enum FinancialActivityAccount.FinancialActivity exactly (38). The last twelve were missing
+ * until 3c-1b, so those mappings could be neither picked nor read on screen.
+ */
 export type FinancialActivityType =
-  | 'ASSET_FUND_SOURCE' | 'ASSET_CASH_AT_TELLER' | 'ASSET_INTEREST_RECEIVABLE' | 'ASSET_LOAN_PORTFOLIO'
-  | 'ASSET_FEES_RECEIVABLE' | 'ASSET_DEFERRED_LOAN_FEES' | 'LIABILITY_INCOME_IN_SUSPENSE'
-  | 'ASSET_LOAN_LOSS_ALLOWANCE' | 'ASSET_LOAN_MODIFICATION_DISCOUNT'
-  | 'ASSET_OVERDRAFT_PORTFOLIO' | 'ASSET_FX_POSITION' | 'ASSET_FX_POSITION_EQUIVALENT'
-  | 'LIABILITY_SAVINGS_CONTROL' | 'LIABILITY_TRANSFER_IN_SUSPENSE'
-  | 'INCOME_INTEREST' | 'INCOME_FEES' | 'INCOME_PENALTIES' | 'INCOME_FX_GAIN_LOSS'
-  | 'EXPENSE_LOAN_LOSS_PROVISION' | 'EXPENSE_LOAN_MODIFICATION_LOSS' | 'EXPENSE_WRITE_OFF' | 'EXPENSE_INTEREST_ON_SAVINGS'
+  | 'ASSET_FUND_SOURCE'
+  | 'ASSET_CASH_AT_TELLER'
+  | 'ASSET_INTEREST_RECEIVABLE'
+  | 'ASSET_LOAN_PORTFOLIO'
+  | 'ASSET_FEES_RECEIVABLE'
+  | 'ASSET_DEFERRED_LOAN_FEES'
+  | 'LIABILITY_INCOME_IN_SUSPENSE'
+  | 'ASSET_LOAN_LOSS_ALLOWANCE'
+  | 'ASSET_LOAN_MODIFICATION_DISCOUNT'
+  | 'ASSET_OVERDRAFT_PORTFOLIO'
+  | 'ASSET_FX_POSITION'
+  | 'ASSET_FX_POSITION_EQUIVALENT'
+  | 'LIABILITY_SAVINGS_CONTROL'
+  | 'LIABILITY_TRANSFER_IN_SUSPENSE'
+  | 'INCOME_INTEREST'
+  | 'INCOME_FEES'
+  | 'INCOME_PENALTIES'
+  | 'INCOME_FX_GAIN_LOSS'
+  | 'EXPENSE_LOAN_LOSS_PROVISION'
+  | 'EXPENSE_LOAN_MODIFICATION_LOSS'
+  | 'EXPENSE_WRITE_OFF'
+  | 'EXPENSE_INTEREST_ON_SAVINGS'
   | 'EXPENSE_CASH_OVER_SHORT'
-  | 'EQUITY_MIGRATION_CLEARING' | 'EQUITY_RETAINED_EARNINGS' | 'EQUITY_REGULATORY_RISK_RESERVE';
+  | 'EQUITY_MIGRATION_CLEARING'
+  | 'EQUITY_RETAINED_EARNINGS'
+  | 'EQUITY_REGULATORY_RISK_RESERVE'
+  | 'LIABILITY_EXTERNAL_PAYMENT_IN_TRANSIT'
+  | 'ASSET_EXTERNAL_PAYMENT_NOSTRO'
+  | 'LIABILITY_CARD_SETTLEMENT'
+  | 'LIABILITY_PREPAID_CARD'
+  | 'LIABILITY_TIME_DEPOSITS'
+  | 'LIABILITY_INTEREST_PAYABLE'
+  | 'LIABILITY_WITHHOLDING_TAX'
+  | 'ASSET_CARD_SCHEME_SETTLEMENT'
+  | 'ASSET_CARD_SETTLEMENT_DIFFERENCES'
+  | 'INCOME_CARD_INTERCHANGE'
+  | 'EXPENSE_CARD_SCHEME_FEES'
+  | 'EXPENSE_CARD_INTERCHANGE';
 
 export interface FinancialActivityAccount {
   id: string;
@@ -33,7 +65,7 @@ export interface FinancialActivityRequest {
 
 // ── GL Accounts ───────────────────────────────────────────────────────────────
 
-export type GlAccountType  = 'ASSET' | 'LIABILITY' | 'EQUITY' | 'INCOME' | 'EXPENSE';
+export type GlAccountType = 'ASSET' | 'LIABILITY' | 'EQUITY' | 'INCOME' | 'EXPENSE';
 export type GlAccountUsage = 'HEADER' | 'DETAIL';
 
 export interface GlAccount {
@@ -45,9 +77,9 @@ export interface GlAccount {
   manualEntriesAllowed: boolean;
   description?: string;
   parentId?: string;
+  parentGlCode?: string;
   parentName?: string;
   disabled: boolean;
-  tagId?: string;
 }
 
 export interface GlAccountRequest {
@@ -58,7 +90,6 @@ export interface GlAccountRequest {
   manualEntriesAllowed: boolean;
   description?: string;
   parentId?: string;
-  tagId?: string;
 }
 
 // ── Journal Entries ────────────────────────────────────────────────────────────
@@ -242,10 +273,15 @@ export class AccountingService {
   listFinancialActivityAccounts(): Observable<FinancialActivityAccount[]> {
     return this.api.get<FinancialActivityAccount[]>('/financialactivityaccounts');
   }
-  createFinancialActivityAccount(req: FinancialActivityRequest): Observable<FinancialActivityAccount> {
+  createFinancialActivityAccount(
+    req: FinancialActivityRequest,
+  ): Observable<FinancialActivityAccount> {
     return this.api.post<FinancialActivityAccount>('/financialactivityaccounts', req);
   }
-  updateFinancialActivityAccount(id: string, req: FinancialActivityRequest): Observable<FinancialActivityAccount> {
+  updateFinancialActivityAccount(
+    id: string,
+    req: FinancialActivityRequest,
+  ): Observable<FinancialActivityAccount> {
     return this.api.put<FinancialActivityAccount>(`/financialactivityaccounts/${id}`, req);
   }
   deleteFinancialActivityAccount(id: string): Observable<void> {
@@ -307,7 +343,9 @@ export class AccountingService {
 
   /** The backend answers a Spring page (it was read as an array, and failed). A bank has a handful of criteria. */
   listProvisioningCriteria(): Observable<ProvisioningCriteria[]> {
-    return this.api.getPage<ProvisioningCriteria>('/provisioningcriteria', 0, 100).pipe(map(p => p.content));
+    return this.api
+      .getPage<ProvisioningCriteria>('/provisioningcriteria', 0, 100)
+      .pipe(map((p) => p.content));
   }
   getProvisioningCriteria(id: string): Observable<ProvisioningCriteria> {
     return this.api.get<ProvisioningCriteria>(`/provisioningcriteria/${id}`);
@@ -315,7 +353,10 @@ export class AccountingService {
   createProvisioningCriteria(req: ProvisioningCriteriaRequest): Observable<ProvisioningCriteria> {
     return this.api.post<ProvisioningCriteria>('/provisioningcriteria', req);
   }
-  updateProvisioningCriteria(id: string, req: ProvisioningCriteriaRequest): Observable<ProvisioningCriteria> {
+  updateProvisioningCriteria(
+    id: string,
+    req: ProvisioningCriteriaRequest,
+  ): Observable<ProvisioningCriteria> {
     return this.api.put<ProvisioningCriteria>(`/provisioningcriteria/${id}`, req);
   }
   deleteProvisioningCriteria(id: string): Observable<void> {

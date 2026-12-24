@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, Page, test } from '@playwright/test';
 import { expectRequest } from './request';
-import { FIXED_NOW, openScreen } from './screen';
+import { FIXED_NOW, openScreen, settleAnimations } from './screen';
 
 /**
  * Restyle wave 3a (plan docs/plans/2026-12-16-restyle-phase-3-screens.md) — what the converted
@@ -247,11 +247,13 @@ test.describe('loan detail and teller list write actions (3a-3b)', () => {
 test.describe('loans list sheet and New Teller dialog (3a-3b)', () => {
   const loanSheet = (page: Page) => page.getByRole('dialog', { name: 'Loan LN-000102' });
   const tellerDialog = (page: Page) => page.getByRole('dialog', { name: 'New Teller Desk' });
-  const overlayAxe = (page: Page) =>
-    new AxeBuilder({ page })
+  const overlayAxe = async (page: Page) => {
+    await settleAnimations(page);
+    return new AxeBuilder({ page })
       .include('.cdk-overlay-container') // the overlay only; the page behind is a11y.spec's
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
       .analyze();
+  };
   /**
    * Overlay findings, less one known v1 one: the shared app-status-badge's colours fail contrast in
    * v1 on every screen (production's look until phase 4; PR 3.0 fixed them in v2, where this must

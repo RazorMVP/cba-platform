@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, Page, test } from '@playwright/test';
 import { expectRequest } from './request';
-import { openScreen } from './screen';
+import { openScreen, settleAnimations } from './screen';
 
 /**
  * Behaviour of the restyle phase 2 building blocks on their pilot screens, in the shipped build
@@ -298,6 +298,7 @@ test.describe('combobox — Accounting Rules GL pickers', () => {
     await dialog(page).getByRole('textbox', { name: 'Name' }).fill('Loan Disbursement');
     await picker(page, 'Debit Account').fill('loan');
     await expect(page.getByRole('listbox').getByRole('option')).toHaveCount(3);
+    await settleAnimations(page);
     const { violations } = await new AxeBuilder({ page })
       .include('.cdk-overlay-container') // the dialog and the list; the page behind is a11y.spec's
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])

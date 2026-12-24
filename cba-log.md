@@ -98,6 +98,7 @@ API surface unchanged — verified via gate grep; no api-reference/postman edits
 - Request tests: green on commit A and after B2, v1 and v2 (26/26, no edit between).
 - `ng test` 1477/1477; lint 7 errors (main's); `npm run build` initial 489.05 kB; `tokens:check` (ratchet 1,223, none added); `check:change-detection` 102 Eager; `test:scripts` 14/14.
 - Visual suite (Docker, amd64): 448 + 2 recorded on A; 448 after B2 (+ the two contrast follow-ups rerun green); the four screens' baselines rewritten with `--update-snapshots=all`.
+- **CI found a flaky dialog accessibility check (not 3b-4's):** the 3a-4b Revoke dialog test failed once in three runs with contrast findings on consent detail's `.meta-row dt`. That is the page *behind* the dialog, seen through the backdrop while the dialog was still fading in. NEW `settleAnimations(page)` in `e2e/visual/screen.ts` waits until no animation is running. Four overlay scans had nothing before them and now call it: the groups helper (New Group, Revoke), Record collections, the operations helper, and the primitives combobox. Scans that come after a `toHaveScreenshot` need no wait, because Playwright finishes CSS animations before it captures. The same fix charges.spec.ts made inline in L.4b.
 
 ### Session 125 (cont. 163) — 2026-12-24
 **Amounts in their currency's own decimals — the `money` pipe and the grid's money column read the ISO 4217 minor unit.** User: "go money digits, then 3b-4". Plan `docs/plans/2026-12-23-restyle-wave-3b-money-screens.md`, decision 3b-D4 (found blocked in 3b-1).

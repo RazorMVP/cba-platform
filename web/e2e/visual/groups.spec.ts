@@ -3,7 +3,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { expect, Locator, Page, test } from '@playwright/test';
 import { expectRequest } from './request';
-import { FIXED_NOW, openScreen } from './screen';
+import { FIXED_NOW, openScreen, settleAnimations } from './screen';
 
 /**
  * Groups, centers and consents (restyle 3a-4b). The write actions these screens keep are pinned
@@ -150,11 +150,13 @@ test.describe('group detail: member, staff and collection sheet (3a-4b)', () => 
 });
 
 test.describe('groups grid and dialogs (3a-4b)', () => {
-  const overlayAxe = (page: Page) =>
-    new AxeBuilder({ page })
+  const overlayAxe = async (page: Page) => {
+    await settleAnimations(page);
+    return new AxeBuilder({ page })
       .include('.cdk-overlay-container')
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
       .analyze();
+  };
   const findings = (v: Awaited<ReturnType<typeof overlayAxe>>['violations']) =>
     v.flatMap((x) => x.nodes.map((n) => `${x.id} | ${n.target.join(' ')}`));
 
@@ -407,6 +409,7 @@ test.describe('collection sheet: record collections (G.1 G1b-2)', () => {
     await openSheet(page, info);
     await page.getByRole('button', { name: /Record collections/ }).click();
     await pick(page, line(page, /Babatunde Adeyemi/), 'Paid by', 'Account');
+    await settleAnimations(page);
     const { violations } = await new AxeBuilder({ page })
       .include('.cdk-overlay-container')
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])

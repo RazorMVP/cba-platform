@@ -5,6 +5,15 @@ import { mockApi, type MockApiLog } from './mock-api';
 export const FIXED_NOW = new Date('2026-12-15T09:00:00+01:00');
 
 /**
+ * Waits until no animation is running. A dialog fades in over the page: an axe scan during the fade sees the page
+ * behind through a half-transparent backdrop and reports its text as low contrast (a flaky finding, not a real one).
+ * Scan after this. A screenshot needs no wait: Playwright finishes CSS animations before it takes one.
+ */
+export async function settleAnimations(page: Page): Promise<void> {
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
+}
+
+/**
  * Opens a screen with the backend mocked, the clock fixed and fonts loaded, then waits until
  * loading placeholders are gone, so a screenshot or axe scan sees the settled screen.
  * `theme` is the project's look (playwright.visual.config.ts metadata): v1 or v2.

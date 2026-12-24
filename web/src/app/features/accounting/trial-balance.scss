@@ -39,7 +39,7 @@
 }
 
 .balance-badge--ok  { background: #d1fae5; color: #065f46; }
-.balance-badge--err { background: #fee2e2; color: #991b1b; }
+.balance-badge--err { background: var(--cba-color-error-100); color: var(--cba-color-error-800); }
 
 .filter-row {
   display: flex;
@@ -69,7 +69,7 @@
   font-size: 0.875rem;
   cursor: pointer;
   .material-icons { font-size: 16px; }
-  &:hover { background: #f9fafb; }
+  &:hover { background: var(--cba-color-neutral-50); }
 }
 
 .summary-row {
@@ -146,7 +146,7 @@
 }
 
 .val-positive { color: #065f46; font-weight: 500; }
-.val-negative { color: #991b1b; font-weight: 500; }
+.val-negative { color: var(--cba-color-error-800); font-weight: 500; }
 
 .subtotal-row td {
   font-weight: 600;
@@ -175,10 +175,10 @@
   align-items: center;
   gap: var(--cba-space-2);
   padding: var(--cba-space-3) var(--cba-space-4);
-  background: #fee2e2;
+  background: var(--cba-color-error-100);
   border: 1px solid #fca5a5;
   border-radius: 8px;
-  color: #991b1b;
+  color: var(--cba-color-error-800);
   font-size: 0.875rem;
   .material-icons { font-size: 18px; }
 }
@@ -195,9 +195,9 @@
 
 .error-banner {
   padding: var(--cba-space-3) var(--cba-space-4);
-  background: #fee2e2;
+  background: var(--cba-color-error-100);
   border-radius: 8px;
-  color: #991b1b;
+  color: var(--cba-color-error-800);
   margin-bottom: var(--cba-space-4);
   font-size: 0.875rem;
 }

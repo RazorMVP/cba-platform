@@ -85,7 +85,7 @@
   }
   td {
     padding: 14px var(--cba-space-5); font-size: var(--cba-text-sm); color: var(--cba-color-text-primary);
-    border-bottom: 1px solid rgba(0,0,0,0.04); vertical-align: middle;
+    border-bottom: 1px solid var(--cba-color-divider-faint); vertical-align: middle;
   }
   tr:last-child td { border-bottom: none; }
 }
@@ -98,7 +98,7 @@
 
 // ── Skeleton ─────────────────────────────────────────────────────────────────
 .skeleton-rows { padding: var(--cba-space-2) 0; }
-.skeleton-row  { display: flex; align-items: center; gap: var(--cba-space-4); padding: 14px var(--cba-space-5); border-bottom: 1px solid rgba(0,0,0,0.04); }
+.skeleton-row  { display: flex; align-items: center; gap: var(--cba-space-4); padding: 14px var(--cba-space-5); border-bottom: 1px solid var(--cba-color-divider-faint); }
 .skeleton {
   background: linear-gradient(90deg, var(--cba-color-grey-100) 25%, var(--cba-color-grey-50) 50%, var(--cba-color-grey-100) 75%);
   background-size: 200% 100%; animation: shimmer 1.4s infinite; border-radius: var(--cba-radius-sm);
@@ -119,7 +119,7 @@
 .info-callout {
   display: flex; align-items: flex-start; gap: var(--cba-space-3);
   font-size: var(--cba-text-sm); color: #1e40af;
-  background: #eff6ff; border: 1px solid #bfdbfe; border-radius: var(--cba-radius-md);
+  background: var(--cba-color-info-50); border: 1px solid #bfdbfe; border-radius: var(--cba-radius-md);
   padding: var(--cba-space-4) var(--cba-space-5); line-height: 1.6;
   .material-icons { font-size: 20px; flex-shrink: 0; margin-top: 1px; }
   strong { font-weight: var(--cba-font-weight-semibold); display: block; margin-bottom: var(--cba-space-1); }
@@ -155,7 +155,7 @@
 .field { display: flex; flex-direction: column; gap: var(--cba-space-1); }
 .field-label {
   font-size: var(--cba-text-sm); font-weight: var(--cba-font-weight-medium); color: var(--cba-color-text-primary);
-  .req { color: #dc2626; }
+  .req { color: var(--cba-color-error-600); }
 }
 .field-hint { font-size: var(--cba-text-xs); color: var(--cba-color-text-muted); }
 .field-input {
@@ -164,7 +164,7 @@
   &:focus { border-color: var(--cba-color-primary-800); box-shadow: 0 0 0 2px rgba(30,40,51,0.08); }
 }
 .field-textarea { height: auto; padding: var(--cba-space-3); resize: vertical; font-family: inherit; }
-.field-error { font-size: var(--cba-text-sm); color: #dc2626; margin: 0; }
+.field-error { font-size: var(--cba-text-sm); color: var(--cba-color-error-600); margin: 0; }
 
 // ── Spinner ───────────────────────────────────────────────────────────────────
 .spinner {

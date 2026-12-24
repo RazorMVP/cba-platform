@@ -1,0 +1,13 @@
+{
+  "data": [
+    {
+      "id": "fb000000-0000-4000-8000-000000000001",
+      "name": "Ledger sync",
+      "callbackUrl": "https://hooks.example.test/cba/ledger",
+      "events": ["AUTHORIZATION.APPROVED", "AUTHORIZATION.DECLINED", "CARD.BLOCKED", "CARD.ISSUED"],
+      "active": true,
+      "createdBy": "ab000000-0000-4000-8000-0000000000c1",
+      "createdAt": "2026-12-01T10:15:00+01:00"
+    }
+  ]
+}

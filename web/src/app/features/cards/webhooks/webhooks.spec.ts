@@ -28,7 +28,7 @@ describe('WebhooksComponent', () => {
   beforeEach(() => {
     svc = {
       listWebhooks: vi.fn().mockReturnValue(of([webhook()])),
-      registerWebhook: vi.fn().mockReturnValue(of(webhook({ id: 'w2' }))),
+      registerWebhook: vi.fn().mockReturnValue(of({ webhook: webhook({ id: 'w2' }), secret: 'whsec-once' })),
       deleteWebhook: vi.fn().mockReturnValue(of(void 0)),
       listDeliveries: vi.fn().mockReturnValue(of([delivery()])),
     };
@@ -62,7 +62,8 @@ describe('WebhooksComponent', () => {
     c.form.name = 'dirty';
     c.openCreate();
     expect(c.showModal).toBe(true);
-    expect(c.form).toEqual({ name: '', callbackUrl: '', events: [], secret: '' });
+    expect(c.form).toEqual({ name: '', callbackUrl: '', events: [] });
+    expect(c.newSecret).toBeNull();
   });
 
   describe('event toggling', () => {
@@ -77,15 +78,41 @@ describe('WebhooksComponent', () => {
     });
   });
 
-  it('submit registers, closes and reloads', () => {
+  it('submit sends no secret, reloads, and keeps the dialog open on the one-time secret', () => {
     const c = make();
     c.openCreate();
-    c.form = { name: 'Hook', callbackUrl: 'https://x', events: ['CARD.ISSUED'], secret: 's' };
+    c.form = { name: 'Hook', callbackUrl: 'https://x', events: ['CARD.ISSUED'] };
     svc.listWebhooks.mockClear();
     c.submit();
-    expect(svc.registerWebhook).toHaveBeenCalledWith(c.form);
-    expect(c.showModal).toBe(false);
+    expect(svc.registerWebhook).toHaveBeenCalledWith({ name: 'Hook', callbackUrl: 'https://x', events: ['CARD.ISSUED'] });
+    expect(c.showModal).toBe(true);
+    expect(c.newSecret).toBe('whsec-once');
     expect(svc.listWebhooks).toHaveBeenCalled();
+  });
+
+  it('shows the secret once in the dialog, and Done forgets it', () => {
+    const fixture = TestBed.createComponent(WebhooksComponent);
+    fixture.detectChanges();
+    const c = fixture.componentInstance;
+    c.openCreate();
+    c.form = { name: 'Hook', callbackUrl: 'https://x', events: [] };
+    c.submit();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.secret-box code').textContent).toContain('whsec-once');
+    c.closeModal();
+    expect(c.newSecret).toBeNull();
+    expect(c.showModal).toBe(false);
+  });
+
+  it("a refused registration shows the backend's message", () => {
+    svc.registerWebhook.mockReturnValue(throwError(() => ({ error: { errors: [{ message: 'callbackUrl must be https' }] } })));
+    const c = make();
+    c.openCreate();
+    c.form = { name: 'Hook', callbackUrl: 'http://x', events: [] };
+    c.submit();
+    expect(c.error).toBe('callbackUrl must be https');
+    expect(c.newSecret).toBeNull();
+    expect(c.submitting).toBe(false);
   });
 
   it('deregister deletes then reloads', () => {

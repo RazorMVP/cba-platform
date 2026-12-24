@@ -55,26 +55,39 @@ public class WebhookService {
         return new RegisterResult(webhook, secret);
     }
 
+    /**
+     * Active webhooks: those {@code owner} registered, or all of them when {@code owner} is null (staff).
+     * An API key sees only its own — the list used to return every key's webhooks.
+     */
     @Transactional(readOnly = true)
-    public List<Webhook> listActive() {
-        return webhookRepo.findByActiveTrueOrderByCreatedAtDesc();
+    public List<Webhook> listActive(UUID owner) {
+        return owner == null
+                ? webhookRepo.findByActiveTrueOrderByCreatedAtDesc()
+                : webhookRepo.findByActiveTrueAndCreatedByOrderByCreatedAtDesc(owner);
     }
 
     @Transactional(readOnly = true)
-    public List<WebhookDeliveryLog> listDeliveries(UUID webhookId) {
-        // Validate webhook exists
-        webhookRepo.findById(webhookId)
-                .orElseThrow(() -> CbaException.notFound("WEBHOOK_NOT_FOUND", "Webhook not found: " + webhookId));
-        return deliveryRepo.findByWebhookIdOrderByCreatedAtDesc(webhookId);
+    public List<WebhookDeliveryLog> listDeliveries(UUID webhookId, UUID owner) {
+        owned(webhookId, owner);
+        return deliveryRepo.findByWebhook_IdOrderByCreatedAtDesc(webhookId);
     }
 
     @Transactional
-    public void deregister(UUID id) {
-        Webhook webhook = webhookRepo.findById(id)
-                .orElseThrow(() -> CbaException.notFound("WEBHOOK_NOT_FOUND", "Webhook not found: " + id));
+    public void deregister(UUID id, UUID owner) {
+        Webhook webhook = owned(id, owner);
         webhook.setActive(false);
         webhookRepo.save(webhook);
         log.info("Webhook deregistered: id={} name={}", id, webhook.getName());
+    }
+
+    /**
+     * The webhook, if {@code owner} may touch it: staff ({@code owner} null) any, an API key only its own.
+     * Another key's webhook is "not found", the same answer as a missing one, so ids can't be probed.
+     */
+    private Webhook owned(UUID id, UUID owner) {
+        return webhookRepo.findById(id)
+                .filter(w -> owner == null || owner.equals(w.getCreatedBy()))
+                .orElseThrow(() -> CbaException.notFound("WEBHOOK_NOT_FOUND", "Webhook not found: " + id));
     }
 
     // ── Event publishing ──────────────────────────────────────────────────────

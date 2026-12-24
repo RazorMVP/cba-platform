@@ -101,6 +101,7 @@
         <span class="material-icons modal__icon">webhook</span>
         Register Webhook
       </div>
+      @if (!newSecret) {
       <div class="modal__body">
         <div class="form-field">
           <label class="form-label">Webhook Name</label>
@@ -110,10 +111,7 @@
           <label class="form-label">Callback URL</label>
           <input class="form-input mono" [(ngModel)]="form.callbackUrl" placeholder="https://your-server.com/webhook" />
         </div>
-        <div class="form-field">
-          <label class="form-label">Secret (for HMAC-SHA256 signature)</label>
-          <input class="form-input" [(ngModel)]="form.secret" type="password" />
-        </div>
+        <p class="muted small">Card-service creates the signing secret (HMAC-SHA256) and shows it once, after you register.</p>
 
         <div class="event-selector">
           <p class="scope-label">Events to subscribe</p>
@@ -129,10 +127,30 @@
           }
         </div>
       </div>
+      @if (error) {
+        <p class="secret-error" role="alert">{{ error }}</p>
+      }
       <div class="modal__footer">
         <button class="btn-secondary" (click)="closeModal()">Cancel</button>
-        <button class="btn-primary" (click)="submit()">Register</button>
+        <button class="btn-primary" (click)="submit()" [disabled]="submitting || !form.name || !form.callbackUrl">Register</button>
       </div>
+      } @else {
+        <div class="modal__body secret-reveal">
+          <div class="secret-warning">
+            <span class="material-icons" aria-hidden="true">warning</span>
+            <p>This signing secret is shown <strong>once</strong>. Copy it now and give it to the receiving system — it can't be retrieved later.</p>
+          </div>
+          <div class="secret-box">
+            <code class="mono">{{ newSecret }}</code>
+            <button class="btn-icon" (click)="copySecret()" [attr.aria-label]="copiedSecret ? 'Copied' : 'Copy the signing secret'">
+              <span class="material-icons" aria-hidden="true">{{ copiedSecret ? 'check' : 'content_copy' }}</span>
+            </button>
+          </div>
+        </div>
+        <div class="modal__footer">
+          <button class="btn-primary" (click)="closeModal()">Done</button>
+        </div>
+      }
     </div>
   </div>
 }

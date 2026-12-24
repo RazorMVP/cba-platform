@@ -1,5 +1,7 @@
 package com.cba.card.openbanking.webhook;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -31,9 +33,17 @@ public class WebhookDeliveryLog {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
+    /** Not serialised: a lazy proxy, and the webhook it carries isn't the caller's business here — see {@link #getWebhookId()}. */
+    @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "webhook_id", nullable = false)
     private Webhook webhook;
+
+    /** The webhook this delivery belongs to, by id (reading a lazy proxy's id doesn't load it). */
+    @JsonProperty("webhookId")
+    public UUID getWebhookId() {
+        return webhook == null ? null : webhook.getId();
+    }
 
     @Column(name = "event_type", nullable = false, length = 50)
     private String eventType;

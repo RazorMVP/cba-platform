@@ -263,23 +263,23 @@ public class CardApiController {
 
     @GetMapping("/webhooks")
     @PreAuthorize("hasRole('API_KEY') or hasRole('ADMIN')")
-    public ResponseEntity<ApiResponse<List<Webhook>>> listWebhooks() {
-        return ResponseEntity.ok(ApiResponse.ok(webhookService.listActive()));
+    public ResponseEntity<ApiResponse<List<Webhook>>> listWebhooks(Authentication auth) {
+        return ResponseEntity.ok(ApiResponse.ok(webhookService.listActive(webhookOwner(auth))));
     }
 
     @DeleteMapping("/webhooks/{id}")
     @PreAuthorize("hasRole('API_KEY') or hasRole('ADMIN')")
-    public ResponseEntity<ApiResponse<Void>> deleteWebhook(@PathVariable UUID id) {
-        webhookService.deregister(id);
+    public ResponseEntity<ApiResponse<Void>> deleteWebhook(@PathVariable UUID id, Authentication auth) {
+        webhookService.deregister(id, webhookOwner(auth));
         return ResponseEntity.ok(ApiResponse.ok(null));
     }
 
     @GetMapping("/webhooks/{id}/deliveries")
     @PreAuthorize("hasRole('API_KEY') or hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<List<WebhookDeliveryLog>>> listDeliveries(
-            @PathVariable UUID id) {
+            @PathVariable UUID id, Authentication auth) {
 
-        return ResponseEntity.ok(ApiResponse.ok(webhookService.listDeliveries(id)));
+        return ResponseEntity.ok(ApiResponse.ok(webhookService.listDeliveries(id, webhookOwner(auth))));
     }
 
     // ══════════════════════════════════════════════════════════════════════════
@@ -325,6 +325,14 @@ public class CardApiController {
     // ══════════════════════════════════════════════════════════════════════════
     // Helpers
     // ══════════════════════════════════════════════════════════════════════════
+
+    /**
+     * Whose webhooks the caller may see: an API key its own (registered with {@code created_by} = the key's id),
+     * staff (ADMIN, Keycloak) all of them — null.
+     */
+    private static UUID webhookOwner(Authentication auth) {
+        return auth instanceof ApiKeyAuthentication apiAuth ? (UUID) apiAuth.getPrincipal() : null;
+    }
 
     private UUID resolveUserId(Authentication auth) {
         if (auth instanceof ApiKeyAuthentication apiAuth) {

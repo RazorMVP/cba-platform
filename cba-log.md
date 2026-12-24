@@ -57,6 +57,48 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 164) — 2026-12-24
+**Restyle 3b-4 — teller detail, journal entries, card settlement and standing instructions skinned; every write pinned byte for byte. Wave 3b complete.** User: "go money digits, then 3b-4". Plan `docs/plans/2026-12-23-restyle-wave-3b-money-screens.md` (fourth and last PR; skin only, phase 3 rule 2). Stacked on #423 (money digits) for teller detail's amounts.
+
+#### What changed
+- **Commit A (unchanged screens):** NEW `web/e2e/visual/money-ops.spec.ts` — 13 tests, exact bodies and queries:
+  - teller detail: Open Session (`{openingBalance, currencyCode}` — the cashier chosen in the path, the code upper-cased), Cash In / Cash Out (`{transactionType, amount, currencyCode, accountId, description}` — the session's currency, the account trimmed, no description when blank), Settle & Close (`{actualCash, settlementNote}` and without the note), Assign Cashier (`{staffId, startDate, fullDay, description}`), Activate and Close Teller (`{}`);
+  - journal entries: a manual journal (`{transactionDate, currencyCode, referenceNumber, comments, debits, credits}` with GL codes, blank lines left out; and without reference and note), Reverse (`{}` to one line of the journal);
+  - card settlement (card-service): Close Batch, Export (`{}`), a scheme report (`{scheme, settlementDate, currency, netAmount}`), Retry release (`{}`);
+  - standing instructions: New (the whole form, in its order), Edit (the instruction sent back whole), Disable / Enable (`{}` + `?command=`), Delete (no body).
+  - Teller detail and standing instructions join the visual suite (routes `teller-detail`: an active teller, two cashiers, an open NGN session with cash rows; `admin-standing-instructions`: a FIXED active and an OUTSTANDING_BALANCE disabled instruction); a card-service reconciliation fixture with one unresolved hold. Screenshots (v1 + v2): the Cash In dialog, a manual journal being written, a standing instruction being edited. **Whole suite 448 passed on this commit**; the other 2 were the new routes' v1 accessibility checks, then recorded (additions; v2 none).
+- **Commit B1:** codemod, 131 colours, `--check` same v1 colours (against the stacked base).
+- **Commit B2:** the other 35. NEW role tokens `color-chip-violet-bg` / `-text`. Same pixels: shadows, spinner, teller's warning button (`color-button-warning-bg`), row hover, error tints. Contrast (v1 too): green text and credit / cash-in amounts success-700, warning icon amber-800, chip text info-700, remove-line icon neutral-400. Rule 6: teller's right-aligned header and muted cells, settlement's red difference, standing instructions' muted and empty cells — **the muted ones in `text-secondary`**: made muted by rule 6, `#888` would have been 3.5:1 (the first run reported them as new v1 findings).
+- **3b-D2a:** `aria-pressed` on teller detail's and settlement's tabs; journal entries' date and type filters get `aria-label` ("From date", "To date", "Entry type").
+- **3b-D4:** teller detail's figures in their currency's decimals (`money:` where the code follows, `number:digits(code)` where it has its own element).
+- +5 unit tests (aria-pressed on two screens, journal filter names, a JPY session) — 1477.
+
+#### Known accessibility findings
+- Journal entries v2 9 → 0 (credit amounts, 2 `label`, 1 `select-name`); v1 −9. Settlement's v1 entries: a style-hash rename only (14 entries, same findings).
+
+#### Wave 3b in numbers
+- Eight money screens, **362 hard-coded colours → 0**; 58 writes pinned on their exact requests (account detail 8 tests, loan detail 11, payments 5, the rest 13); four new visual routes (payment detail ×2, teller detail, standing instructions). Total colour ratchet 1,585 → 1,223.
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `web/e2e/visual/money-ops.spec.ts` | NEW — 13 request tests + 3 screenshots |
+| `web/e2e/fixtures/api/backend/api/v1/tellers/7e…001.json`, `…001/cashiers.json`, `…001/sessions/7f…001/transactions.json`, `tellers/7e…004.json`, `standinginstructions.json`; `card/api/v1/cards/settlement/reconciliation.json` | NEW fixtures |
+| `web/e2e/visual/routes.ts` | NEW routes `teller-detail`, `admin-standing-instructions` |
+| `web/src/app/features/operations/teller/teller-detail/*`, `accounting/journal-entries.*`, `cards/settlement/*`, `admin/standing-instructions.*` | colours → tokens, rule-6 rows, aria attributes, teller amounts; +5 tests |
+| `web/design-tokens/color.tokens.json`, `src/assets/styles/_tokens.scss` | 2 role tokens |
+| `web/design-tokens/colour-baseline.json` | 1,389 → 1,223 |
+| `web/e2e/visual/__screenshots__/…`, `a11y-known*.json` | new and regenerated screenshots; entries for the new routes, journal removals, settlement rename |
+| `docs/plans/2026-12-23-restyle-wave-3b-money-screens.md`, `README.md`, `2026-12-16-restyle-phase-3-screens.md` | 3b-3 merged; 3b-4 as built |
+| `CLAUDE.md` | web Last-commit row; Teller detail / Journal entries / Settlement / Standing Instructions rows |
+
+API surface unchanged — verified via gate grep; no api-reference/postman edits owed.
+
+#### Build Verification
+- Request tests: green on commit A and after B2, v1 and v2 (26/26, no edit between).
+- `ng test` 1477/1477; lint 7 errors (main's); `npm run build` initial 489.05 kB; `tokens:check` (ratchet 1,223, none added); `check:change-detection` 102 Eager; `test:scripts` 14/14.
+- Visual suite (Docker, amd64): 448 + 2 recorded on A; 448 after B2 (+ the two contrast follow-ups rerun green); the four screens' baselines rewritten with `--update-snapshots=all`.
+
 ### Session 125 (cont. 163) — 2026-12-24
 **Amounts in their currency's own decimals — the `money` pipe and the grid's money column read the ISO 4217 minor unit.** User: "go money digits, then 3b-4". Plan `docs/plans/2026-12-23-restyle-wave-3b-money-screens.md`, decision 3b-D4 (found blocked in 3b-1).
 

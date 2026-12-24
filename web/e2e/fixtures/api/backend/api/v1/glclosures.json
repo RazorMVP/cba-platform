@@ -1,0 +1,22 @@
+{
+  "data": [
+    {
+      "id": "43000000-0000-4000-8000-000000000002",
+      "officeId": "0f000000-0000-4000-8000-000000000001",
+      "officeName": "Head Office",
+      "closingDate": "2026-11-30",
+      "closedBy": "adaeze.finance",
+      "comments": "November 2026 month-end close"
+    },
+    {
+      "id": "43000000-0000-4000-8000-000000000001",
+      "officeId": "0f000000-0000-4000-8000-000000000001",
+      "officeName": "Head Office",
+      "closingDate": "2026-10-31",
+      "closedBy": "adaeze.finance",
+      "comments": null
+    }
+  ],
+  "meta": {},
+  "errors": []
+}

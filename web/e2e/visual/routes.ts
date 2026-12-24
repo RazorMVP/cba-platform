@@ -40,6 +40,9 @@ export const VISUAL_ROUTES: VisualRoute[] = [
   { name: 'journal-entries', path: '/accounting/journal-entries' },
   { name: 'trial-balance', path: '/accounting/trial-balance' },
   { name: 'accounting-rules', path: '/accounting/accounting-rules' }, // restyle 2d pilot
+  { name: 'accounting-provisioning', path: '/accounting/provisioning' }, // 3c-1b
+  { name: 'accounting-financial-activity', path: '/accounting/financial-activity' }, // 3c-1b
+  { name: 'accounting-gl-closures', path: '/accounting/gl-closures' }, // 3c-1b
   { name: 'cards-list', path: '/cards' },
   { name: 'cards-settlement', path: '/cards/settlement' },
   { name: 'cards-disputes', path: '/cards/disputes' },

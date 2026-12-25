@@ -74,7 +74,7 @@
   text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: var(--cba-space-2);
 }
 .kpi-value {
-  font-size: var(--cba-text-xl); font-weight: var(--cba-font-weight-semibold); color: var(--cba-color-text-primary);
+  font-size: var(--cba-text-lg); font-weight: var(--cba-font-weight-semibold); color: var(--cba-color-text-primary);
   font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
 }
 .kpi-sub { font-size: var(--cba-text-xs); color: var(--cba-color-text-secondary); margin-top: var(--cba-space-1); }

@@ -42,7 +42,6 @@ function apiMessage(err: unknown, fallback: string): string {
 export class TreasuryInterbankComponent implements OnInit, OnDestroy {
   private readonly destroy$ = new Subject<void>();
 
-  @ViewChild('counterpartyCell', { static: true }) counterpartyCell!: TemplateRef<CellContext<TreasuryInterbankPosition>>;
   @ViewChild('directionCell', { static: true }) directionCell!: TemplateRef<CellContext<TreasuryInterbankPosition>>;
   @ViewChild('rateCell', { static: true }) rateCell!: TemplateRef<CellContext<TreasuryInterbankPosition>>;
   @ViewChild('maturityCell', { static: true }) maturityCell!: TemplateRef<CellContext<TreasuryInterbankPosition>>;
@@ -85,17 +84,16 @@ export class TreasuryInterbankComponent implements OnInit, OnDestroy {
   get deletingRef(): string { return this.editing?.reference ?? ''; }
 
   ngOnInit(): void {
+    // Widths fit a 1440 px screen in v1 (20 px cell padding); start date and BIC are in the dialog.
     this.columns = [
-      col.text<TreasuryInterbankPosition>('reference', 'Reference', { width: 130, sortable: true, cellClass: 'ref-cell' }),
-      col.template<TreasuryInterbankPosition>('counterparty', 'Counterparty', this.counterpartyCell,
-        { field: 'counterpartyName', flex: 1, minWidth: 200, sortable: true }),
-      col.template<TreasuryInterbankPosition>('direction', 'Direction', this.directionCell, { field: 'direction', width: 125, sortable: true }),
+      col.text<TreasuryInterbankPosition>('reference', 'Reference', { width: 140, sortable: true, cellClass: 'ref-cell' }),
+      col.text<TreasuryInterbankPosition>('counterpartyName', 'Counterparty', { flex: 1, minWidth: 180, sortable: true }),
+      col.template<TreasuryInterbankPosition>('direction', 'Direction', this.directionCell, { field: 'direction', width: 150, sortable: true }),
       col.money<TreasuryInterbankPosition>('amount', 'Amount', { width: 175, sortable: true, currency: p => p.currencyCode }),
-      col.template<TreasuryInterbankPosition>('rate', 'Rate', this.rateCell, { field: 'interestRate', width: 80, cellClass: 'cba-cell--num' }),
-      col.date<TreasuryInterbankPosition>('startDate', 'Start', { width: 120, sortable: true }),
-      col.template<TreasuryInterbankPosition>('maturity', 'Maturity', this.maturityCell, { field: 'maturityDate', width: 120, sortable: true }),
-      col.status<TreasuryInterbankPosition>('status', 'Status', v => STATUS_VARIANTS[v] ?? 'neutral', { width: 115, sortable: true }),
-      col.template<TreasuryInterbankPosition>('open', 'Open', this.openCell, { width: 48, hideHeader: true }),
+      col.template<TreasuryInterbankPosition>('rate', 'Rate', this.rateCell, { field: 'interestRate', width: 90, cellClass: 'cba-cell--num' }),
+      col.template<TreasuryInterbankPosition>('maturity', 'Maturity', this.maturityCell, { field: 'maturityDate', width: 130, sortable: true }),
+      col.status<TreasuryInterbankPosition>('status', 'Status', v => STATUS_VARIANTS[v] ?? 'neutral', { width: 140, sortable: true }),
+      col.template<TreasuryInterbankPosition>('open', 'Open', this.openCell, { width: 56, hideHeader: true }),
     ];
     this.load();
     this.bankCurrency.code().subscribe(c => {

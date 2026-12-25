@@ -36,12 +36,6 @@
 </div>
 
 <!-- Grid cells (outside any @if, so they exist when the columns are built). -->
-<ng-template #counterpartyCell let-row>
-  <span class="cp">
-    <span class="cp__name">{{ row.counterpartyName }}</span>
-    @if (row.counterpartyBic) { <span class="cp__bic">{{ row.counterpartyBic }}</span> }
-  </span>
-</ng-template>
 <ng-template #directionCell let-row>
   <app-status-badge [variant]="directionVariant(row.direction)" [label]="directionLabel(row.direction)" />
 </ng-template>
@@ -59,7 +53,7 @@
   <app-dialog [heading]="activeModal === 'create' ? 'New Interbank Position' : 'Position ' + (editing?.reference ?? '')"
               icon="swap_horiz" size="wide" (dismiss)="closeModal()">
     @if (activeModal === 'edit' && editing) {
-      <p class="dialog-status">Status: <strong>{{ editing.status | titlecase }}</strong></p>
+      <div class="dialog-status">Status: <strong>{{ editing.status | titlecase }}</strong></div>
     }
     <div class="tp-form">
       <mat-form-field>

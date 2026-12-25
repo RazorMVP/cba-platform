@@ -57,6 +57,36 @@ _None — all Phase 1 backend modules are now complete._
 
 ## Change History
 
+### Session 125 (cont. 169) — 2026-12-25
+**Restyle 3c-2b — the three treasury screens restyled; every treasury write pinned byte for byte; the liquidity forecast follows the currency picked; refused saves say why.** User: "go 3c-2" (3c-2a, the liquidity contract, merged first as #428). Plan `docs/plans/2026-12-24-restyle-wave-3c-gl-cards-reports-treasury.md`, decision 3c-D7a (treasury converted fully; nothing posts to the GL yet, so the posting PR starts from these bodies).
+
+#### What changed
+- **Commit A (unchanged screens):** NEW `web/e2e/visual/treasury.spec.ts` — 16 writes checked **exact**: placement create / edit / activate / mature / cancel / delete; interbank create (with and without a maturity) / edit / settle / cancel / delete; reserve add / edit / deactivate; take snapshot. Routes `treasury-interbank`, `treasury-liquidity`, fixtures that add up as the backend computes (NGN net = cash + borrowing − lending − placements; WARN against a 3bn requirement at 15 %). Whole suite 544/544 on it.
+- **B1:** `colour-to-token.mjs --write`, 115 colours → role tokens, `--check` v1 identical; ratchet 1,104 → 989.
+- **B2:**
+  - **Placements, interbank** on `app-data-grid` (`loadComponent`); a row opens its record in an `app-dialog` whose footer carries the lifecycle commands and Delete — the action column that ran past the card at 1440 px (found by the 3b-2 harness fix) is gone. The columns fit 1440 px in v1 (20 px cell padding): expected return (placements), start date (interbank) and the BIC line moved to the dialog, the placement type is plain text — the first Docker baselines still showed columns cut off. Commands read "Cancel placement" / "Cancel position", confirms say "Back" (no button shares a name with the dialog's Cancel); Delete isn't offered while ACTIVE (the backend refuses it, `INVALID_STATE`). Material fields, `app-date-input`; amounts in their currency's decimals (the old formatter wrote `$1,000,000.00`). The status in a dialog is text — v1's badge colours are under 4.5:1, and a dialog must add no axe finding.
+  - **Liquidity:** tables kept (rule 4); tabs and currency picks `aria-pressed`, the alert dot read out; **the forecast follows the currency picked** — it had its own currency select and kept the previous currency's figures; reserve save / deactivate and take-snapshot refusals show the backend's reason (all three failed silently: `RESERVE_EXISTS`, a teller's 403 on deactivate); the reserves table loses Status (since 3c-2a the list is the rules in force); amounts through `money`, the position figures on one line.
+- **After B2:** the 16 bodies unchanged; + dialog screenshots (placement, position, reserve) each with axe on the open dialog (0 findings), the cash flow / reserves / history tabs, the forecast following the currency.
+
+#### New/Updated Files
+| File | Change |
+|------|--------|
+| `web/src/app/features/treasury/placements.*`, `interbank.*`, `liquidity.*` | grids + dialogs; liquidity tabs, forecast currency, refusals; token-only stylesheets; specs |
+| `web/src/app/features/treasury/treasury.routes.ts` | placements and interbank `loadComponent` |
+| `web/e2e/visual/treasury.spec.ts` | NEW — 16 exact write pins, dialog / tab screenshots, axe on dialogs, forecast currency |
+| `web/e2e/visual/currency.spec.ts` | the placement bank-currency test fills the new form |
+| `web/e2e/visual/routes.ts`, `e2e/fixtures/api/backend/api/v1/treasury/**` | 2 routes, interbank and liquidity fixtures |
+| `web/e2e/visual/__screenshots__/` (v1 + v2) | 3 routes, 6 new shots |
+| `web/e2e/visual/a11y-known.json` | treasury routes only |
+| `web/design-tokens/colour-baseline.json` | 1,104 → 954, treasury at 0 |
+| `CLAUDE.md`, `docs/plans/…wave-3c….md`, `README.md` | web Last-commit row, Component Map rows, 3c-2b as built |
+
+API surface unchanged — verified via gate grep; no api-reference/postman edits owed.
+
+#### Build Verification
+- `ng test` **1503/1503**; treasury specs 54/54; `tokens:check` (ratchet 954, none added); change detection 102 Eager; lint unchanged (7 errors, all on main — 3 are liquidity's `!= null`, which covers `undefined` on purpose); `test:scripts` 14/14; production build initial 489.05 kB raw / 128.08 kB transferred.
+- Visual suite in Docker (amd64): **558/558** — the first full run failed only `currency.spec.ts` "New Placement posts the bank currency" (v1, v2), written against the old form (native number / date inputs); it now fills the Material fields and types DD/MM/YYYY, same body expected. a11y known v1 placements / interbank / liquidity 24 / 23 / 26 → 13 / 14 / 19, v2 0 / 0 / 0.
+
 ### Session 125 (cont. 168) — 2026-12-24
 **Wave 3c PR 2a — the liquidity screen's contract: position, cash flow forecast and snapshots work for the first time; a deleted reserve requirement stops counting.** User: "go 3c-2". Found while reading the treasury screens before their restyle (3c-2b); plan `docs/plans/2026-12-24-restyle-wave-3c-gl-cards-reports-treasury.md`, rule 3c-D1a (contracts before looks, their own PR).
 

@@ -35,14 +35,10 @@
 
 // Cells: template cells are this screen's markup; cellClass ones are AG Grid's — ::ng-deep.
 :host ::ng-deep .ref-cell { font-variant-numeric: tabular-nums; font-weight: var(--cba-font-weight-medium); }
-:host ::ng-deep .muted-cell { color: var(--cba-color-text-secondary); }
-.cp { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
-.cp__name { color: var(--cba-color-text-primary); overflow: hidden; text-overflow: ellipsis; }
-.cp__bic { font-size: var(--cba-text-xs); color: var(--cba-color-text-secondary); }
 .open-cue { display: block; font-size: 20px; color: var(--cba-color-text-muted); }
 
 // Dialog
-.dialog-status { margin: 0 0 var(--cba-space-4); font-size: var(--cba-text-sm); color: var(--cba-color-text-secondary); }
+.dialog-status { margin: 0 0 var(--cba-space-6); font-size: var(--cba-text-sm); color: var(--cba-color-text-secondary); }
 .tp-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--cba-space-4) var(--cba-space-3); }
 .tp-form mat-form-field, .tp-form app-date-input { display: block; width: 100%; }
 .tp-form__wide { grid-column: 1 / -1; }

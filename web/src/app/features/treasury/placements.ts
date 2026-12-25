@@ -74,9 +74,6 @@ function apiMessage(err: unknown, fallback: string): string {
 export class TreasuryPlacementsComponent implements OnInit, OnDestroy {
   private readonly destroy$ = new Subject<void>();
 
-  @ViewChild('counterpartyCell', { static: true }) counterpartyCell!: TemplateRef<
-    CellContext<TreasuryPlacement>
-  >;
   @ViewChild('typeCell', { static: true }) typeCell!: TemplateRef<CellContext<TreasuryPlacement>>;
   @ViewChild('rateCell', { static: true }) rateCell!: TemplateRef<CellContext<TreasuryPlacement>>;
   @ViewChild('openCell', { static: true }) openCell!: TemplateRef<CellContext<TreasuryPlacement>>;
@@ -125,18 +122,10 @@ export class TreasuryPlacementsComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    // Widths fit a 1440 px screen in v1 (20 px cell padding); expected return and BIC are in the dialog.
     this.columns = [
-      col.text<TreasuryPlacement>('reference', 'Reference', {
-        width: 130,
-        sortable: true,
-        cellClass: 'ref-cell',
-      }),
-      col.template<TreasuryPlacement>('counterparty', 'Counterparty', this.counterpartyCell, {
-        field: 'counterpartyName',
-        flex: 1,
-        minWidth: 200,
-        sortable: true,
-      }),
+      col.text<TreasuryPlacement>('reference', 'Reference', { width: 140, sortable: true, cellClass: 'ref-cell' }),
+      col.text<TreasuryPlacement>('counterpartyName', 'Counterparty', { flex: 1, minWidth: 180, sortable: true }),
       col.template<TreasuryPlacement>('placementType', 'Type', this.typeCell, {
         field: 'placementType',
         width: 135,
@@ -149,23 +138,15 @@ export class TreasuryPlacementsComponent implements OnInit, OnDestroy {
       }),
       col.template<TreasuryPlacement>('rate', 'Rate', this.rateCell, {
         field: 'interestRate',
-        width: 80,
+        width: 90,
         cellClass: 'cba-cell--num',
       }),
-      col.date<TreasuryPlacement>('maturityDate', 'Maturity', { width: 120, sortable: true }),
-      col.money<TreasuryPlacement>('expectedReturn', 'Expected Return', {
-        width: 160,
-        currency: (p) => p.currencyCode,
-        cellClass: 'muted-cell',
-      }),
+      col.date<TreasuryPlacement>('maturityDate', 'Maturity', { width: 130, sortable: true }),
       col.status<TreasuryPlacement>('status', 'Status', (v) => STATUS_VARIANTS[v] ?? 'neutral', {
-        width: 115,
+        width: 140,
         sortable: true,
       }),
-      col.template<TreasuryPlacement>('open', 'Open', this.openCell, {
-        width: 48,
-        hideHeader: true,
-      }),
+      col.template<TreasuryPlacement>('open', 'Open', this.openCell, { width: 56, hideHeader: true }),
     ];
     this.load();
     this.bankCurrency.code().subscribe((c) => {

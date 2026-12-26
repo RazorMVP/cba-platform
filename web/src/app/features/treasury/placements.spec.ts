@@ -61,15 +61,25 @@ describe('TreasuryPlacementsComponent', () => {
     const c = make();
     expect(c.availableCommands(placement({ status: 'PENDING' })).map(x => x.cmd)).toEqual(['activate']);
     expect(c.availableCommands(placement({ status: 'ACTIVE' })).map(x => x.cmd)).toEqual(['mature', 'cancel']);
+    // "Cancel placement", so it can't be mistaken for the dialog's own Cancel.
+    expect(c.availableCommands(placement({ status: 'ACTIVE' }))[1].label).toBe('Cancel placement');
     expect(c.availableCommands(placement({ status: 'MATURED' }))).toEqual([]);
   });
 
-  it('statusClass + typeLabel map correctly', () => {
+  it('status and type read as words with their badge colours', () => {
     const c = make();
-    expect(c.statusClass('PENDING')).toBe('badge-warning');
-    expect(c.statusClass('ACTIVE')).toBe('badge-success');
-    expect(c.statusClass('CANCELLED')).toBe('badge-neutral');
-    expect(c.typeLabel('FIXED_DEPOSIT')).toBe('FIXED DEPOSIT');
+    expect(c.statusVariant('PENDING')).toBe('warning');
+    expect(c.statusVariant('ACTIVE')).toBe('success');
+    expect(c.statusVariant('MATURED')).toBe('info');
+    expect(c.statusVariant('CANCELLED')).toBe('neutral');
+    expect(c.typeLabel('FIXED_DEPOSIT')).toBe('Fixed deposit');
+    expect(c.typeLabel('TREASURY_BILL')).toBe('Treasury bill');
+  });
+
+  it('an ACTIVE placement is not offered for deletion (the backend refuses it)', () => {
+    const c = make();
+    expect(c.canDelete(placement({ status: 'ACTIVE' }))).toBe(false);
+    expect(c.canDelete(placement({ status: 'MATURED' }))).toBe(true);
   });
 
   describe('openEdit', () => {
@@ -135,7 +145,8 @@ describe('TreasuryPlacementsComponent', () => {
 
   it('submitCommand runs the staged command and reloads', () => {
     const c = make();
-    c.openCommand(placement({ id: 'p1' }), 'activate');
+    c.openEdit(placement({ id: 'p1', status: 'PENDING' }));
+    c.openCommand(c.availableCommands(c.editing!)[0]);
     expect(c.activeModal).toBe('command');
     expect(c.commandLabel).toBe('Activate');
     c.submitCommand();
@@ -146,8 +157,10 @@ describe('TreasuryPlacementsComponent', () => {
 
   it('submitDelete deletes the staged placement and reloads', () => {
     const c = make();
-    c.openDelete(placement({ id: 'p1', reference: 'PL-1' }));
-    expect(c.deletingId).toBe('p1');
+    c.openEdit(placement({ id: 'p1', reference: 'PL-1', status: 'MATURED' }));
+    c.openDelete();
+    expect(c.editingId).toBe('p1');
+    expect(c.deletingRef).toBe('PL-1');
     c.submitDelete();
     expect(svc.deletePlacement).toHaveBeenCalledWith('p1');
     expect(svc.listPlacements).toHaveBeenCalledTimes(2);

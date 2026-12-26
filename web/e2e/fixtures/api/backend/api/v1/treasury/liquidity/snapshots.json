@@ -1,0 +1,45 @@
+{
+  "data": [
+    {
+      "id": "9e000000-0000-4000-8000-000000000001",
+      "snapshotDate": "2026-12-14",
+      "currencyCode": "NGN",
+      "cashOnHand": 4180000000,
+      "placementsDeployed": 850000000,
+      "interbankLending": 300000000,
+      "interbankBorrowing": 150000000,
+      "netLiquidityPosition": 3180000000,
+      "reserveRequirement": 3000000000,
+      "surplusDeficit": 180000000,
+      "createdAt": "2026-12-14T23:50:01+01:00"
+    },
+    {
+      "id": "9e000000-0000-4000-8000-000000000002",
+      "snapshotDate": "2026-12-13",
+      "currencyCode": "NGN",
+      "cashOnHand": 4050000000,
+      "placementsDeployed": 850000000,
+      "interbankLending": 300000000,
+      "interbankBorrowing": 150000000,
+      "netLiquidityPosition": 3050000000,
+      "reserveRequirement": 3000000000,
+      "surplusDeficit": 50000000,
+      "createdAt": "2026-12-13T23:50:01+01:00"
+    },
+    {
+      "id": "9e000000-0000-4000-8000-000000000003",
+      "snapshotDate": "2026-12-12",
+      "currencyCode": "NGN",
+      "cashOnHand": 3920000000,
+      "placementsDeployed": 850000000,
+      "interbankLending": 300000000,
+      "interbankBorrowing": 150000000,
+      "netLiquidityPosition": 2920000000,
+      "reserveRequirement": 3000000000,
+      "surplusDeficit": -80000000,
+      "createdAt": "2026-12-12T23:50:01+01:00"
+    }
+  ],
+  "meta": {},
+  "errors": []
+}

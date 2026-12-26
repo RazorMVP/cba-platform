@@ -76,11 +76,11 @@ describe('TreasuryLiquidityComponent', () => {
     expect(c.currenciesAvailable).toEqual(['USD', 'KES']);
   });
 
-  it('alertClass + alertLabel map alert levels', () => {
+  it('alertVariant + alertLabel map alert levels', () => {
     const c = make();
-    expect(c.alertClass('BREACH')).toBe('alert-breach');
-    expect(c.alertClass('WARN')).toBe('alert-warn');
-    expect(c.alertClass('OK')).toBe('alert-ok');
+    expect(c.alertVariant('BREACH')).toBe('error');
+    expect(c.alertVariant('WARN')).toBe('warning');
+    expect(c.alertVariant('OK')).toBe('success');
     expect(c.alertLabel('BREACH')).toBe('Below Reserve');
     expect(c.alertLabel('WARN')).toBe('Near Threshold');
     expect(c.alertLabel('OK')).toBe('Adequate');
@@ -95,6 +95,23 @@ describe('TreasuryLiquidityComponent', () => {
       c.selectTab('position');
       c.selectTab('cashflow');
       expect(svc.getCashFlowForecast).toHaveBeenCalledTimes(1);
+    });
+
+    it('a currency pick reloads an open forecast for that currency (it kept the old currency)', () => {
+      const c = make();
+      c.selectTab('cashflow');
+      c.selectCurrency('KES');
+      expect(svc.getCashFlowForecast).toHaveBeenLastCalledWith('KES', 30);
+    });
+
+    it('a currency picked on another tab reloads the forecast when it is opened', () => {
+      const c = make();
+      c.selectTab('cashflow');
+      c.selectTab('position');
+      c.selectCurrency('KES');
+      expect(svc.getCashFlowForecast).toHaveBeenCalledTimes(1);
+      c.selectTab('cashflow');
+      expect(svc.getCashFlowForecast).toHaveBeenLastCalledWith('KES', 30);
     });
 
     it('lazy-loads snapshots on first history visit', () => {
@@ -149,6 +166,25 @@ describe('TreasuryLiquidityComponent', () => {
       expect(svc.listReserveRequirements).toHaveBeenCalledTimes(2);
     });
 
+    it('a refused deactivation keeps the dialog open with the backend reason (it failed silently)', () => {
+      svc.deleteReserveRequirement.mockReturnValue(throwError(() => ({ error: { errors: [{ message: 'Access denied' }] } })));
+      const c = make();
+      c.openDeleteReserve(reserve({ id: 'rr9' }));
+      c.confirmDeleteReserve();
+      expect(c.activeModal).toBe('deleteReserve');
+      expect(c.modalError).toBe('Access denied');
+      expect(c.savingReserve).toBe(false);
+    });
+
+    it('a refused save shows the backend reason (it failed silently)', () => {
+      svc.createReserveRequirement.mockReturnValue(throwError(() => ({ error: { errors: [{ message: 'Reserve requirement for NGN already exists' }] } })));
+      const c = make();
+      c.openCreateReserve();
+      c.saveReserve();
+      expect(c.activeModal).toBe('createReserve');
+      expect(c.modalError).toBe('Reserve requirement for NGN already exists');
+    });
+
     it('confirmDeleteReserve is a no-op without a staged reserve', () => {
       const c = make();
       c.deletingReserve = null;
@@ -176,12 +212,8 @@ describe('TreasuryLiquidityComponent', () => {
     });
   });
 
-  it('fmt + pct format numbers safely', () => {
+  it('pct formats a share safely', () => {
     const c = make();
-    expect(c.fmt(undefined, 'NGN')).toBe('—');
-    expect(c.fmt(1000, 'USD')).toContain('1,000');
-    // No currency known: a plain number, never a USD fallback (C.1)
-    expect(c.fmt(1000, '')).toBe('1,000');
     expect(c.pct(50, 0)).toBe('—');
     expect(c.pct(50, 200)).toBe('25.0%');
   });

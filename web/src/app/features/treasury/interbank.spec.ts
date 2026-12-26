@@ -60,13 +60,22 @@ describe('TreasuryInterbankComponent', () => {
     expect(c.availableCommands(position({ status: 'SETTLED' }))).toEqual([]);
   });
 
-  it('directionClass + statusClass map correctly', () => {
+  it('direction and status read as words with their badge colours', () => {
     const c = make();
-    expect(c.directionClass('LENDING')).toBe('dir-lending');
-    expect(c.directionClass('BORROWING')).toBe('dir-borrowing');
-    expect(c.statusClass('ACTIVE')).toBe('badge-success');
-    expect(c.statusClass('SETTLED')).toBe('badge-info');
-    expect(c.statusClass('CANCELLED')).toBe('badge-neutral');
+    expect(c.directionLabel('LENDING')).toBe('Lending');
+    expect(c.directionLabel('BORROWING')).toBe('Borrowing');
+    expect(c.directionVariant('LENDING')).toBe('info');
+    expect(c.directionVariant('BORROWING')).toBe('warning');
+    expect(c.statusVariant('ACTIVE')).toBe('success');
+    expect(c.statusVariant('SETTLED')).toBe('info');
+    expect(c.statusVariant('CANCELLED')).toBe('neutral');
+  });
+
+  it('an ACTIVE position is not offered for deletion (the backend refuses it)', () => {
+    const c = make();
+    expect(c.canDelete(position({ status: 'ACTIVE' }))).toBe(false);
+    expect(c.canDelete(position({ status: 'SETTLED' }))).toBe(true);
+    expect(c.canDelete(null)).toBe(false);
   });
 
   it('openEdit seeds the form from the position', () => {
@@ -126,7 +135,9 @@ describe('TreasuryInterbankComponent', () => {
 
   it('submitCommand runs the staged command and reloads', () => {
     const c = make();
-    c.openCommand(position({ id: 'x1' }), 'settle');
+    c.openEdit(position({ id: 'x1' }));
+    c.openCommand(c.availableCommands(c.editing!)[0]);
+    expect(c.activeModal).toBe('command');
     expect(c.commandLabel).toBe('Settle');
     c.submitCommand();
     expect(svc.commandPosition).toHaveBeenCalledWith('x1', 'settle');
@@ -135,9 +146,33 @@ describe('TreasuryInterbankComponent', () => {
 
   it('submitDelete deletes the staged position and reloads', () => {
     const c = make();
-    c.openDelete(position({ id: 'x1' }));
+    c.openEdit(position({ id: 'x1', status: 'SETTLED' }));
+    c.openDelete();
+    expect(c.deletingRef).toBe('IB-1');
     c.submitDelete();
     expect(svc.deletePosition).toHaveBeenCalledWith('x1');
     expect(svc.listPositions).toHaveBeenCalledTimes(2);
+  });
+
+  it('a refused command keeps the dialog open with the backend reason', () => {
+    svc.commandPosition.mockReturnValue(throwError(() => ({ error: { errors: [{ message: 'Only ACTIVE positions can be settled' }] } })));
+    const c = make();
+    c.openEdit(position({ id: 'x1' }));
+    c.openCommand({ label: 'Settle', cmd: 'settle' });
+    c.submitCommand();
+    expect(c.activeModal).toBe('command');
+    expect(c.modalError).toBe('Only ACTIVE positions can be settled');
+  });
+
+  it('a position without a maturity date is sent without one', () => {
+    const c = make();
+    c.openCreate();
+    c.formReference = 'IB-X';
+    c.formCounterparty = 'Bank';
+    c.formAmount = 1000;
+    c.formRate = 4;
+    c.formStartDate = '2026-01-01';
+    c.submitModal();
+    expect(svc.createPosition.mock.calls[0][0].maturityDate).toBeUndefined();
   });
 });

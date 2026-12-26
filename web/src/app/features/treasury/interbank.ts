@@ -1,28 +1,64 @@
-import { Component, inject, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
+import { Component, inject, OnInit, OnDestroy, ChangeDetectionStrategy, TemplateRef, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { HttpErrorResponse } from '@angular/common/http';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
 import { Subject, takeUntil } from 'rxjs';
 import { BankCurrencyService } from '../../core/currency/bank-currency.service';
+import { BadgeVariant, StatusBadgeComponent } from '../../shared/components/status-badge/status-badge';
+import { CbaColumn, CellContext, col, DataGridComponent } from '../../shared/ui/data-grid';
+import { DateInputComponent, provideFormFieldDefaults } from '../../shared/ui/form-field';
+import { DialogComponent } from '../../shared/ui/overlay';
 import { TreasuryService, TreasuryInterbankPosition, InterbankRequest } from './treasury.service';
 
+type Modal = 'create' | 'edit' | 'delete' | 'command' | null;
+
+const STATUS_VARIANTS: Record<string, BadgeVariant> = { ACTIVE: 'success', SETTLED: 'info', CANCELLED: 'neutral' };
+
+/** The backend's reason (envelope `errors[0].message`), or the fallback. */
+function apiMessage(err: unknown, fallback: string): string {
+  return (err as HttpErrorResponse)?.error?.errors?.[0]?.message ?? fallback;
+}
+
+/**
+ * Interbank positions (restyle 3c-2b): `app-data-grid` over every position; a row opens it in an `app-dialog`,
+ * where it is edited, settled, cancelled or deleted. The request bodies are byte for byte what they were
+ * (treasury.spec.ts, plan decision 3c-D7a).
+ */
 @Component({
   changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-treasury-interbank',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [
+    CommonModule, FormsModule, MatFormFieldModule, MatInputModule, MatSelectModule,
+    StatusBadgeComponent, DataGridComponent, DialogComponent, DateInputComponent,
+  ],
+  providers: [provideFormFieldDefaults()],
   templateUrl: './interbank.html',
   styleUrl: './interbank.scss',
 })
 export class TreasuryInterbankComponent implements OnInit, OnDestroy {
   private readonly destroy$ = new Subject<void>();
 
+  @ViewChild('directionCell', { static: true }) directionCell!: TemplateRef<CellContext<TreasuryInterbankPosition>>;
+  @ViewChild('rateCell', { static: true }) rateCell!: TemplateRef<CellContext<TreasuryInterbankPosition>>;
+  @ViewChild('maturityCell', { static: true }) maturityCell!: TemplateRef<CellContext<TreasuryInterbankPosition>>;
+  @ViewChild('openCell', { static: true }) openCell!: TemplateRef<CellContext<TreasuryInterbankPosition>>;
+
+  readonly rowId = (p: TreasuryInterbankPosition): string => p.id;
+  columns: CbaColumn<TreasuryInterbankPosition>[] = [];
+
   positions: TreasuryInterbankPosition[] = [];
   loading = true;
   error = '';
 
-  activeModal: 'create' | 'edit' | 'delete' | 'command' | null = null;
+  activeModal: Modal = null;
   modalError = '';
   modalWorking = false;
+  /** The position open in the dialog (edit, delete, command). */
+  editing: TreasuryInterbankPosition | null = null;
 
   formReference = '';
   formCounterparty = '';
@@ -31,14 +67,10 @@ export class TreasuryInterbankComponent implements OnInit, OnDestroy {
   formAmount: number | null = null;
   formCurrency = '';
   formRate: number | null = null;
-  formStartDate = '';
-  formMaturityDate = '';
+  formStartDate: string | null = null;
+  formMaturityDate: string | null = null;
   formNotes = '';
 
-  editingId = '';
-  deletingId = '';
-  deletingRef = '';
-  commandId = '';
   commandVerb = '';
   commandLabel = '';
 
@@ -48,7 +80,21 @@ export class TreasuryInterbankComponent implements OnInit, OnDestroy {
   private readonly svc = inject(TreasuryService);
   private readonly bankCurrency = inject(BankCurrencyService);
 
+  get editingId(): string { return this.editing?.id ?? ''; }
+  get deletingRef(): string { return this.editing?.reference ?? ''; }
+
   ngOnInit(): void {
+    // Widths fit a 1440 px screen in v1 (20 px cell padding); start date and BIC are in the dialog.
+    this.columns = [
+      col.text<TreasuryInterbankPosition>('reference', 'Reference', { width: 140, sortable: true, cellClass: 'ref-cell' }),
+      col.text<TreasuryInterbankPosition>('counterpartyName', 'Counterparty', { flex: 1, minWidth: 180, sortable: true }),
+      col.template<TreasuryInterbankPosition>('direction', 'Direction', this.directionCell, { field: 'direction', width: 150, sortable: true }),
+      col.money<TreasuryInterbankPosition>('amount', 'Amount', { width: 175, sortable: true, currency: p => p.currencyCode }),
+      col.template<TreasuryInterbankPosition>('rate', 'Rate', this.rateCell, { field: 'interestRate', width: 90, cellClass: 'cba-cell--num' }),
+      col.template<TreasuryInterbankPosition>('maturity', 'Maturity', this.maturityCell, { field: 'maturityDate', width: 130, sortable: true }),
+      col.status<TreasuryInterbankPosition>('status', 'Status', v => STATUS_VARIANTS[v] ?? 'neutral', { width: 140, sortable: true }),
+      col.template<TreasuryInterbankPosition>('open', 'Open', this.openCell, { width: 56, hideHeader: true }),
+    ];
     this.load();
     this.bankCurrency.code().subscribe(c => {
       if (c) this.currencies = [c, ...this.currencies.filter(x => x !== c)];
@@ -65,14 +111,14 @@ export class TreasuryInterbankComponent implements OnInit, OnDestroy {
     this.error = '';
     this.svc.listPositions().pipe(takeUntil(this.destroy$)).subscribe({
       next: p => { this.positions = p; this.loading = false; },
-      error: e => { this.error = e?.error?.errors?.[0]?.message ?? 'Failed to load positions'; this.loading = false; },
+      error: e => { this.error = apiMessage(e, 'Failed to load positions'); this.loading = false; },
     });
   }
 
   openCreate(): void {
     this.resetForm();
     this.bankCurrency.fillIfEmpty(this, 'formCurrency');
-    this.editingId = '';
+    this.editing = null;
     this.modalError = '';
     this.activeModal = 'create';
   }
@@ -87,24 +133,21 @@ export class TreasuryInterbankComponent implements OnInit, OnDestroy {
     if (pos.currencyCode && !this.currencies.includes(pos.currencyCode)) this.currencies = [...this.currencies, pos.currencyCode];
     this.formRate = pos.interestRate;
     this.formStartDate = pos.startDate;
-    this.formMaturityDate = pos.maturityDate ?? '';
+    this.formMaturityDate = pos.maturityDate ?? null;
     this.formNotes = pos.notes ?? '';
-    this.editingId = pos.id;
+    this.editing = pos;
     this.modalError = '';
     this.activeModal = 'edit';
   }
 
-  openDelete(pos: TreasuryInterbankPosition): void {
-    this.deletingId = pos.id;
-    this.deletingRef = pos.reference;
+  openDelete(): void {
     this.modalError = '';
     this.activeModal = 'delete';
   }
 
-  openCommand(pos: TreasuryInterbankPosition, cmd: string): void {
-    this.commandId = pos.id;
-    this.commandVerb = cmd;
-    this.commandLabel = cmd.charAt(0).toUpperCase() + cmd.slice(1);
+  openCommand(cmd: { label: string; cmd: string }): void {
+    this.commandVerb = cmd.cmd;
+    this.commandLabel = cmd.label;
     this.modalError = '';
     this.activeModal = 'command';
   }
@@ -138,41 +181,48 @@ export class TreasuryInterbankComponent implements OnInit, OnDestroy {
       : this.svc.updatePosition(this.editingId, req);
     obs.pipe(takeUntil(this.destroy$)).subscribe({
       next: () => { this.activeModal = null; this.modalWorking = false; this.load(); },
-      error: e => { this.modalError = e?.error?.errors?.[0]?.message ?? 'Save failed'; this.modalWorking = false; },
+      error: e => { this.modalError = apiMessage(e, 'Save failed'); this.modalWorking = false; },
     });
   }
 
   submitDelete(): void {
     this.modalWorking = true;
-    this.svc.deletePosition(this.deletingId).pipe(takeUntil(this.destroy$)).subscribe({
+    this.svc.deletePosition(this.editingId).pipe(takeUntil(this.destroy$)).subscribe({
       next: () => { this.activeModal = null; this.modalWorking = false; this.load(); },
-      error: e => { this.modalError = e?.error?.errors?.[0]?.message ?? 'Delete failed'; this.modalWorking = false; },
+      error: e => { this.modalError = apiMessage(e, 'Delete failed'); this.modalWorking = false; },
     });
   }
 
   submitCommand(): void {
     this.modalWorking = true;
-    this.svc.commandPosition(this.commandId, this.commandVerb).pipe(takeUntil(this.destroy$)).subscribe({
+    this.svc.commandPosition(this.editingId, this.commandVerb).pipe(takeUntil(this.destroy$)).subscribe({
       next: () => { this.activeModal = null; this.modalWorking = false; this.load(); },
-      error: e => { this.modalError = e?.error?.errors?.[0]?.message ?? 'Command failed'; this.modalWorking = false; },
+      error: e => { this.modalError = apiMessage(e, 'Command failed'); this.modalWorking = false; },
     });
   }
 
+  /** What the backend accepts from each status (TreasuryService.commandPosition). */
   availableCommands(pos: TreasuryInterbankPosition): { label: string; cmd: string }[] {
-    if (pos.status === 'ACTIVE') return [{ label: 'Settle', cmd: 'settle' }, { label: 'Cancel', cmd: 'cancel' }];
+    if (pos.status === 'ACTIVE') return [{ label: 'Settle', cmd: 'settle' }, { label: 'Cancel position', cmd: 'cancel' }];
     return [];
   }
 
-  directionClass(d: string): string {
-    return d === 'LENDING' ? 'dir-lending' : 'dir-borrowing';
+  /** The backend refuses to delete an ACTIVE position (INVALID_STATE): settle or cancel it first. */
+  canDelete(pos: TreasuryInterbankPosition | null): boolean {
+    return !!pos && pos.status !== 'ACTIVE';
   }
 
-  statusClass(s: string): string {
-    return { ACTIVE: 'badge-success', SETTLED: 'badge-info', CANCELLED: 'badge-neutral' }[s] ?? '';
+  directionLabel(d: string): string {
+    return d === 'LENDING' ? 'Lending' : d === 'BORROWING' ? 'Borrowing' : d;
   }
 
-  formatAmount(n: number, ccy: string): string {
-    return new Intl.NumberFormat('en-US', { style: 'currency', currency: ccy, maximumFractionDigits: 2 }).format(n);
+  /** Lending is money placed out (an asset), borrowing money taken in (a liability). */
+  directionVariant(d: string): BadgeVariant {
+    return d === 'LENDING' ? 'info' : 'warning';
+  }
+
+  statusVariant(s: string): BadgeVariant {
+    return STATUS_VARIANTS[s] ?? 'neutral';
   }
 
   private resetForm(): void {
@@ -183,8 +233,8 @@ export class TreasuryInterbankComponent implements OnInit, OnDestroy {
     this.formAmount = null;
     this.formCurrency = '';
     this.formRate = null;
-    this.formStartDate = '';
-    this.formMaturityDate = '';
+    this.formStartDate = null;
+    this.formMaturityDate = null;
     this.formNotes = '';
   }
 }

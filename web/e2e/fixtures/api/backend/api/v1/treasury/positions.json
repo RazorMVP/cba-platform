@@ -1,0 +1,65 @@
+{
+  "data": [
+    {
+      "id": "9c000000-0000-4000-8000-000000000001",
+      "reference": "IB-2026-0101",
+      "counterpartyName": "Example Merchant Bank Ltd",
+      "counterpartyBic": "EXMBNGLA",
+      "direction": "LENDING",
+      "amount": 300000000,
+      "currencyCode": "NGN",
+      "interestRate": 27.5,
+      "startDate": "2026-12-01",
+      "maturityDate": "2026-12-29",
+      "status": "ACTIVE",
+      "notes": "Overnight rolled to month end",
+      "createdAt": "2026-12-01T09:00:00Z",
+      "updatedAt": "2026-12-01T09:00:00Z"
+    },
+    {
+      "id": "9c000000-0000-4000-8000-000000000002",
+      "reference": "IB-2026-0102",
+      "counterpartyName": "Sample Commercial Bank Plc",
+      "counterpartyBic": "SMPLNGLA",
+      "direction": "BORROWING",
+      "amount": 150000000,
+      "currencyCode": "NGN",
+      "interestRate": 26,
+      "startDate": "2026-12-08",
+      "maturityDate": "2027-01-08",
+      "status": "ACTIVE",
+      "createdAt": "2026-12-08T09:00:00Z",
+      "updatedAt": "2026-12-08T09:00:00Z"
+    },
+    {
+      "id": "9c000000-0000-4000-8000-000000000003",
+      "reference": "IB-2026-0095",
+      "counterpartyName": "Example Correspondent Bank",
+      "counterpartyBic": "EXCBGB2L",
+      "direction": "LENDING",
+      "amount": 1000000,
+      "currencyCode": "USD",
+      "interestRate": 5.1,
+      "startDate": "2026-11-01",
+      "maturityDate": "2026-11-30",
+      "status": "SETTLED",
+      "createdAt": "2026-11-01T09:00:00Z",
+      "updatedAt": "2026-11-30T17:00:00Z"
+    },
+    {
+      "id": "9c000000-0000-4000-8000-000000000004",
+      "reference": "IB-2026-0090",
+      "counterpartyName": "Sample Commercial Bank Plc",
+      "direction": "BORROWING",
+      "amount": 50000000,
+      "currencyCode": "NGN",
+      "interestRate": 25,
+      "startDate": "2026-10-20",
+      "status": "CANCELLED",
+      "createdAt": "2026-10-20T09:00:00Z",
+      "updatedAt": "2026-10-21T09:00:00Z"
+    }
+  ],
+  "meta": {},
+  "errors": []
+}

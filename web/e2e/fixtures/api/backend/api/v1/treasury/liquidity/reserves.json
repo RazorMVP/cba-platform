@@ -1,0 +1,24 @@
+{
+  "data": [
+    {
+      "id": "9d000000-0000-4000-8000-000000000001",
+      "currencyCode": "NGN",
+      "minimumBalance": 3000000000,
+      "minimumRatioPercent": 27.5,
+      "alertThresholdPercent": 15,
+      "regulatoryReference": "Prudential liquidity guideline (demo)",
+      "active": true
+    },
+    {
+      "id": "9d000000-0000-4000-8000-000000000002",
+      "currencyCode": "USD",
+      "minimumBalance": 1000000,
+      "minimumRatioPercent": 10,
+      "alertThresholdPercent": 20,
+      "regulatoryReference": "Board liquidity policy (demo)",
+      "active": true
+    }
+  ],
+  "meta": {},
+  "errors": []
+}

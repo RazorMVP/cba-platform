@@ -37,10 +37,11 @@ test.describe('new records start in the bank currency (C.1b)', () => {
     await page.getByPlaceholder('e.g. TP-2026-001').fill('TP-2026-C1B');
     await page.getByPlaceholder('Counterparty bank name').fill('First Example Bank');
     const dialog = page.locator('.modal').last();
-    await dialog.locator('input[type="number"]').nth(0).fill('1000000');
-    await dialog.locator('input[type="number"]').nth(1).fill('18.5');
-    await dialog.locator('input[type="date"]').nth(0).fill('2026-12-15');
-    await dialog.locator('input[type="date"]').nth(1).fill('2027-03-15');
+    // Restyle 3c-2b: Material fields and app-date-input (typed DD/MM/YYYY).
+    await dialog.getByLabel('Principal').fill('1000000');
+    await dialog.getByLabel('Annual rate %').fill('18.5');
+    await dialog.getByLabel('Start date').fill('15/12/2026');
+    await dialog.getByLabel('Maturity date').fill('15/03/2027');
     await expect(dialog.getByRole('button', { name: 'Create' })).toBeEnabled();
     await expectRequest(
       page, 'POST', '/api/v1/treasury/placements',
